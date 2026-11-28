@@ -157,10 +157,10 @@ pub fn title_case_if_shouting(text: &str) -> String {
     if t.is_empty() || t != t.to_uppercase() {
         return t.to_string();
     }
-    let has_three_upper = t
-        .as_bytes()
+    let chars: Vec<char> = t.chars().collect();
+    let has_three_upper = chars
         .windows(3)
-        .any(|w| w.iter().all(|b| b.is_ascii_uppercase()));
+        .any(|w| w.iter().all(|c| c.is_uppercase()));
     if !has_three_upper {
         return t.to_string();
     }
@@ -168,8 +168,10 @@ pub fn title_case_if_shouting(text: &str) -> String {
     let mut out = String::with_capacity(lower.len());
     let mut cap_next = true;
     for ch in lower.chars() {
-        if cap_next && ch.is_ascii_lowercase() {
-            out.push(ch.to_ascii_uppercase());
+        if cap_next && ch.is_lowercase() {
+            for up in ch.to_uppercase() {
+                out.push(up);
+            }
             cap_next = false;
         } else {
             out.push(ch);
@@ -180,13 +182,145 @@ pub fn title_case_if_shouting(text: &str) -> String {
 }
 
 pub fn pick_ios_close_up_camera_index(labels: &[String]) -> Option<usize> {
-    if let Some(idx) = labels
+    let lower_labels: Vec<String> = labels.iter().map(|l| l.to_lowercase()).collect();
+    let is_front = |s: &str| {
+        [
+            "front",
+            "facetime",
+            "avant",
+            "frontal",
+            "vorder",
+            "anteriore",
+            "전면",
+            "सामने",
+            "フロント",
+            "前置",
+        ]
         .iter()
-        .position(|l| l.to_ascii_lowercase().contains("back triple camera"))
+        .any(|kw| s.contains(kw))
+    };
+
+    let triple_patterns = [
+        "back triple camera",
+        "triple",
+        "dreifach",
+        "tripla",
+        "caméra arrière triple",
+        "triple cámara",
+        "트리플",
+        "ट्रिपल",
+        "트िपल",
+        "トリプル",
+        "三摄",
+        "三鏡頭",
+    ];
+    if let Some(idx) = lower_labels
+        .iter()
+        .position(|l| !is_front(l) && triple_patterns.iter().any(|p| l.contains(p)))
     {
         return Some(idx);
     }
-    labels
+
+    let dual_wide_patterns = [
+        "back dual wide camera",
+        "dual wide",
+        "double grand",
+        "dual gran",
+        "zwei-objektiv-weitwinkel",
+        "doppia",
+        "듀얼 와이드",
+        "ड्यूअल वाइड",
+        "डुअल वाइड",
+        "デュアル広角",
+        "双广角",
+    ];
+    if let Some(idx) = lower_labels
         .iter()
-        .position(|l| l.to_ascii_lowercase().contains("back dual wide camera"))
+        .position(|l| !is_front(l) && dual_wide_patterns.iter().any(|p| l.contains(p)))
+    {
+        return Some(idx);
+    }
+
+    let ultra_patterns = [
+        "ultra",
+        "ultraweitwinkel",
+        "ultragrandangolo",
+        "울트라",
+        "अल्ट्रा",
+        "超広角",
+        "超广角",
+        "कैमरा",
+    ];
+    lower_labels
+        .iter()
+        .position(|l| !is_front(l) && ultra_patterns.iter().any(|p| l.contains(p)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn title_cases_unicode_shouting_strings() {
+        assert_eq!(
+            title_case_if_shouting("ORGANIC GREEK YOGURT"),
+            "Organic Greek Yogurt"
+        );
+        assert_eq!(
+            title_case_if_shouting("ÉCLAIR AU CAFÉ"),
+            "Éclair Au Café"
+        );
+        assert_eq!(
+            title_case_if_shouting("JALAPEÑO CHIPS (EXTRA-HOT)"),
+            "Jalapeño Chips (Extra-Hot)"
+        );
+        assert_eq!(title_case_if_shouting("Greek Yogurt"), "Greek Yogurt");
+        assert_eq!(title_case_if_shouting("UK"), "UK");
+    }
+
+    #[test]
+    fn picks_localized_ios_close_up_cameras() {
+        let en = vec![
+            "Front Camera".to_string(),
+            "Back Camera".to_string(),
+            "Back Dual Wide Camera".to_string(),
+            "Back Triple Camera".to_string(),
+            "Back Ultra Wide Camera".to_string(),
+        ];
+        assert_eq!(pick_ios_close_up_camera_index(&en), Some(3));
+
+        let fr = vec![
+            "Caméra avant".to_string(),
+            "Caméra arrière".to_string(),
+            "Caméra arrière triple".to_string(),
+        ];
+        assert_eq!(pick_ios_close_up_camera_index(&fr), Some(2));
+
+        let es = vec![
+            "Cámara frontal".to_string(),
+            "Triple cámara trasera".to_string(),
+        ];
+        assert_eq!(pick_ios_close_up_camera_index(&es), Some(1));
+
+        let de = vec![
+            "Vorderkamera".to_string(),
+            "Dreifach-Rückkamera".to_string(),
+        ];
+        assert_eq!(pick_ios_close_up_camera_index(&de), Some(1));
+
+        let it = vec![
+            "Fotocamera anteriore".to_string(),
+            "Fotocamera posteriore tripla".to_string(),
+        ];
+        assert_eq!(pick_ios_close_up_camera_index(&it), Some(1));
+
+        let hi = vec![
+            "सामने का कैमरा".to_string(),
+            "पीछे का कैमरा".to_string(),
+        ];
+        assert_eq!(pick_ios_close_up_camera_index(&hi), Some(1));
+
+        let plain = vec!["Front Camera".to_string(), "Back Camera".to_string()];
+        assert_eq!(pick_ios_close_up_camera_index(&plain), None);
+    }
 }

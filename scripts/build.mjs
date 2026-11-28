@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// MacroFlow Build Pipeline:
+// MacroFlow v3.0 Static Build Pipeline:
 // 1. Compiles `crates/macroflow-core` (Rust) -> `pkg/macroflow_core.wasm`
 // 2. Embeds the Wasm binary into `src/wasm-bytes.ts` for synchronous offline instantiation
-// 3. Type-checks and compiles `src/*.ts` -> `dist/app.js` and `src/sw.ts` -> `sw.js`
+// 3. Type-checks and compiles `src/**/*.ts` -> `dist/app.js` and `src/sw.ts` -> `sw.js`
+// 4. Evaluates `APP_SHELL_HTML` from `dist/app.js` and pre-renders it into `index.html`
 
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import { randomUUID } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -20,8 +23,129 @@ const env = {
     PATH: cargoHomeBin ? `${cargoHomeBin}${path.delimiter}${process.env.PATH || ''}` : process.env.PATH
 };
 
+function evaluateAppShellHtml(appJsPath) {
+    const code = fs.readFileSync(appJsPath, 'utf8');
+    class StubElement {
+        constructor() {
+            this.value = '';
+            this.innerText = '';
+            this.textContent = '';
+            this.innerHTML = '';
+            this.style = {};
+            this.children = [];
+            this.disabled = false;
+            this.classes = new Set(['hidden']);
+            this.classList = {
+                add: (...xs) => xs.forEach(x => this.classes.add(x)),
+                remove: (...xs) => xs.forEach(x => this.classes.delete(x)),
+                contains: x => this.classes.has(x),
+                toggle: (x, force) => {
+                    const next = force !== undefined ? Boolean(force) : !this.classes.has(x);
+                    if (next) this.classes.add(x);
+                    else this.classes.delete(x);
+                    return next;
+                }
+            };
+        }
+        querySelector() { return new StubElement(); }
+        querySelectorAll() { return []; }
+        appendChild(child) { this.children.push(child); return child; }
+        focus() {}
+        remove() {}
+        addEventListener() {}
+        setAttribute() {}
+        removeAttribute() {}
+        getAttribute() { return null; }
+        getBoundingClientRect() { return { width: 160, height: 160, left: 0, top: 0 }; }
+        getContext() { return new Proxy({}, { get: () => () => {} }); }
+    }
+
+    const elements = new Map();
+    const storage = new Map();
+    const stubDoc = {
+        documentElement: new StubElement(),
+        body: new StubElement(),
+        head: new StubElement(),
+        getElementById(id) {
+            if (!elements.has(id)) elements.set(id, new StubElement());
+            return elements.get(id);
+        },
+        createElement: () => new StubElement(),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {}
+    };
+
+    const ctx = vm.createContext({
+        Date,
+        Math,
+        JSON,
+        Number,
+        String,
+        Boolean,
+        Array,
+        Object,
+        Set,
+        Map,
+        RegExp,
+        Error,
+        TypeError,
+        Promise,
+        URL,
+        WebAssembly,
+        Uint8Array,
+        TextEncoder,
+        TextDecoder,
+        console,
+        document: stubDoc,
+        window: {
+            crypto: { randomUUID },
+            devicePixelRatio: 1,
+            addEventListener() {},
+            matchMedia: () => ({ matches: false, addEventListener() {} })
+        },
+        navigator: { userAgent: 'NodeBuild', onLine: true },
+        localStorage: {
+            setItem: (k, v) => storage.set(k, String(v)),
+            getItem: k => storage.get(k) ?? null,
+            removeItem: k => storage.delete(k)
+        },
+        setTimeout() { return 0; },
+        clearTimeout() {},
+        setInterval() { return 0; },
+        clearInterval() {}
+    });
+
+    vm.runInContext(code, ctx);
+    const shellHtml = vm.runInContext('APP_SHELL_HTML', ctx);
+    if (typeof shellHtml !== 'string' || !shellHtml.includes('id="tab-content-nutrition"')) {
+        throw new Error('Failed to extract valid APP_SHELL_HTML from dist/app.js');
+    }
+    return shellHtml;
+}
+
+function injectPrerenderedShell(indexHtmlPath, shellHtml) {
+    const html = fs.readFileSync(indexHtmlPath, 'utf8');
+    const rootPattern = /<div id="mf-root" class="contents">[\s\S]*<\/div>(?=\s*<script src="dist\/app\.js"><\/script>)/;
+    if (!rootPattern.test(html)) {
+        throw new Error('Could not locate <div id="mf-root" class="contents">...</div> before <script src="dist/app.js"></script> in index.html');
+    }
+    const updated = html.replace(
+        rootPattern,
+        () => `<div id="mf-root" class="contents">${shellHtml}</div>`
+    );
+
+    const scripts = [...updated.matchAll(/<script(?:\s([^>]*))?>([\s\S]*?)<\/script>/g)];
+    const lastAttr = scripts.at(-1)?.[1] || '';
+    if (!/\bsrc=["']dist\/app\.js["']/.test(lastAttr)) {
+        throw new Error('Build invariant violated: <script src="dist/app.js"></script> must be the final <script> tag in index.html');
+    }
+
+    fs.writeFileSync(indexHtmlPath, updated, 'utf8');
+}
+
 if (!tsOnly) {
-    console.log('[1/3] Compiling Rust core engine (crates/macroflow-core -> wasm32-unknown-unknown)...');
+    console.log('[1/4] Compiling Rust core engine (crates/macroflow-core -> wasm32-unknown-unknown)...');
     execSync(
         'cargo build --manifest-path crates/macroflow-core/Cargo.toml --target wasm32-unknown-unknown --release',
         { cwd: rootDir, env, stdio: 'inherit' }
@@ -48,19 +172,57 @@ if (!fs.existsSync(wasmPath)) {
     throw new Error(`Missing ${wasmPath}. Run without --ts-only first.`);
 }
 
-console.log('[2/3] Generating src/wasm-bytes.ts from pkg/macroflow_core.wasm...');
-const wasmBase64 = fs.readFileSync(wasmPath).toString('base64');
+console.log('[2/4] Generating src/wasm-bytes.ts from pkg/macroflow_core.wasm...');
+const wasmBuf = fs.readFileSync(wasmPath);
+const wasmBase64 = wasmBuf.toString('base64');
+
+function extractStaticTablesFromWasm(buffer) {
+    const mod = new WebAssembly.Module(buffer);
+    const inst = new WebAssembly.Instance(mod, {});
+    const exp = inst.exports;
+    const dec = new TextDecoder('utf-8');
+    const readJson = (fn) => {
+        fn();
+        const ptr = exp.wasm_result_ptr();
+        const len = exp.wasm_result_len();
+        if (!ptr || !len) return null;
+        return JSON.parse(dec.decode(new Uint8Array(exp.memory.buffer, ptr, len)));
+    };
+    return {
+        micronutrients: readJson(() => exp.wasm_micronutrient_definitions()),
+        upperLimits: readJson(() => exp.wasm_upper_limits()),
+        rdaProfiles: readJson(() => exp.wasm_rda_profiles()),
+        initialStaples: readJson(() => exp.wasm_initial_staple_foods()),
+        fullStaples: readJson(() => exp.wasm_full_staple_foods())
+    };
+}
+
+const fallbackTables = extractStaticTablesFromWasm(wasmBuf);
 const wasmBytesTs = `// AUTO-GENERATED BY scripts/build.mjs — DO NOT EDIT MANUALLY
-// Contains the compiled Rust WebAssembly module (pkg/macroflow_core.wasm).
+// Contains the compiled Rust WebAssembly module (pkg/macroflow_core.wasm) and static fallback tables for strict-CSP preview sandboxes.
 const MACROFLOW_WASM_BASE64: string = "${wasmBase64}";
+const MACROFLOW_FALLBACK_DATA: {
+    micronutrients: MicronutrientDefinition[];
+    upperLimits: Record<string, number>;
+    rdaProfiles: Record<string, Record<string, number>>;
+    initialStaples: FoodItem[];
+    fullStaples: FoodItem[];
+} = ${JSON.stringify(fallbackTables)};
 `;
 fs.mkdirSync(path.join(rootDir, 'src'), { recursive: true });
 fs.writeFileSync(path.join(rootDir, 'src', 'wasm-bytes.ts'), wasmBytesTs, 'utf8');
 
 if (!wasmOnly) {
-    console.log('[3/3] Compiling TypeScript (src/*.ts -> dist/app.js, src/sw.ts -> sw.js)...');
+    console.log('[3/4] Compiling TypeScript (src/**/*.ts -> dist/app.js, src/sw.ts -> sw.js)...');
     const tscBin = path.join(rootDir, 'node_modules', 'typescript', 'bin', 'tsc');
     execSync(`node "${tscBin}" -p tsconfig.json`, { cwd: rootDir, env, stdio: 'inherit' });
     execSync(`node "${tscBin}" -p tsconfig.sw.json`, { cwd: rootDir, env, stdio: 'inherit' });
+
+    console.log('[4/4] Pre-rendering APP_SHELL_HTML into index.html (#mf-root)...');
+    const appJsPath = path.join(rootDir, 'dist', 'app.js');
+    const indexHtmlPath = path.join(rootDir, 'index.html');
+    const shellHtml = evaluateAppShellHtml(appJsPath);
+    injectPrerenderedShell(indexHtmlPath, shellHtml);
+    console.log(`      Injected ${Buffer.byteLength(shellHtml, 'utf8')} bytes into index.html`);
     console.log('Build complete!');
 }

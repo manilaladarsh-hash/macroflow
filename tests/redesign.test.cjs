@@ -64,13 +64,19 @@ test('an empty meal offers to repeat yesterday\'s, and repeating can be undone',
     assert.equal(a.document.getElementById('meal-save-breakfast').classes.has('hidden'), false);
 });
 
-test('the + sheet logs water and opens the chosen meal', () => {
+test('the + sheet opens the chosen meal, supports Create food, and integrates Daily Water Intake', () => {
     const a = app();
     a.run("var opened = null; openFoodSearchModal = meal => { opened = meal; }; openLogSheet(); setLogSheetMeal('dinner'); logSheetAction('search');");
     assert.equal(a.run('opened'), 'dinner');
-    a.run("openLogSheet(); logSheetAction('water'); logSheetAction('water');");
-    assert.equal(a.run('getDayLog().water'), 0.5);
-    assert.equal(a.document.getElementById('water-glasses').innerHTML.match(/class="full"/g).length, 2);
+    a.run("var customOpened = false; openCustomFoodModal = () => { customOpened = true; }; openLogSheet(); logSheetAction('custom');");
+    assert.equal(a.run('customOpened'), true);
+    assert.equal(a.run("APP_SHELL_HTML.includes('id=\"water-section\"')"), true);
+    assert.equal(a.run("APP_SHELL_HTML.includes('id=\"settings-target-water\"')"), true);
+    a.run('addWater(250); addWater(500);');
+    assert.equal(a.run('dayWaterMl()'), 750);
+    assert.equal(a.document.getElementById('water-display').innerText, '750');
+    a.run('addWater(-250);');
+    assert.equal(a.run('dayWaterMl()'), 500);
 });
 
 test('weight trend smooths noise and accounts for gaps between weigh-ins', () => {

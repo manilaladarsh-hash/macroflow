@@ -1,4 +1,4 @@
-use crate::json::{self, IntoValue, Map, Value};
+use crate::json::{self, Map, Value};
 use crate::nutrition::{js_round, LB_PER_KG};
 use crate::types::{HealthCounts, HealthFieldClassification, ShortcutLineParsed, ShortcutValue};
 use std::collections::{BTreeMap, BTreeSet};
@@ -127,7 +127,28 @@ fn parse_key(key: &str) -> Option<(i64, u32, u32)> {
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return None;
     }
-    Some((key[0..4].parse().ok()?, key[5..7].parse().ok()?, key[8..10].parse().ok()?))
+    if !b[0..4].iter().all(|c| c.is_ascii_digit())
+        || !b[5..7].iter().all(|c| c.is_ascii_digit())
+        || !b[8..10].iter().all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((
+        key[0..4].parse().ok()?,
+        key[5..7].parse().ok()?,
+        key[8..10].parse().ok()?,
+    ))
+}
+
+pub fn parse_ymd_strict(key: &str) -> Option<i64> {
+    let (y, m, d) = parse_key(key.trim())?;
+    ymd_key(y, m, d)?;
+    Some(days_from_civil(y, m, d))
+}
+
+pub fn ymd_from_days(days: i64) -> String {
+    let (y, m, d) = civil_from_days(days);
+    format!("{:04}-{:02}-{:02}", y, m, d)
 }
 
 pub fn shift_date_key(key: &str, delta_days: i64) -> Option<String> {
@@ -208,10 +229,22 @@ fn parse_iso_like(s: &str) -> Option<((i64, u32, u32), Option<(i64, i64)>, Optio
     if b.len() < 10 || !(b[4] == b'-' || b[4] == b'/') || b[7] != b[4] {
         return None;
     }
+    if !s.is_char_boundary(4)
+        || !s.is_char_boundary(5)
+        || !s.is_char_boundary(7)
+        || !s.is_char_boundary(8)
+        || !s.is_char_boundary(10)
+    {
+        return None;
+    }
     if !digits(&s[0..4]) || !digits(&s[5..7]) || !digits(&s[8..10]) {
         return None;
     }
-    let date = (s[0..4].parse().ok()?, s[5..7].parse().ok()?, s[8..10].parse().ok()?);
+    let date = (
+        s[0..4].parse().ok()?,
+        s[5..7].parse().ok()?,
+        s[8..10].parse().ok()?,
+    );
     let rest = &s[10..];
     if rest.is_empty() {
         return Some((date, None, None));
@@ -220,15 +253,31 @@ fn parse_iso_like(s: &str) -> Option<((i64, u32, u32), Option<(i64, i64)>, Optio
         return None;
     }
     let rb = rest.as_bytes();
-    if rb.len() >= 6 && (rb[0] == b'T' || rb[0] == b' ') && rb[3] == b':' && digits(&rest[1..3]) && digits(&rest[4..6]) {
+    if rb.len() >= 6
+        && (rb[0] == b'T' || rb[0] == b' ')
+        && rb[3] == b':'
+        && rest.is_char_boundary(1)
+        && rest.is_char_boundary(3)
+        && rest.is_char_boundary(4)
+        && rest.is_char_boundary(6)
+        && digits(&rest[1..3])
+        && digits(&rest[4..6])
+    {
         let h: i64 = rest[1..3].parse().ok()?;
         let mi: i64 = rest[4..6].parse().ok()?;
         let mut tail = &rest[6..];
-        if tail.len() >= 3 && tail.as_bytes()[0] == b':' && digits(&tail[1..3]) {
+        if tail.len() >= 3
+            && tail.as_bytes()[0] == b':'
+            && tail.is_char_boundary(1)
+            && tail.is_char_boundary(3)
+            && digits(&tail[1..3])
+        {
             tail = &tail[3..];
             if let Some(frac) = tail.strip_prefix('.') {
                 let n = frac.bytes().take_while(|c| c.is_ascii_digit()).count();
-                tail = &frac[n..];
+                if frac.is_char_boundary(n) {
+                    tail = &frac[n..];
+                }
             }
         }
         return Some((date, Some((h, mi)), parse_zone(tail)));
@@ -370,6 +419,25 @@ pub fn classify_health_field(name: &str, file_name: &str) -> Option<HealthFieldC
     let n = name.to_ascii_lowercase();
     let f = file_name.to_ascii_lowercase();
 
+    // Check Body Fat % BEFORE skipping generic "fat" macro columns.
+    let is_body_fat_header = n.contains("body fat")
+        || n.contains("bodyfat")
+        || n.contains("body_fat")
+        || n.contains("fat %")
+        || n.contains("fat percentage")
+        || n.contains("fat_percentage");
+    let is_excluded_bf = n.contains("goal")
+        || n.contains("target")
+        || n.contains("lean")
+        || (n.contains("mass") && !n.contains('%') && !n.contains("percent"));
+    if is_body_fat_header && !is_excluded_bf {
+        return Some(HealthFieldClassification {
+            metric: "bodyFat".to_string(),
+            kind: None,
+            unit: None,
+        });
+    }
+
     let skip_words = [
         "goal",
         "target",
@@ -454,6 +522,13 @@ pub fn classify_health_field(name: &str, file_name: &str) -> Option<HealthFieldC
     }
 
     if n == "value" {
+        if f.contains("bodyfat") || f.contains("body_fat") || f.contains("body fat") {
+            return Some(HealthFieldClassification {
+                metric: "bodyFat".to_string(),
+                kind: None,
+                unit: None,
+            });
+        }
         if f.contains("step") {
             return Some(HealthFieldClassification {
                 metric: "steps".to_string(),
@@ -547,18 +622,24 @@ pub fn parse_shortcut_value(raw: &str, metric: &str) -> Option<ShortcutValue> {
             }
         })
         .collect::<String>();
-    let text = collapsed.trim();
+    let text = collapsed
+        .trim()
+        .trim_end_matches(|c: char| c.is_whitespace() || c == '\u{2014}' || c == '\u{2013}');
     if text.is_empty() {
         return None;
     }
 
-    // Extract trailing ASCII letters as unit
+    // Extract trailing unit letters safely across UTF-8 codepoint boundaries
     let trimmed_end = text.trim_end();
+    let is_unit_char = |c: char| c.is_ascii_alphabetic() || c == '\u{00b5}' || c == '\u{03bc}';
     let unit_start = trimmed_end
-        .rfind(|c: char| !c.is_ascii_alphabetic())
-        .map(|idx| idx + 1)
+        .rfind(|c: char| !is_unit_char(c))
+        .map(|idx| {
+            let ch = trimmed_end[idx..].chars().next().unwrap();
+            idx + ch.len_utf8()
+        })
         .unwrap_or(0);
-    let unit = trimmed_end[unit_start..].to_ascii_lowercase();
+    let unit = trimmed_end[unit_start..].to_lowercase();
     let without_unit = &trimmed_end[..unit_start];
 
     let mut s: String = without_unit
@@ -843,7 +924,12 @@ fn infer_month_first(lines: &[&str]) -> Option<bool> {
             if parts.len() != 3 || !parts.iter().all(|p| digits(p)) || parts[0].len() > 2 {
                 continue;
             }
-            let (a, b) = (parts[0].parse::<u32>().ok()?, parts[1].parse::<u32>().ok()?);
+            let Ok(a) = parts[0].parse::<u32>() else {
+                continue;
+            };
+            let Ok(b) = parts[1].parse::<u32>() else {
+                continue;
+            };
             if a > 12 && b <= 12 {
                 return Some(false);
             }
@@ -935,7 +1021,6 @@ pub fn shortcut_report(text: &str, require_header: bool, opts: &ShortcutOptions)
 fn build_shortcut_summary(raw: BTreeMap<String, BTreeMap<String, f64>>) -> Option<Value> {
     let mut days = Map::new();
     let mut counts = HealthCounts::default();
-    let mut body_fat_days = 0usize;
 
     for (date, d) in raw {
         let mut out = Map::new();
@@ -962,7 +1047,7 @@ fn build_shortcut_summary(raw: BTreeMap<String, BTreeMap<String, f64>>) -> Optio
         }
         if let Some(&fat) = d.get("bodyfat") {
             out.insert("bodyFat".to_string(), json!(js_round(fat * 10.0) / 10.0));
-            body_fat_days += 1;
+            counts.body_fat += 1;
         }
         if !out.is_empty() {
             days.insert(date, Value::Object(out));
@@ -975,10 +1060,6 @@ fn build_shortcut_summary(raw: BTreeMap<String, BTreeMap<String, f64>>) -> Optio
     let from = days.keys().next().cloned().unwrap_or_default();
     let to = days.keys().next_back().cloned().unwrap_or_default();
 
-    let mut counts = counts.into_value();
-    if body_fat_days > 0 {
-        if let Some(m) = counts.as_object_mut() { m.insert("bodyFat".to_string(), json!(body_fat_days)); }
-    }
     Some(json!({
         "days": Value::Object(days),
         "files": ["Apple Health"],
@@ -1002,75 +1083,261 @@ pub fn parse_shortcut_payload(text: &str, require_header: bool) -> Option<Value>
     parse_shortcut_payload_opts(text, require_header, &ShortcutOptions::default())
 }
 
-#[cfg(test)]
-mod shortcut_tests {
-    use super::*;
-
-    fn toronto() -> DateOptions {
-        DateOptions { tz_offset_min: Some(-240), month_first: None, today: Some("2026-10-16".into()) }
+fn normalize_body_fat_value(v: f64) -> Option<f64> {
+    if !v.is_finite() || v <= 0.0 {
+        return None;
     }
+    let pct = if v <= 1.0 { v * 100.0 } else { v };
+    if pct <= 0.0 || pct >= 75.0 {
+        return None;
+    }
+    Some(js_round(pct * 10.0) / 10.0)
+}
 
-    #[test]
-    fn reads_every_iphone_date_style() {
-        let o = toronto();
-        for (raw, want) in [
-            ("2026-10-15T00:00:00-04:00", "2026-10-15"),
-            ("2026-10-16T02:30:00Z", "2026-10-15"),
-            ("2026-10-15 00:00:00 -0400", "2026-10-15"),
-            ("2026-10-15T00:00:00", "2026-10-15"),
-            ("10/15/26, 12:00 AM", "2026-10-15"),
-            ("10/15/2026, 12:00\u{202f}AM", "2026-10-15"),
-            ("15/10/2026, 00:00", "2026-10-15"),
-            ("15.10.2026, 00:00", "2026-10-15"),
-            ("Oct 15, 2026 at 12:00 AM", "2026-10-15"),
-            ("October 15, 2026 at 12:00 AM", "2026-10-15"),
-            ("Thursday, October 15, 2026", "2026-10-15"),
-            ("15 Oct 2026 at 00:00", "2026-10-15"),
-            ("15. Okt. 2026 um 00:00", "2026-10-15"),
-            ("October 15th, 2026", "2026-10-15"),
-            ("Today at 7:00 AM", "2026-10-16"),
-            ("Yesterday at 12:00 AM", "2026-10-15"),
-            ("1760500800", "2025-10-15"),
-            ("20261015", "2026-10-15"),
-        ] {
-            assert_eq!(parse_health_date_opts(raw, &o).as_deref(), Some(want), "{raw}");
+fn health_metric_number(value: &Value, metric: &str) -> Option<f64> {
+    let parsed = match value {
+        Value::String(s) if metric == "bodyFat" => {
+            let cleaned = s.trim().trim_end_matches('%').trim();
+            health_number(&Value::String(cleaned.to_string()))
         }
-        assert_eq!(parse_health_date_opts("2026-02-30", &o), None);
-        assert_eq!(parse_health_date_opts("8432 count", &o), None);
+        other => health_number(other),
+    }?;
+    if metric == "bodyFat" {
+        normalize_body_fat_value(parsed)
+    } else {
+        Some(parsed)
     }
+}
 
-    #[test]
-    fn day_first_iphones_are_detected_from_the_paste() {
-        let text = "steps;13/10/2026, 00:00;9000\nsteps;05/10/2026, 00:00;8000";
-        let r = shortcut_report(text, false, &ShortcutOptions::default());
-        let days = r.pointer("/summary/days").unwrap();
-        assert!(days.get("2026-10-13").is_some());
-        assert!(days.get("2026-10-05").is_some());
+fn extract_xml_attr<'a>(tag: &'a str, target_attr: &str) -> Option<&'a str> {
+    let b = tag.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= b.len() || b[i] == b'/' || b[i] == b'>' {
+            break;
+        }
+        let name_start = i;
+        while i < b.len() && !b[i].is_ascii_whitespace() && b[i] != b'=' && b[i] != b'>' && b[i] != b'/' {
+            i += 1;
+        }
+        let name = &tag[name_start..i];
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= b.len() || b[i] != b'=' {
+            continue;
+        }
+        i += 1; // '='
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= b.len() || (b[i] != b'"' && b[i] != b'\'') {
+            continue;
+        }
+        let quote = b[i];
+        i += 1;
+        let val_start = i;
+        while i < b.len() && b[i] != quote {
+            i += 1;
+        }
+        let val = &tag[val_start..i];
+        if i < b.len() && b[i] == quote {
+            i += 1;
+        }
+        if name == target_attr {
+            return Some(val);
+        }
     }
+    None
+}
 
-    #[test]
-    fn report_explains_lines_it_cannot_read() {
-        let text = "steps;Health Sample;8432\nsteps;Oct 15, 2026 at 12:00 AM;8432";
-        let r = shortcut_report(text, false, &ShortcutOptions::default());
-        assert_eq!(r.get("parsed").and_then(|v| v.as_i64()), Some(1));
-        assert_eq!(
-            r.pointer("/problems/0/reason").and_then(|v| v.as_str()),
-            Some(SHORTCUT_REASON_DATE)
+fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
+    let mut raw_days: BTreeMap<String, BTreeMap<&'static str, f64>> = BTreeMap::new();
+    let mut metrics: BTreeSet<String> = BTreeSet::new();
+    let mut row_count: usize = 0;
+    let mut has_weight = false;
+
+    let bytes = text.as_bytes();
+    let mut cursor = 0;
+    while let Some(rel) = text[cursor..].find("<Record") {
+        let rec_start = cursor + rel;
+        let after_kw = rec_start + 7;
+        if after_kw >= bytes.len() || !bytes[after_kw].is_ascii_whitespace() {
+            cursor = after_kw.min(bytes.len());
+            continue;
+        }
+        // Scan to end of opening `<Record ...>` tag while respecting quotes.
+        let mut pos = after_kw;
+        let mut in_quote: Option<u8> = None;
+        while pos < bytes.len() {
+            let ch = bytes[pos];
+            if let Some(q) = in_quote {
+                if ch == q {
+                    in_quote = None;
+                }
+            } else if ch == b'"' || ch == b'\'' {
+                in_quote = Some(ch);
+            } else if ch == b'>' {
+                break;
+            }
+            pos += 1;
+        }
+        if pos >= bytes.len() {
+            break;
+        }
+        let attr_slice = &text[after_kw..pos];
+        cursor = pos + 1;
+
+        let Some(rec_type) = extract_xml_attr(attr_slice, "type") else {
+            continue;
+        };
+        let is_target = matches!(
+            rec_type,
+            "HKQuantityTypeIdentifierStepCount"
+                | "HKQuantityTypeIdentifierActiveEnergyBurned"
+                | "HKQuantityTypeIdentifierBasalEnergyBurned"
+                | "HKQuantityTypeIdentifierBodyMass"
+                | "HKQuantityTypeIdentifierBodyFatPercentage"
         );
+        if !is_target {
+            continue;
+        }
+
+        let Some(start_raw) = extract_xml_attr(attr_slice, "startDate") else {
+            continue;
+        };
+        let date_opt = if start_raw.len() >= 10 && start_raw.is_char_boundary(10) {
+            if let Some((y, m, d)) = parse_key(&start_raw[..10]) {
+                ymd_key(y, m, d).or_else(|| parse_health_date_str(start_raw))
+            } else {
+                parse_health_date_str(start_raw)
+            }
+        } else {
+            parse_health_date_str(start_raw)
+        };
+        let Some(date_key) = date_opt else {
+            continue;
+        };
+
+        let Some(val_raw) = extract_xml_attr(attr_slice, "value") else {
+            continue;
+        };
+        let Some(mut v) = val_raw.trim().parse::<f64>().ok().filter(|x| x.is_finite() && *x >= 0.0) else {
+            continue;
+        };
+        let unit = extract_xml_attr(attr_slice, "unit").unwrap_or("").trim();
+
+        match rec_type {
+            "HKQuantityTypeIdentifierStepCount" => {
+                let day = raw_days.entry(date_key).or_default();
+                let prev = day.get("steps").copied().unwrap_or(0.0);
+                day.insert("steps", prev + v);
+                metrics.insert("steps".to_string());
+                row_count += 1;
+            }
+            "HKQuantityTypeIdentifierActiveEnergyBurned" => {
+                if unit.eq_ignore_ascii_case("kj") || unit.eq_ignore_ascii_case("kilojoules") {
+                    v /= 4.184;
+                }
+                let day = raw_days.entry(date_key).or_default();
+                let prev = day.get("active").copied().unwrap_or(0.0);
+                day.insert("active", prev + v);
+                metrics.insert("active".to_string());
+                row_count += 1;
+            }
+            "HKQuantityTypeIdentifierBasalEnergyBurned" => {
+                if unit.eq_ignore_ascii_case("kj") || unit.eq_ignore_ascii_case("kilojoules") {
+                    v /= 4.184;
+                }
+                let day = raw_days.entry(date_key).or_default();
+                let prev = day.get("resting").copied().unwrap_or(0.0);
+                day.insert("resting", prev + v);
+                metrics.insert("resting".to_string());
+                row_count += 1;
+            }
+            "HKQuantityTypeIdentifierBodyMass" => {
+                if v <= 0.0 {
+                    continue;
+                }
+                let u_low = unit.to_ascii_lowercase();
+                if matches!(u_low.as_str(), "lb" | "lbs" | "pound" | "pounds") {
+                    v /= LB_PER_KG;
+                } else if u_low == "st" {
+                    v *= 6.35029;
+                } else if u_low == "g" {
+                    v /= 1000.0;
+                }
+                let day = raw_days.entry(date_key).or_default();
+                day.insert("weight", js_round(v * 100.0) / 100.0);
+                metrics.insert("weight".to_string());
+                has_weight = true;
+                row_count += 1;
+            }
+            "HKQuantityTypeIdentifierBodyFatPercentage" => {
+                let Some(bf) = normalize_body_fat_value(v) else {
+                    continue;
+                };
+                let day = raw_days.entry(date_key).or_default();
+                day.insert("bodyFat", bf);
+                metrics.insert("bodyFat".to_string());
+                row_count += 1;
+            }
+            _ => {}
+        }
     }
 
-    #[test]
-    fn weights_without_a_unit_use_the_profile_unit() {
-        let opts = ShortcutOptions { weight_unit: Some("lbs".into()), ..Default::default() };
-        let r = parse_shortcut_line_opts("weight;2026-10-15;172.8", &opts).unwrap();
-        assert!((r.value - 78.38).abs() < 0.01);
-        let kg = parse_shortcut_line_opts("weight;2026-10-15;78.4 kg", &opts).unwrap();
-        assert!((kg.value - 78.4).abs() < 1e-9);
+    let mut days_map = Map::new();
+    for (date, d) in raw_days {
+        let mut day_obj = Map::new();
+        if let Some(&steps) = d.get("steps") {
+            day_obj.insert("steps".to_string(), json!(js_round(steps) as i64));
+        }
+        let active_opt = d.get("active").copied();
+        let resting_opt = d.get("resting").copied();
+        if let Some(a) = active_opt {
+            day_obj.insert("active".to_string(), json!(js_round(a) as i64));
+        }
+        if let Some(r) = resting_opt {
+            day_obj.insert("resting".to_string(), json!(js_round(r) as i64));
+        }
+        if let (Some(a), Some(r)) = (active_opt, resting_opt) {
+            day_obj.insert("total".to_string(), json!(js_round(a + r) as i64));
+        }
+        if let Some(&w) = d.get("weight") {
+            day_obj.insert("weight".to_string(), json!(w));
+        }
+        if let Some(&bf) = d.get("bodyFat") {
+            day_obj.insert("bodyFat".to_string(), json!(bf));
+        }
+        if !day_obj.is_empty() {
+            days_map.insert(date, Value::Object(day_obj));
+        }
     }
+
+    json!({
+        "days": Value::Object(days_map),
+        "metrics": metrics.into_iter().collect::<Vec<_>>(),
+        "caloriesKind": Value::Null,
+        "weightUnit": if has_weight { json!("kg") } else { Value::Null },
+        "rows": row_count,
+        "file": file_name,
+        "origin": "apple-health"
+    })
 }
 
 pub fn parse_health_file(file_name: &str, text: &str) -> Value {
     let stripped = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let trimmed_start = stripped.trim_start();
+    if file_name.trim().to_ascii_lowercase().ends_with(".xml")
+        || trimmed_start.starts_with("<?xml")
+        || stripped.contains("<HealthData")
+    {
+        return parse_apple_health_xml(file_name, stripped);
+    }
+
     if is_shortcut_header(stripped.lines().next().unwrap_or("")) {
         if let Some(synced) = parse_shortcut_payload(text, true) {
             let days = synced.get("days").cloned().unwrap_or_else(|| json!({}));
@@ -1172,8 +1439,9 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
                                 .get(k)
                                 .and_then(|v| v.get("value").or(Some(v)))
                                 .unwrap_or(&Value::Null);
-                            let v = health_number(raw_v);
-                            add(date_str.clone(), &c.metric, v, c.metric == "weight");
+                            let v = health_metric_number(raw_v, &c.metric);
+                            let last_wins = c.metric == "weight" || c.metric == "bodyFat";
+                            add(date_str.clone(), &c.metric, v, last_wins);
                         }
                     }
                 }
@@ -1259,10 +1527,11 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
                     for r in &rows[header_index + 1..] {
                         let date_str = r.get(date_col).and_then(|s| parse_health_date_str(s));
                         for (i, c) in &final_cols {
-                            let v = r
-                                .get(*i)
-                                .and_then(|s| health_number(&Value::String(s.clone())));
-                            add(date_str.clone(), &c.metric, v, c.metric == "weight");
+                            let v = r.get(*i).and_then(|s| {
+                                health_metric_number(&Value::String(s.clone()), &c.metric)
+                            });
+                            let last_wins = c.metric == "weight" || c.metric == "bodyFat";
+                            add(date_str.clone(), &c.metric, v, last_wins);
                         }
                     }
                 }
@@ -1319,7 +1588,7 @@ pub fn merge_health_results(results: &[Value], user_unit: &str) -> Value {
                     let day = days.entry(date.clone()).or_default();
                     for (metric, val) in v_obj {
                         if let Some(num) = val.as_f64() {
-                            if metric == "weight" {
+                            if metric == "weight" || metric == "bodyFat" {
                                 day.insert(metric.clone(), num);
                             } else {
                                 let prev = day.get(metric).copied().unwrap_or(0.0);
@@ -1340,11 +1609,18 @@ pub fn merge_health_results(results: &[Value], user_unit: &str) -> Value {
         if v.contains_key("steps") {
             counts.steps += 1;
         }
-        if v.contains_key("calories") || v.contains_key("active") || v.contains_key("total") {
+        if v.contains_key("calories")
+            || v.contains_key("active")
+            || v.contains_key("total")
+            || v.contains_key("resting")
+        {
             counts.calories += 1;
         }
         if v.contains_key("weight") {
             counts.weight += 1;
+        }
+        if v.contains_key("bodyFat") {
+            counts.body_fat += 1;
         }
         if from.as_ref().map(|f| date < f).unwrap_or(true) {
             from = Some(date.clone());
@@ -1404,4 +1680,169 @@ pub fn merge_health_results(results: &[Value], user_unit: &str) -> Value {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::*;
+
+    fn toronto() -> DateOptions {
+        DateOptions {
+            tz_offset_min: Some(-240),
+            month_first: None,
+            today: Some("2026-10-16".into()),
+        }
+    }
+
+    #[test]
+    fn reads_every_iphone_date_style() {
+        let o = toronto();
+        for (raw, want) in [
+            ("2026-10-15T00:00:00-04:00", "2026-10-15"),
+            ("2026-10-16T02:30:00Z", "2026-10-15"),
+            ("2026-10-15 00:00:00 -0400", "2026-10-15"),
+            ("2026-10-15T00:00:00", "2026-10-15"),
+            ("10/15/26, 12:00 AM", "2026-10-15"),
+            ("10/15/2026, 12:00\u{202f}AM", "2026-10-15"),
+            ("15/10/2026, 00:00", "2026-10-15"),
+            ("15.10.2026, 00:00", "2026-10-15"),
+            ("Oct 15, 2026 at 12:00 AM", "2026-10-15"),
+            ("October 15, 2026 at 12:00 AM", "2026-10-15"),
+            ("Thursday, October 15, 2026", "2026-10-15"),
+            ("15 Oct 2026 at 00:00", "2026-10-15"),
+            ("15. Okt. 2026 um 00:00", "2026-10-15"),
+            ("October 15th, 2026", "2026-10-15"),
+            ("Today at 7:00 AM", "2026-10-16"),
+            ("Yesterday at 12:00 AM", "2026-10-15"),
+            ("1760500800", "2025-10-15"),
+            ("20261015", "2026-10-15"),
+        ] {
+            assert_eq!(parse_health_date_opts(raw, &o).as_deref(), Some(want), "{raw}");
+        }
+        assert_eq!(parse_health_date_opts("2026-02-30", &o), None);
+        assert_eq!(parse_health_date_opts("8432 count", &o), None);
+    }
+
+    #[test]
+    fn unicode_shortcut_values_and_dates_never_panic() {
+        let ug = parse_shortcut_value("100 µg", "weight").unwrap();
+        assert_eq!(ug.value, 100.0);
+        let kg_dash = parse_shortcut_value("75 kg —", "weight").unwrap();
+        assert_eq!(kg_dash.value, 75.0);
+        assert_eq!(kg_dash.unit, "kg");
+        assert!(parse_shortcut_value("abc —", "steps").is_none());
+        assert!(parse_shortcut_value("12★34", "steps").is_none());
+
+        // Multi-byte UTF-8 right on ISO date/time boundaries
+        assert_eq!(parse_health_date_str("2026-10-—"), None);
+        assert_eq!(parse_health_date_str("2026-10-15T12:—"), Some("2026-10-15".to_string()));
+        assert_eq!(
+            parse_health_date_str("2026-10-15T12:00:—"),
+            Some("2026-10-15".to_string())
+        );
+    }
+
+    #[test]
+    fn day_first_iphones_are_detected_even_after_malformed_slash_token() {
+        let text = "note;12/999999999999999/2026;0\nsteps;13/10/2026, 00:00;9000\nsteps;05/10/2026, 00:00;8000";
+        let r = shortcut_report(text, false, &ShortcutOptions::default());
+        let days = r.pointer("/summary/days").unwrap();
+        assert!(days.get("2026-10-13").is_some());
+        assert!(days.get("2026-10-05").is_some());
+    }
+
+    #[test]
+    fn report_explains_lines_it_cannot_read() {
+        let text = "steps;Health Sample;8432\nsteps;Oct 15, 2026 at 12:00 AM;8432";
+        let r = shortcut_report(text, false, &ShortcutOptions::default());
+        assert_eq!(r.get("parsed").and_then(|v| v.as_i64()), Some(1));
+        assert_eq!(
+            r.pointer("/problems/0/reason").and_then(|v| v.as_str()),
+            Some(SHORTCUT_REASON_DATE)
+        );
+    }
+
+    #[test]
+    fn weights_without_a_unit_use_the_profile_unit() {
+        let opts = ShortcutOptions {
+            weight_unit: Some("lbs".into()),
+            ..Default::default()
+        };
+        let r = parse_shortcut_line_opts("weight;2026-10-15;172.8", &opts).unwrap();
+        assert!((r.value - 78.38).abs() < 0.01);
+        let kg = parse_shortcut_line_opts("weight;2026-10-15;78.4 kg", &opts).unwrap();
+        assert!((kg.value - 78.4).abs() < 1e-9);
+    }
+
+    #[test]
+    fn imports_body_fat_from_csv_and_skips_generic_fat_macro() {
+        assert_eq!(classify_health_field("Fat (g)", "diary.csv"), None);
+        assert_eq!(
+            classify_health_field("Body Fat %", "metrics.csv")
+                .map(|c| c.metric),
+            Some("bodyFat".to_string())
+        );
+        let csv = "Date,Weight (kg),Body Fat %,Fat (g)\n2026-10-10,78.2,17.4%,65\n2026-10-11,78.0,0.171,70\n";
+        let parsed = parse_health_file("metrics.csv", csv);
+        let merged = merge_health_results(&[parsed], "kg");
+        assert_eq!(
+            merged.pointer("/days/2026-10-10/bodyFat").and_then(|v| v.as_f64()),
+            Some(17.4)
+        );
+        assert_eq!(
+            merged.pointer("/days/2026-10-11/bodyFat").and_then(|v| v.as_f64()),
+            Some(17.1)
+        );
+        assert_eq!(
+            merged.pointer("/counts/bodyFat").and_then(|v| v.as_i64()),
+            Some(2)
+        );
+    }
+
+    #[test]
+    fn parses_apple_health_export_xml() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<HealthData locale="en_US">
+  <Record type="HKQuantityTypeIdentifierStepCount" unit="count" startDate="2026-10-15 08:00:00 -0400" value="3200"/>
+  <Record type="HKQuantityTypeIdentifierStepCount" unit="count" startDate="2026-10-15 17:30:00 -0400" value="5232"/>
+  <Record type="HKQuantityTypeIdentifierActiveEnergyBurned" unit="kJ" startDate="2026-10-15 18:00:00 -0400" value="2092"/>
+  <Record type="HKQuantityTypeIdentifierBasalEnergyBurned" unit="kcal" startDate="2026-10-15 23:00:00 -0400" value="1720"/>
+  <Record type="HKQuantityTypeIdentifierBodyMass" unit="lb" startDate="2026-10-15 07:00:00 -0400" value="176.0"/>
+  <Record type="HKQuantityTypeIdentifierBodyMass" unit="lb" startDate="2026-10-15 07:05:00 -0400" value="172.8"/>
+  <Record type="HKQuantityTypeIdentifierBodyFatPercentage" unit="%" startDate="2026-10-15 07:05:00 -0400" value="0.182"/>
+</HealthData>"#;
+        let parsed = parse_health_file("export.xml", xml);
+        assert_eq!(parsed.get("origin").and_then(|v| v.as_str()), Some("apple-health"));
+        assert_eq!(
+            parsed.pointer("/days/2026-10-15/steps").and_then(|v| v.as_i64()),
+            Some(8432)
+        );
+        assert_eq!(
+            parsed.pointer("/days/2026-10-15/active").and_then(|v| v.as_i64()),
+            Some(500)
+        );
+        assert_eq!(
+            parsed.pointer("/days/2026-10-15/resting").and_then(|v| v.as_i64()),
+            Some(1720)
+        );
+        assert_eq!(
+            parsed.pointer("/days/2026-10-15/total").and_then(|v| v.as_i64()),
+            Some(2220)
+        );
+        assert_eq!(
+            parsed.pointer("/days/2026-10-15/weight").and_then(|v| v.as_f64()),
+            Some(78.38)
+        );
+        assert_eq!(
+            parsed.pointer("/days/2026-10-15/bodyFat").and_then(|v| v.as_f64()),
+            Some(18.2)
+        );
+
+        let merged = merge_health_results(&[parsed], "lbs");
+        assert_eq!(merged.get("origin").and_then(|v| v.as_str()), Some("apple-health"));
+        assert_eq!(merged.pointer("/counts/steps").and_then(|v| v.as_i64()), Some(1));
+        assert_eq!(merged.pointer("/counts/calories").and_then(|v| v.as_i64()), Some(1));
+        assert_eq!(merged.pointer("/counts/weight").and_then(|v| v.as_i64()), Some(1));
+        assert_eq!(merged.pointer("/counts/bodyFat").and_then(|v| v.as_i64()), Some(1));
+    }
 }

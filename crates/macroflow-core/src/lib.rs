@@ -2,15 +2,18 @@
 pub mod json;
 pub mod analytics;
 pub mod barcode;
+pub mod coaching;
 pub mod health;
 pub mod nutrition;
+pub mod parser;
 pub mod search;
 pub mod staples;
 pub mod types;
-pub mod ui_shell;
 
 use crate::json::{IntoValue, Value};
+use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
 use std::cell::RefCell;
+use std::ptr::NonNull;
 use std::slice;
 
 thread_local! {
@@ -25,9 +28,13 @@ fn set_result(s: String) -> usize {
     })
 }
 
-fn set_json_result<T: IntoValue + Clone>(val: &T) -> usize {
-    let s = json::to_string(val).unwrap_or_else(|_| "null".to_string());
-    set_result(s)
+fn set_value_result(val: &Value) -> usize {
+    set_result(json::to_string_value(val))
+}
+
+fn set_json_result<T: IntoValue>(val: T) -> usize {
+    let v = val.into_value();
+    set_value_result(&v)
 }
 
 unsafe fn str_from_raw<'a>(ptr: *const u8, len: usize) -> &'a str {
@@ -40,17 +47,29 @@ unsafe fn str_from_raw<'a>(ptr: *const u8, len: usize) -> &'a str {
 
 #[no_mangle]
 pub extern "C" fn wasm_alloc(len: usize) -> *mut u8 {
-    let mut buf = Vec::<u8>::with_capacity(len);
-    let ptr = buf.as_mut_ptr();
-    std::mem::forget(buf);
+    if len == 0 {
+        return NonNull::<u8>::dangling().as_ptr();
+    }
+    let Ok(layout) = Layout::from_size_align(len, 1) else {
+        return std::ptr::null_mut();
+    };
+    // SAFETY: `len > 0` and alignment is 1.
+    let ptr = unsafe { alloc(layout) };
+    if ptr.is_null() {
+        handle_alloc_error(layout);
+    }
     ptr
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn wasm_dealloc(ptr: *mut u8, cap: usize) {
-    if !ptr.is_null() && cap > 0 {
+    if ptr.is_null() || cap == 0 {
+        return;
+    }
+    if let Ok(layout) = Layout::from_size_align(cap, 1) {
+        // SAFETY: `ptr` was allocated by `wasm_alloc` with `Layout::from_size_align(cap, 1)`.
         unsafe {
-            let _ = Vec::from_raw_parts(ptr, 0, cap);
+            dealloc(ptr, layout);
         }
     }
 }
@@ -117,7 +136,7 @@ pub unsafe extern "C" fn wasm_is_acceptable_barcode(
 #[no_mangle]
 pub unsafe extern "C" fn wasm_barcode_candidates(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
-    set_json_result(&barcode::barcode_candidates(s))
+    set_json_result(barcode::barcode_candidates(s))
 }
 
 #[no_mangle]
@@ -129,7 +148,7 @@ pub unsafe extern "C" fn wasm_format_barcode(ptr: *const u8, len: usize) -> usiz
 #[no_mangle]
 pub unsafe extern "C" fn wasm_usda_gtin_spellings(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
-    set_json_result(&barcode::usda_gtin_spellings(s))
+    set_json_result(barcode::usda_gtin_spellings(s))
 }
 
 #[no_mangle]
@@ -180,7 +199,7 @@ pub unsafe extern "C" fn wasm_scale_food_portion(
     let food = json::from_str(s).unwrap_or(Value::Null);
     match nutrition::scale_food_portion(&food, amount) {
         Ok(scaled) => {
-            set_json_result(&scaled);
+            set_value_result(&scaled);
             1
         }
         Err(msg) => {
@@ -194,14 +213,15 @@ pub unsafe extern "C" fn wasm_scale_food_portion(
 pub unsafe extern "C" fn wasm_build_portion_options(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
     let food = json::from_str(s).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::build_portion_options(&food))
+    set_json_result(nutrition::build_portion_options(&food))
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn wasm_default_portion_food(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
     let food = json::from_str(s).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::default_portion_food(&food))
+    let out = nutrition::default_portion_food(&food);
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -221,7 +241,8 @@ pub unsafe extern "C" fn wasm_normalize_nutrition_object(
     let src_str = unsafe { str_from_raw(src_ptr, src_len) };
     let fallback_id = unsafe { str_from_raw(id_ptr, id_len) };
     let src = json::from_str(src_str).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::normalize_nutrition_object(&src, fallback_id))
+    let out = nutrition::normalize_nutrition_object(&src, fallback_id);
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -234,7 +255,8 @@ pub unsafe extern "C" fn wasm_normalize_usda_nutrients(
     let fdc_str = unsafe { str_from_raw(fdc_ptr, fdc_len) };
     let fallback_id = unsafe { str_from_raw(id_ptr, id_len) };
     let fdc = json::from_str(fdc_str).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::normalize_usda_nutrients(&fdc, fallback_id))
+    let out = nutrition::normalize_usda_nutrients(&fdc, fallback_id);
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -250,7 +272,8 @@ pub unsafe extern "C" fn wasm_food_from_usda_branded(
     let code = unsafe { str_from_raw(code_ptr, code_len) };
     let fallback_id = unsafe { str_from_raw(id_ptr, id_len) };
     let item = json::from_str(item_str).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::food_from_usda_branded(&item, code, fallback_id))
+    let out = nutrition::food_from_usda_branded(&item, code, fallback_id);
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -263,14 +286,15 @@ pub unsafe extern "C" fn wasm_off_number(
     let nut_str = unsafe { str_from_raw(nut_ptr, nut_len) };
     let key = unsafe { str_from_raw(key_ptr, key_len) };
     let nut = json::from_str(nut_str).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::off_number(&nut, key))
+    set_json_result(nutrition::off_number(&nut, key))
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn wasm_off_micros_per_100(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
     let nut = json::from_str(s).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::off_micros_per_100(&nut))
+    let out = nutrition::off_micros_per_100(&nut);
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -283,7 +307,8 @@ pub unsafe extern "C" fn wasm_food_from_open_food_facts_product(
     let prod_str = unsafe { str_from_raw(prod_ptr, prod_len) };
     let code = unsafe { str_from_raw(code_ptr, code_len) };
     let prod = json::from_str(prod_str).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::food_from_open_food_facts_product(&prod, code))
+    let out = nutrition::food_from_open_food_facts_product(&prod, code);
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -292,7 +317,7 @@ pub unsafe extern "C" fn wasm_check_label_reading(ptr: *const u8, len: usize) ->
     let r = json::from_str(s).unwrap_or(Value::Null);
     match nutrition::check_label_reading(&r) {
         Ok(out) => {
-            set_json_result(&out);
+            set_json_result(out);
             1
         }
         Err(msg) => {
@@ -307,7 +332,7 @@ pub unsafe extern "C" fn wasm_compute_targets(ptr: *const u8, len: usize) -> usi
     let s = unsafe { str_from_raw(ptr, len) };
     let v = json::from_str(s).unwrap_or_else(|_| json!({}));
     let input = types::TargetInput::from_value(&v);
-    set_json_result(&nutrition::compute_targets(&input))
+    set_json_result(nutrition::compute_targets(&input))
 }
 
 #[no_mangle]
@@ -352,7 +377,7 @@ pub unsafe extern "C" fn wasm_source_badge(ptr: *const u8, len: usize) -> usize 
 pub unsafe extern "C" fn wasm_food_icon(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
     let food = json::from_str(s).unwrap_or_else(|_| json!({}));
-    set_json_result(&nutrition::food_icon(&food))
+    set_json_result(nutrition::food_icon(&food))
 }
 
 #[no_mangle]
@@ -369,13 +394,86 @@ pub unsafe extern "C" fn wasm_food_icon_html(
 }
 
 // ============================================================================
+// Coaching & Adaptive TDEE Engine FFI exports
+// ============================================================================
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_compute_adaptive_expenditure(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let v = json::from_str(s).unwrap_or_else(|_| json!({}));
+    let out = coaching::compute_adaptive_expenditure(&v);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_natural_meal(
+    text_ptr: *const u8,
+    text_len: usize,
+    extra_foods_ptr: *const u8,
+    extra_foods_len: usize,
+) -> usize {
+    let text = unsafe { str_from_raw(text_ptr, text_len) };
+    let extra_str = unsafe { str_from_raw(extra_foods_ptr, extra_foods_len) };
+    let extra_foods: Vec<Value> = json::from_str(extra_str)
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default();
+    let out = parser::parse_natural_meal(text, &extra_foods);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_suggest_macro_fillers(
+    input_ptr: *const u8,
+    input_len: usize,
+) -> usize {
+    let s = unsafe { str_from_raw(input_ptr, input_len) };
+    let v = json::from_str(s).unwrap_or_else(|_| json!({}));
+    let out = coaching::suggest_macro_fillers(&v);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_compute_body_composition(
+    input_ptr: *const u8,
+    input_len: usize,
+) -> usize {
+    let s = unsafe { str_from_raw(input_ptr, input_len) };
+    let v = json::from_str(s).unwrap_or_else(|_| json!({}));
+    let out = coaching::compute_body_composition(&v);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_compute_cycled_targets(
+    input_ptr: *const u8,
+    input_len: usize,
+) -> usize {
+    let s = unsafe { str_from_raw(input_ptr, input_len) };
+    let v = json::from_str(s).unwrap_or_else(|_| json!({}));
+    let out = coaching::compute_cycled_targets(&v);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_micronutrient_gap_advice(
+    input_ptr: *const u8,
+    input_len: usize,
+) -> usize {
+    let s = unsafe { str_from_raw(input_ptr, input_len) };
+    let v = json::from_str(s).unwrap_or_else(|_| json!({}));
+    let out = coaching::micronutrient_gap_advice(&v);
+    set_value_result(&out)
+}
+
+// ============================================================================
 // Smart Search & Fuzzy Matching FFI exports
 // ============================================================================
 
 #[no_mangle]
 pub unsafe extern "C" fn wasm_normalize_smart_search_query(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
-    set_json_result(&search::normalize_smart_search_query(s))
+    set_json_result(search::normalize_smart_search_query(s))
 }
 
 #[no_mangle]
@@ -391,7 +489,17 @@ pub unsafe extern "C" fn wasm_local_fuzzy_matches(
         .ok()
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default();
-    set_json_result(&search::local_fuzzy_matches(q, &db))
+    set_json_result(search::local_fuzzy_matches(q, &db))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_search_staples(
+    q_ptr: *const u8,
+    q_len: usize,
+    limit: u32,
+) -> usize {
+    let q = unsafe { str_from_raw(q_ptr, q_len) };
+    set_json_result(search::search_staples(q, limit as usize))
 }
 
 #[no_mangle]
@@ -401,7 +509,7 @@ pub unsafe extern "C" fn wasm_dedupe_foods(ptr: *const u8, len: usize) -> usize 
         .ok()
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default();
-    set_json_result(&search::dedupe_foods(&list))
+    set_json_result(search::dedupe_foods(&list))
 }
 
 // ============================================================================
@@ -424,7 +532,7 @@ pub unsafe extern "C" fn wasm_weight_trend(
                 .collect()
         })
         .unwrap_or_default();
-    set_json_result(&analytics::weight_trend(&pts, alpha))
+    set_json_result(analytics::weight_trend(&pts, alpha))
 }
 
 #[no_mangle]
@@ -432,7 +540,7 @@ pub unsafe extern "C" fn wasm_macro_segments(ptr: *const u8, len: usize) -> usiz
     let s = unsafe { str_from_raw(ptr, len) };
     let v = json::from_str(s).unwrap_or_else(|_| json!({}));
     let day = types::MacroDayInput::from_value(&v);
-    set_json_result(&analytics::macro_segments(&day))
+    set_json_result(analytics::macro_segments(&day))
 }
 
 #[no_mangle]
@@ -502,6 +610,18 @@ pub unsafe extern "C" fn wasm_pair_bar_chart_svg(ptr: *const u8, len: usize) -> 
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn wasm_line_chart_svg(cfg_ptr: *const u8, cfg_len: usize) -> usize {
+    let s = unsafe { str_from_raw(cfg_ptr, cfg_len) };
+    match json::from_str(s) {
+        Ok(v) => {
+            let cfg = types::LineChartConfig::from_value(&v);
+            set_result(analytics::line_chart_svg(&cfg))
+        }
+        Err(_) => set_result(String::new()),
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn wasm_donut_svg(
     parts_ptr: *const u8,
     parts_len: usize,
@@ -535,169 +655,7 @@ pub unsafe extern "C" fn wasm_weekly_report_from_rows(
                 .collect()
         })
         .unwrap_or_default();
-    set_json_result(&analytics::weekly_report_from_rows(&rows, today_key))
-}
-
-// ============================================================================
-// Health Sync, CSV, & Apple Health Shortcut FFI exports
-// ============================================================================
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_parse_csv(ptr: *const u8, len: usize) -> usize {
-    let s = unsafe { str_from_raw(ptr, len) };
-    set_json_result(&health::parse_csv(s))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_parse_health_date_str(ptr: *const u8, len: usize) -> usize {
-    let s = unsafe { str_from_raw(ptr, len) };
-    set_json_result(&health::parse_health_date_str(s))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_health_number(ptr: *const u8, len: usize) -> usize {
-    let s = unsafe { str_from_raw(ptr, len) };
-    let v = json::from_str(s).unwrap_or(Value::Null);
-    set_json_result(&health::health_number(&v))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_classify_health_field(
-    name_ptr: *const u8,
-    name_len: usize,
-    file_ptr: *const u8,
-    file_len: usize,
-) -> usize {
-    let name = unsafe { str_from_raw(name_ptr, name_len) };
-    let file_name = unsafe { str_from_raw(file_ptr, file_len) };
-    set_json_result(&health::classify_health_field(name, file_name))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_pick_date_field(ptr: *const u8, len: usize) -> usize {
-    let s = unsafe { str_from_raw(ptr, len) };
-    let names: Vec<String> = json::from_str(s)
-        .ok()
-        .and_then(|v| v.as_array().cloned())
-        .map(|arr| {
-            arr.into_iter()
-                .filter_map(|v| v.as_str().map(|x| x.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-    set_json_result(&health::pick_date_field(&names))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_parse_shortcut_value(
-    raw_ptr: *const u8,
-    raw_len: usize,
-    metric_ptr: *const u8,
-    metric_len: usize,
-) -> usize {
-    let raw = unsafe { str_from_raw(raw_ptr, raw_len) };
-    let metric = unsafe { str_from_raw(metric_ptr, metric_len) };
-    set_json_result(&health::parse_shortcut_value(raw, metric))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_parse_shortcut_line(ptr: *const u8, len: usize) -> usize {
-    let s = unsafe { str_from_raw(ptr, len) };
-    set_json_result(&health::parse_shortcut_line(s))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_parse_shortcut_payload(
-    ptr: *const u8,
-    len: usize,
-    require_header: u32,
-) -> usize {
-    let s = unsafe { str_from_raw(ptr, len) };
-    set_json_result(&health::parse_shortcut_payload(s, require_header != 0))
-}
-
-/// Shortcut output + options JSON (`requireHeader`, `tzOffsetMinutes`, `monthFirst`,
-/// `today`, `weightUnit`) → `{ summary, header, lines, parsed, problemCount, problems }`.
-#[no_mangle]
-pub unsafe extern "C" fn wasm_shortcut_report(
-    text_ptr: *const u8,
-    text_len: usize,
-    opts_ptr: *const u8,
-    opts_len: usize,
-) -> usize {
-    let text = unsafe { str_from_raw(text_ptr, text_len) };
-    let opts_str = unsafe { str_from_raw(opts_ptr, opts_len) };
-    let opts_val = json::from_str(opts_str).unwrap_or(Value::Null);
-    let require_header = opts_val.get("requireHeader").and_then(|v| v.as_bool()).unwrap_or(false);
-    let opts = health::ShortcutOptions::from_value(&opts_val);
-    set_json_result(&health::shortcut_report(text, require_header, &opts))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_parse_health_file(
-    name_ptr: *const u8,
-    name_len: usize,
-    text_ptr: *const u8,
-    text_len: usize,
-) -> usize {
-    let name = unsafe { str_from_raw(name_ptr, name_len) };
-    let text = unsafe { str_from_raw(text_ptr, text_len) };
-    set_json_result(&health::parse_health_file(name, text))
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn wasm_merge_health_results(
-    res_ptr: *const u8,
-    res_len: usize,
-    unit_ptr: *const u8,
-    unit_len: usize,
-) -> usize {
-    let res_str = unsafe { str_from_raw(res_ptr, res_len) };
-    let unit = unsafe { str_from_raw(unit_ptr, unit_len) };
-    let results: Vec<Value> = json::from_str(res_str)
-        .ok()
-        .and_then(|v| v.as_array().cloned())
-        .unwrap_or_default();
-    set_json_result(&health::merge_health_results(&results, unit))
-}
-
-// ============================================================================
-// UI Shell, Design System & Staple Food Database FFI exports
-// ============================================================================
-
-#[no_mangle]
-pub extern "C" fn wasm_app_stylesheet() -> usize {
-    set_result(ui_shell::app_stylesheet().to_string())
-}
-
-#[no_mangle]
-pub extern "C" fn wasm_app_shell_html() -> usize {
-    set_result(ui_shell::app_shell_html())
-}
-
-#[no_mangle]
-pub extern "C" fn wasm_micronutrient_definitions() -> usize {
-    set_json_result(&staples::micronutrient_definitions_value())
-}
-
-#[no_mangle]
-pub extern "C" fn wasm_upper_limits() -> usize {
-    set_json_result(&staples::upper_limits_value())
-}
-
-#[no_mangle]
-pub extern "C" fn wasm_rda_profiles() -> usize {
-    set_json_result(&staples::rda_profiles_value())
-}
-
-#[no_mangle]
-pub extern "C" fn wasm_initial_staple_foods() -> usize {
-    set_json_result(&staples::initial_staple_foods_value())
-}
-
-#[no_mangle]
-pub extern "C" fn wasm_full_staple_foods() -> usize {
-    set_json_result(&staples::full_staple_foods_value())
+    set_json_result(analytics::weekly_report_from_rows(&rows, today_key))
 }
 
 #[no_mangle]
@@ -707,7 +665,8 @@ pub unsafe extern "C" fn wasm_ring_stroke_metrics(
     fraction: f64,
 ) -> usize {
     let name = unsafe { str_from_raw(name_ptr, name_len) };
-    set_json_result(&analytics::ring_stroke_metrics(name, fraction))
+    let out = analytics::ring_stroke_metrics(name, fraction);
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -729,7 +688,169 @@ pub unsafe extern "C" fn wasm_calculate_streak_metrics(
         })
         .unwrap_or_default();
     let today_days = analytics::parse_ymd_to_days(today_str).unwrap_or(0);
-    set_json_result(&analytics::calculate_streak_metrics(&dates, today_days))
+    let out = analytics::calculate_streak_metrics(&dates, today_days);
+    set_value_result(&out)
+}
+
+// ============================================================================
+// Health Sync, CSV, XML, & Apple Health Shortcut FFI exports
+// ============================================================================
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_csv(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    set_json_result(health::parse_csv(s))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_health_date_str(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    set_json_result(health::parse_health_date_str(s))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_health_number(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let v = json::from_str(s).unwrap_or(Value::Null);
+    set_json_result(health::health_number(&v))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_classify_health_field(
+    name_ptr: *const u8,
+    name_len: usize,
+    file_ptr: *const u8,
+    file_len: usize,
+) -> usize {
+    let name = unsafe { str_from_raw(name_ptr, name_len) };
+    let file_name = unsafe { str_from_raw(file_ptr, file_len) };
+    set_json_result(health::classify_health_field(name, file_name))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_pick_date_field(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let names: Vec<String> = json::from_str(s)
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .map(|arr| {
+            arr.into_iter()
+                .filter_map(|v| v.as_str().map(|x| x.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    set_json_result(health::pick_date_field(&names))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_shortcut_value(
+    raw_ptr: *const u8,
+    raw_len: usize,
+    metric_ptr: *const u8,
+    metric_len: usize,
+) -> usize {
+    let raw = unsafe { str_from_raw(raw_ptr, raw_len) };
+    let metric = unsafe { str_from_raw(metric_ptr, metric_len) };
+    set_json_result(health::parse_shortcut_value(raw, metric))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_shortcut_line(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    set_json_result(health::parse_shortcut_line(s))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_shortcut_payload(
+    ptr: *const u8,
+    len: usize,
+    require_header: u32,
+) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    set_json_result(health::parse_shortcut_payload(s, require_header != 0))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_shortcut_report(
+    text_ptr: *const u8,
+    text_len: usize,
+    opts_ptr: *const u8,
+    opts_len: usize,
+) -> usize {
+    let text = unsafe { str_from_raw(text_ptr, text_len) };
+    let opts_str = unsafe { str_from_raw(opts_ptr, opts_len) };
+    let opts_val = json::from_str(opts_str).unwrap_or(Value::Null);
+    let require_header = opts_val
+        .get("requireHeader")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let opts = health::ShortcutOptions::from_value(&opts_val);
+    let out = health::shortcut_report(text, require_header, &opts);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_health_file(
+    name_ptr: *const u8,
+    name_len: usize,
+    text_ptr: *const u8,
+    text_len: usize,
+) -> usize {
+    let name = unsafe { str_from_raw(name_ptr, name_len) };
+    let text = unsafe { str_from_raw(text_ptr, text_len) };
+    let out = health::parse_health_file(name, text);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_merge_health_results(
+    res_ptr: *const u8,
+    res_len: usize,
+    unit_ptr: *const u8,
+    unit_len: usize,
+) -> usize {
+    let res_str = unsafe { str_from_raw(res_ptr, res_len) };
+    let unit = unsafe { str_from_raw(unit_ptr, unit_len) };
+    let results: Vec<Value> = json::from_str(res_str)
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default();
+    let out = health::merge_health_results(&results, unit);
+    set_value_result(&out)
+}
+
+// ============================================================================
+// Nutrient Reference & Staple Food Database FFI exports
+// ============================================================================
+
+#[no_mangle]
+pub extern "C" fn wasm_micronutrient_definitions() -> usize {
+    let out = staples::micronutrient_definitions_value();
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_upper_limits() -> usize {
+    let out = staples::upper_limits_value();
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_rda_profiles() -> usize {
+    let out = staples::rda_profiles_value();
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_initial_staple_foods() -> usize {
+    let out = staples::initial_staple_foods_value();
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_full_staple_foods() -> usize {
+    let out = staples::full_staple_foods_value();
+    set_value_result(&out)
 }
 
 // ============================================================================
@@ -738,11 +859,26 @@ pub unsafe extern "C" fn wasm_calculate_streak_metrics(
 
 #[no_mangle]
 pub extern "C" fn wasm_run_self_tests() -> u32 {
-    assert!(!ui_shell::app_stylesheet().is_empty());
-    assert!(ui_shell::app_shell_html().contains("id=\"tab-content-nutrition\""));
+    // 0. Sound allocator checks
+    let zero_ptr = wasm_alloc(0);
+    assert!(!zero_ptr.is_null());
+    unsafe { wasm_dealloc(zero_ptr, 0) };
+    let buf_ptr = wasm_alloc(64);
+    assert!(!buf_ptr.is_null());
+    unsafe {
+        std::ptr::write_bytes(buf_ptr, 0xAB, 64);
+        wasm_dealloc(buf_ptr, 64);
+    }
+
+    // 1. Non-duplicate staples & reference tables
     assert_eq!(staples::MICRONUTRIENT_DEFS.len(), 26);
     assert_eq!(staples::INITIAL_STAPLE_FOODS.len(), 44);
-    // 1. Barcode tests
+    let full_staples = staples::full_staple_foods_value();
+    let full_arr = full_staples.as_array().unwrap();
+    assert!(full_arr.len() >= 130);
+    assert_eq!(search::dedupe_foods(full_arr).len(), full_arr.len());
+
+    // 2. Barcode & Unicode title-case tests
     assert_eq!(barcode::gtin_check_digit("301762042200"), 3);
     assert!(barcode::is_valid_gtin("3017620422003"));
     assert!(!barcode::is_valid_gtin("3017620422004"));
@@ -756,8 +892,12 @@ pub extern "C" fn wasm_run_self_tests() -> u32 {
         barcode::title_case_if_shouting("ORGANIC GREEK YOGURT"),
         "Organic Greek Yogurt"
     );
+    assert_eq!(
+        barcode::title_case_if_shouting("ÉCLAIR AU CAFÉ"),
+        "Éclair Au Café"
+    );
 
-    // 2. Nutrition & portion scaling tests
+    // 3. Nutrition, scaling & USDA Vitamin A/D fixes
     let base_food = json!({
         "name": "Oats",
         "servingSize": 100,
@@ -766,12 +906,31 @@ pub extern "C" fn wasm_run_self_tests() -> u32 {
         "protein": 16.9,
         "carbs": 66.3,
         "fats": 6.9,
+        "fiber": 10.6,
+        "sugar": 0.9,
+        "saturatedFat": 1.2,
         "micros": { "iron": 4.7 }
     });
     let scaled = nutrition::scale_food_portion(&base_food, 50.0).unwrap();
     assert_eq!(scaled.get("calories").and_then(|v| v.as_i64()), Some(195));
+    assert_eq!(scaled.get("fiber").and_then(|v| v.as_f64()), Some(5.3));
 
-    // 3. Target computation tests
+    let usda = nutrition::normalize_usda_nutrients(
+        &json!({
+            "description": "TEST FOOD",
+            "foodNutrients": [
+                { "nutrient": { "id": 1106 }, "amount": 90.0 },
+                { "nutrient": { "id": 1104 }, "amount": 500.0 },
+                { "nutrient": { "id": 1114 }, "amount": 2.5 },
+                { "nutrient": { "id": 1110 }, "amount": 100.0 }
+            ]
+        }),
+        "u1",
+    );
+    assert_eq!(usda.pointer("/micros/vita").and_then(|v| v.as_f64()), Some(90.0));
+    assert_eq!(usda.pointer("/micros/vitd").and_then(|v| v.as_f64()), Some(2.5));
+
+    // 4. Target computation tests
     let targets = nutrition::compute_targets(&types::TargetInput {
         sex: "male".to_string(),
         age: 30.0,
@@ -779,15 +938,29 @@ pub extern "C" fn wasm_run_self_tests() -> u32 {
         weight_lbs: 180.0,
         activity: "moderate".to_string(),
         goal: "recomp".to_string(),
+        diet_style: "balanced".to_string(),
     });
     assert!(targets.bmr > 1700 && targets.tdee > 2600 && targets.protein == 180);
 
-    // 4. Smart search tests
+    // 5. UTF-8 accented & typo-tolerant smart search tests
     let sq = search::normalize_smart_search_query("pc popcoen");
     assert_eq!(sq.normalized, "President's Choice popcorn");
     assert_eq!(sq.inferred_store, "loblaws");
 
-    // 5. Analytics tests
+    let two_pc = search::normalize_smart_search_query("2 pc chicken");
+    assert_eq!(two_pc.normalized, "2 pc chicken");
+    assert_eq!(two_pc.inferred_store, "all");
+
+    let cafe_q = search::normalize_smart_search_query("café");
+    assert_eq!(cafe_q.normalized, "café");
+    let jal_q = search::normalize_smart_search_query("jalapeño");
+    assert_eq!(jal_q.normalized, "jalapeño");
+    assert!(!search::search_staples("chiken", 5).is_empty());
+    assert!(!search::search_staples("avacado", 5).is_empty());
+    assert!(!search::search_staples("brocoli", 5).is_empty());
+    assert!(!search::search_staples("oatmel", 5).is_empty());
+
+    // 6. Analytics & line_chart_svg tests
     let trend = analytics::weight_trend(
         &[
             types::WeightPointInput {
@@ -803,7 +976,50 @@ pub extern "C" fn wasm_run_self_tests() -> u32 {
     );
     assert_eq!(trend, vec![80.0, 79.9]);
 
-    // 6. Health Shortcut parsing tests
+    let line_svg = analytics::line_chart_svg(&types::LineChartConfig::from_value(&json!({
+        "width": 320,
+        "height": 160,
+        "points": [
+            { "key": "d1", "label": "Oct 1", "raw": 80.0, "trend": 80.0 },
+            { "key": "d2", "label": "Oct 8", "raw": 79.4, "trend": 79.7 }
+        ],
+        "goal": 78.0
+    })));
+    assert!(line_svg.starts_with("<svg viewBox=\"0 0 320 160\""));
+
+    // 7. Adaptive TDEE coaching engine test
+    let coaching_out = coaching::compute_adaptive_expenditure(&json!({
+        "baselineTdee": 2200,
+        "weightLbs": 176,
+        "heightCm": 180,
+        "goal": "recomp",
+        "dietStyle": "balanced",
+        "todayKey": "2026-10-10",
+        "intakeDays": [
+            { "date": "2026-10-01", "calories": 2000, "logged": true },
+            { "date": "2026-10-02", "calories": 2050, "logged": true },
+            { "date": "2026-10-03", "calories": 1950, "logged": true },
+            { "date": "2026-10-04", "calories": 2000, "logged": true },
+            { "date": "2026-10-05", "calories": 2000, "logged": true },
+            { "date": "2026-10-06", "calories": 2000, "logged": true }
+        ],
+        "weightsKg": [
+            { "date": "2026-10-01", "value": 80.0 },
+            { "date": "2026-10-06", "value": 79.7 }
+        ]
+    }));
+    assert!(coaching_out.get("estimatedTdee").and_then(|v| v.as_i64()).unwrap() > 1500);
+
+    // 8. Health Shortcut & Unicode value parsing tests
+    assert_eq!(
+        health::parse_shortcut_value("100 µg", "weight").map(|v| v.value),
+        Some(100.0)
+    );
+    assert_eq!(
+        health::parse_shortcut_value("75 kg —", "weight").map(|v| v.value),
+        Some(75.0)
+    );
+
     let shortcut = health::parse_shortcut_payload(
         "MacroFlow Health v1\nsteps;2026-10-09;8420\nactive;2026-10-09;512\nweight;2026-10-09;75.4\n",
         true,
@@ -843,14 +1059,165 @@ pub extern "C" fn wasm_run_self_tests() -> u32 {
         &health::ShortcutOptions::default(),
     );
     assert_eq!(
-        rep.pointer("/summary/days/2026-10-13/steps").and_then(|v| v.as_i64()),
+        rep.pointer("/summary/days/2026-10-13/steps")
+            .and_then(|v| v.as_i64()),
         Some(9000)
     );
     assert_eq!(
-        rep.pointer("/summary/days/2026-10-05/steps").and_then(|v| v.as_i64()),
+        rep.pointer("/summary/days/2026-10-05/steps")
+        .and_then(|v| v.as_i64()),
         Some(8000)
+    );
+
+    // 9. Natural-language meal parser tests
+    let parsed_meal = parser::parse_natural_meal(
+        "220g chicken breast + 180g cooked white rice + 100g broccoli for dinner",
+        &[],
+    );
+    assert_eq!(
+        parsed_meal.get("mealOverride").and_then(|v| v.as_str()),
+        Some("dinner")
+    );
+    assert_eq!(
+        parsed_meal
+            .get("items")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len()),
+        Some(3)
+    );
+    assert!(
+        parsed_meal
+            .pointer("/totals/protein")
+            .and_then(|v| v.as_f64())
+            .unwrap()
+            >= 65.0
+    );
+
+    // 10. Macro gap solver, body composition, cycled targets & micronutrient gap advisor tests
+    let fillers = coaching::suggest_macro_fillers(&json!({
+        "remCalories": 280,
+        "remProtein": 28,
+        "remCarbs": 30,
+        "remFats": 4,
+        "remFiber": 4
+    }));
+    assert_eq!(
+        fillers
+            .get("suggestions")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len()),
+        Some(5)
+    );
+
+    let body_comp = coaching::compute_body_composition(&json!({
+        "sex": "male",
+        "heightCm": 180,
+        "waistCm": 85,
+        "neckCm": 38,
+        "weightKg": 80
+    }));
+    assert_eq!(
+        body_comp.get("whtrStatus").and_then(|v| v.as_str()),
+        Some("healthy")
+    );
+    assert!(body_comp.get("bodyFatPct").and_then(|v| v.as_f64()).is_some());
+
+    let cyc_train = coaching::compute_cycled_targets(&json!({
+        "baseTargets": { "calories": 2000, "protein": 160, "carbs": 200, "fats": 62, "fiber": 28 },
+        "dayType": "training",
+        "trainingDaysPerWeek": 4
+    }));
+    let cyc_rest = coaching::compute_cycled_targets(&json!({
+        "baseTargets": { "calories": 2000, "protein": 160, "carbs": 200, "fats": 62, "fiber": 28 },
+        "dayType": "rest",
+        "trainingDaysPerWeek": 4
+    }));
+    assert_eq!(
+        4 * cyc_train.get("calories").and_then(|v| v.as_i64()).unwrap()
+            + 3 * cyc_rest.get("calories").and_then(|v| v.as_i64()).unwrap(),
+        14000
+    );
+
+    let micro_adv = coaching::micronutrient_gap_advice(&json!({
+        "avgIntakes": { "magnesium": 150, "vitd": 3, "iron": 4, "vitc": 30 },
+        "targets": { "magnesium": 400, "vitd": 15, "iron": 8, "vitc": 90 }
+    }));
+    assert_eq!(
+        micro_adv
+            .get("gaps")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len()),
+        Some(4)
     );
 
     set_result("ok".to_string());
     1
+}
+
+#[cfg(test)]
+mod lib_tests {
+    use super::*;
+
+    #[test]
+    fn runs_wasm_self_test_suite_and_ffi_roundtrips() {
+        assert_eq!(wasm_run_self_tests(), 1);
+
+        let q = "chiken";
+        let len = unsafe { wasm_search_staples(q.as_ptr(), q.len(), 5) };
+        let res_str = unsafe { str_from_raw(wasm_result_ptr(), len) };
+        let parsed = json::from_str(res_str).unwrap();
+        assert!(!parsed.as_array().unwrap().is_empty());
+
+        let cfg = r#"{"width":320,"points":[{"key":"a","label":"Oct 1","raw":80,"trend":80}]}"#;
+        let svg_len = unsafe { wasm_line_chart_svg(cfg.as_ptr(), cfg.len()) };
+        let svg_str = unsafe { str_from_raw(wasm_result_ptr(), svg_len) };
+        assert!(svg_str.starts_with("<svg viewBox=\"0 0 320 176\""));
+
+        // FFI roundtrip for wasm_parse_natural_meal
+        let meal_txt = "1/2 avocado on 2 slices sourdough bread";
+        let empty_arr = "[]";
+        let m_len = unsafe {
+            wasm_parse_natural_meal(
+                meal_txt.as_ptr(),
+                meal_txt.len(),
+                empty_arr.as_ptr(),
+                empty_arr.len(),
+            )
+        };
+        let m_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), m_len) }).unwrap();
+        assert_eq!(
+            m_json
+                .get("items")
+                .and_then(|v| v.as_array())
+                .map(|a| a.len()),
+            Some(2)
+        );
+
+        // FFI roundtrips for coaching & micronutrient advisor exports
+        let filler_in = r#"{"remCalories":260,"remProtein":26,"remCarbs":28,"remFats":4}"#;
+        let f_len = unsafe { wasm_suggest_macro_fillers(filler_in.as_ptr(), filler_in.len()) };
+        let f_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), f_len) }).unwrap();
+        assert_eq!(
+            f_json
+                .get("suggestions")
+                .and_then(|v| v.as_array())
+                .map(|a| a.len()),
+            Some(5)
+        );
+
+        let bc_in = r#"{"sex":"female","heightCm":165,"waistCm":74,"neckCm":33,"hipCm":96,"weightKg":62}"#;
+        let bc_len = unsafe { wasm_compute_body_composition(bc_in.as_ptr(), bc_in.len()) };
+        let bc_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), bc_len) }).unwrap();
+        assert!(bc_json.get("leanMassKg").and_then(|v| v.as_f64()).is_some());
+
+        let cyc_in = r#"{"baseTargets":{"calories":2000,"protein":160,"carbs":200,"fats":62,"fiber":28},"dayType":"training"}"#;
+        let cyc_len = unsafe { wasm_compute_cycled_targets(cyc_in.as_ptr(), cyc_in.len()) };
+        let cyc_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), cyc_len) }).unwrap();
+        assert_eq!(cyc_json.get("calories").and_then(|v| v.as_i64()), Some(2180));
+
+        let mg_in = r#"{"avgIntakes":{"magnesium":195},"targets":{"magnesium":400}}"#;
+        let mg_len = unsafe { wasm_micronutrient_gap_advice(mg_in.as_ptr(), mg_in.len()) };
+        let mg_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), mg_len) }).unwrap();
+        assert!(mg_json.get("completenessScore").and_then(|v| v.as_i64()).is_some());
+    }
 }

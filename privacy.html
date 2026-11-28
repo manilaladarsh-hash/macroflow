@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>MacroFlow — Privacy Policy &amp; Health Connect Disclosure</title>
+    <meta name="color-scheme" content="light dark">
+    <style>
+        :root {
+            --bg: #f3f5f8;
+            --surface: #ffffff;
+            --border: rgba(15, 23, 42, 0.1);
+            --text: #0f172a;
+            --muted: #475569;
+            --accent: #2fb354;
+            --accent-bg: rgba(47, 179, 84, 0.1);
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0b0e13;
+                --surface: #141923;
+                --border: rgba(255, 255, 255, 0.1);
+                --text: #f1f5f9;
+                --muted: #94a3b8;
+                --accent: #34c759;
+                --accent-bg: rgba(52, 199, 89, 0.14);
+            }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: max(24px, env(safe-area-inset-top)) 18px max(48px, env(safe-area-inset-bottom));
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+        main {
+            max-width: 740px;
+            margin: 0 auto;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 28px 24px;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding-bottom: 18px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 18px;
+            letter-spacing: -0.02em;
+        }
+        .pill {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--accent-bg);
+            color: var(--accent);
+        }
+        h1 { font-size: 24px; margin: 0 0 8px; letter-spacing: -0.02em; }
+        h2 { font-size: 16px; margin: 24px 0 8px; letter-spacing: -0.01em; }
+        p, li { color: var(--muted); font-size: 14.5px; }
+        ul { padding-left: 20px; margin: 8px 0; }
+        li { margin-bottom: 6px; }
+        strong { color: var(--text); }
+        .callout {
+            background: var(--accent-bg);
+            border-left: 3px solid var(--accent);
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin: 16px 0;
+            color: var(--text);
+            font-size: 14px;
+        }
+        .meta { font-size: 13px; color: var(--muted); margin-bottom: 0; }
+        a { color: var(--accent); text-decoration: none; font-weight: 500; }
+        a:hover { text-decoration: underline; }
+        footer {
+            margin-top: 28px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <div class="brand">
+                <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                    <rect width="28" height="28" rx="8" fill="currentColor"/>
+                    <path d="M7.5 19V9.5L14 15.5L20.5 9.5V19" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="14" cy="8.5" r="2" fill="#34c759"/>
+                </svg>
+                <span>MacroFlow</span>
+            </div>
+            <span class="pill">Local-First · Zero Ads · No Account Required</span>
+        </header>
+
+        <h1>Privacy Policy &amp; Health Connect Disclosure</h1>
+        <p class="meta"><strong>Effective Date:</strong> November 28, 2026 &nbsp;·&nbsp; <strong>Package ID:</strong> com.macroflow.nutrition</p>
+
+        <div class="callout">
+            <strong>Plain-English Summary:</strong> MacroFlow stores your food diary, macros, micronutrients, weight logs, recipes, and health metrics <strong>100% locally on your device</strong>. We do not run user accounts, analytics trackers, advertising SDKs, or cloud databases containing your personal health data.
+        </div>
+
+        <h2>1. Data Stored On Your Device</h2>
+        <p>All diary entries, custom foods, recurring items, recipes, meal plans, grocery lists, daily check-in notes, body profile settings, and imported or synced health records are stored strictly inside your device's private application storage (<code>localStorage</code> and <code>IndexedDB</code>). You can export a full JSON backup or CSV spreadsheet, or permanently erase all data at any time from <strong>Profile &amp; Settings → Your data</strong>.</p>
+
+        <h2>2. Android Health Connect Data &amp; Limited Use</h2>
+        <p>On Android, MacroFlow optionally integrates with <strong>Android Health Connect</strong> only after you explicitly tap <strong>Connect Health Connect</strong> and grant permissions in Android's system dialog:</p>
+        <ul>
+            <li><strong>Data we read (last 14 days, user-initiated):</strong> Steps, Active Calories Burned, Basal Metabolic Rate, Weight, Body Fat Percentage, and Hydration. These values are used solely inside the app to calculate your adaptive TDEE coaching targets, weight trend charts, and daily activity summary.</li>
+            <li><strong>Data we write (optional, user-initiated):</strong> Daily Nutrition totals (calories, protein, carbohydrates, total fat, saturated fat, fiber, sugar, sodium) and Hydration volume when you tap <strong>Write Today to Health Connect</strong>.</li>
+            <li><strong>Limited Use Commitment:</strong> The use of information received from Health Connect adheres strictly to the <a href="https://support.google.com/googleplay/android-developer/answer/9888170" target="_blank" rel="noopener">Health Connect Permissions Policy</a>, including the <strong>Limited Use requirements</strong>. Health Connect data is never transmitted to our servers, never used for advertising, never sold, and never shared with third parties.</li>
+            <li><strong>Revoking Access:</strong> You can revoke any Health Connect permission at any time in Android Settings → Security &amp; privacy → Privacy controls → Health Connect → App permissions → MacroFlow.</li>
+        </ul>
+
+        <h2>3. Optional Online Food Lookups &amp; AI Features</h2>
+        <p>Core nutrition logging, offline staple foods, and all Rust/WebAssembly analytics work 100% offline. If you choose to use optional online features, only the specific request needed is sent directly from your device to the chosen provider:</p>
+        <ul>
+            <li><strong>Open Food Facts &amp; USDA FoodData Central:</strong> Food search queries and scanned product barcodes are queried directly from your device to fetch nutrition labels.</li>
+            <li><strong>Optional Gemini AI (User-Supplied API Key):</strong> Only active if you paste your own Google AI Studio API key in Settings. When you invoke "Describe a meal" or meal photo analysis, that specific text or image is sent directly to Google's Gemini API under your own key.</li>
+        </ul>
+
+        <h2>4. Device Permissions</h2>
+        <ul>
+            <li><strong>Camera (optional):</strong> Used exclusively on-device to scan packaged food barcodes or capture a meal photo when you tap the scanner button. Camera streams are never recorded or uploaded without your explicit action.</li>
+            <li><strong>Notifications (optional):</strong> Used exclusively for on-device daily meal and water reminder notifications if you enable them in Settings.</li>
+        </ul>
+
+        <h2>5. Children's Privacy</h2>
+        <p>MacroFlow is designed for general adult nutrition and fitness tracking and is not directed to children under 13. Because MacroFlow operates without user accounts or cloud storage, we do not knowingly collect personal information from children.</p>
+
+        <h2>6. Deleting Your Data &amp; Contact</h2>
+        <p>Because all data stays on your device, tapping <strong>Profile &amp; Settings → Erase all data</strong> or uninstalling MacroFlow immediately and permanently removes all app data from your device.</p>
+        <p>Questions or privacy requests? Open an issue or contact the developer via the project repository at <a href="https://github.com/manilaladarsh-hash/macroflow" target="_blank" rel="noopener">github.com/manilaladarsh-hash/macroflow</a>.</p>
+
+        <footer>
+            <span>MacroFlow Nutrition Studio</span>
+            <a href="./index.html">Open MacroFlow App →</a>
+        </footer>
+    </main>
+</body>
+</html>

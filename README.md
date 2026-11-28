@@ -35,60 +35,32 @@ On a phone, use your browser's **Add to Home Screen** option to open MacroFlow l
 
 Diary dates, streaks, and calorie trends follow your browser's local calendar, including daylight saving changes. The app opens today when you return; older records remain accessible through the date bar.
 
-## Health data (Google Health, Apple Health, Fitbit)
+## Health data (Apple Health Hub, Apple Watch, Fitbit & Google Health)
 
-### On iPhone: sync from Apple Health with a Shortcut
+Open the **Apple Health** button in the sidebar (or **Profile & Settings → Apple Health & Wearables → Apple Health Hub**) for three seamless, 100% private integration paths:
 
-Websites can't read Apple Health, and Google isn't onboarding new apps to its Google Health API, so MacroFlow can't sign in to either directly. But the Google Health app (which syncs Fitbit devices such as the Fitbit Air) writes steps, active calories, workouts and weight to Apple Health, and an Apple **Shortcut** can read Apple Health and hand the numbers to MacroFlow with one tap.
+### 1. Zero-Paste iPhone Auto-Sync (Recommended — 60-second setup)
 
-Set it up once (about 3 minutes, no Repeat blocks):
+1. Open **Shortcuts** on iPhone, tap **+**, and name it **MacroFlow Health**.
+2. Add **Find Health Samples** for each metric you want (**Steps**, **Active Energy**, **Resting Energy** for Apple Watch, **Weight**, **Body Fat Percentage**; set *Start Date is in the last 7 days* and *Group by Day* for Steps & Energy).
+3. Add one **Text** action using the template copied from **Apple Health Hub → Copy Text template** (no Repeat blocks needed).
+4. Add **URL Encode** (input: *Text*), then **Open URLs** pointing to your MacroFlow Auto-Sync prefix (`https://manilaladarsh-hash.github.io/macroflow/#health-sync=`) followed by *URL Encoded Text*. (Alternatively, pass single-day query parameters via `#health-sync?steps=...&active=...&resting=...&weight=...&unit=kg&bf=...&water=...`, or simply end with **Copy to Clipboard**.)
+5. Optional hands-free sync: in **Shortcuts → Automation → + → Time of Day** (e.g., 6:30 AM), choose **Daily**, **Run Immediately**, and select **MacroFlow Health**.
 
-1. **Fitbit or Google Health:** in that app, open **Connections → Apple Health** and allow steps, active calories, weight and body fat. Apple Watch and iPhone already write to Apple Health.
-2. Open **Shortcuts**, tap **+**, and name the shortcut **MacroFlow Health**.
-3. Add **Find Health Samples** four times, each with **Start Date is in the last 7 days**: **Steps** (Group by Day), **Active Energy** (Group by Day), **Weight**, and **Body Fat Percentage**. With an Apple Watch, add a fifth for **Resting Energy** (Group by Day).
-4. Add one **Text** action laid out like this, where each `⟨…⟩` is a variable: tap the empty line, pick that Health Samples result, then tap it and choose the property. (**Copy the words** in MacroFlow's setup guide pastes the label lines for you.)
+Whenever that URL opens, MacroFlow syncs automatically, shows an **Undo** toast, and clears the URL hash cleanly.
 
-   ```
-   MacroFlow Health
-   steps
-   ⟨Health Samples · Start Date⟩
-   ⟨Health Samples · Value⟩
-   active
-   ⟨Health Samples 2 · Start Date⟩
-   ⟨Health Samples 2 · Value⟩
-   weight
-   ⟨Health Samples 3 · Start Date⟩
-   ⟨Health Samples 3 · Value⟩
-   ⟨Health Samples 3 · Unit⟩
-   body fat
-   ⟨Health Samples 4 · Start Date⟩
-   ⟨Health Samples 4 · Value⟩
-   ```
+### 2. Direct Drag-and-Drop File Import
 
-   (Apple Watch: add `resting` with its Start Date and Value.) Shortcuts prints each list one item per line, so MacroFlow pairs the first date with the first value, and so on.
-5. Add **Copy to Clipboard**, tap ▶ once, and allow Health access.
-6. Make it automatic: **Automation → + → Time of Day**, pick a time, **Daily**, **Run Immediately**, and select **MacroFlow Health**. Add a few times a day if you like (for example 6 am, 1 pm, 9 pm). Each run replaces whatever was on your clipboard.
+Open **Apple Health Hub → Import File** (or **Settings → Import health files**) and drop or pick:
+- **Health Auto Export** app `.json` exports (`step_count`, `active_energy`, `basal_energy_burned`, `weight_body_mass`, `body_fat_percentage`, `dietary_water` with automatic `kJ → kcal`, `lb → kg`, and water unit conversion),
+- **Apple Health** `export.zip` or `export.xml` (Health app → Profile → Export All Health Data),
+- **Google Takeout / Fitbit CSV** or `.txt` Shortcut exports.
 
-Then open MacroFlow and tap **Sync Apple Health**, then **Paste**. On iPhone, Today shows a **Link Apple Health** row until the first sync, and a **Sync Apple Health** row whenever the last sync is more than 3 hours old. That tap is the only manual step: iOS doesn't let websites read Apple Health or the clipboard by themselves. If a line can't be read, the sync sheet says which label and why (for example, dates and values that don't pair up). The older one-line-per-sample format (`steps;2026-10-15;8432`, built with Repeat with Each) still works:
+You always see a preview before importing, manual weigh-ins and manual exercises are never overwritten, and **Remove imported** clears synced health records without touching your food log.
 
-```
-MacroFlow Health v1
-steps;2026-10-15T00:00:00-04:00;8432 count
-active;2026-10-15T00:00:00-04:00;512.3 kcal
-resting;2026-10-15T00:00:00-04:00;1750 kcal
-weight;2026-10-15T00:00:00-04:00;78.4 kg
-bodyfat;2026-10-15T00:00:00-04:00;0.182
-```
+### 3. 2-Way Write-Back to Apple Health & CSV Export
 
-Active energy becomes that day's exercise entry. Total burned is active + resting energy; Fitbit and Google Health don't send resting energy to Apple Health, so when it's missing MacroFlow estimates it from your **Settings** profile (Mifflin-St Jeor, the same idea as Fitbit's own total; today counts only the hours so far). Total burned feeds the energy balance on Insights, which only counts finished days. Set your age, height, sex and weight in Settings so the estimate fits you. Steps show on Today, weights go to Progress, and the latest body fat % shows under the weight trend. Weights printed without a unit use the unit chosen in Settings. Syncing again replaces the synced days; your own exercise entries and weigh-ins are never overwritten, and **Undo** on the confirmation reverses a sync. If clipboard access is blocked, paste the text into the box that appears. The same text saved as a file also works with **Import health files**. The setup guide is also in the app (**Settings → Health data → Set up the Shortcut**).
-
-### From files (Google Takeout, Fitbit, Google Fit, CSV)
-
-1. Download your data with [Google Takeout](https://takeout.google.com) (select Google Health, Fitbit, or Fit), or export a CSV from your health app.
-2. In **Settings → Health data**, choose **Import health files** and pick the `.zip`, `.csv`, or `.json` files.
-3. Check the preview — date range, what was found, and whether the calorie numbers are total burned or active only — then **Import**.
-
-Column detection is heuristic because export formats vary, so check the preview. **Remove imported** removes imported and synced data without touching your food log or manual entries.
+Open **Apple Health Hub → Send to Health** to view today's exact calories, protein, carbs, fat, fiber, sugar, sodium, and water, then tap **Open in Apple Shortcuts** (or **Copy Nutrition JSON**) to write directly into Apple Health via a 3-action companion Shortcut (`MacroFlow Log Nutrition`), or download your full history via **Export CSV**.
 
 ## Barcode scanning
 
@@ -131,9 +103,9 @@ After the first visit, MacroFlow works offline: a service worker keeps the app, 
 
 ## Built with
 
-- **Rust (`crates/macroflow-core` → `pkg/macroflow_core.wasm`):** Zero-dependency core domain engine compiled to `wasm32-unknown-unknown` WebAssembly — GTIN/UPC-E barcode validation and candidate expansion, Open Food Facts & USDA nutrient normalization, portion scaling, AI nutrition-label verification, Mifflin–St Jeor BMR/TDEE target math, smart search query normalization & fuzzy matching, Hacker's-Diet exponential weight trend smoothing, SVG chart builders, and CSV/JSON/Apple Health Shortcut parsers.
-- **TypeScript (`src/*.ts` → `dist/app.js`, `src/sw.ts` → `sw.js`):** Strictly-typed browser UI, DOM & Canvas controllers, camera/MediaStream barcode scanner orchestration, offline Service Worker, and network fetch adapters calling into the synchronous Rust WebAssembly bridge (`src/wasm.ts`).
-- **Web platform & libraries:** HTML, CSS, Tailwind CSS, Font Awesome, Geist, ZXing-C++ (via the `barcode-detector` WebAssembly ponyfill), ZXing, fflate, Open Food Facts, USDA FoodData Central, and Gemini. Prebuilt artifacts (`pkg/macroflow_core.wasm`, `dist/app.js`, `sw.js`) are committed so GitHub Pages and static servers run with zero runtime build step.
+- **Rust (`crates/macroflow-core` → `pkg/macroflow_core.wasm`):** Zero-dependency core domain engine compiled to `wasm32-unknown-unknown` WebAssembly — offline natural-language meal parser (`parser.rs`), rolling Adaptive Expenditure (TDEE) & weekly target coaching (`coaching.rs`), "What Fits My Macros?" gap solver, 7-day calorie-neutral Training/Rest macro cycling, 7-day micronutrient completeness & deficiency food advisor, U.S. Navy Body-Fat % / WHtR / FFMI calculator, 5 diet style presets with safe macro clamping, GTIN/UPC-E barcode validation and candidate expansion, Open Food Facts & USDA nutrient normalization (Fiber, Net Carbs, Sugar, Added Sugar, Saturated Fat, 26 micronutrients), lossless portion scaling, AI nutrition-label verification, typo-tolerant indexed staple search across 150 verified foods and supplements (including Kirkland Men's/Hommes & Women's Multivitamins, Vitamin D3, Omega-3, Creatine), Hacker's-Diet exponential weight trend smoothing, SVG bar/donut/line chart builders, and CSV/JSON/Apple Health `export.xml` & Shortcut parsers.
+- **TypeScript (`src/**/*.ts` → `dist/app.js`, `src/sw.ts` → `sw.js`):** Modular `strict: true` browser UI across `src/state/`, `src/ui/`, and `src/features/` (`diary.ts`, `search-ai.ts`, `coaching-insights.ts`, `progress-health.ts`, `scanner.ts`, `power-tools.ts`, `routines.ts`, `settings-app.ts`), inline SVG vector icon dictionary (`src/ui/icons.ts`), accessible focus-trapped responsive mobile + desktop shell with dynamic overlay z-index stacking (`src/ui/shell.ts`), **Recipes & Meal-Prep Studio** (saved recipes library with 1-tap serving logs and kitchen-scale cooked-gram logger), **offline-first Describe Meal** (instant Rust NLP parsing + optional Gemini AI), **in-app Fasting Start-Time Editor, Confirmation Sheet, and Copy Fallback Sheet** (zero native `prompt`/`confirm` blockers), **Daily Routine auto-logger** (scheduled recurring vitamins/staples with instant Pause/Resume, Skip-today + Undo, and 1-tap presets), **Pinned Usuals & frequency-ranked quick-add strip** (`B · L · D · S` direct meal pills, `Manage` drawer, `★` star pinning, `Usuals` search filter, and inline empty-meal chips), global `⌘K` Omnibox, Weekly Calorie Bank rollover, macro-density search filters, IndexedDB backup mirror alongside `localStorage`, camera/MediaStream barcode scanner orchestration, and offline Service Worker calling into the synchronous Rust WebAssembly bridge (`src/wasm.ts`).
+- **Web platform & libraries:** Self-contained Editorial Precision Vanilla CSS design system (`styles/app.css` with archival paper Light / matte carbon Dark / System themes and zero runtime CDN dependencies), pre-rendered static HTML shell (`index.html`), on-demand ZXing-C++ (`barcode-detector` Wasm ponyfill), ZXing, and `fflate`, plus optional Open Food Facts, USDA FoodData Central, and Gemini integrations. Prebuilt artifacts (`pkg/macroflow_core.wasm`, `dist/app.js`, `sw.js`, `index.html`) are committed so GitHub Pages and static servers run with zero runtime build step.
 
 ### Rebuilding from source
 
@@ -141,10 +113,11 @@ With Rust (`wasm32-unknown-unknown` target) and Node.js 18+:
 
 ```sh
 npm install
-npm run build      # Compiles Rust -> pkg/macroflow_core.wasm and TypeScript -> dist/app.js + sw.js
-npm run typecheck  # Type-checks src/*.ts
+npm run build      # Compiles Rust -> pkg/macroflow_core.wasm, TypeScript -> dist/app.js + sw.js, and pre-renders index.html
+npm run typecheck  # Strictly type-checks src/**/*.ts and src/sw.ts
+npm run test:rust  # Runs native Rust unit tests in crates/macroflow-core
 ```
 
 ## Regression checks
 
-With Node.js 18 or later, run `npm test` (or `node --test tests/*.test.cjs`). These suites instantiate the compiled Rust WebAssembly module (`pkg/macroflow_core.wasm`) and TypeScript application bundle (`dist/app.js`) in a small DOM harness. They cover Rust Wasm self-tests, portion previews and persistence, repeated logs, legacy ID repair, local dates, and daylight saving boundaries, plus barcode check digits, UPC-E expansion, two-frame scan confirmation, exact barcode lookup, Open Food Facts unit conversion, health-data import (Fitbit JSON, Google Fit CSV, generic CSV), Apple Health Shortcut sync (the Repeat-free layout, body fat, the Today sync row, formats from different locales, replace-on-resync, undo, manual weigh-ins kept), USDA GTIN matching, AI label checks, the Gemini model fallback, batch scanning, exercise goals, saved meals, moving entries, water, the weekly report, the calorie and macro rings (including the second lap past a target), food icons, Quick log with undo, repeating yesterday's meal, the + sheet, the weight trend, and the Insights charts. They do not test visual layout or a real camera. To exercise different time zones on macOS/Linux, prefix the command with `TZ=America/Toronto` or `TZ=Pacific/Kiritimati`.
+With Node.js 18 or later, run `npm test` (or `node --test tests/*.test.cjs`) and `npm run test:rust`. These suites run **36 native Rust unit tests** and **77 end-to-end VM harness tests** covering Rust Wasm self-tests, UTF-8 safety, offline natural-language meal parsing & offline-first Describe Meal, **Recipes & Meal-Prep Studio** (saved recipes + cooked-gram logging), **dynamic overlay z-index stacking**, **in-app Confirmation, Fasting Editor, and Copy Fallback modals**, **Recurring Daily Routine auto-logging** (Costco Men's/Hommes Multivitamin preset, Pause/Resume, Skip-today + Undo, Training/Rest day-type schedules, no historical backfill), **Pinned Usuals & frequency-weighted quick-add** (`★` pinning, `Usuals` filter, `Manage`, `B/L/D/S` meal pills), Weekly Calorie Bank rollover, per-meal copy-to-today, macro-density search filters (`High protein / kcal`, `High fiber`, `Low carb`), Adaptive TDEE expenditure convergence & coaching check-ins, Training/Rest macro cycling, Macro Gap Solver, Multi-Day Micronutrient Completeness Advisor, U.S. Navy Body-Fat % & WHtR, diet style presets, Fiber / Net Carbs / Sugar / Saturated Fat scaling, Tolerable Upper Limit (UL) warnings, custom food & weigh-in CRUD, `kg`/`lbs` unit conversions, safe Settings backup import, Apple Health Shortcut & `export.xml` imports, barcode check digits, two-frame scan confirmation, USDA GTIN matching, AI label checks, Gemini model fallback, batch scanning, Light/Dark/System themes, and Insights/Progress SVG charts. To exercise different time zones on macOS/Linux, prefix the command with `TZ=America/Toronto` or `TZ=Pacific/Kiritimati`.

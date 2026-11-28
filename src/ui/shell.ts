@@ -1,0 +1,3062 @@
+// MacroFlow v3.0 — Responsive App Shell, Accessible Dialogs & Focus Trap Controller
+// Compiled with tsconfig outFile ("dist/app.js") — global scope, strict TypeScript types, zero runtime CDNs.
+
+interface ShellMealSlot {
+    readonly key: 'breakfast' | 'lunch' | 'dinner' | 'snacks';
+    readonly label: string;
+    readonly icon: string;
+}
+
+interface ShellMicroField {
+    readonly id: string;
+    readonly label: string;
+}
+
+interface ToastAction {
+    label: string;
+    onClick: () => void;
+}
+
+const SHELL_MEAL_SLOTS: readonly ShellMealSlot[] = [
+    { key: 'breakfast', label: 'Breakfast', icon: 'mug-hot' },
+    { key: 'lunch', label: 'Lunch', icon: 'bowl-food' },
+    { key: 'dinner', label: 'Dinner', icon: 'utensils' },
+    { key: 'snacks', label: 'Snacks', icon: 'cookie-bite' }
+];
+
+const SHELL_CUSTOM_MICRO_FIELDS: readonly ShellMicroField[] = [
+    { id: 'vita', label: 'Vitamin A (mcg)' },
+    { id: 'vitd', label: 'Vitamin D (mcg)' },
+    { id: 'vite', label: 'Vitamin E (mg)' },
+    { id: 'vitk', label: 'Vitamin K (mcg)' },
+    { id: 'vitc', label: 'Vitamin C (mg)' },
+    { id: 'thiamin', label: 'Thiamin B1 (mg)' },
+    { id: 'riboflavin', label: 'Riboflavin B2 (mg)' },
+    { id: 'niacin', label: 'Niacin B3 (mg)' },
+    { id: 'pantothenic', label: 'Pantothenic B5 (mg)' },
+    { id: 'vitb6', label: 'Vitamin B6 (mg)' },
+    { id: 'biotin', label: 'Biotin B7 (mcg)' },
+    { id: 'folate', label: 'Folate B9 (mcg DFE)' },
+    { id: 'vitb12', label: 'Vitamin B12 (mcg)' },
+    { id: 'calcium', label: 'Calcium (mg)' },
+    { id: 'magnesium', label: 'Magnesium (mg)' },
+    { id: 'phosphorus', label: 'Phosphorus (mg)' },
+    { id: 'potassium', label: 'Potassium (mg)' },
+    { id: 'sodium', label: 'Sodium (mg)' },
+    { id: 'iron', label: 'Iron (mg)' },
+    { id: 'zinc', label: 'Zinc (mg)' },
+    { id: 'copper', label: 'Copper (mg)' },
+    { id: 'manganese', label: 'Manganese (mg)' },
+    { id: 'selenium', label: 'Selenium (mcg)' },
+    { id: 'iodine', label: 'Iodine (mcg)' },
+    { id: 'chromium', label: 'Chromium (mcg)' },
+    { id: 'molybdenum', label: 'Molybdenum (mcg)' }
+];
+
+function renderMealCardHtml(slot: ShellMealSlot): string {
+    const { key, label } = slot;
+    return `
+                        <section class="meal" id="meal-${key}">
+                            <div class="meal-head">
+                                <div class="meal-title">
+                                    <h3>${label}</h3>
+                                    <span class="meal-pro-dot hidden" id="meal-pro-hit-${key}" title="Meets ≥25g meal protein threshold"></span>
+                                    <span class="meal-kcal" id="badge-${key}-cal"></span>
+                                </div>
+                                <span id="badge-${key}-protein" class="hidden"></span>
+                                <div class="meal-head-actions">
+                                    <button type="button" class="meal-copy-today hidden" id="meal-copy-today-${key}" onclick="copyMealToToday('${key}')" title="Copy ${label} to today" aria-label="Copy ${label} to today">${svgIcon('copy')}</button>
+                                    <button type="button" class="meal-save hidden" id="meal-save-${key}" onclick="openSaveMealModal('${key}')" title="Save as a meal or recipe" aria-label="Save ${label} as a meal">${svgIcon('bookmark')}</button>
+                                    <button type="button" class="meal-plus" onclick="openFoodSearchModal('${key}')" aria-label="Add food to ${label}">${svgIcon('plus')}</button>
+                                </div>
+                            </div>
+                            <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
+                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div></div>
+                        </section>`;
+}
+
+function renderCustomMicroInputsHtml(): string {
+    return SHELL_CUSTOM_MICRO_FIELDS.map(
+        (m: ShellMicroField): string =>
+            `<div class="field"><label for="custom-micro-${m.id}">${m.label}</label><input type="number" id="custom-micro-${m.id}" step="any" min="0" inputmode="decimal" placeholder="0" class="input"></div>`
+    ).join('\n                ');
+}
+
+const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
+
+    <!-- ARCHITECTURAL LEFT SIDEBAR (DESKTOP & TABLET) -->
+    <aside class="side-rail" id="desktop-rail" aria-label="Primary navigation">
+        <div class="rail-top">
+            <button type="button" class="rail-brand" onclick="switchTab('nutrition'); jumpToToday()" aria-label="MacroFlow Today">
+                ${macroflowBrandMarkSvg()}
+                <span class="rail-brand-text">
+                    <span class="rail-brand-name">MacroFlow</span>
+                    <span class="rail-brand-sub">Nutrition Studio</span>
+                </span>
+            </button>
+
+            <div class="rail-quick-actions">
+                <button type="button" id="rail-log-btn" class="btn btn-primary btn-sm rail-cta" onclick="openLogSheet()">
+                    ${svgIcon('plus')}<span>Log food</span>
+                </button>
+                <button type="button" id="rail-omnibox-btn" class="rail-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search (Command K)">
+                    ${svgIcon('magnifying-glass')}
+                    <span class="rail-omnibox-placeholder">Search…</span>
+                    <kbd class="rail-kbd">⌘K</kbd>
+                </button>
+            </div>
+
+            <nav class="rail-nav" aria-label="Primary destinations">
+                <span class="rail-section-lbl">WORKSPACE</span>
+                <button type="button" onclick="switchTab('nutrition')" id="rail-nutrition" class="rail-nav-btn is-active" title="Today">
+                    ${svgIcon('house')}<span>Today</span>
+                </button>
+                <button type="button" onclick="switchTab('diary')" id="rail-diary" class="rail-nav-btn" title="Food Diary">
+                    ${svgIcon('book-open')}<span class="lbl-full">Food Diary</span><span class="lbl-short">Diary</span>
+                </button>
+                <button type="button" onclick="switchTab('dashboard')" id="rail-dashboard" class="rail-nav-btn" title="Nutrition">
+                    ${svgIcon('chart-simple')}<span>Nutrition</span>
+                </button>
+                <button type="button" onclick="switchTab('progress')" id="rail-progress" class="rail-nav-btn" title="Progress">
+                    ${svgIcon('arrow-trend-up')}<span>Progress</span>
+                </button>
+                <button type="button" onclick="switchTab('settings')" id="rail-settings" class="rail-nav-btn" title="Profile &amp; Settings">
+                    ${svgIcon('user-circle')}<span class="lbl-full">Profile &amp; Settings</span><span class="lbl-short">Profile</span>
+                </button>
+            </nav>
+
+            <div class="rail-tools" aria-label="Nutrition tools">
+                <span class="rail-section-lbl">TOOLS</span>
+                <button type="button" onclick="openRecipeBuilderModal()" id="rail-recipes" class="rail-nav-btn rail-tool-btn" title="Recipes &amp; Meal Prep">
+                    ${svgIcon('pot-food')}<span>Recipes</span>
+                </button>
+                <button type="button" onclick="openRecurringModal()" id="rail-routine" class="rail-nav-btn rail-tool-btn" title="Daily Routine">
+                    ${svgIcon('repeat')}<span class="lbl-full">Daily Routine</span><span class="lbl-short">Routine</span>
+                </button>
+                <button type="button" onclick="openMealPlannerModal()" id="rail-planner" class="rail-nav-btn rail-tool-btn" title="Meal Plan &amp; Day Templates">
+                    ${svgIcon('calendar-check')}<span class="lbl-full">Meal Plan</span><span class="lbl-short">Plan</span>
+                </button>
+                <button type="button" onclick="openGroceryListModal()" id="rail-groceries" class="rail-nav-btn rail-tool-btn" title="Smart Grocery List">
+                    ${svgIcon('cart-shopping')}<span class="lbl-full">Groceries</span><span class="lbl-short">List</span>
+                </button>
+                <button type="button" onclick="openHealthSync('guide')" id="rail-health" class="rail-nav-btn rail-tool-btn" title="Health Integration Hub">
+                    ${svgIcon('heart-pulse')}<span class="lbl-full" id="rail-health-label">Apple Health</span><span class="lbl-short">Health</span><span id="rail-health-dot" class="rail-health-dot" aria-hidden="true"></span>
+                </button>
+            </div>
+        </div>
+
+        <div class="rail-bottom">
+            <div class="rail-streak" id="rail-streak-chip" aria-label="Logging streak" title="Current logging streak">
+                <span class="streak-dot" aria-hidden="true"></span>
+                <span class="rail-streak-text"><b id="rail-streak-count">0</b><span>d streak</span></span>
+            </div>
+
+            <div class="rail-theme-seg" role="group" aria-label="Color theme">
+                <button type="button" id="theme-btn-system" data-theme-opt="system" class="is-active" onclick="setThemePreference('system')" title="Match system theme" aria-label="Auto theme">
+                    ${svgIcon('laptop')}<span class="sr-only">Auto</span>
+                </button>
+                <button type="button" id="theme-btn-light" data-theme-opt="light" onclick="setThemePreference('light')" title="Light theme" aria-label="Light theme">
+                    ${svgIcon('sun')}<span class="sr-only">Light</span>
+                </button>
+                <button type="button" id="theme-btn-dark" data-theme-opt="dark" onclick="setThemePreference('dark')" title="Dark theme" aria-label="Dark theme">
+                    ${svgIcon('moon')}<span class="sr-only">Dark</span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- FLUID MAIN WORKSPACE -->
+    <div class="app-shell">
+
+        <!-- CONTEXTUAL DATE & DAY-TYPE HEADER -->
+        <header class="topbar">
+            <div class="topbar-composite">
+                <div class="topbar-row">
+                    <button type="button" class="title-btn" onclick="jumpToToday()" aria-label="Go to today">
+                        <h1 class="page-title" id="header-title">Today</h1>
+                        <p class="page-sub" id="header-eyebrow">Sunday, October 11</p>
+                    </button>
+                    <div class="topbar-actions" id="topbar-actions">
+                        <button type="button" id="topbar-today-btn" class="chip hidden" onclick="jumpToToday()" aria-label="Jump to today">Today</button>
+                        <button type="button" class="icon-btn mobile-routine-btn" onclick="openRecurringModal()" aria-label="Daily routine" title="Daily routine">${svgIcon('repeat')}</button>
+                        <button type="button" class="icon-btn mobile-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search" title="Quick log or search (⌘K)">${svgIcon('terminal')}</button>
+                        <button type="button" class="icon-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary">${svgIcon('copy')}</button>
+                    </div>
+                </div>
+                <div class="topbar-strip">
+                    <div class="week" id="date-bar" role="group" aria-label="Choose day">
+                        <button type="button" class="week-nav" onclick="shiftWeek(-1)" aria-label="Previous week">${svgIcon('chevron-left')}</button>
+                        <div id="week-days" class="contents"></div>
+                        <button type="button" class="week-nav" onclick="shiftWeek(1)" aria-label="Next week">${svgIcon('chevron-right')}</button>
+                    </div>
+                    <div class="day-type-bar" id="day-type-bar" aria-label="Day-type macro cycling">
+                        <div class="seg day-type-seg" id="day-type-seg" role="group" aria-label="Day type">
+                            <button type="button" id="day-type-standard" data-day-type="standard" class="is-active" onclick="setDayType('standard')">Standard</button>
+                            <button type="button" id="day-type-training" data-day-type="training" onclick="setDayType('training')">Training</button>
+                            <button type="button" id="day-type-rest" data-day-type="rest" onclick="setDayType('rest')">Rest</button>
+                        </div>
+                        <span id="day-type-badge" class="tiny muted day-type-badge"></span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="workspace-main">
+
+            <!-- ===================== TODAY & FOOD DIARY ===================== -->
+            <section id="tab-content-nutrition" class="tab-panel">
+
+                <!-- STICKY MACRO RIBBON (FOOD DIARY MODE) -->
+                <div class="diary-mode-banner hidden" id="diary-mode-banner" aria-label="Daily remaining nutrition summary">
+                    <div class="diary-ribbon-stats">
+                        <div class="diary-ribbon-item"><span>Calories</span><b class="num" id="diary-ribbon-kcal">0 / 2,000</b></div>
+                        <div class="diary-ribbon-item"><span style="color:var(--protein)">Protein</span><b class="num" id="diary-ribbon-pro">0 / 150g</b></div>
+                        <div class="diary-ribbon-item"><span style="color:var(--carbs)">Carbs</span><b class="num" id="diary-ribbon-carb">0 / 200g</b></div>
+                        <div class="diary-ribbon-item"><span style="color:var(--fat)">Fat</span><b class="num" id="diary-ribbon-fat">0 / 65g</b></div>
+                        <div class="diary-ribbon-item"><span style="color:var(--fiber)">Fiber</span><b class="num" id="diary-ribbon-fib">0 / 28g</b></div>
+                    </div>
+                    <div class="diary-ribbon-actions">
+                        <button type="button" class="btn btn-soft btn-sm" onclick="openMealPlannerModal()">${svgIcon('calendar-check')}<span>Plan</span></button>
+                        <button type="button" class="btn btn-soft btn-sm" onclick="openRecipeBuilderModal()">${svgIcon('pot-food')}<span>Recipes</span></button>
+                        <button type="button" class="btn btn-soft btn-sm" onclick="openRecurringModal()">${svgIcon('repeat')}<span>Routine</span></button>
+                    </div>
+                </div>
+
+                <div class="today-grid">
+
+                    <!-- PRIMARY FOOD LOGGING & MEALS COLUMN -->
+                    <div class="today-primary">
+                        <section class="setup-card hidden" id="setup-card" aria-label="Set up your targets">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex-1 min-w-0">
+                                    <p class="mono-kicker">GET STARTED</p>
+                                    <h3 class="mt-1">Set your daily nutrition baseline</h3>
+                                    <p class="small muted mt-1">Calculate personalized calories, macros, and fiber in 30 seconds — or load a sample 16-day dataset to explore Adaptive TDEE.</p>
+                                </div>
+                                <button type="button" class="icon-btn" onclick="dismissSetupCard()" aria-label="Dismiss">${svgIcon('xmark')}</button>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 mt-3">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="openWelcome()">Set up targets</button>
+                                <button type="button" class="btn btn-ghost btn-sm" id="load-demo-week-btn" onclick="loadSampleWeekDemo()">Load sample week</button>
+                            </div>
+                        </section>
+
+                        <div class="today-search">
+                            <form id="nlp-quick-form" class="nlp-quick-form" onsubmit="event.preventDefault(); submitNaturalQuickLog()">
+                                <span class="nlp-lead-ico" aria-hidden="true">${svgIcon('magnifying-glass')}</span>
+                                <input type="text" id="nlp-quick-input" class="nlp-quick-input" placeholder="Search foods or type &quot;3 eggs, 80g oats&quot; — ⌘K" oninput="previewNaturalQuickLog(this.value)" autocomplete="off" aria-label="Quick food search and natural language logger">
+                                <div class="nlp-quick-actions">
+                                    <button type="submit" id="nlp-quick-submit" class="btn btn-primary btn-sm hidden">Log</button>
+                                    <button type="button" class="log-search icon-btn" onclick="openFoodSearchModal(guessMealForNow())" title="Full food database (/)" aria-label="Search food database">${svgIcon('sliders')}</button>
+                                    <button type="button" class="log-scan icon-btn" onclick="openScannerModal(guessMealForNow())" title="Scan barcode" aria-label="Scan a barcode">${svgIcon('barcode')}</button>
+                                </div>
+                            </form>
+                            <div id="nlp-preview-tray" class="nlp-tray hidden" aria-live="polite"></div>
+                        </div>
+
+                        <section id="quick-log-section" class="hidden" aria-label="Quick log foods">
+                            <div class="ql-head">
+                                <div class="ql-title-group">
+                                    <h2>Quick add</h2>
+                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">→</span> <b id="quick-log-meal">Lunch</b></button>
+                                </div>
+                                <div class="ql-head-right">
+                                    <div class="ql-meal-pills" id="ql-meal-pills" role="group" aria-label="Choose target meal">
+                                        <button type="button" data-meal="breakfast" onclick="setQuickLogMeal('breakfast')" title="Add usuals to Breakfast" aria-label="Add to Breakfast">B</button>
+                                        <button type="button" data-meal="lunch" onclick="setQuickLogMeal('lunch')" title="Add usuals to Lunch" aria-label="Add to Lunch">L</button>
+                                        <button type="button" data-meal="dinner" onclick="setQuickLogMeal('dinner')" title="Add usuals to Dinner" aria-label="Add to Dinner">D</button>
+                                        <button type="button" data-meal="snacks" onclick="setQuickLogMeal('snacks')" title="Add usuals to Snacks" aria-label="Add to Snacks">S</button>
+                                    </div>
+                                    <button type="button" id="ql-manage-btn" class="ql-manage-btn" onclick="openUsualsManager()" title="Browse and pin your usual foods">Manage</button>
+                                </div>
+                            </div>
+                            <div class="ql-filter-row" id="ql-filter-pills" role="group" aria-label="Filter quick add foods">
+                                <button type="button" data-ql-filter="all" class="is-active" onclick="setQuickLogFilter('all')">All</button>
+                                <button type="button" data-ql-filter="frequent" onclick="setQuickLogFilter('frequent')">Frequent</button>
+                                <button type="button" data-ql-filter="recent" onclick="setQuickLogFilter('recent')">Recent</button>
+                                <button type="button" data-ql-filter="favorites" onclick="setQuickLogFilter('favorites')">Favorites</button>
+                                <button type="button" data-ql-filter="saved" onclick="setQuickLogFilter('saved')">Recipes</button>
+                            </div>
+                            <div class="ql-list" id="quick-log-list"></div>
+                        </section>
+
+                        <div class="ledger-col-head" aria-hidden="true">
+                            <span>Daily meals</span>
+                            <div class="ledger-col-labels">
+                                <span>Pro</span><span>Carb</span><span>Fat</span><span class="col-kcal">Kcal</span>
+                            </div>
+                        </div>
+
+                        <div id="meal-cards" class="meal-ledger">${SHELL_MEAL_SLOTS.map(renderMealCardHtml).join('\n')}
+                        </div>
+
+                        <div class="ledger-foot">
+                            <p id="ledger-protein-summary" class="tiny muted"></p>
+                            <div class="ledger-foot-actions">
+                                <button type="button" id="copy-prev-day" class="copy-day hidden" onclick="copyYesterdayMeals()">${svgIcon('clone')}<span>Copy previous day</span></button>
+                                <button type="button" id="copy-next-day" class="copy-day hidden" onclick="copyDayToTomorrow()">${svgIcon('arrow-right')}<span>Copy to tomorrow</span></button>
+                                <button type="button" id="open-planner-inline" class="copy-day" onclick="openMealPlannerModal()">${svgIcon('calendar-check')}<span>Templates</span></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PRECISION NUTRITION DASHBOARD & TELEMETRY COLUMN -->
+                    <div class="today-rail" aria-label="Daily nutrition summary and telemetry">
+                        <section class="hero inspector-band" aria-label="Calories and macros">
+                            <div class="hero-main">
+                                <div class="hero-stats">
+                                    <div class="hero-cal-head">
+                                        <div class="hero-kicker-row">
+                                            <button type="button" class="kcal-label" onclick="toggleCalorieDisplayMode()" aria-label="Switch between calories eaten and remaining">
+                                                <span id="calorie-state-subtitle">Eaten</span>${svgIcon('arrow-right-arrow-left')}
+                                            </button>
+                                            <span class="hero-pct-pill num" id="hero-goal-pct">0%</span>
+                                        </div>
+                                        <p class="hero-kcal" id="calorie-big-number">0</p>
+                                        <p class="hero-of" id="calorie-big-unit">of 2,000 kcal</p>
+                                    </div>
+                                </div>
+                                <div class="rings" id="hero-rings" role="img" aria-label="Calories and macros">
+                                    <svg viewBox="0 0 200 200" aria-hidden="true">
+                                        <defs>
+                                            <linearGradient id="grad-kcal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--kcal-g1, var(--ink-kcal))"/><stop offset="1" style="stop-color:var(--kcal-g2, var(--kcal))"/></linearGradient>
+                                            <linearGradient id="grad-protein" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--protein)"/><stop offset="1" style="stop-color:var(--protein-2)"/></linearGradient>
+                                            <linearGradient id="grad-carbs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--carbs)"/><stop offset="1" style="stop-color:var(--carbs-2)"/></linearGradient>
+                                            <linearGradient id="grad-fat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--fat)"/><stop offset="1" style="stop-color:var(--fat-2)"/></linearGradient>
+                                        </defs>
+                                        <circle class="ring-track" cx="100" cy="100" r="87" stroke-width="10"/>
+                                        <circle class="ring-arc" id="ring-kcal" cx="100" cy="100" r="87" stroke="url(#grad-kcal)" stroke-width="10" style="stroke-dasharray:546.64 546.64;stroke-dashoffset:546.64;opacity:0"/>
+                                        <circle class="ring-lap" id="ring-kcal-lap" style="stroke-dasharray:546.64 546.64;stroke-dashoffset:546.64;opacity:0" cx="100" cy="100" r="87" stroke="var(--ink-kcal)" stroke-width="10"/>
+                                        <circle class="ring-track" cx="100" cy="100" r="65" stroke-width="10"/>
+                                        <circle class="ring-arc" id="ring-protein" cx="100" cy="100" r="65" stroke="url(#grad-protein)" stroke-width="10" style="stroke-dasharray:408.41 408.41;stroke-dashoffset:408.41;opacity:0"/>
+                                        <circle class="ring-lap" id="ring-protein-lap" style="stroke-dasharray:408.41 408.41;stroke-dashoffset:408.41;opacity:0" cx="100" cy="100" r="65" stroke="var(--protein)" stroke-width="10"/>
+                                        <circle class="ring-track" cx="100" cy="100" r="43" stroke-width="10"/>
+                                        <circle class="ring-arc" id="ring-carbs" cx="100" cy="100" r="43" stroke="url(#grad-carbs)" stroke-width="10" style="stroke-dasharray:270.18 270.18;stroke-dashoffset:270.18;opacity:0"/>
+                                        <circle class="ring-lap" id="ring-carbs-lap" style="stroke-dasharray:270.18 270.18;stroke-dashoffset:270.18;opacity:0" cx="100" cy="100" r="43" stroke="var(--carbs)" stroke-width="10"/>
+                                        <circle class="ring-track" cx="100" cy="100" r="21" stroke-width="10"/>
+                                        <circle class="ring-arc" id="ring-fat" cx="100" cy="100" r="21" stroke="url(#grad-fat)" stroke-width="10" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0"/>
+                                        <circle class="ring-lap" id="ring-fat-lap" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0" cx="100" cy="100" r="21" stroke="var(--fat)" stroke-width="10"/>
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <div class="macro-meters">
+                                <div class="hm protein">
+                                    <div class="hm-top">
+                                        <span class="k"><i class="m-dot" style="background:var(--protein)"></i>Protein</span>
+                                        <span class="v"><span id="protein-logged">0</span><small> / <span id="protein-target-display">150</span> g</small></span>
+                                        <span class="left" id="protein-left">150 g left</span>
+                                    </div>
+                                    <div class="bar"><div id="hero-pro-bar" style="width:0%;background:var(--protein)"></div></div>
+                                </div>
+                                <div class="hm carbs">
+                                    <div class="hm-top">
+                                        <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
+                                            <i class="m-dot" style="background:var(--carbs)"></i><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
+                                        </button>
+                                        <span class="v"><span id="carbs-logged">0</span><small> / <span id="carbs-target-display">200</span> g</small></span>
+                                        <span class="left" id="carbs-left">200 g left</span>
+                                    </div>
+                                    <div class="bar"><div id="hero-carb-bar" style="width:0%;background:var(--carbs)"></div></div>
+                                </div>
+                                <div class="hm fat">
+                                    <div class="hm-top">
+                                        <span class="k"><i class="m-dot" style="background:var(--fat)"></i>Fat</span>
+                                        <span class="v"><span id="fats-logged">0</span><small> / <span id="fats-target-display">65</span> g</small></span>
+                                        <span class="left" id="fats-left">65 g left</span>
+                                    </div>
+                                    <div class="bar"><div id="hero-fat-bar" style="width:0%;background:var(--fat)"></div></div>
+                                </div>
+                                <div class="hm fiber">
+                                    <div class="hm-top">
+                                        <span class="k"><i class="m-dot" style="background:var(--fiber)"></i>Fiber</span>
+                                        <span class="v"><span id="fiber-logged">0</span><small> / <span id="fiber-target-display">28</span> g</small></span>
+                                        <span class="left" id="fiber-left">28 g left</span>
+                                    </div>
+                                    <div class="bar"><div id="fiber-bar" style="width:0%;background:var(--fiber)"></div></div>
+                                </div>
+                            </div>
+
+                            <div class="hero-eq">
+                                <div><span>Goal</span><b id="calorie-target-display">2,000</b></div>
+                                <span class="op" aria-hidden="true">−</span>
+                                <div id="eq-eaten"><span>Food</span><b id="calorie-eaten-display">0</b></div>
+                                <span class="op hidden" id="eq-exercise-op" aria-hidden="true">+</span>
+                                <div id="eq-exercise" class="hidden"><span>Exercise</span><b id="calorie-exercise-display">0</b></div>
+                                <span class="op" aria-hidden="true">=</span>
+                                <div id="eq-left"><span id="calorie-left-label">Left</span><b id="calorie-left-display">2,000</b></div>
+                            </div>
+
+                            <div class="sub-macros sub-macros-3" id="secondary-macros-strip" aria-label="Secondary nutrients">
+                                <div class="sub-macro">
+                                    <div class="sub-macro-top"><span class="sub-macro-lbl">Net Carbs</span><span class="sub-macro-val"><b id="netcarbs-logged">0</b>/<span id="netcarbs-target-display">170</span>g</span></div>
+                                    <div class="bar"><div id="netcarbs-bar" style="width:0%"></div></div>
+                                </div>
+                                <div class="sub-macro">
+                                    <div class="sub-macro-top"><span class="sub-macro-lbl">Sugar</span><span class="sub-macro-val"><b id="sugar-logged">0</b>/<span id="sugar-max-display">50</span>g</span></div>
+                                    <div class="bar"><div id="sugar-bar" style="width:0%"></div></div>
+                                </div>
+                                <div class="sub-macro">
+                                    <div class="sub-macro-top"><span class="sub-macro-lbl">Sat Fat</span><span class="sub-macro-val"><b id="satfat-logged">0</b>/<span id="satfat-max-display">22</span>g</span></div>
+                                    <div class="bar"><div id="satfat-bar" style="width:0%"></div></div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <div class="rail-group">
+                            <section class="inspector-band insights-band" id="daily-insights-card" aria-label="Daily nutrition insights">
+                                <div class="insights-band-head">
+                                    <span class="mono-kicker">${svgIcon('lightbulb')}<span>DAILY SUMMARY</span></span>
+                                    <button type="button" class="link-btn tiny" onclick="switchTab('dashboard')">Full nutrition →</button>
+                                </div>
+                                <div id="daily-insights-list" class="daily-insights-list"></div>
+                            </section>
+
+                            <section class="inspector-band water-band" id="water-section" aria-label="Daily water intake">
+                                <div class="water-head">
+                                    <div class="water-title-wrap">
+                                        <span class="water-ico" aria-hidden="true">${svgIcon('droplet')}</span>
+                                        <div>
+                                            <span class="mono-kicker">WATER INTAKE</span>
+                                            <div class="water-readout num"><b id="water-display">0</b> <span class="muted">/ <span id="water-target-display">2,500</span> ml</span> <span class="water-pct" id="water-pct">0%</span></div>
+                                        </div>
+                                    </div>
+                                    <div class="water-btns">
+                                        <button type="button" class="water-btn water-btn-minus" onclick="addWater(-250)" aria-label="Remove 250 ml water" title="Remove 250 ml">−</button>
+                                        <button type="button" class="water-btn" id="water-add-250" onclick="addWater(250)">+250 ml</button>
+                                        <button type="button" class="water-btn water-btn-primary" id="water-add-500" onclick="addWater(500)">+500 ml</button>
+                                    </div>
+                                </div>
+                                <div class="water-track" aria-hidden="true"><div class="water-fill" id="water-bar" style="width:0%"></div></div>
+                            </section>
+                        </div>
+
+                        <div class="rail-group">
+                            <section class="inspector-band weekly-bank-band" id="weekly-bank-section" aria-label="Weekly calorie bank">
+                                <div class="bank-head">
+                                    <span class="mono-kicker">WEEKLY BUDGET</span>
+                                    <span class="tiny num muted" id="weekly-bank-summary">—</span>
+                                </div>
+                                <div class="bank-days" id="weekly-bank-days"></div>
+                                <p class="tiny muted mt-1.5" id="weekly-bank-sub"></p>
+                            </section>
+
+                            <section class="inspector-band coaching-card" id="today-coaching-card" aria-label="Adaptive TDEE coaching">
+                                <div class="coaching-row">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <span class="mono-kicker">EXPENDITURE</span>
+                                            <b class="small num" id="today-tdee-val">— kcal</b>
+                                        </div>
+                                        <p class="tiny muted truncate mt-0.5" id="today-tdee-sub">Log food &amp; weight to calibrate expenditure</p>
+                                    </div>
+                                    <button type="button" class="btn btn-ghost btn-sm" onclick="switchTab('dashboard')" aria-label="Open nutrition insights">Inspect</button>
+                                </div>
+                                <div class="coaching-actions hidden" id="today-checkin-actions">
+                                    <button type="button" id="today-checkin-accept" class="btn btn-primary btn-sm flex-1" onclick="acceptCoachingCheckIn()">Apply check-in</button>
+                                    <button type="button" id="today-checkin-dismiss" class="btn btn-ghost btn-sm" onclick="dismissCoachingCheckIn()">Later</button>
+                                </div>
+                            </section>
+
+                            <section class="inspector-band solver-card" id="macro-solver-card" aria-label="Macro gap solver">
+                                <div class="solver-head">
+                                    <div class="min-w-0 flex-1">
+                                        <h3 class="solver-title"><span class="mono-kicker">MACRO GAP SOLVER</span></h3>
+                                        <p class="tiny muted mt-0.5">Exact staple portions for remaining P · C · F</p>
+                                    </div>
+                                    <button type="button" class="btn btn-ghost btn-sm shrink-0" onclick="toggleMacroSolver()" id="macro-solver-toggle" aria-expanded="false" aria-controls="macro-solver-body">Suggest</button>
+                                </div>
+                                <div id="macro-solver-body" class="solver-body hidden">
+                                    <div id="macro-solver-summary" class="solver-summary tiny muted"></div>
+                                    <div id="macro-solver-list" class="solver-list"></div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <div class="rail-group">
+                            <section class="inspector-band routine-band" id="daily-routine-card" aria-label="Daily recurring routine">
+                                <div class="habit-row">
+                                    <div class="min-w-0 flex-1">
+                                        <span class="mono-kicker">DAILY ROUTINE</span>
+                                        <p class="tiny muted mt-0.5" id="daily-routine-summary">Auto-log daily vitamins &amp; staples</p>
+                                    </div>
+                                    <button type="button" id="daily-routine-manage-btn" class="btn btn-ghost btn-sm shrink-0" onclick="openRecurringModal()">Manage</button>
+                                </div>
+                                <div id="daily-routine-preview" class="routine-preview-list mt-2"></div>
+                            </section>
+
+                            <div class="hs-banner hidden" id="health-sync-banner" role="group" aria-label="Apple Health">
+                                <button type="button" class="hs-banner-main" id="health-sync-banner-btn" onclick="onHealthBannerTap()">
+                                    <span class="hs-banner-text"><b id="health-sync-banner-title">Sync Apple Health</b><span id="health-sync-banner-sub" class="small muted"></span></span>
+                                    <span class="faint">${svgIcon('chevron-right')}</span>
+                                </button>
+                                <button type="button" class="hs-banner-x hidden" id="health-sync-banner-x" onclick="dismissHealthBanner()" aria-label="Hide">${svgIcon('xmark')}</button>
+                            </div>
+
+                            <section class="inspector-band habit-band" id="today-fasting-card" aria-label="Fasting timer">
+                                <div class="habit-row">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <span class="mono-kicker">FASTING</span>
+                                            <span class="badge" id="today-fasting-badge">Eating window</span>
+                                        </div>
+                                        <span class="habit-val num" id="today-fasting-time">00h 00m</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <button type="button" id="today-fasting-edit" class="icon-btn hidden" onclick="editFastingStartTime()" aria-label="Edit fast start time" title="Edit start time">${svgIcon('pen')}</button>
+                                        <button type="button" id="today-fasting-btn" class="chip" onclick="toggleFastingState()">Start fast</button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="inspector-band habit-band" id="exercise-section">
+                                <div class="habit-row">
+                                    <div class="flex items-center gap-2">
+                                        <span class="mono-kicker">ACTIVITY</span>
+                                        <span class="tiny num muted" id="exercise-kcal"></span>
+                                    </div>
+                                    <button type="button" class="meal-plus" onclick="openExerciseModal()" aria-label="Log exercise">${svgIcon('plus')}</button>
+                                </div>
+                                <div id="exercise-list"></div>
+                                <p id="steps-line" class="tiny faint hidden mt-1"></p>
+                                <div id="health-sync-row" class="sync-row">
+                                    <button type="button" class="chip" onclick="syncFromAppleHealth()">${svgIcon('apple')}<span>Sync Health</span></button>
+                                    <button type="button" class="chip" onclick="openHealthSync('guide')"><span>Apple Health Hub</span></button>
+                                    <span class="tiny faint" id="health-sync-status"></span>
+                                </div>
+                                <p id="exercise-goal-note" class="tiny faint hidden mt-1">Not added to daily goal — change in Settings.</p>
+                            </section>
+
+                            <section class="inspector-band day-notes-card" id="day-notes-card" aria-label="Daily check-in journal">
+                                <div class="day-notes-head">
+                                    <span class="mono-kicker">${svgIcon('note-sticky')}<span>DAILY CHECK-IN</span></span>
+                                    <span class="tiny faint" id="day-notes-status"></span>
+                                </div>
+                                <div id="day-feeling-tags" class="feeling-tags-row" role="group" aria-label="Daily feeling tags"></div>
+                                <input type="text" id="day-notes-input" class="input day-notes-input" maxlength="280" placeholder="Quick note (sleep, energy, workout, digestion)…" oninput="onDayNotesInput(this.value)" aria-label="Daily journal note">
+                            </section>
+
+                            <section class="inspector-band micros-card" id="micros-section">
+                                <button type="button" id="micros-toggle" class="disclosure" onclick="toggleMicrosPanel()" aria-expanded="false" aria-controls="micros-panel-content">
+                                    <span class="micros-toggle-left"><span>Vitamins &amp; minerals</span><span id="micros-summary-pill" class="micros-summary-pill num hidden"></span></span>
+                                    <span id="micros-panel-chevron" class="chevron-wrap">${svgIcon('chevron-down')}</span>
+                                </button>
+                                <div id="micros-panel-content" class="hidden"></div>
+                                <p class="hidden" id="meals-summary"></p>
+                            </section>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== NUTRITION & INSIGHTS ===================== -->
+            <section id="tab-content-dashboard" class="tab-panel hidden">
+                <div class="view-toolbar view-toolbar-wrap">
+                    <span class="mono-kicker">NUTRITION ANALYTICS</span>
+                    <div class="view-toolbar-controls">
+                        <div class="seg seg-compact" role="group" aria-label="Nutrition date range">
+                            <button type="button" onclick="setInsightsRange(1)" id="insights-range-1">Today</button>
+                            <button type="button" onclick="setInsightsRange(7)" id="insights-range-7" class="is-active">7D</button>
+                            <button type="button" onclick="setInsightsRange(14)" id="insights-range-14">14D</button>
+                            <button type="button" onclick="setInsightsRange(30)" id="insights-range-30">30D</button>
+                            <button type="button" onclick="openCustomInsightsRange()" id="insights-range-custom">Custom</button>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="insights-custom-bar" class="custom-range-bar hidden" onsubmit="event.preventDefault(); applyCustomInsightsRange()">
+                    <span class="tiny muted shrink-0">Custom range</span>
+                    <input type="date" id="insights-custom-start" class="input input-sm" aria-label="Start date">
+                    <span class="tiny faint">to</span>
+                    <input type="date" id="insights-custom-end" class="input input-sm" aria-label="End date">
+                    <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                </form>
+
+                <div class="stat-tiles">
+                    <div class="tile streak">
+                        <div class="k">Logging streak</div>
+                        <div class="v"><span id="streak-count">0</span> <small id="streak-unit">days</small></div>
+                        <div class="s">Best: <span id="streak-best">0</span><span id="streak-best-unit"> days</span></div>
+                    </div>
+                    <div class="tile today">
+                        <div class="k"><span id="dash-day-label">Eaten today</span></div>
+                        <div class="v"><span id="dash-cal">0</span> <small>kcal</small></div>
+                        <div class="s"><span id="dash-protein">0</span>g protein · <span id="dash-remaining">0</span> kcal left</div>
+                    </div>
+                </div>
+
+                <div class="insights-grid">
+                    <div class="card span-full" id="nutrition-insights-card">
+                        <div class="card-head">
+                            <h3 class="card-title">${svgIcon('lightbulb')}<span>Actionable Nutrition Insights</span></h3>
+                            <div class="insight-legend-tags" aria-label="Reference labels">
+                                <span class="ins-tag is-target">Target</span>
+                                <span class="ins-tag is-estimate">Estimate</span>
+                                <span class="ins-tag is-ul">Upper Limit (UL)</span>
+                            </div>
+                        </div>
+                        <div id="nutrition-insights-list" class="daily-insights-list"></div>
+                    </div>
+
+                    <div class="card span-full" id="ins-tdee-card">
+                        <div class="card-head">
+                            <h3 class="card-title">${svgIcon('activity')}<span>Adaptive Expenditure (TDEE)</span></h3>
+                            <span class="badge" id="ins-tdee-confidence">Calibrating</span>
+                        </div>
+                        <div id="ins-checkin-banner" class="coaching-banner hidden">
+                            <div class="min-w-0 flex-1">
+                                <b class="small block">Weekly coaching check-in ready</b>
+                                <span class="tiny muted">Adjust daily targets based on empirical intake and trend weight.</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="acceptCoachingCheckIn()">Accept update</button>
+                                <button type="button" class="btn btn-ghost btn-sm" onclick="dismissCoachingCheckIn()">Dismiss</button>
+                            </div>
+                        </div>
+                        <div class="chart-kpis" id="ins-tdee-kpis"></div>
+                        <div class="chart" id="ins-tdee-chart"></div>
+                        <p class="small muted mt-2" id="ins-tdee-note">Back-calculated from your logged calories and smoothed scale trend.</p>
+                    </div>
+
+                    <div class="card span-full micro-advisor-card" id="ins-micro-advisor-card">
+                        <div class="card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title">${svgIcon('shield-check')}<span id="ins-micro-advisor-title">7-Day Micronutrient Completeness</span></h3>
+                                <p class="small muted mt-0.5" id="micro-score-sub">Average RDA coverage across essential vitamins &amp; minerals</p>
+                            </div>
+                            <div class="micro-score-pill">
+                                <b class="num" id="micro-score-value">0%</b>
+                                <span>Completeness</span>
+                            </div>
+                        </div>
+                        <div class="micro-status-strip" id="micro-status-strip">
+                            <span class="micro-stat-pill is-ok"><b id="micro-met-count">0</b> met (≥80%)</span>
+                            <span class="micro-stat-pill is-low"><b id="micro-low-count">0</b> low (&lt;70% target)</span>
+                            <span class="micro-stat-pill is-ul"><b id="micro-ul-count">0</b> over UL</span>
+                        </div>
+                        <div id="micro-bars-grid" class="micro-bars-grid"></div>
+                        <div id="micro-gaps-list" class="micro-gaps-list"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
+                        <div class="chart-kpis" id="ins-cal-kpis"></div>
+                        <div class="chart" id="ins-cal-chart"></div>
+                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Eaten vs burned</span></h3><span class="small muted">finished days</span></div>
+                        <div class="chart-kpis" id="ins-bal-kpis"></div>
+                        <div class="chart" id="ins-bal-chart"></div>
+                        <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Protein intake</span></h3><span class="small muted" id="ins-protein-target">target 150 g</span></div>
+                        <div class="chart-kpis" id="ins-protein-kpis"></div>
+                        <div class="chart" id="ins-protein-chart"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Macro distribution</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
+                        <div class="flex items-center gap-5">
+                            <div class="shrink-0" id="ins-split-donut" style="width:112px;height:112px"></div>
+                            <div class="legend flex-1">
+                                <div class="legend-row"><span class="sw" style="background:var(--protein)"></span>Protein<b><span id="pie-protein-pct">0</span>%</b></div>
+                                <div class="legend-row"><span class="sw" style="background:var(--carbs)"></span>Carbs<b><span id="pie-carbs-pct">0</span>%</b></div>
+                                <div class="legend-row"><span class="sw" style="background:var(--fat)"></span>Fat<b><span id="pie-fats-pct">0</span>%</b></div>
+                            </div>
+                        </div>
+                        <div class="mt-4" id="ins-split-bars"></div>
+                    </div>
+
+                    <div class="card span-full" id="ins-averages-card">
+                        <div class="card-head">
+                            <h3 class="card-title">${svgIcon('calendar-range')}<span>Weekly &amp; Monthly Nutritional Averages</span></h3>
+                            <span class="small muted" id="ins-averages-sub">Logged days compared to targets</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="table averages-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nutrient</th>
+                                        <th class="text-right">Selected</th>
+                                        <th class="text-right">7-Day Avg</th>
+                                        <th class="text-right">30-Day Avg</th>
+                                        <th class="text-right">Daily Target</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ins-averages-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card hidden" id="ins-steps-card">
+                        <div class="card-head"><h3 class="card-title"><span>Steps</span></h3><span class="small muted" id="ins-steps-avg"></span></div>
+                        <div class="chart" id="ins-steps-chart"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span id="weekly-report-title">Last 7 days</span></h3><span class="small muted">summary</span></div>
+                        <div class="detail-list" id="weekly-report"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head">
+                            <h3 class="card-title"><span>Fasting</span></h3>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="fasting-edit-start-btn" class="icon-btn hidden" onclick="editFastingStartTime()" aria-label="Edit fast start time" title="Edit start time">${svgIcon('pen')}</button>
+                                <select id="fasting-target-select" onchange="changeFastingProtocol(this.value)" class="select" style="width:auto;min-height:38px;font-size:14px" aria-label="Fasting protocol">
+                                    <option value="14">14:10</option>
+                                    <option value="16">16:8</option>
+                                    <option value="18">18:6</option>
+                                    <option value="20">20:4</option>
+                                    <option value="24">24 h</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="fast-wrap">
+                            <div class="fast-ring">
+                                <svg viewBox="0 0 80 80" aria-hidden="true">
+                                    <defs><linearGradient id="grad-fast" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--fiber)"/><stop offset="1" style="stop-color:var(--ink-kcal)"/></linearGradient></defs>
+                                    <circle cx="40" cy="40" r="34" stroke="var(--surface-3)"/>
+                                    <circle id="fasting-progress-ring" cx="40" cy="40" r="34" stroke="url(#grad-fast)" stroke-dasharray="213.6" stroke-dashoffset="213.6" stroke-linecap="round" style="transition:stroke-dashoffset .5s"/>
+                                </svg>
+                                <div class="center"><span id="fasting-percent-display">0%</span></div>
+                            </div>
+                            <div class="flex-1 min-w-0 space-y-2">
+                                <div><p class="small muted">Status</p><p id="fasting-status-text" class="font-outfit text-lg font-bold">Eating window</p></div>
+                                <div><p class="small muted">Elapsed</p><p id="fasting-time-display" class="font-outfit text-lg font-bold num">00h 00m 00s</p></div>
+                            </div>
+                        </div>
+                        <button type="button" id="fasting-toggle-btn" onclick="toggleFastingState()" class="btn btn-primary btn-block mt-4">Start fast</button>
+                        <div id="fasting-history-list" class="detail-list mt-3"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== PROGRESS ===================== -->
+            <section id="tab-content-progress" class="tab-panel hidden">
+                <div class="view-toolbar">
+                    <div class="underline-tabs" role="tablist" aria-label="Progress view">
+                        <button type="button" role="tab" aria-selected="true" aria-controls="sub-panel-weight" onclick="setProgressSubTab('weight')" id="sub-tab-weight-btn" class="is-active">Weight</button>
+                        <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-strength" onclick="setProgressSubTab('strength')" id="sub-tab-strength-btn">Strength</button>
+                        <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-calories" onclick="setProgressSubTab('calories')" id="sub-tab-calories-btn">Calories</button>
+                    </div>
+                    <div class="seg seg-compact" role="group" aria-label="Time range">
+                        <button type="button" onclick="setProgressRange(14)" id="range-btn-14">14D</button>
+                        <button type="button" onclick="setProgressRange(30)" id="range-btn-30" class="is-active">30D</button>
+                        <button type="button" onclick="setProgressRange(90)" id="range-btn-90">90D</button>
+                    </div>
+                </div>
+
+                <div class="stat-tiles">
+                    <div class="tile"><div class="k">Raw scale change</div><div class="v" id="weight-change-summary">--</div><div class="s" id="weight-change-sub">Log 2+ weigh-ins for trend rate</div></div>
+                    <div class="tile"><div class="k">Strength trend</div><div class="v" id="strength-change-summary">--</div><div class="s" id="strength-change-sub">Check-in rating over selected range</div></div>
+                </div>
+
+                <!-- Weight Sub-Panel -->
+                <div id="sub-panel-weight" role="tabpanel" aria-labelledby="sub-tab-weight-btn" class="progress-grid">
+                    <div class="card">
+                        <div class="card-head">
+                            <h3 class="card-title">${svgIcon('weight-scale')}<span>Log weight</span></h3>
+                        </div>
+                        <form class="flex flex-wrap gap-2" onsubmit="event.preventDefault(); logCurrentWeight()">
+                            <input type="date" id="weight-log-date" class="input" style="max-width:148px" aria-label="Weigh-in date">
+                            <div class="input-unit flex-1" style="min-width:120px">
+                                <input type="number" id="weight-log-input" step="0.1" inputmode="decimal" placeholder="Weight" class="input" aria-label="Weight">
+                                <span id="weight-input-unit-label">lbs</span>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Log</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title">${svgIcon('bullseye')}<span>Goal estimator</span></h3></div>
+                        <form class="flex gap-2" onsubmit="event.preventDefault(); calculateGoalEstimate()">
+                            <div class="input-unit flex-1">
+                                <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" aria-label="Goal weight">
+                                <span id="goal-weight-unit-label">lbs</span>
+                            </div>
+                            <button type="submit" class="btn btn-soft">Estimate</button>
+                        </form>
+                        <div id="goal-weight-result" class="hidden mt-3 space-y-2 small">
+                            <div class="flex justify-between"><span class="muted">Current</span><b id="goal-current-weight">--</b></div>
+                            <div class="flex justify-between"><span class="muted">Goal</span><b id="goal-target-weight" style="color:var(--ink-kcal)">--</b></div>
+                            <div class="flex justify-between"><span class="muted">Difference</span><b id="goal-weight-diff">--</b></div>
+                            <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
+                            <p class="tiny faint">Based on your recent weekly rate, or your calorie target if there is not enough history.</p>
+                        </div>
+                    </div>
+
+                    <div class="card span-full">
+                        <div class="card-head"><h3 class="card-title"><span>Weight trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
+                        <div class="chart-kpis" id="weight-kpis"></div>
+                        <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 10px"></p>
+                        <div class="chart" id="weight-chart"></div>
+                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
+                    </div>
+
+                    <div class="card span-full" id="measurements-card">
+                        <div class="card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title">${svgIcon('ruler')}<span>Body circumference &amp; Navy body fat</span></h3>
+                                <p class="tiny muted mt-0.5">Tape log for U.S. Navy body-fat %, lean mass, and waist-to-height ratio</p>
+                            </div>
+                        </div>
+                        <form class="meas-form" onsubmit="event.preventDefault(); saveBodyMeasurement()">
+                            <div class="meas-grid">
+                                <div class="field">
+                                    <label for="meas-date">Date</label>
+                                    <input type="date" id="meas-date" class="input" aria-label="Measurement date">
+                                </div>
+                                <div class="field">
+                                    <label for="meas-waist">Waist</label>
+                                    <div class="input-unit">
+                                        <input type="number" id="meas-waist" step="0.1" min="0" inputmode="decimal" placeholder="80" class="input" oninput="if (typeof previewNavyBodyFat === 'function') previewNavyBodyFat()">
+                                        <span class="meas-unit-lbl">cm</span>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label for="meas-neck">Neck</label>
+                                    <div class="input-unit">
+                                        <input type="number" id="meas-neck" step="0.1" min="0" inputmode="decimal" placeholder="38" class="input" oninput="if (typeof previewNavyBodyFat === 'function') previewNavyBodyFat()">
+                                        <span class="meas-unit-lbl">cm</span>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label for="meas-hip">Hip</label>
+                                    <div class="input-unit">
+                                        <input type="number" id="meas-hip" step="0.1" min="0" inputmode="decimal" placeholder="96" class="input" oninput="if (typeof previewNavyBodyFat === 'function') previewNavyBodyFat()">
+                                        <span class="meas-unit-lbl">cm</span>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label for="meas-chest">Chest</label>
+                                    <div class="input-unit">
+                                        <input type="number" id="meas-chest" step="0.1" min="0" inputmode="decimal" placeholder="100" class="input">
+                                        <span class="meas-unit-lbl">cm</span>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label for="meas-arm">Arm</label>
+                                    <div class="input-unit">
+                                        <input type="number" id="meas-arm" step="0.1" min="0" inputmode="decimal" placeholder="35" class="input">
+                                        <span class="meas-unit-lbl">cm</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="meas-actions">
+                                <div id="meas-navy-result" class="meas-navy-result" aria-live="polite"></div>
+                                <button type="submit" class="btn btn-primary btn-sm">Save tape log</button>
+                            </div>
+                        </form>
+                        <div id="meas-history-list" class="meas-history-list mt-3"></div>
+                    </div>
+
+                    <div class="card" id="weight-history-card">
+                        <div class="card-head"><h3 class="card-title"><span>Weigh-in history</span></h3></div>
+                        <div id="weight-history-list" class="max-h-[320px] overflow-y-auto"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Weekly averages</span></h3></div>
+                        <div class="overflow-x-auto">
+                            <table class="table">
+                                <thead><tr><th>Week</th><th class="text-center">Average</th><th class="text-right">Change</th></tr></thead>
+                                <tbody id="weekly-averages-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strength Sub-Panel -->
+                <div id="sub-panel-strength" role="tabpanel" aria-labelledby="sub-tab-strength-btn" class="hidden progress-grid">
+                    <div class="card space-y-3.5">
+                        <h3 class="card-title"><span>Strength check-in</span></h3>
+                        <div class="rating-grid">
+                            <button type="button" onclick="setStrengthCheckRating(1)" id="strength-btn-up" class="rating up"><span style="color:var(--ink-kcal)">${svgIcon('arrow-trend-up')}</span>Stronger</button>
+                            <button type="button" onclick="setStrengthCheckRating(0)" id="strength-btn-same" class="rating same is-active"><span style="color:var(--warn)">${svgIcon('arrow-right')}</span>Same</button>
+                            <button type="button" onclick="setStrengthCheckRating(-1)" id="strength-btn-down" class="rating down"><span style="color:var(--danger)">${svgIcon('arrow-trend-down')}</span>Weaker</button>
+                        </div>
+                        <div class="field">
+                            <label for="strength-check-notes">Notes (optional)</label>
+                            <textarea id="strength-check-notes" rows="2" placeholder="e.g. Bench felt strong, deadlift up 5 lbs" class="textarea" style="min-height:70px"></textarea>
+                        </div>
+                        <button type="button" onclick="saveStrengthCheckIn()" class="btn btn-primary btn-block">Save check-in</button>
+                    </div>
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Trend</span></h3></div>
+                        <div class="chart" id="strength-chart"></div>
+                        <canvas id="strength-chart-canvas" class="hidden"></canvas>
+                    </div>
+                    <div class="card span-full">
+                        <div class="card-head"><h3 class="card-title"><span>History</span></h3></div>
+                        <div id="strength-inputs-list" class="max-h-[320px] overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Calories Sub-Panel -->
+                <div id="sub-panel-calories" role="tabpanel" aria-labelledby="sub-tab-calories-btn" class="hidden progress-grid">
+                    <div class="card span-full">
+                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="cal-trend-avg">Avg: --</span></div>
+                        <div class="chart" id="calorie-trend-chart"></div>
+                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:var(--text);height:2px;width:14px"></i>7-day average</span></div>
+                    </div>
+                    <div class="card span-full">
+                        <div class="card-head"><h3 class="card-title"><span>Last 4 weeks</span></h3></div>
+                        <div class="heat" id="weekly-cal-heatmap"></div>
+                        <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 tiny muted">
+                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(43,122,75,.30)"></span> under goal</span>
+                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:var(--ink-kcal)"></span> on target</span>
+                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(166,123,46,.55)"></span> over</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- MOBILE ONE-HANDED FLOATING LOG BUTTON & 5-DESTINATION BOTTOM NAV -->
+<button type="button" onclick="openLogSheet()" id="mb-log" class="nav-fab" aria-label="Log food, water, exercise or weight">${svgIcon('plus')}</button>
+
+<nav class="bottom-nav" id="bottom-nav" aria-label="Main">
+    <div class="inner">
+        <button type="button" onclick="switchTab('nutrition')" id="mb-nutrition" class="nav-btn is-active">${svgIcon('house')}<span>Today</span></button>
+        <button type="button" onclick="switchTab('diary')" id="mb-diary" class="nav-btn">${svgIcon('book-open')}<span>Diary</span></button>
+        <button type="button" onclick="switchTab('dashboard')" id="mb-dashboard" class="nav-btn">${svgIcon('chart-simple')}<span>Nutrition</span></button>
+        <button type="button" onclick="switchTab('progress')" id="mb-progress" class="nav-btn">${svgIcon('arrow-trend-up')}<span>Progress</span></button>
+        <button type="button" onclick="switchTab('settings')" id="mb-settings" class="nav-btn">${svgIcon('user-circle')}<span>Profile</span></button>
+    </div>
+</nav>
+
+<div id="mf-chart-tooltip" class="mf-chart-tooltip hidden" role="tooltip" aria-hidden="true"></div>
+<div id="toast-container" aria-live="polite"></div>
+
+<!-- ==================== OVERLAYS ==================== -->
+
+<!-- 1. FIRST-RUN SETUP -->
+<div id="modal-welcome" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="overlay-backdrop" onclick="closeWelcome()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="welcome-title">Your daily targets</h3><p>Change any of this later in Settings.</p></div>
+            <button type="button" class="icon-btn" onclick="closeWelcome()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body" oninput="renderWelcomePreview()" onchange="renderWelcomePreview()">
+            <div class="seg" id="welcome-unit-seg" role="group" aria-label="Units">
+                <button type="button" data-meal="metric" onclick="setWelcomeUnits('metric')">kg · cm</button>
+                <button type="button" data-meal="us" onclick="setWelcomeUnits('us')">lb · ft</button>
+            </div>
+            <div class="grid-2">
+                <div class="field"><label for="welcome-sex">Sex</label><select id="welcome-sex" class="select"><option value="female">Female</option><option value="male">Male</option></select></div>
+                <div class="field"><label for="welcome-age">Age</label><input type="number" id="welcome-age" min="13" max="100" inputmode="numeric" class="input" placeholder="30"></div>
+            </div>
+            <div class="grid-2" id="welcome-metric-height">
+                <div class="field"><label for="welcome-height-cm">Height</label><div class="input-unit"><input type="number" id="welcome-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div></div>
+                <div class="field"><label for="welcome-weight-kg">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-kg" min="27" max="320" step="0.1" inputmode="decimal" class="input" placeholder="75"><span>kg</span></div></div>
+            </div>
+            <div class="grid-3 hidden" id="welcome-us-height">
+                <div class="field"><label for="welcome-height-ft">Height</label><div class="input-unit"><input type="number" id="welcome-height-ft" min="3" max="8" inputmode="numeric" class="input" placeholder="5"><span>ft</span></div></div>
+                <div class="field"><label for="welcome-height-in">&nbsp;</label><div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div></div>
+                <div class="field"><label for="welcome-weight-lb">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div></div>
+            </div>
+            <div class="field"><label for="welcome-activity">How active are you?</label><select id="welcome-activity" class="select">
+                <option value="sedentary">Sedentary (desk job, little exercise)</option>
+                <option value="light">Light (exercise 1–3 days/week)</option>
+                <option value="moderate">Moderate (exercise 3–5 days/week)</option>
+                <option value="very">Very active (hard exercise 6–7 days/week)</option>
+                <option value="extreme">Extreme (physical job + training)</option>
+            </select></div>
+            <div class="grid-2">
+                <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
+                    <option value="aggressive">Lose fat — faster (−25%)</option>
+                    <option value="moderate_loss">Lose fat — steady (−20%)</option>
+                    <option value="recomp">Body recomposition (−15%)</option>
+                    <option value="maintenance">Maintain weight</option>
+                    <option value="lean_bulk">Build muscle — lean bulk (+10%)</option>
+                </select></div>
+                <div class="field"><label for="welcome-diet-style">Diet preference</label><select id="welcome-diet-style" class="select">
+                    <option value="balanced" selected>Balanced (standard)</option>
+                    <option value="high_protein">High protein</option>
+                    <option value="low_carb">Low carb</option>
+                    <option value="keto">Keto</option>
+                    <option value="plant_forward">Plant-forward</option>
+                </select></div>
+            </div>
+            <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-ghost" onclick="skipWelcome()">Not now</button>
+            <button type="button" class="btn btn-primary" id="welcome-apply" onclick="applyWelcome()">Use these targets</button>
+        </div>
+    </div>
+</div>
+
+<!-- 2. LOG SHEET (+ button) -->
+<div id="modal-log" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="log-title">
+    <div class="overlay-backdrop" onclick="closeLogSheet()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="log-title">Log</h3><p id="log-sheet-date">Today</p></div>
+            <button type="button" class="icon-btn" onclick="closeLogSheet()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="seg" id="log-meal-seg" role="group" aria-label="Meal">
+            <button type="button" data-meal="breakfast" onclick="setLogSheetMeal('breakfast')">Breakfast</button>
+            <button type="button" data-meal="lunch" onclick="setLogSheetMeal('lunch')">Lunch</button>
+            <button type="button" data-meal="dinner" onclick="setLogSheetMeal('dinner')">Dinner</button>
+            <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
+        </div>
+        <div class="log-grid mt-5">
+            <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search">${svgIcon('magnifying-glass')}</span>Search</button>
+            <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan">${svgIcon('barcode')}</span>Scan</button>
+            <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo">${svgIcon('camera')}</span>Photo AI</button>
+            <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
+            <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick">${svgIcon('bolt')}</span>Quick add</button>
+            <button type="button" class="action" onclick="logSheetAction('custom')"><span class="ai-ico ico-custom">${svgIcon('pen')}</span>Create food</button>
+            <button type="button" class="action" onclick="logSheetAction('exercise')"><span class="ai-ico ico-exercise">${svgIcon('person-running')}</span>Exercise</button>
+            <button type="button" class="action" onclick="logSheetAction('weight')"><span class="ai-ico ico-weight">${svgIcon('weight-scale')}</span>Weight</button>
+        </div>
+        <div class="log-water-quick mt-3">
+            <span class="small muted flex items-center gap-1.5">${svgIcon('droplet')}<span>Quick water</span></span>
+            <div class="flex items-center gap-1.5">
+                <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
+                <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
+            </div>
+        </div>
+        <div class="log-shortcuts-grid mt-3">
+            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
+                <span class="fi sm" aria-hidden="true">${svgIcon('repeat')}</span>
+                <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
+                <span class="faint">${svgIcon('chevron-right')}</span>
+            </button>
+            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('recipes')">
+                <span class="fi sm" aria-hidden="true">${svgIcon('pot-food')}</span>
+                <span class="min-w-0 flex-1 text-left"><b>Recipes &amp; meal prep</b><span class="tiny muted block">Log servings or weighed grams</span></span>
+                <span class="faint">${svgIcon('chevron-right')}</span>
+            </button>
+            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('planner')">
+                <span class="fi sm" aria-hidden="true">${svgIcon('calendar-check')}</span>
+                <span class="min-w-0 flex-1 text-left"><b>Meal plan &amp; templates</b><span class="tiny muted block">Apply a full day in 1 tap</span></span>
+                <span class="faint">${svgIcon('chevron-right')}</span>
+            </button>
+            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
+                <span class="fi sm" aria-hidden="true">${svgIcon('apple')}</span>
+                <span class="min-w-0 flex-1 text-left"><b>Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
+                <span class="faint">${svgIcon('chevron-right')}</span>
+            </button>
+        </div>
+        <div id="log-sheet-recent" class="mt-4"></div>
+    </div>
+</div>
+
+<!-- 3. ADD FOOD (full screen / desktop modal) -->
+<div id="modal-food-search" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="food-search-title">
+    <div class="screen-head">
+        <button type="button" class="icon-btn" onclick="closeFoodSearchModal()" aria-label="Close">${svgIcon('arrow-left')}</button>
+        <h2 id="food-search-title">Add food</h2>
+    </div>
+    <div class="screen-body">
+        <div class="screen-inner">
+            <div class="seg" id="search-meal-seg" role="group" aria-label="Meal">
+                <button type="button" data-meal="breakfast" onclick="setSearchMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setSearchMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setSearchMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setSearchMeal('snacks')">Snacks</button>
+            </div>
+
+            <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
+                ${svgIcon('magnifying-glass')}
+                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search foods, vitamins, brands, or filter by density…" aria-label="Search foods">
+                <button class="btn btn-primary btn-sm" type="submit">Search</button>
+            </form>
+
+            <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
+                <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>
+                <button type="button" class="filter-chip" data-filter="usuals" onclick="setSearchDensityFilter('usuals')">Usuals</button>
+                <button type="button" class="filter-chip" data-filter="high_protein" onclick="setSearchDensityFilter('high_protein')">High protein / kcal</button>
+                <button type="button" class="filter-chip" data-filter="high_fiber" onclick="setSearchDensityFilter('high_fiber')">High fiber</button>
+                <button type="button" class="filter-chip" data-filter="low_carb" onclick="setSearchDensityFilter('low_carb')">Low carb</button>
+                <button type="button" class="filter-chip" data-filter="custom" onclick="setSearchDensityFilter('custom')">My foods</button>
+            </div>
+
+            <div class="action-grid">
+                <button type="button" class="quick" onclick="openScannerModal()"><span class="qi green">${svgIcon('barcode')}</span>Scan</button>
+                <button type="button" class="quick" onclick="triggerVisionUpload()"><span class="qi amber">${svgIcon('camera')}</span>Photo</button>
+                <button type="button" class="quick" onclick="openDescribeModal()"><span class="qi violet">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
+                <button type="button" class="quick" onclick="openQuickLogModal()"><span class="qi rose">${svgIcon('bolt')}</span>Quick add</button>
+                <button type="button" class="quick" onclick="openCustomFoodModal()"><span class="qi blue">${svgIcon('pen')}</span>Create</button>
+                <button type="button" class="quick" id="food-search-new-recipe-btn" onclick="openRecipeBuilderModal()"><span class="qi">${svgIcon('pot-food')}</span>Recipes</button>
+            </div>
+
+            <details class="options">
+                <summary><span>${svgIcon('filter', 'mr-2')}Sources &amp; options</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
+                <div class="opts">
+                    <label class="check"><input type="checkbox" id="source-toggle-staples" checked>Built-in foods</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-custom" checked>My foods</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-off" checked>Open Food Facts</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-usda" checked>USDA (needs key)</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-ai" checked>AI suggestions</label>
+                    <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
+                </div>
+            </details>
+
+            <div id="smart-search-debug" class="hidden small muted px-1"></div>
+
+            <div id="often-logged-panel">
+                <div id="saved-meals-list"></div>
+                <p class="list-label mb-2" id="often-logged-header">Your usuals</p>
+                <div id="often-logged-list"></div>
+            </div>
+            <div id="search-results-container"></div>
+            <div id="search-ai-results"></div>
+
+            <div id="multi-add-floating-bar" class="multi-bar hidden">
+                <span>${svgIcon('list-check', 'mr-2')}<span id="multi-add-count-badge">0</span> selected</span>
+                <button type="button" onclick="executeMultiAddLog()" class="btn btn-sm">Log selected</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. FOOD REVIEW -->
+<div id="modal-food-review" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="review-name">
+    <div class="overlay-backdrop" onclick="closeFoodReview()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="review-head">
+            <img id="review-image" class="review-img hidden" alt="">
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap gap-1.5 mb-1.5" id="review-badges"></div>
+                <h3 id="review-name" class="review-name">Food</h3>
+                <p id="review-brand" class="small muted mt-0.5"></p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" id="review-fav-btn" class="icon-btn result-fav" onclick="toggleReviewFavorite()" aria-label="Pin to Usuals" title="Pin to Usuals">${svgIcon('star')}</button>
+                <button type="button" class="icon-btn" onclick="closeFoodReview()" aria-label="Close">${svgIcon('xmark')}</button>
+            </div>
+        </div>
+        <div class="sheet-body mt-4">
+            <div class="field">
+                <label for="review-amount">How much?</label>
+                <div class="amount-row">
+                    <button type="button" class="stepper" onclick="stepReviewAmount(-1)" aria-label="Less">−</button>
+                    <input id="review-amount" class="input" type="number" inputmode="decimal" min="0" step="any" oninput="renderFoodReview()">
+                    <select id="review-unit" class="select" onchange="onReviewUnitChange()" aria-label="Unit"></select>
+                    <button type="button" class="stepper" onclick="stepReviewAmount(1)" aria-label="More">+</button>
+                </div>
+                <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
+                <p id="review-amount-hint" class="tiny faint"></p>
+            </div>
+            <div>
+                <div class="nutri-summary">
+                    <div class="nutri kcal"><b id="review-kcal">0</b><span>kcal</span></div>
+                    <div class="nutri"><b id="review-protein">0</b><span>protein g</span></div>
+                    <div class="nutri"><b id="review-carbs">0</b><span>carbs g</span></div>
+                    <div class="nutri"><b id="review-fats">0</b><span>fat g</span></div>
+                </div>
+                <div class="nutri-sub-row">
+                    <span>Fiber <b id="review-fiber">0</b>g</span>
+                    <span>Sugar <b id="review-sugar">0</b>g</span>
+                    <span>Sat fat <b id="review-satfat">0</b>g</span>
+                </div>
+            </div>
+            <div id="review-note" class="note hidden"></div>
+            <div class="seg" id="review-meal-seg" role="group" aria-label="Meal">
+                <button type="button" data-meal="breakfast" onclick="setReviewMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setReviewMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setReviewMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setReviewMeal('snacks')">Snacks</button>
+            </div>
+            <div class="review-repeat-row">
+                <label class="check" style="min-height:32px;flex:1">
+                    <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
+                    <span>Repeat automatically</span>
+                </label>
+                <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
+                    <option value="daily">Every day</option>
+                    <option value="weekdays">Weekdays</option>
+                    <option value="weekends">Weekends</option>
+                    <option value="training">Training days</option>
+                    <option value="rest">Rest days</option>
+                </select>
+            </div>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto">${svgIcon('list')}<span>Label</span></button>
+            <button type="button" id="review-add-btn" class="btn btn-primary" onclick="confirmFoodReview()">${svgIcon('plus')}<span id="review-add-label">Add</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- 5. AI RESULTS -->
+<div id="modal-ai-results" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ai-results-title">
+    <div class="overlay-backdrop" onclick="closeAiResults()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="ai-results-title">Review AI estimate</h3><p>Untick anything that's wrong. Tap an item to adjust it.</p></div>
+            <button type="button" class="icon-btn" onclick="closeAiResults()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="note ai">${svgIcon('circle-info')}<span>These are AI estimates, not measured values. Check portions before logging.</span></div>
+        <div id="ai-results-list" class="mt-3"></div>
+        <p class="small muted mt-3 text-right" id="ai-results-total"></p>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-ghost" onclick="closeAiResults()">Cancel</button>
+            <button type="button" class="btn btn-primary" id="ai-results-log-btn" onclick="logAiResults()">Log selected</button>
+        </div>
+    </div>
+</div>
+
+<!-- 6. DESCRIBE MEAL (OFFLINE NLP + OPTIONAL GEMINI AI) -->
+<div id="modal-describe-meal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="describe-title">
+    <div class="overlay-backdrop" onclick="closeDescribeModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="describe-title">Describe your meal</h3><p>Parses instantly offline from built-in staples, or estimate complex dishes with Gemini AI.</p></div>
+            <button type="button" class="icon-btn" onclick="closeDescribeModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body">
+            <div class="seg" id="describe-meal-seg" role="group" aria-label="Meal">
+                <button type="button" data-meal="breakfast" onclick="setDescribeMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setDescribeMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setDescribeMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setDescribeMeal('snacks')">Snacks</button>
+            </div>
+            <div class="field">
+                <div class="flex justify-between items-center"><label for="describe-meal-textarea">What did you eat?</label><span class="tiny faint" id="describe-char-count">0/500</span></div>
+                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 3 eggs, 80g oats, 1 banana, 200g greek yogurt" class="textarea"></textarea>
+                <div class="describe-examples" aria-label="Example meals">
+                    <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
+                    <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
+                    <button type="button" class="chip" onclick="fillDescribeExample('180g salmon, 200g sweet potato, 100g avocado')">Salmon dinner</button>
+                </div>
+            </div>
+            <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-soft" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
+            <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span>Log parsed meal</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- 7. PHOTO (AI) CONFIRM -->
+<div id="modal-vision-confirm" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="vision-title">
+    <div class="overlay-backdrop" onclick="closeVisionConfirmModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="vision-title">Analyze meal photo</h3><p>The photo is sent to Google Gemini for an estimate.</p></div>
+            <button type="button" class="icon-btn" onclick="closeVisionConfirmModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center"><img id="vision-preview-img" src="" alt="Selected meal photo" class="w-full h-full object-cover"></div>
+        <div class="field mt-4">
+            <label for="vision-confirm-description">Add details (optional)</label>
+            <textarea id="vision-confirm-description" rows="2" placeholder="e.g. grilled salmon ~150 g, white rice, avocado" class="textarea" style="min-height:70px"></textarea>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" id="vision-confirm-btn" onclick="executeVisionScan()" class="btn btn-ai">${svgIcon('wand-magic-sparkles')}<span>Estimate nutrition</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- 8. QUICK ADD -->
+<div id="modal-quick-log" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quick-title">
+    <div class="overlay-backdrop" onclick="closeQuickLogModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="quick-title">Quick add</h3><p>Log calories and macros directly.</p></div>
+            <button type="button" class="icon-btn" onclick="closeQuickLogModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <form class="sheet-body" onsubmit="event.preventDefault(); saveQuickLog()">
+            <div class="field"><label for="quick-log-name">Name</label><input type="text" id="quick-log-name" value="Quick add" class="input"></div>
+            <div class="grid-2">
+                <div class="field"><label for="quick-log-calories">Calories</label><div class="input-unit"><input type="number" id="quick-log-calories" inputmode="decimal" placeholder="350" class="input" required min="0"><span>kcal</span></div></div>
+                <div class="field"><label for="quick-log-protein">Protein</label><div class="input-unit"><input type="number" id="quick-log-protein" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-carbs">Carbs</label><div class="input-unit"><input type="number" id="quick-log-carbs" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-fats">Fat</label><div class="input-unit"><input type="number" id="quick-log-fats" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-fiber">Fiber (optional)</label><div class="input-unit"><input type="number" id="quick-log-fiber" inputmode="decimal" step="any" min="0" placeholder="0" class="input"><span>g</span></div></div>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">${svgIcon('plus')}<span id="quick-log-btn-label">Log</span></button>
+        </form>
+    </div>
+</div>
+
+<!-- 9. CREATE / EDIT CUSTOM FOOD -->
+<div id="modal-custom-food" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="custom-title">
+    <div class="overlay-backdrop" onclick="closeCustomFoodModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="custom-title">Create a food</h3><p>Saved to My foods on this device.</p></div>
+            <button type="button" class="icon-btn" onclick="closeCustomFoodModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <form class="sheet-body" onsubmit="event.preventDefault(); saveCustomFood()">
+            <input type="hidden" id="custom-food-edit-id" value="">
+            <div id="custom-food-note" class="note ai hidden"></div>
+            <div class="field"><label for="custom-food-name">Name *</label><input type="text" id="custom-food-name" placeholder="e.g. Homemade lasagna or Multivitamin" class="input" required></div>
+            <div class="grid-2">
+                <div class="field"><label for="custom-food-brand">Brand</label><input type="text" id="custom-food-brand" placeholder="Optional" class="input"></div>
+                <div class="field"><label for="custom-food-barcode">Barcode</label><input type="text" id="custom-food-barcode" inputmode="numeric" placeholder="Optional" class="input mono"></div>
+                <div class="field"><label for="custom-food-size">Serving size *</label><input type="number" id="custom-food-size" value="100" step="any" min="0" inputmode="decimal" class="input"></div>
+                <div class="field"><label for="custom-food-unit">Unit</label>
+                    <select id="custom-food-unit" class="select">
+                        <option value="g">grams (g)</option>
+                        <option value="ml">millilitres (ml)</option>
+                        <option value="oz">ounces (oz)</option>
+                        <option value="tablet">tablet(s)</option>
+                        <option value="pcs">pieces</option>
+                        <option value="serving">serving</option>
+                    </select>
+                </div>
+            </div>
+            <p class="tiny faint -mt-1">Enter nutrition for one serving of the size above.</p>
+            <div class="grid-2">
+                <div class="field"><label for="custom-food-calories">Calories *</label><div class="input-unit"><input type="number" id="custom-food-calories" step="any" min="0" inputmode="decimal" placeholder="0" class="input" required><span>kcal</span></div></div>
+                <div class="field"><label for="custom-food-protein">Protein</label><div class="input-unit"><input type="number" id="custom-food-protein" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="custom-food-carbs">Carbs</label><div class="input-unit"><input type="number" id="custom-food-carbs" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="custom-food-fats">Fat</label><div class="input-unit"><input type="number" id="custom-food-fats" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="custom-food-fiber">Fiber</label><div class="input-unit"><input type="number" id="custom-food-fiber" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="custom-food-sugar">Total sugar</label><div class="input-unit"><input type="number" id="custom-food-sugar" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="custom-food-added-sugar">Added sugar</label><div class="input-unit"><input type="number" id="custom-food-added-sugar" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="custom-food-satfat">Saturated fat</label><div class="input-unit"><input type="number" id="custom-food-satfat" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
+            </div>
+            <button type="button" class="disclosure" onclick="toggleCustomMicrosSection()" aria-expanded="false" id="custom-micros-toggle"><span>All 26 vitamins &amp; minerals (optional)</span><span id="custom-micros-chevron" class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
+            <div id="custom-micros-content" class="hidden grid-2" style="margin-top:8px">
+                ${renderCustomMicroInputsHtml()}
+            </div>
+            <label class="check"><input type="checkbox" id="custom-repeat-daily">Auto-log every day (vitamins &amp; daily staples)</label>
+            <div class="sheet-actions">
+                <button type="button" id="custom-food-delete-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="deleteCustomFood()" aria-label="Delete custom food">${svgIcon('trash-can')}<span>Delete</span></button>
+                <button type="submit" class="btn btn-primary">${svgIcon('floppy-disk')}<span>Save food</span></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 10. PROFILE & SETTINGS (full screen / desktop destination panel) -->
+<div id="modal-settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="screen-head">
+        <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Cancel">${svgIcon('arrow-left')}</button>
+        <h2 id="settings-title">Profile &amp; Settings</h2>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="cancelSettingsModal()">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Done</button>
+    </div>
+    <div class="screen-body">
+        <div class="screen-inner">
+            <section class="settings-section settings-profile-card" id="settings-profile-summary" aria-label="Profile overview">
+                <div class="profile-head-row">
+                    <span class="profile-avatar" aria-hidden="true">${svgIcon('user-circle')}</span>
+                    <div class="min-w-0 flex-1">
+                        <b class="profile-title" id="settings-profile-headline">Daily Nutrition Profile</b>
+                        <p class="small muted mt-0.5" id="settings-profile-meta">Balanced · 2,000 kcal · 150g P · 200g C · 65g F · 28g Fiber</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('sun')}<span>Appearance</span></h3>
+                <div class="seg" id="settings-theme-seg" role="group" aria-label="Theme preference">
+                    <button type="button" id="theme-opt-system" data-theme-opt="system" class="is-active" onclick="setThemePreference('system')">${svgIcon('laptop')}<span>System</span></button>
+                    <button type="button" id="theme-opt-light" data-theme-opt="light" onclick="setThemePreference('light')">${svgIcon('sun')}<span>Light</span></button>
+                    <button type="button" id="theme-opt-dark" data-theme-opt="dark" onclick="setThemePreference('dark')">${svgIcon('moon')}<span>Dark</span></button>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('repeat')}<span>Daily routine &amp; recurring items</span></h3>
+                <p class="small muted">Automatically log daily multivitamins, supplements, or morning staples without entering them every day. Pause or resume anytime.</p>
+                <button type="button" onclick="openRecurringModal()" class="btn btn-soft btn-block">${svgIcon('repeat')}<span>Manage daily routine</span></button>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('bullseye')}<span>Daily targets</span></h3>
+                <div class="grid-2">
+                    <div class="field"><label for="settings-target-cal">Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input"><span>kcal</span></div></div>
+                    <div class="field"><label for="settings-target-water">Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500"><span>ml</span></div></div>
+                    <div class="field"><label for="settings-target-protein">Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-carbs">Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-fats">Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-fiber">Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-sugar">Sugar limit</label><div class="input-unit"><input type="number" id="settings-target-sugar" min="0" max="300" inputmode="numeric" class="input" placeholder="50"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-satfat">Sat fat limit</label><div class="input-unit"><input type="number" id="settings-target-satfat" min="0" max="150" inputmode="numeric" class="input" placeholder="22"><span>g</span></div></div>
+                    <div class="field"><label for="settings-weight-unit">Weight unit</label>
+                        <select id="settings-weight-unit" class="select" onchange="onSettingsWeightUnitChange()"><option value="lbs">Pounds (lbs)</option><option value="kg">Kilograms (kg)</option></select>
+                    </div>
+                    <div class="field"><label for="settings-diet-style">Diet style</label>
+                        <select id="settings-diet-style" class="select">
+                            <option value="balanced" selected>Balanced (standard)</option>
+                            <option value="high_protein">High protein</option>
+                            <option value="low_carb">Low carb</option>
+                            <option value="keto">Keto</option>
+                            <option value="plant_forward">Plant-forward</option>
+                        </select>
+                    </div>
+                </div>
+                <label class="check mt-2"><input type="checkbox" id="settings-show-water" checked>Show daily water tracker on Today dashboard</label>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('person-running')}<span>Exercise</span></h3>
+                <label class="check"><input type="checkbox" id="settings-exercise-goal">Add exercise calories to my daily goal</label>
+                <p class="small muted">Leave this off if your calorie target already includes your activity level (the calculator below does), otherwise exercise is counted twice.</p>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('calculator')}<span>Calculate my targets</span></h3>
+                <p class="small muted">Estimates calories with the Mifflin–St Jeor equation, then distributes protein, fat, carbs, and fiber according to your goal and diet style.</p>
+                <div class="grid-2">
+                    <div class="field"><label for="settings-profile-sex">Sex</label><select id="settings-profile-sex" class="select"><option value="male">Male</option><option value="female">Female</option></select></div>
+                    <div class="field"><label for="settings-profile-age">Age</label><input type="number" id="settings-profile-age" min="13" max="100" inputmode="numeric" class="input"></div>
+                </div>
+                <div class="grid-3" id="settings-height-us-wrap">
+                    <div class="field"><label for="settings-profile-height-ft">Height ft</label><input type="number" id="settings-profile-height-ft" min="3" max="8" inputmode="numeric" class="input"></div>
+                    <div class="field"><label for="settings-profile-height-in">in</label><input type="number" id="settings-profile-height-in" min="0" max="11" inputmode="numeric" class="input"></div>
+                    <div class="field"><label for="settings-profile-weight" id="settings-profile-weight-label">Weight lbs</label><input type="number" id="settings-profile-weight" min="60" max="600" step="0.1" inputmode="decimal" class="input"></div>
+                </div>
+                <div class="hidden" id="settings-height-metric-wrap">
+                    <div class="field"><label for="settings-profile-height-cm">Height (cm)</label><div class="input-unit"><input type="number" id="settings-profile-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div></div>
+                </div>
+                <div class="field"><label for="settings-profile-activity">Activity</label>
+                    <select id="settings-profile-activity" class="select">
+                        <option value="sedentary">Sedentary (desk job, little exercise)</option>
+                        <option value="light">Light (exercise 1–3 days/week)</option>
+                        <option value="moderate">Moderate (exercise 3–5 days/week)</option>
+                        <option value="very">Very active (hard exercise 6–7 days/week)</option>
+                        <option value="extreme">Extreme (physical job + training)</option>
+                    </select>
+                </div>
+                <div class="field"><label for="settings-profile-goal">Goal</label>
+                    <select id="settings-profile-goal" class="select">
+                        <option value="aggressive">Fat loss — aggressive (−25%)</option>
+                        <option value="moderate_loss">Fat loss — moderate (−20%)</option>
+                        <option value="recomp">Body recomposition (−15%)</option>
+                        <option value="lean_bulk">Lean bulk (+10%)</option>
+                        <option value="maintenance">Maintenance</option>
+                    </select>
+                </div>
+                <button type="button" onclick="calculateTDEETargets()" class="btn btn-primary btn-block">${svgIcon('bolt')}<span>Calculate &amp; apply</span></button>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('capsules')}<span>Micronutrient targets</span></h3>
+                <div class="flex gap-2">
+                    <select id="rda-profile-selector" class="select flex-1" aria-label="RDA profile">
+                        <option value="male_19_50">Adult male (19–50)</option>
+                        <option value="female_19_50">Adult female (19–50)</option>
+                        <option value="male_51_plus">Male (51+)</option>
+                        <option value="female_51_plus">Female (51+)</option>
+                    </select>
+                    <button type="button" onclick="applyRDAProfilePreset()" class="btn btn-soft">Apply RDA</button>
+                </div>
+                <button type="button" class="disclosure" onclick="toggleSettingsMicros()" aria-expanded="false" id="settings-micros-toggle" style="margin-top:6px"><span>Edit individual targets</span><span id="settings-micros-chevron" class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
+                <div id="form-micros-panel" class="hidden"><div class="grid-2" id="form-micros-grid"></div></div>
+            </section>
+
+            <section class="settings-section" id="settings-ai-section">
+                <h3>${svgIcon('wand-magic-sparkles')}<span>AI features (Google Gemini)</span></h3>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="small muted">Status</span>
+                    <span id="gemini-status-badge" class="status-pill off">Not set up</span>
+                </div>
+                <p class="small muted">Photo estimates, label transcription, and AI meal parsing use your own free Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Offline meal parsing works without a key. Your key stays in this browser only and is never exported.</p>
+                <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
+                    <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
+                    <button class="btn btn-soft" type="submit">Save</button>
+                </form>
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="testGeminiKey()" id="gemini-test-btn">${svgIcon('plug')}<span>Test</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="removeGeminiKey()">${svgIcon('trash-can')}<span>Remove</span></button>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('barcode')}<span>Food databases</span></h3>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="small muted">USDA FoodData Central</span>
+                    <span id="usda-status-badge" class="status-pill off">Shared demo key</span>
+                </div>
+                <p class="small muted">Barcodes are looked up in Open Food Facts, then in USDA's database of US branded foods. USDA's shared demo key allows only a few lookups an hour; a free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">api.data.gov</a> removes that limit and adds USDA results to search.</p>
+                <form class="flex gap-2" onsubmit="event.preventDefault(); saveUsdaKeyFromSettings()">
+                    <input type="password" id="settings-usda-key" class="input flex-1 mono" placeholder="Paste USDA API key" autocomplete="off" aria-label="USDA API key">
+                    <button class="btn btn-soft" type="submit">Save</button>
+                </form>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="removeUsdaKey()" id="usda-remove-btn">${svgIcon('trash-can')}<span>Remove USDA key</span></button>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('heart-pulse')}<span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
+                <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
+                <div class="grid-2">
+                    <button type="button" class="btn btn-primary" onclick="openHealthSync('guide')">${svgIcon('heart-pulse')}<span id="settings-health-open-label">Apple Health Hub</span></button>
+                    <button type="button" class="btn btn-soft" onclick="syncFromAppleHealth()">${svgIcon('rotate')}<span>Quick sync</span></button>
+                </div>
+                <p class="small faint" id="health-sync-status-settings">Not synced yet.</p>
+                <button type="button" class="btn btn-ghost btn-block" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Import health files (.json, .xml, .zip, .csv)</span></button>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="small faint" id="health-import-status">No files imported yet.</span>
+                    <button type="button" class="btn btn-ghost btn-sm hidden" id="health-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
+                </div>
+                <input type="file" id="health-file-input" accept=".zip,.csv,.json,.xml,.txt,application/zip,text/csv,application/json,application/xml,text/xml" multiple class="hidden" onchange="onHealthFilesChosen(event)">
+            </section>
+
+            <section class="settings-section" id="settings-reminders-section">
+                <div class="flex items-center justify-between gap-3">
+                    <h3>${svgIcon('clock')}<span>Daily Reminders</span></h3>
+                    <span id="rem-status-badge" class="status-pill off">Off</span>
+                </div>
+                <p class="small muted">Opt-in on-device meal and hydration notifications (Android app). No cloud push servers required.</p>
+                <label class="toggle-row">
+                    <span>Enable daily reminders</span>
+                    <input type="checkbox" id="rem-master-toggle" onchange="updateReminderPreference('enabled', this.checked)">
+                </label>
+                <div id="rem-options-grid" class="rem-options-grid hidden">
+                    <label class="check"><input type="checkbox" id="rem-breakfast" checked onchange="updateReminderPreference('breakfast', this.checked)">Breakfast (8:30 AM)</label>
+                    <label class="check"><input type="checkbox" id="rem-lunch" checked onchange="updateReminderPreference('lunch', this.checked)">Lunch (12:30 PM)</label>
+                    <label class="check"><input type="checkbox" id="rem-dinner" checked onchange="updateReminderPreference('dinner', this.checked)">Dinner (6:30 PM)</label>
+                    <label class="check"><input type="checkbox" id="rem-water" onchange="updateReminderPreference('water', this.checked)">Hydration (3:00 PM)</label>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>${svgIcon('database')}<span>Your data &amp; Privacy</span></h3>
+                <p class="small muted">Everything stays private on this device. Export a JSON backup, download a spreadsheet-ready CSV log, or review our Health Connect privacy disclosure anytime.</p>
+                <div class="grid-2">
+                    <button type="button" onclick="exportData()" class="btn btn-soft">${svgIcon('file-export')}<span>Export JSON</span></button>
+                    <button type="button" onclick="triggerImport()" class="btn btn-soft">${svgIcon('file-import')}<span>Import JSON</span></button>
+                </div>
+                <div class="grid-2">
+                    <button type="button" onclick="exportNutritionCsv()" class="btn btn-soft">${svgIcon('file-csv')}<span>Export CSV</span></button>
+                    <button type="button" onclick="printReport()" class="btn btn-ghost">${svgIcon('print')}<span>Print / PDF</span></button>
+                </div>
+                <button type="button" onclick="openPrivacyPolicy()" class="btn btn-ghost btn-block">${svgIcon('circle-info')}<span>Privacy Policy &amp; Health Connect Disclosure</span></button>
+                <input type="file" id="import-file-input" accept="application/json,.json" onchange="importData(event)" class="hidden">
+                <button type="button" onclick="clearStateData()" class="btn btn-danger btn-block">${svgIcon('trash-can')}<span>Erase all data</span></button>
+            </section>
+            <p class="tiny faint text-center">MacroFlow · Local-first nutrition telemetry · Open Food Facts (ODbL) &amp; USDA</p>
+        </div>
+    </div>
+</div>
+
+<!-- 11. FOOD DETAILS / DIARY ENTRY EDITOR -->
+<div id="modal-nutrition-facts" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="label-food-name">
+    <div class="overlay-backdrop" onclick="closeNutritionFactsModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div class="min-w-0">
+                <h3 id="label-food-name">Food</h3>
+                <p id="label-food-brand"></p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeNutritionFactsModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+
+        <form id="label-portion-controls" class="hidden field mb-4" onsubmit="event.preventDefault(); saveDiaryPortion()">
+            <label for="label-portion-amount">Amount eaten (<span id="label-portion-unit"></span>)</label>
+            <div class="amount-row">
+                <button type="button" class="stepper" onclick="stepDiaryPortion(-1)" aria-label="Decrease portion">−</button>
+                <input id="label-portion-amount" type="number" inputmode="decimal" min="0.01" step="any" required oninput="previewDiaryPortion()" class="input">
+                <select id="label-portion-unit-select" class="select" onchange="onDiaryUnitChange()" aria-label="Portion unit"></select>
+                <button type="button" class="stepper" onclick="stepDiaryPortion(1)" aria-label="Increase portion">+</button>
+            </div>
+            <p id="label-portion-error" role="status" class="small" style="color:var(--danger)"></p>
+        </form>
+
+        <div class="nutri-summary">
+            <div class="nutri kcal"><b id="label-calories">0</b><span>kcal</span></div>
+            <div class="nutri"><b id="label-protein">0</b><span>protein g</span></div>
+            <div class="nutri"><b id="label-carbs">0</b><span>carbs g</span></div>
+            <div class="nutri"><b id="label-fat">0</b><span>fat g</span></div>
+        </div>
+        <div class="nutri-sub-row">
+            <span>Fiber <b id="label-fiber">0</b>g</span>
+            <span>Sugar <b id="label-sugar">0</b>g</span>
+            <span>Sat fat <b id="label-satfat">0</b>g</span>
+        </div>
+        <p class="tiny faint mt-2"><span id="label-serving-display">100 g</span> · <span id="label-protein-pct">0</span>% of protein target · <span id="label-carbs-pct">0</span>% carbs · <span id="label-fat-pct">0</span>% fat</p>
+
+        <p class="list-label mt-5 mb-1">Vitamins &amp; minerals</p>
+        <div class="detail-list" id="label-micros-panel"></div>
+
+        <div id="label-meal-field" class="field mt-5 hidden">
+            <label>Meal</label>
+            <div class="seg" id="label-meal-seg" role="group" aria-label="Move to meal">
+                <button type="button" data-meal="breakfast" onclick="setEntryMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setEntryMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setEntryMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setEntryMeal('snacks')">Snacks</button>
+            </div>
+        </div>
+        <div id="label-routine-bar" class="label-routine-bar hidden mt-3">
+            <button type="button" id="label-fav-btn" class="chip" onclick="toggleLabelFavorite()">${svgIcon('star')}<span>Pin usual</span></button>
+            <button type="button" id="label-recurring-btn" class="chip" onclick="toggleLabelRecurring()">${svgIcon('repeat')}<span>Repeat daily</span></button>
+        </div>
+        <div id="label-entry-actions" class="sheet-actions hidden">
+            <button type="button" class="btn btn-danger" style="flex:0 0 auto" onclick="removeActiveDiaryEntry()" aria-label="Remove entry">${svgIcon('trash-can')}</button>
+            <button type="button" class="btn btn-soft" style="flex:0 0 auto" onclick="duplicateActiveDiaryEntry()">${svgIcon('clone')}<span>Log again</span></button>
+            <button type="button" id="label-portion-save" class="btn btn-primary" onclick="saveDiaryPortion()">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- 12. EXERCISE -->
+<div id="modal-exercise" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="exercise-title">
+    <div class="overlay-backdrop" onclick="closeExerciseModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="exercise-title">Log exercise</h3><p>Calories are estimated from your weight. Use your watch's number if you have one.</p></div>
+            <button type="button" class="icon-btn" onclick="closeExerciseModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <form class="sheet-body" onsubmit="event.preventDefault(); saveExercise()">
+            <div class="field"><label for="exercise-type">Activity</label><select id="exercise-type" class="select" onchange="onExerciseTypeChange()"></select></div>
+            <div class="field hidden" id="exercise-name-field"><label for="exercise-name">Name</label><input id="exercise-name" class="input" placeholder="e.g. Rowing"></div>
+            <div class="grid-2">
+                <div class="field"><label for="exercise-minutes">Duration</label><div class="input-unit"><input id="exercise-minutes" type="number" min="1" step="1" inputmode="numeric" class="input" oninput="estimateExerciseCalories()"><span>min</span></div></div>
+                <div class="field"><label for="exercise-calories">Calories burned</label><div class="input-unit"><input id="exercise-calories" type="number" min="0" step="1" inputmode="numeric" class="input" oninput="markExerciseCaloriesTouched()"><span>kcal</span></div></div>
+            </div>
+            <div class="sheet-actions">
+                <button type="button" id="exercise-remove-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="removeExercise()" aria-label="Remove exercise">${svgIcon('trash-can')}</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 13. SAVE MEAL / RECIPE -->
+<div id="modal-save-meal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="save-meal-title">
+    <div class="overlay-backdrop" onclick="closeSaveMealModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="save-meal-title">Save meal or recipe</h3><p id="save-meal-summary"></p></div>
+            <button type="button" class="icon-btn" onclick="closeSaveMealModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <form class="sheet-body" onsubmit="event.preventDefault(); confirmSaveMeal()">
+            <input type="hidden" id="save-meal-id" value="">
+            <div class="field"><label for="save-meal-name">Name</label><input id="save-meal-name" class="input" maxlength="60" required></div>
+            <div class="field">
+                <label for="save-meal-servings">Recipe yield (total servings)</label>
+                <div class="input-unit">
+                    <input type="number" id="save-meal-servings" class="input" min="1" max="50" step="0.5" value="1" inputmode="decimal">
+                    <span>servings</span>
+                </div>
+                <p class="tiny faint">Leave at 1 for a single meal, or enter total servings for batch recipes so you can log 1 serving, ½×, or any scaled portion later.</p>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Save meal</button>
+        </form>
+    </div>
+</div>
+
+<!-- 14. HEALTH IMPORT PREVIEW -->
+<div id="modal-health-import" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="health-title">
+    <div class="overlay-backdrop" onclick="closeHealthImport()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div><h3 id="health-title">Import health data</h3><p id="health-preview-range"></p></div>
+            <button type="button" class="icon-btn" onclick="closeHealthImport()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="detail-list" id="health-preview-list"></div>
+        <p class="list-label mt-5 mb-1">Most recent days</p>
+        <div class="detail-list" id="health-preview-sample"></div>
+        <div class="sheet-body mt-5">
+            <div class="field" id="health-calories-field"><label for="health-calories-kind">The calorie numbers are…</label>
+                <select id="health-calories-kind" class="select">
+                    <option value="total">Total burned, incl. resting</option>
+                    <option value="active">Active / exercise only</option>
+                </select>
+            </div>
+            <div class="field" id="health-weight-field"><label for="health-weight-unit">Weights in the file are in…</label>
+                <select id="health-weight-unit" class="select"><option value="kg">Kilograms (kg)</option><option value="lbs">Pounds (lbs)</option></select>
+            </div>
+            <p class="small faint">Total calories are shown as your energy balance on Insights; active calories are logged as exercise. Days already imported are updated, and your food log is not changed.</p>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-ghost" onclick="closeHealthImport()">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="confirmHealthImport()">Import</button>
+        </div>
+    </div>
+</div>
+
+<!-- 15. HEALTH INTEGRATION HUB (APPLE HEALTH ON WEB/iOS · HEALTH CONNECT ON ANDROID) -->
+<div id="modal-health-sync" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="health-sync-title">
+    <div class="overlay-backdrop" onclick="closeHealthSync()"></div>
+    <div class="sheet sheet-wide">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h3 id="health-sync-title" class="flex items-center gap-1.5">${svgIcon('heart-pulse')}<span id="health-sync-title-text">Apple Health Hub</span></h3>
+                    <span id="health-hub-status-pill" class="status-pill off">Ready to connect</span>
+                </div>
+                <p id="health-sync-message" class="mt-1">Connect Apple Health in 60 seconds with Zero-Paste Auto-Sync, file import, or 2-way Nutrition write-back.</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeHealthSync()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+
+        <div class="seg health-hub-tabs" role="tablist" aria-label="Health integration methods">
+            <button type="button" role="tab" id="health-hub-tab-sync" aria-selected="true" class="is-active" onclick="setHealthHubTab('sync')">${svgIcon('link')}<span id="health-hub-tab-sync-label">iPhone Auto-Sync</span></button>
+            <button type="button" role="tab" id="health-hub-tab-file" aria-selected="false" onclick="setHealthHubTab('file')">${svgIcon('upload')}<span>Import File</span></button>
+            <button type="button" role="tab" id="health-hub-tab-export" aria-selected="false" onclick="setHealthHubTab('export')">${svgIcon('share')}<span>Send to Health</span></button>
+        </div>
+
+        <!-- TAB 1: ANDROID HEALTH CONNECT (NATIVE) OR IPHONE ZERO-PASTE AUTO-SYNC (WEB/iOS) -->
+        <div id="health-hub-panel-sync" class="sheet-body health-hub-panel mt-3">
+            <div id="health-connect-native-box" class="health-feature-box hc-native-card hidden">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="mono-kicker">${svgIcon('heart-pulse')}<span>ANDROID HEALTH CONNECT · ON-DEVICE</span></span>
+                    <span id="hc-sdk-status-badge" class="status-pill off">Ready to connect</span>
+                </div>
+                <p id="hc-status-hint" class="small muted mt-2">Tap Connect Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration &amp; Daily Nutrition write-back.</p>
+                <div class="hc-metrics-chips mt-2" aria-label="Supported Health Connect data types">
+                    <span class="badge">Steps</span>
+                    <span class="badge">Active &amp; Basal kcal</span>
+                    <span class="badge">Weight</span>
+                    <span class="badge">Body Fat %</span>
+                    <span class="badge">Hydration</span>
+                    <span class="badge">Nutrition Write</span>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button type="button" id="hc-connect-btn" class="btn btn-primary" onclick="connectAndroidHealthConnect()">${svgIcon('heart-pulse')}<span>Connect Health Connect</span></button>
+                    <button type="button" id="hc-sync-now-btn" class="btn btn-primary hidden" onclick="syncAndroidHealthConnect(14, false)">${svgIcon('rotate')}<span>Sync Last 14 Days</span></button>
+                    <button type="button" id="hc-install-btn" class="btn btn-primary hidden" onclick="openHealthConnectPlayStore()">${svgIcon('arrow-right')}<span>Update Health Connect</span></button>
+                    <button type="button" class="btn btn-soft" onclick="openAndroidHealthConnectSettings()">${svgIcon('gear')}<span>Manage Permissions</span></button>
+                </div>
+                <label class="toggle-row mt-3">
+                    <span>Auto-sync last 7 days when opening app</span>
+                    <input type="checkbox" id="hc-auto-sync-toggle" onchange="toggleHealthConnectAutoSync(this.checked)">
+                </label>
+                <div class="flex items-center justify-between gap-2 flex-wrap mt-2 pt-2" style="border-top:1px solid var(--border)">
+                    <span class="tiny faint">Samsung Health · Fitbit · Pixel Watch · Wear OS · Google Fit</span>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="openPrivacyPolicy()">${svgIcon('circle-info')}<span>Privacy disclosure</span></button>
+                </div>
+            </div>
+
+            <div id="health-apple-autosync-box" class="health-feature-box">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="mono-kicker">${svgIcon('bolt')}<span>RECOMMENDED · ZERO-PASTE MAGIC URL</span></span>
+                    <button type="button" class="btn btn-primary btn-sm" id="health-test-autosync-btn" onclick="testHealthAutoSyncDemo()">${svgIcon('flask')}<span>Test Auto-Sync Now</span></button>
+                </div>
+                <p class="small muted mt-1">End your iPhone Shortcut with <b>Open URLs</b> pointing to your MacroFlow Auto-Sync link. Tapping your Shortcut opens MacroFlow and syncs automatically — zero copy or paste.</p>
+                <div class="health-metric-grid mt-2" id="health-metric-checks" role="group" aria-label="Metrics to include">
+                    <label class="check"><input type="checkbox" id="hs-opt-steps" checked onchange="updateHealthShortcutBuilder()">Steps</label>
+                    <label class="check"><input type="checkbox" id="hs-opt-active" checked onchange="updateHealthShortcutBuilder()">Active kcal</label>
+                    <label class="check"><input type="checkbox" id="hs-opt-resting" onchange="updateHealthShortcutBuilder()">Resting kcal (Watch)</label>
+                    <label class="check"><input type="checkbox" id="hs-opt-weight" checked onchange="updateHealthShortcutBuilder()">Weight</label>
+                    <label class="check"><input type="checkbox" id="hs-opt-bf" checked onchange="updateHealthShortcutBuilder()">Body fat %</label>
+                    <label class="check"><input type="checkbox" id="hs-opt-water" onchange="updateHealthShortcutBuilder()">Water (ml)</label>
+                </div>
+                <div class="health-url-box mt-2">
+                    <div class="tiny faint">Auto-Sync URL prefix (append URL-Encoded Shortcut Text)</div>
+                    <code id="health-autosync-url" class="health-url-code mono"></code>
+                    <div class="tiny faint mt-2">Or single-day quick query URL</div>
+                    <code id="health-autosync-query-hint" class="health-url-code mono"></code>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button type="button" class="btn btn-soft btn-sm" onclick="copyHealthAutoSyncUrl()">${svgIcon('copy')}<span>Copy Auto-Sync URL</span></button>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="copyHealthQueryUrlTemplate()">${svgIcon('link')}<span>Copy Query Template</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="health-apple-paste-wrap">
+                <div class="field">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="health-sync-paste">Clipboard / Paste sync (Shortcut text, Health Auto Export JSON, or URL)</label>
+                        <button type="button" class="btn btn-ghost btn-sm shrink-0" style="white-space:nowrap" onclick="loadSampleHealthData()">${svgIcon('flask')}<span>Load sample</span></button>
+                    </div>
+                    <textarea id="health-sync-paste" rows="3" class="textarea mono" style="min-height:84px;font-size:12.5px" placeholder="MacroFlow Health&#10;steps&#10;Nov 8, 2026 at 12:00 AM&#10;8,432" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="previewPastedHealthData()"></textarea>
+                    <div id="health-sync-preview" class="small muted hidden" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)"></div>
+                </div>
+                <div class="grid-2 mt-2">
+                    <button type="button" class="btn btn-soft" onclick="syncFromAppleHealth()">${svgIcon('clipboard')}<span>Read clipboard</span></button>
+                    <button type="button" class="btn btn-primary" onclick="syncPastedHealthData()">${svgIcon('rotate')}<span>Sync pasted</span></button>
+                </div>
+            </div>
+
+            <button type="button" class="disclosure" id="health-sync-guide-toggle" onclick="toggleHealthSyncGuide()" aria-expanded="false" aria-controls="health-sync-guide"><span>60-second iPhone Shortcut setup guide (step-by-step)</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
+            <div id="health-sync-guide" class="hidden">
+                <p class="small muted mb-3">Apple Watch, iPhone, Fitbit, and Google Health all sync into Apple Health. Build this tiny Repeat-free Shortcut once and optionally automate it daily at 6 AM.</p>
+                <ol class="steps-list">
+                    <li><b>New Shortcut:</b> open <b>Shortcuts</b> on iPhone, tap <b>+</b>, and name it <b>MacroFlow Health</b>.</li>
+                    <li><b>Find Health Samples:</b> add one <b>Find Health Samples</b> action per metric checked above (set <b>Start Date is in the last 7 days</b> and <b>Group by Day</b> for Steps &amp; Energy).
+                        <div class="hs-types">
+                            <span>${svgIcon('shoe-prints')}Steps <em>Group by Day</em></span>
+                            <span>${svgIcon('fire')}Active Energy <em>Group by Day</em></span>
+                            <span>${svgIcon('weight-scale')}Weight</span>
+                            <span>${svgIcon('percent')}Body Fat %</span>
+                        </div>
+                    </li>
+                    <li><b>One Text action:</b> add <b>Text</b> and lay out your selected metrics:
+                        <div class="hs-text" id="health-shortcut-text-preview" aria-label="Text action layout">
+                            <div class="hs-word">MacroFlow Health</div>
+                            <div class="hs-word">steps</div><div><span class="hs-chip c1">Health Samples · Start Date</span></div><div><span class="hs-chip c1">Health Samples · Value</span></div>
+                            <div class="hs-word">active</div><div><span class="hs-chip c2">Health Samples 2 · Start Date</span></div><div><span class="hs-chip c2">Health Samples 2 · Value</span></div>
+                            <div class="hs-word">weight</div><div><span class="hs-chip c3">Health Samples 3 · Start Date</span></div><div><span class="hs-chip c3">Health Samples 3 · Value</span></div><div><span class="hs-chip c3">Health Samples 3 · Unit</span></div>
+                            <div class="hs-word">body fat</div><div><span class="hs-chip c4">Health Samples 4 · Start Date</span></div><div><span class="hs-chip c4">Health Samples 4 · Value</span></div>
+                        </div>
+                        <button type="button" class="btn btn-soft btn-sm mt-2" onclick="copyShortcutTemplate()">${svgIcon('copy')}<span>Copy Text template</span></button>
+                    </li>
+                    <li><b>Zero-Paste Auto-Sync (Recommended):</b> add <b>URL Encode</b> (input: Text), then <b>Open URLs</b> set to your copied Auto-Sync URL prefix + <em>URL Encoded Text</em>. <span class="faint">(Or simply end with <b>Copy to Clipboard</b>.)</span></li>
+                    <li><b>Hands-free daily sync:</b> in Shortcuts → <b>Automation → + → Time of Day</b> (e.g. 6:30 AM) → <b>Run Immediately</b> → select <b>MacroFlow Health</b>.</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- TAB 2: DIRECT FILE IMPORT (HEALTH AUTO EXPORT JSON / EXPORT.XML / ZIP / CSV) -->
+        <div id="health-hub-panel-file" class="sheet-body health-hub-panel hidden mt-3">
+            <button type="button" id="health-file-dropzone" class="health-dropzone" onclick="triggerHealthImport()">
+                <span class="health-drop-ico" aria-hidden="true">${svgIcon('upload')}</span>
+                <b class="small">Drop Health files here or tap to browse</b>
+                <p class="tiny muted mt-1">100% private local parsing — nothing leaves your device. Preview before importing.</p>
+                <div class="health-format-pills mt-2">
+                    <span class="badge">Health Auto Export .json</span>
+                    <span class="badge">Apple Health export.zip / .xml</span>
+                    <span class="badge">Google Takeout / Fitbit CSV</span>
+                    <span class="badge">Shortcut .txt</span>
+                </div>
+            </button>
+            <div class="grid-2">
+                <button type="button" class="btn btn-primary" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Choose health files</span></button>
+                <button type="button" class="btn btn-soft" id="health-sample-json-btn" onclick="loadSampleHealthAutoExportJson()">${svgIcon('flask')}<span>Try Health Auto Export JSON</span></button>
+            </div>
+            <div class="health-tip-box">
+                <b class="tiny uppercase" style="letter-spacing:.05em">How to export health history</b>
+                <ol class="steps-list mt-1">
+                    <li><b>iPhone / Apple Health:</b> Open iPhone <b>Health</b> app → tap your profile photo → <b>Export All Health Data</b> → select <span class="mono">export.zip</span> or <span class="mono">export.xml</span>.</li>
+                    <li><b>Google Takeout / Fitbit / Health Auto Export:</b> Drop daily JSON or CSV exports directly above to migrate historical weight, steps, and activity in seconds.</li>
+                </ol>
+            </div>
+            <div class="flex items-center justify-between gap-3 pt-1">
+                <span class="tiny faint" id="health-hub-file-status">No health files imported yet.</span>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="health-hub-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
+            </div>
+        </div>
+
+        <!-- TAB 3: 2-WAY WRITE-BACK TO HEALTH CONNECT / APPLE HEALTH -->
+        <div id="health-hub-panel-export" class="sheet-body health-hub-panel hidden mt-3">
+            <div class="flex items-center justify-between gap-2">
+                <span class="mono-kicker">${svgIcon('share')}<span id="health-writeback-kicker-text">NUTRITION READY FOR APPLE HEALTH</span></span>
+                <span class="badge" id="health-writeback-date">Today</span>
+            </div>
+            <div id="health-writeback-grid" class="health-wb-grid"></div>
+            <div class="grid-2">
+                <button type="button" class="btn btn-primary" id="health-write-shortcut-btn" onclick="launchAppleHealthWriteShortcut()">${svgIcon('heart-pulse')}<span id="health-write-shortcut-label">Open in Apple Shortcuts</span></button>
+                <button type="button" class="btn btn-soft" onclick="copyTodayForAppleHealth()">${svgIcon('copy')}<span>Copy Nutrition JSON</span></button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-block" onclick="exportNutritionCsv()">${svgIcon('file-csv')}<span>Download Full Nutrition History (CSV)</span></button>
+            <div id="health-connect-writeback-guide" class="health-tip-box hidden">
+                <b class="tiny uppercase" style="letter-spacing:.05em">Native Android Health Connect Write-Back</b>
+                <p class="small muted mt-1">Tapping <b>Write to Health Connect</b> saves today’s calories, protein, carbs, fat, fiber, sugar, saturated fat, sodium, and water directly into Android Health Connect using a deterministic daily ID (updating cleanly without duplicates).</p>
+            </div>
+            <div id="health-apple-writeback-guide" class="health-tip-box">
+                <b class="tiny uppercase" style="letter-spacing:.05em">2-Way Write-Back Shortcut (3 actions)</b>
+                <ol class="steps-list mt-1">
+                    <li>Create an iPhone Shortcut named <b>MacroFlow Log Nutrition</b>.</li>
+                    <li>Add <b>Get Dictionary from Input</b> (using <em>Shortcut Input</em>).</li>
+                    <li>Add <b>Log Health Sample</b> actions for <b>Dietary Energy</b> (<span class="mono">calories</span>), <b>Protein</b> (<span class="mono">protein</span>), <b>Carbohydrates</b> (<span class="mono">carbs</span>), <b>Total Fat</b> (<span class="mono">fat</span>), <b>Fiber</b> (<span class="mono">fiber</span>), and <b>Water</b> (<span class="mono">waterMl</span>).</li>
+                </ol>
+            </div>
+            <details class="options">
+                <summary><span>Preview JSON payload</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
+                <pre id="health-writeback-json" class="health-json-pre mono"></pre>
+            </details>
+        </div>
+    </div>
+</div>
+
+<!-- 16. BARCODE SCANNER -->
+<div id="modal-scanner" class="scanner hidden" role="dialog" aria-modal="true" aria-labelledby="scanner-title">
+    <video id="scanner-video" playsinline muted autoplay aria-hidden="true"></video>
+    <div class="scan-mask"><div class="scan-window" id="scanner-window"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span><div class="scan-laser"></div></div></div>
+    <div class="scan-top">
+        <button type="button" class="scan-btn" onclick="closeScannerModal()" aria-label="Close scanner">${svgIcon('xmark')}</button>
+        <h2 id="scanner-title">Scan barcode</h2>
+        <div class="scan-tools">
+            <button type="button" class="scan-btn hidden" id="scanner-zoom" onclick="cycleZoom()" aria-label="Zoom">1×</button>
+            <button type="button" class="scan-btn hidden" id="scanner-switch" onclick="switchCamera()" aria-label="Switch camera">${svgIcon('camera-rotate')}</button>
+            <button type="button" class="scan-btn hidden" id="scanner-torch" onclick="toggleTorch()" aria-label="Toggle flashlight" aria-pressed="false">${svgIcon('bolt')}</button>
+        </div>
+    </div>
+    <div class="scan-panel">
+        <div class="inner">
+            <p id="scanner-status" class="scan-status" role="status" aria-live="polite"><span class="dot"></span><span id="scanner-status-text">Starting camera…</span></p>
+            <p id="scanner-hint" class="scan-hint">Line the barcode up inside the frame and hold steady.</p>
+            <div id="scanner-result" class="hidden mt-3"></div>
+            <div class="scan-actions" id="scanner-actions">
+                <button type="button" class="btn btn-soft" onclick="scanBarcodeFromPhoto()">${svgIcon('image')}<span>From photo</span></button>
+                <button type="button" class="btn btn-soft" onclick="toggleManualBarcode()">${svgIcon('keyboard')}<span>Type number</span></button>
+            </div>
+            <form id="manual-barcode-form" class="hidden flex gap-2 mt-3" onsubmit="event.preventDefault(); processManualBarcodeSearch()">
+                <input type="text" id="manual-barcode-input" inputmode="numeric" autocomplete="off" placeholder="Digits under the barcode" class="input mono flex-1" aria-label="Barcode number">
+                <button class="btn btn-primary" type="submit">Look up</button>
+            </form>
+            <label class="check batch-toggle"><input type="checkbox" id="scanner-batch" onchange="toggleBatchMode(this.checked)">Scan several products in a row</label>
+        </div>
+    </div>
+    <input type="file" id="barcode-photo-input" accept="image/*" class="hidden" onchange="decodeBarcodePhoto(event)">
+    <input type="file" id="label-photo-input" accept="image/*" capture="environment" class="hidden" onchange="onLabelPhotoChosen(event)">
+</div>
+
+<!-- 17. GLOBAL COMMAND & OMNIBOX PALETTE (⌘K) -->
+<div id="modal-omnibox" class="overlay omnibox-overlay hidden" role="dialog" aria-modal="true" aria-label="Command palette and quick food log">
+    <div class="overlay-backdrop" onclick="if (typeof closeOmniboxModal === 'function') closeOmniboxModal(); else hideOverlay('modal-omnibox')"></div>
+    <div class="omnibox-palette">
+        <div class="omnibox-bar">
+            <span class="omnibox-lead" aria-hidden="true">${svgIcon('magnifying-glass')}</span>
+            <input type="text" id="omnibox-input" class="omnibox-input" autocomplete="off" spellcheck="false" placeholder="Type &quot;3 eggs, 80g oats&quot; to log, or search foods, recipes &amp; commands…" oninput="onOmniboxInput(this.value)" onkeydown="onOmniboxKeydown(event)" aria-label="Omnibox command and food search">
+            <button type="button" class="omnibox-esc" onclick="if (typeof closeOmniboxModal === 'function') closeOmniboxModal(); else hideOverlay('modal-omnibox')" aria-label="Close omnibox"><kbd>Esc</kbd></button>
+        </div>
+        <div id="omnibox-nlp-preview" class="omnibox-nlp" aria-live="polite"></div>
+        <div id="omnibox-results" class="omnibox-results" role="listbox" aria-label="Omnibox results"></div>
+        <div class="omnibox-foot">
+            <span><kbd>Enter</kbd> to log parsed meal</span>
+            <span><kbd>↑↓</kbd> navigate</span>
+            <span><kbd>Esc</kbd> close</span>
+        </div>
+    </div>
+</div>
+
+<!-- 18. RECIPES & MEAL-PREP STUDIO -->
+<div id="modal-recipe-builder" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recipe-builder-title">
+    <div class="overlay-backdrop" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')"></div>
+    <div class="sheet sheet-wide">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="recipe-builder-title">Recipes &amp; meal prep</h3>
+                <p>Log saved recipes by serving or cooked pot weight (g), or build a new batch recipe below.</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+
+        <section id="recipe-saved-section" class="recipe-saved-section hidden" aria-label="Saved recipes">
+            <div class="recipe-saved-head">
+                <span class="mono-kicker">SAVED RECIPES</span>
+                <div class="ql-meal-pills" id="recipe-saved-meal-pills" role="group" aria-label="Log recipe to meal">
+                    <button type="button" data-meal="breakfast" onclick="setRecipeLogMeal('breakfast')" title="Log recipe to Breakfast" aria-label="Log to Breakfast">B</button>
+                    <button type="button" data-meal="lunch" onclick="setRecipeLogMeal('lunch')" title="Log recipe to Lunch" aria-label="Log to Lunch">L</button>
+                    <button type="button" data-meal="dinner" onclick="setRecipeLogMeal('dinner')" title="Log recipe to Dinner" aria-label="Log to Dinner">D</button>
+                    <button type="button" data-meal="snacks" onclick="setRecipeLogMeal('snacks')" title="Log recipe to Snacks" aria-label="Log to Snacks">S</button>
+                </div>
+            </div>
+            <div id="recipe-saved-list" class="recipe-saved-list"></div>
+        </section>
+
+        <div class="recipe-builder-divider" id="recipe-builder-divider">
+            <span class="mono-kicker" id="recipe-form-heading">BUILD NEW BATCH RECIPE</span>
+            <button type="button" id="recipe-reset-btn" class="btn btn-ghost btn-sm hidden" onclick="resetRecipeBuilderForm()">New recipe</button>
+        </div>
+
+        <form class="sheet-body" id="recipe-builder-form" onsubmit="event.preventDefault(); saveRecipeBuilder()">
+            <input type="hidden" id="recipe-edit-id" value="">
+            <div class="field">
+                <label for="recipe-name">Recipe name *</label>
+                <input type="text" id="recipe-name" class="input" placeholder="e.g. Turkey Chili Meal-Prep Batch" maxlength="80" required>
+            </div>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="recipe-servings">Total servings</label>
+                    <div class="input-unit">
+                        <input type="number" id="recipe-servings" class="input" min="0.5" max="100" step="0.5" value="4" inputmode="decimal" oninput="if (typeof updateRecipeMacroSummary === 'function') updateRecipeMacroSummary(); else if (typeof renderRecipeBuilder === 'function') renderRecipeBuilder()">
+                        <span>servings</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="recipe-cooked-weight">Cooked pot weight (optional)</label>
+                    <div class="input-unit">
+                        <input type="number" id="recipe-cooked-weight" class="input" placeholder="e.g. 1480" min="0" step="1" inputmode="numeric" oninput="if (typeof updateRecipeMacroSummary === 'function') updateRecipeMacroSummary(); else if (typeof renderRecipeBuilder === 'function') renderRecipeBuilder()">
+                        <span>g</span>
+                    </div>
+                </div>
+            </div>
+            <div class="field recipe-ing-adder">
+                <label for="recipe-ing-query">Add ingredients</label>
+                <div class="recipe-search-wrap">
+                    ${svgIcon('magnifying-glass')}
+                    <input type="search" id="recipe-ing-query" class="input" autocomplete="off" placeholder="Search staples or custom foods to add…" oninput="searchRecipeIngredients(this.value)">
+                </div>
+                <div id="recipe-ing-results" class="recipe-ing-results"></div>
+            </div>
+            <div id="recipe-ing-list" class="recipe-ing-list"></div>
+            <div id="recipe-macro-summary" class="recipe-macro-summary" aria-live="polite"></div>
+            <div class="sheet-actions">
+                <button type="button" id="recipe-delete-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="deleteRecipeBuilder()" aria-label="Delete recipe">${svgIcon('trash-can')}<span>Delete</span></button>
+                <button type="button" class="btn btn-ghost" style="flex:0 0 auto" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')">Cancel</button>
+                <button type="button" id="recipe-save-btn" class="btn btn-primary" onclick="saveRecipeBuilder()">${svgIcon('floppy-disk')}<span>Save recipe</span></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 19. DAILY ROUTINE & RECURRING ITEMS -->
+<div id="modal-recurring" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recurring-title">
+    <div class="overlay-backdrop" onclick="if (typeof closeRecurringModal === 'function') closeRecurringModal(); else hideOverlay('modal-recurring')"></div>
+    <div class="sheet sheet-wide">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="recurring-title">Daily routine &amp; recurring items</h3>
+                <p>Auto-log daily vitamins, supplements, or morning staples — pause or resume anytime.</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="if (typeof closeRecurringModal === 'function') closeRecurringModal(); else hideOverlay('modal-recurring')" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body">
+            <div>
+                <p class="list-label mb-2">Your routine</p>
+                <div id="recurring-items-list" class="recurring-items-list"></div>
+            </div>
+
+            <div class="field">
+                <label for="recurring-search-input">Add any food or supplement to repeat daily</label>
+                <div class="recurring-adder-row">
+                    <div class="recipe-search-wrap">
+                        ${svgIcon('magnifying-glass')}
+                        <input type="search" id="recurring-search-input" class="input" autocomplete="off" placeholder="Search Costco multivitamin, eggs, coffee, custom foods…" oninput="searchRecurringFood(this.value)">
+                    </div>
+                    <select id="recurring-add-meal" class="select recurring-select" aria-label="Default meal slot">
+                        <option value="breakfast">Breakfast</option>
+                        <option value="lunch">Lunch</option>
+                        <option value="dinner">Dinner</option>
+                        <option value="snacks">Snacks</option>
+                    </select>
+                </div>
+                <div id="recurring-search-results" class="recurring-search-results"></div>
+            </div>
+
+            <div>
+                <p class="list-label mb-2">One-tap presets</p>
+                <div id="recurring-presets-list" class="recurring-presets-grid"></div>
+            </div>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-soft" style="flex:0 0 auto" onclick="closeRecurringModal(); openCustomFoodModal()">${svgIcon('pen')}<span>Create custom</span></button>
+            <button type="button" class="btn btn-primary" onclick="closeRecurringModal()">Done</button>
+        </div>
+    </div>
+</div>
+
+<!-- 20. FASTING START-TIME & PROTOCOL EDITOR -->
+<div id="modal-fasting-edit" class="overlay center hidden" role="dialog" aria-modal="true" aria-labelledby="fasting-edit-title">
+    <div class="overlay-backdrop" onclick="closeFastingEditModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="fasting-edit-title">Adjust fast</h3>
+                <p id="fasting-edit-current">Backdate your start time or switch target window.</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeFastingEditModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <form class="sheet-body" onsubmit="event.preventDefault(); applyFastingEditModal()">
+            <div>
+                <p class="list-label mb-2">Quick backdate</p>
+                <div class="fasting-quick-chips" role="group" aria-label="Quick backdate presets">
+                    <button type="button" class="chip" onclick="presetFastingEditInput('0.5')">30m ago</button>
+                    <button type="button" class="chip" onclick="presetFastingEditInput('1')">1h ago</button>
+                    <button type="button" class="chip" onclick="presetFastingEditInput('2')">2h ago</button>
+                    <button type="button" class="chip" onclick="presetFastingEditInput('4')">4h ago</button>
+                    <button type="button" class="chip" onclick="presetFastingEditInput('8')">8h ago</button>
+                    <button type="button" class="chip" onclick="presetFastingEditInput('20:00')">8:00 PM</button>
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="fasting-edit-input">Hours ago or 24h time</label>
+                    <input type="text" id="fasting-edit-input" class="input mono" placeholder="e.g. 2.5 or 20:30" autocomplete="off" oninput="previewFastingEditModal()">
+                </div>
+                <div class="field">
+                    <label for="fasting-edit-protocol">Target window</label>
+                    <select id="fasting-edit-protocol" class="select" onchange="previewFastingEditModal()">
+                        <option value="14">14:10 (14h)</option>
+                        <option value="16">16:8 (16h)</option>
+                        <option value="18">18:6 (18h)</option>
+                        <option value="20">20:4 (20h)</option>
+                        <option value="24">OMAD (24h)</option>
+                    </select>
+                </div>
+            </div>
+            <p id="fasting-edit-preview" class="tiny muted num" aria-live="polite"></p>
+            <div class="sheet-actions">
+                <button type="button" class="btn btn-ghost" onclick="closeFastingEditModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="fasting-edit-save-btn">Update fast</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 20B. MEAL PLANNER & DAY TEMPLATES -->
+<div id="modal-meal-planner" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="meal-planner-title">
+    <div class="overlay-backdrop" onclick="closeMealPlannerModal()"></div>
+    <div class="sheet sheet-wide">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="meal-planner-title" class="flex items-center gap-1.5">${svgIcon('calendar-check')}<span>Meal plan &amp; day templates</span></h3>
+                <p>Save a full day of meals once and apply it to Today, Tomorrow, or any upcoming day in one tap.</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeMealPlannerModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body">
+            <form class="planner-save-box" onsubmit="event.preventDefault(); saveCurrentDayAsTemplate()">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="mono-kicker">SAVE CURRENT DAY AS TEMPLATE</span>
+                    <button type="button" class="link-btn tiny" onclick="closeMealPlannerModal(); openGroceryListModal()">Open grocery list →</button>
+                </div>
+                <p id="planner-current-summary" class="tiny muted mt-1"></p>
+                <div class="planner-save-row mt-2">
+                    <input type="text" id="planner-template-name" class="input flex-1" maxlength="60" placeholder="e.g. High-Protein Training Day, Cut Weekday…" aria-label="Day template name">
+                    <button type="submit" class="btn btn-primary btn-sm" id="planner-save-btn">${svgIcon('floppy-disk')}<span>Save day</span></button>
+                </div>
+            </form>
+
+            <div class="planner-target-bar">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="mono-kicker">APPLY TARGET</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" class="chip" onclick="setPlannerTargetPreset(0)">Today</button>
+                        <button type="button" class="chip" onclick="setPlannerTargetPreset(1)">Tomorrow</button>
+                        <button type="button" class="chip" onclick="setPlannerTargetPreset(2)">+2 days</button>
+                    </div>
+                </div>
+                <div class="grid-2 mt-2">
+                    <div class="field"><label for="planner-target-date">Target date</label><input type="date" id="planner-target-date" class="input" onchange="renderMealPlannerModal()"></div>
+                    <div class="field"><label for="planner-apply-mode">Mode</label>
+                        <select id="planner-apply-mode" class="select" onchange="renderMealPlannerModal()">
+                            <option value="append">Append to existing meals</option>
+                            <option value="replace">Replace target day’s meals</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <p class="list-label mb-2">Saved day templates</p>
+                <div id="planner-templates-list" class="planner-templates-list"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 20C. SMART CATEGORIZED GROCERY LIST -->
+<div id="modal-grocery-list" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="grocery-list-title">
+    <div class="overlay-backdrop" onclick="closeGroceryListModal()"></div>
+    <div class="sheet sheet-wide">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="grocery-list-title" class="flex items-center gap-1.5">${svgIcon('cart-shopping')}<span>Smart grocery list</span></h3>
+                <p id="grocery-list-summary">Generate a categorized shopping list from your meals, recipes, or day templates.</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeGroceryListModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body">
+            <div>
+                <span class="mono-kicker">BUILD FROM</span>
+                <div class="grocery-source-row mt-2" role="group" aria-label="Generate grocery list source">
+                    <button type="button" class="chip" id="grocery-gen-today" onclick="generateGroceryList('today')">Today’s meals</button>
+                    <button type="button" class="chip" id="grocery-gen-week" onclick="generateGroceryList('week')">Last 7 days</button>
+                    <button type="button" class="chip" id="grocery-gen-recipes" onclick="generateGroceryList('recipes')">Saved recipes</button>
+                    <button type="button" class="chip" id="grocery-gen-templates" onclick="generateGroceryList('templates')">Day templates</button>
+                </div>
+            </div>
+
+            <form class="grocery-add-row" onsubmit="event.preventDefault(); addCustomGroceryItem()">
+                <input type="text" id="grocery-custom-name" class="input flex-1" placeholder="Add custom item (e.g. Spinach, Eggs)…" aria-label="Custom grocery item name">
+                <input type="text" id="grocery-custom-amount" class="input" style="width:96px" placeholder="Qty (opt)" aria-label="Custom item quantity">
+                <button type="submit" class="btn btn-soft btn-sm">${svgIcon('plus')}<span>Add</span></button>
+            </form>
+
+            <div id="grocery-list-container" class="grocery-list-container"></div>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-ghost" style="flex:0 0 auto" onclick="clearCheckedGroceries()">Clear checked</button>
+            <button type="button" class="btn btn-primary" onclick="copyGroceryListForReminders()">${svgIcon('copy')}<span>Copy for Reminders</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- 21. ACCESSIBLE IN-APP CONFIRMATION DIALOG -->
+<div id="modal-confirm" class="overlay center hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="overlay-backdrop" onclick="closeConfirmDialog()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="confirm-title">Confirm action</h3>
+                <p id="confirm-message" class="mt-1"></p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeConfirmDialog()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-ghost" id="confirm-cancel-btn" onclick="closeConfirmDialog()">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirm-ok-btn" onclick="resolveConfirmDialog()">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<!-- 22. ACCESSIBLE COPY FALLBACK SHEET -->
+<div id="modal-text-copy" class="overlay center hidden" role="dialog" aria-modal="true" aria-labelledby="text-copy-title">
+    <div class="overlay-backdrop" onclick="closeTextCopyModal()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="text-copy-title">Copy text</h3>
+                <p>Clipboard access was restricted here. Press ⌘C / Ctrl+C to copy the selected text.</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeTextCopyModal()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body">
+            <textarea id="text-copy-area" class="textarea mono" rows="8" readonly style="font-size:12.5px;min-height:160px"></textarea>
+        </div>
+        <div class="sheet-actions">
+            <button type="button" class="btn btn-soft" onclick="selectTextCopyArea()">Select all</button>
+            <button type="button" class="btn btn-primary" onclick="closeTextCopyModal()">Done</button>
+        </div>
+    </div>
+</div>
+
+<input type="file" id="vision-file-input" accept="image/*" class="hidden" onchange="processVisionUpload(event)">`;
+
+// ============================================================================
+// App Shell Mounter (Idempotent for Pre-rendered HTML & Test Harness)
+// ============================================================================
+
+function mountAppShell(): void {
+    if (typeof document === 'undefined') return;
+    const root: HTMLElement | null = document.getElementById('mf-root');
+    if (!root) return;
+    if (
+        !root.innerHTML ||
+        !root.innerHTML.includes('id="tab-content-nutrition"') ||
+        !root.innerHTML.includes('id="modal-omnibox"') ||
+        !root.innerHTML.includes('id="modal-recurring"') ||
+        !root.innerHTML.includes('id="modal-confirm"') ||
+        !root.innerHTML.includes('id="modal-fasting-edit"')
+    ) {
+        root.innerHTML = APP_SHELL_HTML;
+    }
+}
+
+// ============================================================================
+// Accessible Overlay Stack, Dynamic Z-Index & WCAG Focus Trap Controller
+// ============================================================================
+
+const overlayStack: string[] = [];
+const overlayReturnFocusMap: Map<string, HTMLElement> = new Map<string, HTMLElement>();
+let focusTrapInitialized: boolean = false;
+
+const OVERLAY_FOCUSABLE_SELECTOR: string = [
+    'a[href]',
+    'button:not([disabled])',
+    'input:not([disabled]):not([type="hidden"])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+
+function syncOverlayZIndices(): void {
+    if (typeof document === 'undefined') return;
+    overlayStack.forEach((oid: string, idx: number): void => {
+        const node: HTMLElement | null = document.getElementById(oid);
+        if (node && node.style) {
+            node.style.zIndex = String(120 + idx * 4);
+        }
+    });
+}
+
+function getFocusableElementsInOverlay(container: HTMLElement): HTMLElement[] {
+    if (!container || typeof container.querySelectorAll !== 'function') return [];
+    const nodes: NodeListOf<HTMLElement> | HTMLElement[] = container.querySelectorAll(OVERLAY_FOCUSABLE_SELECTOR);
+    const list: HTMLElement[] = Array.from(nodes);
+    return list.filter((el: HTMLElement): boolean => {
+        if (!el || (el as HTMLElement & { disabled?: boolean }).disabled) return false;
+        if (el.classList && el.classList.contains('hidden')) return false;
+        let cur: HTMLElement | null = el.parentElement || null;
+        while (cur && cur !== container) {
+            if (cur.classList && cur.classList.contains('hidden')) return false;
+            cur = cur.parentElement || null;
+        }
+        return true;
+    });
+}
+
+function setBackgroundInert(inertState: boolean): void {
+    if (typeof document === 'undefined') return;
+    const targets: (HTMLElement | null)[] = [
+        document.getElementById('app-workspace'),
+        document.getElementById('bottom-nav')
+    ];
+    for (const target of targets) {
+        if (!target) continue;
+        (target as HTMLElement & { inert?: boolean }).inert = inertState;
+        if (inertState) {
+            if (typeof target.setAttribute === 'function') target.setAttribute('aria-hidden', 'true');
+        } else if (typeof target.removeAttribute === 'function') {
+            target.removeAttribute('aria-hidden');
+        }
+    }
+}
+
+function handleOverlayFocusTrapKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Tab' || overlayStack.length === 0) return;
+    const topId: string = overlayStack[overlayStack.length - 1];
+    const topEl: HTMLElement | null = document.getElementById(topId);
+    if (!topEl) return;
+
+    const focusables: HTMLElement[] = getFocusableElementsInOverlay(topEl);
+    if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+    }
+
+    const first: HTMLElement = focusables[0];
+    const last: HTMLElement = focusables[focusables.length - 1];
+    const docWithActive = document as Document & { activeElement?: Element | null };
+    const active: HTMLElement | null = (docWithActive.activeElement as HTMLElement | null) || null;
+    const isInside: boolean = Boolean(
+        active && typeof topEl.contains === 'function' && topEl.contains(active)
+    );
+
+    if (event.shiftKey) {
+        if (!isInside || active === first) {
+            event.preventDefault();
+            if (typeof last.focus === 'function') last.focus();
+        }
+    } else {
+        if (!isInside || active === last) {
+            event.preventDefault();
+            if (typeof first.focus === 'function') first.focus();
+        }
+    }
+}
+
+function ensureOverlayFocusTrapInstalled(): void {
+    if (focusTrapInitialized || typeof document === 'undefined') return;
+    if (typeof document.addEventListener === 'function') {
+        document.addEventListener('keydown', handleOverlayFocusTrapKeydown);
+        focusTrapInitialized = true;
+    }
+}
+
+function showOverlay(id: string): void {
+    hideInteractiveChartTooltip();
+    ensureOverlayFocusTrapInstalled();
+    const el: HTMLElement | null = document.getElementById(id);
+    if (!el) return;
+
+    if (!overlayStack.includes(id) && typeof document !== 'undefined') {
+        const docWithActive = document as Document & { activeElement?: Element | null };
+        const prevActive: HTMLElement | null = (docWithActive.activeElement as HTMLElement | null) || null;
+        if (prevActive && prevActive !== document.body && typeof prevActive.focus === 'function') {
+            overlayReturnFocusMap.set(id, prevActive);
+        }
+    }
+
+    el.classList.remove('hidden');
+    if (id !== 'modal-scanner' && overlayStack.includes('modal-scanner')) {
+        el.classList.add('over-scanner');
+    }
+
+    const existing: number = overlayStack.indexOf(id);
+    if (existing >= 0) overlayStack.splice(existing, 1);
+    overlayStack.push(id);
+    syncOverlayZIndices();
+
+    if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.add('has-overlay');
+        if (document.body.style) document.body.style.overflow = 'hidden';
+    }
+    setBackgroundInert(true);
+
+    const focusables: HTMLElement[] = getFocusableElementsInOverlay(el);
+    if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
+        focusables[0].focus();
+    } else if (typeof el.focus === 'function') {
+        if (typeof el.setAttribute === 'function') el.setAttribute('tabindex', '-1');
+        el.focus();
+    }
+}
+
+function hideOverlay(id: string): void {
+    const el: HTMLElement | null = document.getElementById(id);
+    if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('over-scanner');
+        if (el.style) el.style.zIndex = '';
+    }
+
+    const existing: number = overlayStack.indexOf(id);
+    if (existing >= 0) overlayStack.splice(existing, 1);
+    syncOverlayZIndices();
+
+    const returnTarget: HTMLElement | undefined = overlayReturnFocusMap.get(id);
+    overlayReturnFocusMap.delete(id);
+
+    if (overlayStack.length === 0) {
+        if (typeof document !== 'undefined' && document.body) {
+            document.body.classList.remove('has-overlay');
+            if (document.body.style) document.body.style.overflow = '';
+        }
+        setBackgroundInert(false);
+        if (returnTarget && typeof returnTarget.focus === 'function') {
+            returnTarget.focus();
+        }
+    } else {
+        const nextTopId: string = overlayStack[overlayStack.length - 1];
+        const nextTopEl: HTMLElement | null = document.getElementById(nextTopId);
+        if (
+            returnTarget &&
+            nextTopEl &&
+            typeof nextTopEl.contains === 'function' &&
+            nextTopEl.contains(returnTarget) &&
+            typeof returnTarget.focus === 'function'
+        ) {
+            returnTarget.focus();
+        } else if (nextTopEl) {
+            const focusables: HTMLElement[] = getFocusableElementsInOverlay(nextTopEl);
+            if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
+                focusables[0].focus();
+            }
+        }
+    }
+}
+
+// ============================================================================
+// In-App Confirmation Dialog & Sandboxed-Safe Clipboard Copy Helper
+// ============================================================================
+
+interface ConfirmDialogOptions {
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    danger?: boolean;
+    onConfirm: () => void;
+}
+
+let pendingConfirmAction: (() => void) | null = null;
+
+function openConfirmDialog(opts: ConfirmDialogOptions): void {
+    const modal: HTMLElement | null =
+        typeof document !== 'undefined' ? document.getElementById('modal-confirm') : null;
+    if (!modal) {
+        // Non-DOM headless harness fallback
+        opts.onConfirm();
+        return;
+    }
+    pendingConfirmAction = opts.onConfirm;
+    const titleEl = document.getElementById('confirm-title');
+    const msgEl = document.getElementById('confirm-message');
+    const okBtn = document.getElementById('confirm-ok-btn');
+    const cancelBtn = document.getElementById('confirm-cancel-btn');
+    if (titleEl) titleEl.textContent = opts.title || 'Confirm action';
+    if (msgEl) msgEl.textContent = opts.message || '';
+    if (cancelBtn) cancelBtn.textContent = opts.cancelLabel || 'Cancel';
+    if (okBtn) {
+        okBtn.textContent = opts.confirmLabel || 'Confirm';
+        okBtn.className = opts.danger ? 'btn btn-danger' : 'btn btn-primary';
+    }
+    showOverlay('modal-confirm');
+}
+
+function closeConfirmDialog(): void {
+    pendingConfirmAction = null;
+    hideOverlay('modal-confirm');
+}
+
+function resolveConfirmDialog(): void {
+    const fn: (() => void) | null = pendingConfirmAction;
+    pendingConfirmAction = null;
+    hideOverlay('modal-confirm');
+    if (typeof fn === 'function') fn();
+}
+
+function openTextCopyModal(title: string, text: string): void {
+    const titleEl = document.getElementById('text-copy-title');
+    const area = document.getElementById('text-copy-area') as HTMLTextAreaElement | null;
+    if (titleEl) titleEl.textContent = title || 'Copy text';
+    if (area) area.value = text;
+    showOverlay('modal-text-copy');
+    selectTextCopyArea();
+}
+
+function selectTextCopyArea(): void {
+    const area = document.getElementById('text-copy-area') as HTMLTextAreaElement | null;
+    if (!area) return;
+    if (typeof area.focus === 'function') area.focus();
+    if (typeof area.select === 'function') area.select();
+}
+
+function closeTextCopyModal(): void {
+    hideOverlay('modal-text-copy');
+}
+
+function copyTextViaExecCommand(text: string): boolean {
+    if (typeof document === 'undefined' || !document.body || typeof document.execCommand !== 'function') {
+        return false;
+    }
+    try {
+        const ta: HTMLTextAreaElement = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok: boolean = Boolean(document.execCommand('copy'));
+        if (typeof ta.remove === 'function') ta.remove();
+        return ok;
+    } catch (_e: unknown) {
+        return false;
+    }
+}
+
+async function copyTextWithFallback(
+    text: string,
+    successMessage: string,
+    modalTitle: string = 'Copy text'
+): Promise<boolean> {
+    const isSandboxedOpaqueFrame: boolean =
+        typeof window !== 'undefined' &&
+        window.self !== window.top &&
+        String((window as unknown as { origin?: string }).origin || '') === 'null';
+    if (!isSandboxedOpaqueFrame && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast(successMessage);
+            return true;
+        } catch (_err: unknown) {
+            // Fall through to execCommand / modal sheet
+        }
+    }
+    if (!isSandboxedOpaqueFrame && copyTextViaExecCommand(text)) {
+        showToast(successMessage);
+        return true;
+    }
+    if (typeof document !== 'undefined' && document.getElementById('modal-text-copy')) {
+        openTextCopyModal(modalTitle, text);
+        return false;
+    }
+    showToast("Copying isn't supported in this browser.", true);
+    return false;
+}
+
+// ============================================================================
+// Accessible Toast Notification Presenter
+// ============================================================================
+
+function showToast(
+    message: string,
+    _type?: string | boolean | number,
+    action?: ToastAction | null,
+    durationMs: number = 0
+): void {
+    if (typeof document === 'undefined') return;
+    let resolvedDuration: number = durationMs;
+    let isError: boolean = false;
+    let isWarn: boolean = false;
+
+    if (typeof _type === 'number') {
+        resolvedDuration = _type;
+    } else if (_type === true || _type === 'error' || _type === 'danger') {
+        isError = true;
+    } else if (_type === 'warn' || _type === 'warning') {
+        isWarn = true;
+    }
+
+    const container: HTMLElement | null = document.getElementById('toast-container');
+    if (!container) return;
+
+    const toast: HTMLElement = document.createElement('div');
+    toast.className = `toast${isError ? ' error' : isWarn ? ' warn' : ''}`;
+    if (typeof toast.setAttribute === 'function') {
+        toast.setAttribute('role', isError ? 'alert' : 'status');
+    }
+
+    const iconName: string = isError
+        ? 'circle-exclamation'
+        : isWarn
+          ? 'triangle-exclamation'
+          : 'circle-check';
+
+    toast.innerHTML = `
+        <span class="toast-icon">${svgIcon(iconName)}</span>
+        <span class="toast-message"></span>
+        <button type="button" class="toast-action hidden btn btn-sm btn-soft" style="width:auto;height:30px;min-height:30px;padding:0 10px"></button>
+        <button type="button" class="toast-close" aria-label="Dismiss">${svgIcon('xmark')}</button>
+    `;
+
+    const msgEl: HTMLElement | null = toast.querySelector('.toast-message') as HTMLElement | null;
+    if (msgEl) msgEl.textContent = message;
+
+    const closeBtn: HTMLElement | null = toast.querySelector('.toast-close') as HTMLElement | null;
+    if (closeBtn) closeBtn.onclick = (): void => { toast.remove(); };
+
+    if (action) {
+        const actionBtn: HTMLElement | null = toast.querySelector('.toast-action') as HTMLElement | null;
+        if (actionBtn) {
+            actionBtn.textContent = action.label;
+            actionBtn.classList.remove('hidden');
+            actionBtn.onclick = (): void => {
+                toast.remove();
+                action.onClick();
+            };
+        }
+    }
+
+    container.appendChild(toast);
+    const live: Element[] = container.children ? Array.from(container.children) : [];
+    if (live.length > 3) {
+        live.slice(0, live.length - 3).forEach((t: Element): void => {
+            if (typeof (t as HTMLElement).remove === 'function') (t as HTMLElement).remove();
+        });
+    }
+
+    const ttl: number = resolvedDuration || (action ? 6000 : isError ? 5000 : 3200);
+    setTimeout((): void => {
+        if (typeof toast.remove === 'function') toast.remove();
+    }, ttl);
+}
+
+// ============================================================================
+// Zero-eval CSP Delegated Event Fallback (for nonce-only preview iframes)
+// ============================================================================
+
+let cspDelegatedFallbackInstalled: boolean = false;
+
+function splitTopLevelByChar(src: string, sep: string): string[] {
+    const out: string[] = [];
+    let cur = '';
+    let quote = '';
+    let depthParen = 0;
+    let depthBrace = 0;
+    let depthBracket = 0;
+    for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (quote) {
+            cur += ch;
+            if (ch === '\\' && i + 1 < src.length) {
+                cur += src[++i];
+            } else if (ch === quote) {
+                quote = '';
+            }
+            continue;
+        }
+        if (ch === "'" || ch === '"') {
+            quote = ch;
+            cur += ch;
+        } else if (ch === '(') {
+            depthParen++;
+            cur += ch;
+        } else if (ch === ')') {
+            depthParen = Math.max(0, depthParen - 1);
+            cur += ch;
+        } else if (ch === '{') {
+            depthBrace++;
+            cur += ch;
+        } else if (ch === '}') {
+            depthBrace = Math.max(0, depthBrace - 1);
+            cur += ch;
+        } else if (ch === '[') {
+            depthBracket++;
+            cur += ch;
+        } else if (ch === ']') {
+            depthBracket = Math.max(0, depthBracket - 1);
+            cur += ch;
+        } else if (ch === sep && depthParen === 0 && depthBrace === 0 && depthBracket === 0) {
+            if (cur.trim()) out.push(cur.trim());
+            cur = '';
+        } else {
+            cur += ch;
+        }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+}
+
+const CSP_DELEGATED_EVENTS: readonly ('click' | 'input' | 'change' | 'submit' | 'keydown')[] = [
+    'click',
+    'input',
+    'change',
+    'submit',
+    'keydown'
+];
+
+function parseCspObjectLiteral(raw: string, el: any, event: Event): Record<string, unknown> {
+    const inner = raw.slice(1, -1).trim();
+    const out: Record<string, unknown> = {};
+    if (!inner) return out;
+    for (const pair of splitTopLevelByChar(inner, ',')) {
+        const colonIdx = pair.indexOf(':');
+        if (colonIdx <= 0) continue;
+        const kRaw = pair.slice(0, colonIdx).trim();
+        const vRaw = pair.slice(colonIdx + 1).trim();
+        const key =
+            (kRaw.startsWith('"') && kRaw.endsWith('"')) || (kRaw.startsWith("'") && kRaw.endsWith("'"))
+                ? kRaw.slice(1, -1)
+                : kRaw;
+        out[key] = evalCspArg(vRaw, el, event);
+    }
+    return out;
+}
+
+function evalCspArg(raw: string, el: any, event: Event): unknown {
+    const s = raw.trim();
+    if (!s) return undefined;
+    if (s === 'this') return el;
+    if (s === 'this.value') return el?.value;
+    if (s === 'this.checked') return Boolean(el?.checked);
+    if (s === 'event') return event;
+    if (s === 'true') return true;
+    if (s === 'false') return false;
+    if (s === 'null') return null;
+    if (s === 'undefined') return undefined;
+    if (/^-?\d+(?:\.\d+)?$/.test(s)) return Number(s);
+    if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) {
+        return s.slice(1, -1).replace(/\\(['"\\])/g, '$1');
+    }
+    if (s.startsWith('{') && s.endsWith('}')) {
+        return parseCspObjectLiteral(s, el, event);
+    }
+    const callMatch = /^([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([\s\S]*)\)$/.exec(s);
+    if (callMatch) {
+        const fn = (globalThis as Record<string, unknown>)[callMatch[1]];
+        if (typeof fn === 'function') {
+            const args = splitTopLevelByChar(callMatch[2], ',').map(a => evalCspArg(a, el, event));
+            return (fn as (...xs: unknown[]) => unknown).apply(el, args);
+        }
+    }
+    return undefined;
+}
+
+function runCspSafeHandler(expr: string, el: any, event: Event): void {
+    const stmts = splitTopLevelByChar(expr, ';');
+    let lastIfMatched = false;
+    for (let rawStmt of stmts) {
+        let stmt = rawStmt.trim();
+        if (!stmt) continue;
+        if (stmt.startsWith('else if')) {
+            if (lastIfMatched) continue;
+            stmt = stmt.slice(4).trim();
+        } else if (stmt.startsWith('else')) {
+            if (lastIfMatched) continue;
+            stmt = stmt.slice(4).trim();
+        }
+        const ifMatch = /^if\s*\(\s*typeof\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*===\s*['"]function['"]\s*\)\s*([\s\S]+)$/.exec(stmt);
+        if (ifMatch) {
+            const exists = typeof (globalThis as Record<string, unknown>)[ifMatch[1]] === 'function';
+            lastIfMatched = exists;
+            if (!exists) continue;
+            stmt = ifMatch[2].trim();
+        }
+        if (stmt === 'event.preventDefault()') {
+            if (typeof event.preventDefault === 'function') event.preventDefault();
+            continue;
+        }
+        if (stmt === 'event.stopPropagation()') {
+            if (typeof event.stopPropagation === 'function') event.stopPropagation();
+            continue;
+        }
+        const assignMatch = /^([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(true|false|-?\d+(?:\.\d+)?)$/.exec(stmt);
+        if (assignMatch) {
+            const val = assignMatch[2] === 'true' ? true : assignMatch[2] === 'false' ? false : Number(assignMatch[2]);
+            (globalThis as Record<string, unknown>)[assignMatch[1]] = val;
+            continue;
+        }
+        const callMatch = /^([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([\s\S]*)\)$/.exec(stmt);
+        if (callMatch) {
+            const fn = (globalThis as Record<string, unknown>)[callMatch[1]];
+            if (typeof fn === 'function') {
+                const args = splitTopLevelByChar(callMatch[2], ',').map(a => evalCspArg(a, el, event));
+                (fn as (...xs: unknown[]) => unknown).apply(el, args);
+            }
+        }
+    }
+}
+
+function migrateInlineHandlersOnElement(el: Element): void {
+    if (!el || typeof el.getAttribute !== 'function') return;
+    for (const evtName of CSP_DELEGATED_EVENTS) {
+        const attr = `on${evtName}`;
+        const val = el.getAttribute(attr);
+        if (val) {
+            el.setAttribute(`data-mf-${attr}`, val);
+            el.removeAttribute(attr);
+        }
+    }
+}
+
+function migrateInlineHandlersInSubtree(root: Node | null): void {
+    if (!root) return;
+    if ((root as Element).nodeType === 1) {
+        migrateInlineHandlersOnElement(root as Element);
+    }
+    const container = root as ParentNode;
+    if (typeof container.querySelectorAll !== 'function') return;
+    const selector = CSP_DELEGATED_EVENTS.map(e => `[on${e}]`).join(',');
+    const list = container.querySelectorAll(selector);
+    for (let i = 0; i < list.length; i++) {
+        migrateInlineHandlersOnElement(list[i]);
+    }
+}
+
+function installCspEventFallbackIfNeeded(): void {
+    if (cspDelegatedFallbackInstalled || typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
+        return;
+    }
+    const forced = Boolean((globalThis as Record<string, unknown>).__MF_CSP_DELEGATED);
+    let inlineAllowed = !forced;
+
+    if (!forced) {
+        // Probe whether inline HTML event attributes execute in this browser/CSP context
+        try {
+            const probe = document.createElement('button');
+            if (probe && typeof probe.setAttribute === 'function' && typeof probe.click === 'function') {
+                (globalThis as Record<string, unknown>).__mfInlineProbeOk = 0;
+                probe.setAttribute('onclick', 'window.__mfInlineProbeOk = 1');
+                probe.click();
+                inlineAllowed = (globalThis as Record<string, unknown>).__mfInlineProbeOk === 1;
+                delete (globalThis as Record<string, unknown>).__mfInlineProbeOk;
+            }
+        } catch (_e) {
+            inlineAllowed = false;
+        }
+    }
+    if (inlineAllowed) return;
+
+    cspDelegatedFallbackInstalled = true;
+    migrateInlineHandlersInSubtree(document.body || document.documentElement);
+
+    if (typeof Element !== 'undefined' && Element.prototype) {
+        try {
+            const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+            if (desc && typeof desc.set === 'function') {
+                const origSet = desc.set;
+                Object.defineProperty(Element.prototype, 'innerHTML', {
+                    configurable: true,
+                    enumerable: Boolean(desc.enumerable),
+                    get: desc.get,
+                    set(val: unknown): void {
+                        const nextVal =
+                            typeof val === 'string' && /\son(?:click|input|change|submit|keydown)=["']/i.test(val)
+                                ? val.replace(/(\s)on(click|input|change|submit|keydown)=(["'])/gi, '$1data-mf-on$2=$3')
+                                : val;
+                        origSet.call(this, nextVal);
+                    }
+                });
+            }
+        } catch (_e) {}
+    }
+
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+        const obs = new MutationObserver((mutations: MutationRecord[]): void => {
+            for (const m of mutations) {
+                if (m.type === 'attributes' && m.target && (m.target as Element).nodeType === 1) {
+                    migrateInlineHandlersOnElement(m.target as Element);
+                } else if (m.type === 'childList' && m.addedNodes) {
+                    for (let i = 0; i < m.addedNodes.length; i++) {
+                        migrateInlineHandlersInSubtree(m.addedNodes[i]);
+                    }
+                }
+            }
+        });
+        obs.observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: CSP_DELEGATED_EVENTS.map(e => `on${e}`)
+        });
+    }
+
+    function triggerDelegatedFormSubmit(form: any, event: Event): boolean {
+        if (!form || typeof form.getAttribute !== 'function') return false;
+        let submitExpr = form.getAttribute('data-mf-onsubmit');
+        if (!submitExpr) {
+            const rawInline = form.getAttribute('onsubmit');
+            if (rawInline) {
+                submitExpr = rawInline;
+                migrateInlineHandlersOnElement(form as Element);
+            }
+        }
+        if (!submitExpr) return false;
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+            if (typeof form.reportValidity === 'function') form.reportValidity();
+            return true;
+        }
+        runCspSafeHandler(submitExpr, form, event);
+        return true;
+    }
+
+    for (const evtName of CSP_DELEGATED_EVENTS) {
+        const attr = `on${evtName}`;
+        const dataAttr = `data-mf-${attr}`;
+        document.addEventListener(evtName, (event: Event): void => {
+            let node: any = event.target;
+            let handled = false;
+            let submitControl: any = null;
+            while (node && node !== document) {
+                if (typeof node.getAttribute === 'function') {
+                    if (evtName === 'click' && node.disabled) break;
+                    if (evtName === 'click' && !submitControl) {
+                        const tag = String(node.tagName || '').toUpperCase();
+                        if (tag === 'BUTTON') {
+                            const t = String(node.getAttribute('type') || '').toLowerCase();
+                            if (!t || t === 'submit') submitControl = node;
+                        } else if (tag === 'INPUT' && String(node.getAttribute('type') || '').toLowerCase() === 'submit') {
+                            submitControl = node;
+                        }
+                    }
+                    let expr = node.getAttribute(dataAttr);
+                    if (!expr) {
+                        const rawInline = node.getAttribute(attr);
+                        if (rawInline) {
+                            expr = rawInline;
+                            migrateInlineHandlersOnElement(node as Element);
+                        }
+                    }
+                    if (expr) {
+                        runCspSafeHandler(expr, node, event);
+                        handled = true;
+                        if (evtName === 'click' || evtName === 'submit') break;
+                    }
+                }
+                node = node.parentNode;
+            }
+            if (!handled && evtName === 'click' && submitControl) {
+                const form = submitControl.form || (typeof submitControl.closest === 'function' ? submitControl.closest('form') : null);
+                if (form) {
+                    triggerDelegatedFormSubmit(form, event);
+                }
+            } else if (!handled && evtName === 'keydown' && (event as KeyboardEvent).key === 'Enter') {
+                const t: any = event.target;
+                const tag = String(t?.tagName || '').toUpperCase();
+                if (tag === 'INPUT' && typeof t?.closest === 'function') {
+                    const form = t.form || t.closest('form');
+                    if (form) {
+                        triggerDelegatedFormSubmit(form, event);
+                    }
+                }
+            }
+        });
+    }
+}
+
+let activeChartTooltipTarget: any = null;
+
+function hideInteractiveChartTooltip(): void {
+    activeChartTooltipTarget = null;
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const tip = document.getElementById('mf-chart-tooltip');
+    if (tip) {
+        tip.classList.add('hidden');
+        tip.setAttribute('aria-hidden', 'true');
+    }
+}
+
+function installInteractiveChartTooltips(): void {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+
+    const getTipEl = (): HTMLElement | null => document.getElementById('mf-chart-tooltip');
+    const hideTip = hideInteractiveChartTooltip;
+
+    const readTipText = (node: any): string => {
+        if (!node || typeof node.getAttribute !== 'function') return '';
+        let txt = String(node.getAttribute('data-tip') || '').trim();
+        if (!txt && typeof node.querySelector === 'function') {
+            const titleNode = node.querySelector('title');
+            if (titleNode && titleNode.textContent) {
+                txt = String(titleNode.textContent).trim();
+                node.setAttribute('data-tip', txt);
+                titleNode.remove();
+            }
+        }
+        return txt;
+    };
+
+    const positionTip = (tip: HTMLElement, clientX: number, clientY: number): void => {
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+        const rect = tip.getBoundingClientRect ? tip.getBoundingClientRect() : { width: 180, height: 48 };
+        const w = Math.max(120, rect.width || 180);
+        const h = Math.max(36, rect.height || 48);
+        let left = clientX - w / 2;
+        left = Math.max(10, Math.min(vw - w - 10, left));
+        let top = clientY - h - 14;
+        if (top < 10) top = clientY + 18;
+        tip.style.left = `${Math.round(left)}px`;
+        tip.style.top = `${Math.round(top)}px`;
+    };
+
+    const showTipFor = (node: any, clientX: number, clientY: number): void => {
+        const text = readTipText(node);
+        const tip = getTipEl();
+        if (!text || !tip) {
+            hideTip();
+            return;
+        }
+        if (activeChartTooltipTarget !== node) {
+            activeChartTooltipTarget = node;
+            const parts = text.split(/\s*\|\s*|\n/).filter(Boolean);
+            if (parts.length > 1) {
+                const head = parts[0];
+                const body = parts.slice(1).map((p: string): string => `<div class="mf-tip-sub">${escapeHTML(p)}</div>`).join('');
+                tip.innerHTML = `<div class="mf-tip-head">${escapeHTML(head)}</div>${body}`;
+            } else {
+                const segs = text.split(/\s*·\s*/);
+                if (segs.length >= 2) {
+                    tip.innerHTML = `<div class="mf-tip-head">${escapeHTML(segs[0])}</div><div class="mf-tip-sub">${escapeHTML(segs.slice(1).join(' · '))}</div>`;
+                } else {
+                    tip.innerHTML = `<div class="mf-tip-head">${escapeHTML(text)}</div>`;
+                }
+            }
+            tip.classList.remove('hidden');
+            tip.setAttribute('aria-hidden', 'false');
+        }
+        positionTip(tip, clientX, clientY);
+    };
+
+    document.addEventListener('pointermove', (e: any): void => {
+        const target = e?.target;
+        const hit =
+            target && typeof target.closest === 'function'
+                ? target.closest('.chart .bar-hit, [data-tip]')
+                : null;
+        if (!hit) {
+            if (activeChartTooltipTarget) hideTip();
+            return;
+        }
+        showTipFor(hit, Number(e.clientX) || 0, Number(e.clientY) || 0);
+    });
+
+    document.addEventListener('pointerdown', (e: any): void => {
+        const target = e?.target;
+        const hit =
+            target && typeof target.closest === 'function'
+                ? target.closest('.chart .bar-hit, [data-tip]')
+                : null;
+        if (!hit && activeChartTooltipTarget) hideTip();
+    });
+
+    document.addEventListener('pointerleave', hideTip);
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('scroll', hideTip, { passive: true });
+        window.addEventListener('resize', hideTip, { passive: true });
+    }
+}
+
+mountAppShell();
+ensureOverlayFocusTrapInstalled();
+installCspEventFallbackIfNeeded();
+installInteractiveChartTooltips();

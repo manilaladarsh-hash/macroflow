@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MacroFlow</string>
+    <string name="title_activity_main">MacroFlow</string>
+    <string name="package_name">com.macroflow.nutrition</string>
+    <string name="custom_url_scheme">macroflow</string>
+    <string name="privacy_rationale_title">MacroFlow Privacy &amp; Health Connect</string>
+    <string name="shortcut_log_short">Log meal</string>
+    <string name="shortcut_log_long">Quick log a meal</string>
+    <string name="shortcut_scan_short">Scan barcode</string>
+    <string name="shortcut_scan_long">Scan food barcode</string>
+    <string name="shortcut_water_short">+250 ml water</string>
+    <string name="shortcut_water_long">Add 250 ml water</string>
+    <string name="shortcut_health_short">Sync Health</string>
+    <string name="shortcut_health_long">Sync Android Health Connect</string>
+</resources>

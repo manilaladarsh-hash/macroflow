@@ -23,8 +23,12 @@ test('TypeScript bridge invokes Rust WebAssembly exports directly (UI shell, sta
     assert.equal(query.normalized, "President's Choice popcorn");
     assert.equal(query.inferredStore, 'loblaws');
 
-    // UI shell & stylesheet rendered from Rust
-    assert.match(a.document.getElementById('mf-style').textContent, /--kcal:\s*#34c759/);
+    // Static zero-CDN stylesheet & UI shell mounted cleanly
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.match(css, /--kcal:\s*#34c759/);
+    assert.match(html, /href="styles\/app\.css"/);
+    assert.doesNotMatch(html, /cdn\.tailwindcss\.com|font-awesome/);
     assert.match(a.document.getElementById('mf-root').innerHTML, /id="tab-content-nutrition"/);
     assert.match(a.document.getElementById('mf-root').innerHTML, /id="meal-breakfast"/);
 

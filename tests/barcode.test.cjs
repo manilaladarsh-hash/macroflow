@@ -54,7 +54,7 @@ test('Open Food Facts products map to per-100 g foods with converted micronutrie
     assert.equal(none.missingNutrition, true);
 
     const options = plain(a.run(`buildPortionOptions(foodFromOpenFoodFactsProduct(${JSON.stringify(nutella)}))`));
-    assert.deepEqual(options.map(o => [o.id, o.size, o.defaultAmount]), [['serving', 15, 1], ['unit', 1, 100]]);
+    assert.deepEqual(options.map(o => [o.id, o.size, o.defaultAmount]), [['serving', 15, 1], ['unit', 1, 100], ['oz', 28.3495, 1]]);
     const serving = plain(a.run(`defaultPortionFood(foodFromOpenFoodFactsProduct(${JSON.stringify(nutella)}))`));
     assert.equal(serving.servingSize, 15);
     assert.equal(serving.calories, 81);

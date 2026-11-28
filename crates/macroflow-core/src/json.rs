@@ -363,9 +363,40 @@ macro_rules! json {
     ([]) => {
         $crate::json::Value::Array(Vec::new())
     };
-    ([ $( $elem:expr ),+ $(,)? ]) => {
-        $crate::json::Value::Array(vec![ $( $crate::json!($elem) ),+ ])
+    (@arr $vec:ident []) => {};
+    (@arr $vec:ident [ { $($inner:tt)* } , $($rest:tt)* ]) => {
+        $vec.push($crate::json!({ $($inner)* }));
+        $crate::json!(@arr $vec [ $($rest)* ]);
     };
+    (@arr $vec:ident [ { $($inner:tt)* } ]) => {
+        $vec.push($crate::json!({ $($inner)* }));
+    };
+    (@arr $vec:ident [ [ $($inner:tt)* ] , $($rest:tt)* ]) => {
+        $vec.push($crate::json!([ $($inner)* ]));
+        $crate::json!(@arr $vec [ $($rest)* ]);
+    };
+    (@arr $vec:ident [ [ $($inner:tt)* ] ]) => {
+        $vec.push($crate::json!([ $($inner)* ]));
+    };
+    (@arr $vec:ident [ null , $($rest:tt)* ]) => {
+        $vec.push($crate::json::Value::Null);
+        $crate::json!(@arr $vec [ $($rest)* ]);
+    };
+    (@arr $vec:ident [ null ]) => {
+        $vec.push($crate::json::Value::Null);
+    };
+    (@arr $vec:ident [ $elem:expr , $($rest:tt)* ]) => {
+        $vec.push($crate::json!($elem));
+        $crate::json!(@arr $vec [ $($rest)* ]);
+    };
+    (@arr $vec:ident [ $elem:expr ]) => {
+        $vec.push($crate::json!($elem));
+    };
+    ([ $($tt:tt)+ ]) => {{
+        let mut v = Vec::new();
+        $crate::json!(@arr v [ $($tt)+ ]);
+        $crate::json::Value::Array(v)
+    }};
     ({}) => {
         $crate::json::Value::Object($crate::json::Map::new())
     };
@@ -462,11 +493,15 @@ pub fn write_value(val: &Value, out: &mut String) {
     }
 }
 
-pub fn to_string<T: IntoValue + Clone>(val: &T) -> Result<String, String> {
-    let v = val.clone().into_value();
+pub fn to_string_value(val: &Value) -> String {
     let mut out = String::new();
-    write_value(&v, &mut out);
-    Ok(out)
+    write_value(val, &mut out);
+    out
+}
+
+pub fn to_string<T: IntoValue>(val: T) -> Result<String, String> {
+    let v = val.into_value();
+    Ok(to_string_value(&v))
 }
 
 pub fn from_str(input: &str) -> Result<Value, String> {
@@ -479,10 +514,13 @@ pub fn from_str(input: &str) -> Result<Value, String> {
     Ok(val)
 }
 
+pub const MAX_DEPTH: usize = 64;
+
 struct Parser<'a> {
     input: &'a str,
     bytes: &'a [u8],
     pos: usize,
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -491,6 +529,7 @@ impl<'a> Parser<'a> {
             input,
             bytes: input.as_bytes(),
             pos: 0,
+            depth: 0,
         }
     }
 
@@ -548,6 +587,15 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn parse_hex4(&self, offset: usize) -> Option<u16> {
+        let slice = self.bytes.get(offset..offset + 4)?;
+        if !slice.iter().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let hex = std::str::from_utf8(slice).ok()?;
+        u16::from_str_radix(hex, 16).ok()
+    }
+
     fn parse_string(&mut self) -> Result<String, String> {
         if self.peek() != Some(b'"') {
             return Err("Expected '\"'".to_string());
@@ -574,32 +622,26 @@ impl<'a> Parser<'a> {
                     b'r' => out.push('\r'),
                     b't' => out.push('\t'),
                     b'u' => {
-                        let hex = self
-                            .input
-                            .get(self.pos..self.pos + 4)
+                        let code = self
+                            .parse_hex4(self.pos)
                             .ok_or_else(|| "Invalid unicode escape".to_string())?;
-                        let code = u16::from_str_radix(hex, 16)
-                            .map_err(|_| "Invalid hex in unicode escape".to_string())?;
                         self.pos += 4;
                         if (0xD800..=0xDBFF).contains(&code) {
                             if self.bytes.get(self.pos..self.pos + 2) == Some(b"\\u") {
-                                self.pos += 2;
-                                if let Some(hex2) = self.input.get(self.pos..self.pos + 4) {
-                                    if let Ok(low) = u16::from_str_radix(hex2, 16) {
-                                        self.pos += 4;
+                                if let Some(low) = self.parse_hex4(self.pos + 2) {
+                                    if (0xDC00..=0xDFFF).contains(&low) {
+                                        self.pos += 6;
                                         let combined = 0x10000
                                             + (((code as u32 - 0xD800) << 10)
                                                 | (low as u32 - 0xDC00));
-                                        if let Some(ch) = char::from_u32(combined) {
-                                            out.push(ch);
-                                            continue;
-                                        }
+                                        out.push(char::from_u32(combined).unwrap_or('\u{FFFD}'));
+                                        continue;
                                     }
                                 }
                             }
-                        }
-                        if let Some(ch) = char::from_u32(code as u32) {
-                            out.push(ch);
+                            out.push('\u{FFFD}');
+                        } else {
+                            out.push(char::from_u32(code as u32).unwrap_or('\u{FFFD}'));
                         }
                     }
                     _ => out.push(esc as char),
@@ -645,15 +687,26 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_array(&mut self) -> Result<Value, String> {
+        if self.depth >= MAX_DEPTH {
+            return Err("Maximum JSON nesting depth exceeded".to_string());
+        }
+        self.depth += 1;
         self.pos += 1; // '['
         self.skip_ws();
         let mut arr = Vec::new();
         if self.peek() == Some(b']') {
             self.pos += 1;
+            self.depth -= 1;
             return Ok(Value::Array(arr));
         }
         loop {
-            let v = self.parse_value()?;
+            let v = match self.parse_value() {
+                Ok(v) => v,
+                Err(e) => {
+                    self.depth -= 1;
+                    return Err(e);
+                }
+            };
             arr.push(v);
             self.skip_ws();
             match self.peek() {
@@ -662,30 +715,52 @@ impl<'a> Parser<'a> {
                 }
                 Some(b']') => {
                     self.pos += 1;
+                    self.depth -= 1;
                     return Ok(Value::Array(arr));
                 }
-                _ => return Err("Expected ',' or ']' in array".to_string()),
+                _ => {
+                    self.depth -= 1;
+                    return Err("Expected ',' or ']' in array".to_string());
+                }
             }
         }
     }
 
     fn parse_object(&mut self) -> Result<Value, String> {
+        if self.depth >= MAX_DEPTH {
+            return Err("Maximum JSON nesting depth exceeded".to_string());
+        }
+        self.depth += 1;
         self.pos += 1; // '{'
         self.skip_ws();
         let mut map = Map::new();
         if self.peek() == Some(b'}') {
             self.pos += 1;
+            self.depth -= 1;
             return Ok(Value::Object(map));
         }
         loop {
             self.skip_ws();
-            let key = self.parse_string()?;
+            let key = match self.parse_string() {
+                Ok(k) => k,
+                Err(e) => {
+                    self.depth -= 1;
+                    return Err(e);
+                }
+            };
             self.skip_ws();
             if self.peek() != Some(b':') {
+                self.depth -= 1;
                 return Err("Expected ':' in object".to_string());
             }
             self.pos += 1;
-            let val = self.parse_value()?;
+            let val = match self.parse_value() {
+                Ok(v) => v,
+                Err(e) => {
+                    self.depth -= 1;
+                    return Err(e);
+                }
+            };
             map.insert(key, val);
             self.skip_ws();
             match self.peek() {
@@ -694,10 +769,60 @@ impl<'a> Parser<'a> {
                 }
                 Some(b'}') => {
                     self.pos += 1;
+                    self.depth -= 1;
                     return Ok(Value::Object(map));
                 }
-                _ => return Err("Expected ',' or '}' in object".to_string()),
+                _ => {
+                    self.depth -= 1;
+                    return Err("Expected ',' or '}' in object".to_string());
+                }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_valid_and_unpaired_utf16_surrogates() {
+        let valid = from_str(r#""\uD83E\uDD51""#).unwrap();
+        assert_eq!(valid.as_str(), Some("🥑"));
+
+        let lone_high_text = from_str(r#""\uD800abc""#).unwrap();
+        assert_eq!(lone_high_text.as_str(), Some("\u{FFFD}abc"));
+
+        let lone_high_esc = from_str(r#""\uD800\u0041""#).unwrap();
+        assert_eq!(lone_high_esc.as_str(), Some("\u{FFFD}A"));
+
+        let lone_high_then_pair = from_str(r#""\uD800\uD83E\uDD51""#).unwrap();
+        assert_eq!(lone_high_then_pair.as_str(), Some("\u{FFFD}🥑"));
+
+        let lone_low = from_str(r#""\uDC00xyz""#).unwrap();
+        assert_eq!(lone_low.as_str(), Some("\u{FFFD}xyz"));
+    }
+
+    #[test]
+    fn enforces_max_recursion_depth() {
+        let ok_nested = format!("{}0{}", "[".repeat(MAX_DEPTH), "]".repeat(MAX_DEPTH));
+        assert!(from_str(&ok_nested).is_ok());
+
+        let too_deep_arr = format!("{}0{}", "[".repeat(MAX_DEPTH + 1), "]".repeat(MAX_DEPTH + 1));
+        assert!(from_str(&too_deep_arr).is_err());
+
+        let too_deep_obj = format!(
+            "{}1{}",
+            r#"{"a":"#.repeat(MAX_DEPTH + 1),
+            "}".repeat(MAX_DEPTH + 1)
+        );
+        assert!(from_str(&too_deep_obj).is_err());
+    }
+
+    #[test]
+    fn serializes_value_without_cloning() {
+        let v = json!({ "name": "Café", "kcal": 120, "tags": ["a", "b"] });
+        let s = to_string_value(&v);
+        assert_eq!(from_str(&s).unwrap(), v);
     }
 }

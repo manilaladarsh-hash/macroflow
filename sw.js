@@ -1,25 +1,21 @@
-// MacroFlow service worker (TypeScript -> sw.js): lets the app open and log food without a connection.
-// - The app page, compiled TypeScript bundle, and Rust WebAssembly core: network first (updates show up immediately),
-//   falling back to the last cached copy when offline.
-// - Versioned library files from CDNs (fonts, icons, barcode reader): cache first.
-// - Food databases and AI requests are never cached here.
-const CACHE = 'macroflow-v2';
+// MacroFlow v3.0 service worker (TypeScript -> sw.js): offline-first shell + on-demand CDN cache.
+// - App shell, stylesheet, and compiled TypeScript + embedded Rust Wasm bundle: network-first
+//   so updates appear immediately when online, falling back to the cached shell when offline.
+// - On-demand jsDelivr modules (barcode Wasm ponyfill, ZXing fallback, fflate ZIP import): cache-first.
+// - Food database lookups and AI requests are never cached here.
+const CACHE = 'macroflow-v3';
 const SHELL = [
     './',
     'index.html',
+    'styles/app.css',
     'config.js',
     'dist/app.js',
-    'pkg/macroflow_core.wasm',
     'manifest.webmanifest',
     'icons/icon.svg',
     'icons/icon-192.png',
     'icons/icon-512.png'
 ];
 const CDN_HOSTS = [
-    'cdn.tailwindcss.com',
-    'cdnjs.cloudflare.com',
-    'fonts.googleapis.com',
-    'fonts.gstatic.com',
     'cdn.jsdelivr.net',
     'fastly.jsdelivr.net'
 ];
@@ -60,18 +56,17 @@ async function cacheFirst(request) {
     if (cached)
         return cached;
     const response = await fetch(request);
-    // Opaque (no-cors) responses are fine to cache for scripts, styles and fonts.
+    // Opaque (no-cors) responses are fine to cache for versioned CDN scripts and Wasm binaries.
     if (response && (response.ok || response.type === 'opaque')) {
         cache.put(request, response.clone());
     }
     return response;
 }
-// On the very first visit the page loads its CDN files before this worker controls
-// it, so the page sends their URLs here to be cached for offline use. Font files
-// are found inside the cached stylesheets.
+// On the very first visit the page may load an on-demand CDN asset before this worker
+// controls it, so the page can pass those URLs here to be cached for offline use.
 async function precacheCdn(urls) {
     const cache = await caches.open(CACHE);
-    const fonts = [];
+    const extraAssets = [];
     await Promise.all(urls.map(async (url) => {
         try {
             if (!CDN_HOSTS.includes(new URL(url).hostname) ||
@@ -80,7 +75,7 @@ async function precacheCdn(urls) {
             }
             let response;
             try {
-                response = await fetch(url, { mode: 'cors', credentials: 'omit' }); // fonts need a CORS copy
+                response = await fetch(url, { mode: 'cors', credentials: 'omit' });
             }
             catch (_err) {
                 response = await fetch(url, { mode: 'no-cors' });
@@ -90,7 +85,8 @@ async function precacheCdn(urls) {
             if (/text\/css/.test(response.headers.get('content-type') || '')) {
                 const css = await response.clone().text();
                 for (const m of css.matchAll(/url\((['"]?)([^'")]+?\.woff2)\1\)/g)) {
-                    fonts.push(new URL(m[2], url).href);
+                    if (m[2])
+                        extraAssets.push(new URL(m[2], url).href);
                 }
             }
             await cache.put(url, response);
@@ -99,8 +95,8 @@ async function precacheCdn(urls) {
             /* skip this file; it is cached the next time it loads */
         }
     }));
-    if (fonts.length)
-        await precacheCdn([...new Set(fonts)]);
+    if (extraAssets.length)
+        await precacheCdn([...new Set(extraAssets)]);
 }
 swSelf.addEventListener('message', (event) => {
     const data = (event.data || {});

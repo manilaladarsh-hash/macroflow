@@ -68,6 +68,7 @@ pub struct TargetInput {
     pub weight_lbs: f64,
     pub activity: String,
     pub goal: String,
+    pub diet_style: String,
 }
 
 impl TargetInput {
@@ -78,7 +79,8 @@ impl TargetInput {
             height_cm: v_f64(v.get("heightCm"), 178.0),
             weight_lbs: v_f64(v.get("weightLbs"), 175.0),
             activity: v_str(v.get("activity"), "moderate"),
-            goal: v_str(v.get("goal"), "recomp"),
+            goal: v_str(v.get("goal"), "maintenance"),
+            diet_style: v_str(v.get("dietStyle"), "balanced"),
         }
     }
 }
@@ -91,6 +93,11 @@ pub struct TargetOutput {
     pub protein: i64,
     pub carbs: i64,
     pub fats: i64,
+    pub fiber: i64,
+    pub net_carbs: i64,
+    pub sugar_max: i64,
+    pub saturated_fat_max: i64,
+    pub diet_style: String,
 }
 
 impl IntoValue for TargetOutput {
@@ -101,7 +108,12 @@ impl IntoValue for TargetOutput {
             "calories": self.calories,
             "protein": self.protein,
             "carbs": self.carbs,
-            "fats": self.fats
+            "fats": self.fats,
+            "fiber": self.fiber,
+            "netCarbs": self.net_carbs,
+            "sugarMax": self.sugar_max,
+            "saturatedFatMax": self.saturated_fat_max,
+            "dietStyle": self.diet_style
         })
     }
 }
@@ -326,6 +338,85 @@ impl DonutPart {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct LineChartPoint {
+    pub key: String,
+    pub label: String,
+    pub raw: Option<f64>,
+    pub trend: Option<f64>,
+    pub title: Option<String>,
+}
+
+impl LineChartPoint {
+    pub fn from_value(v: &Value) -> Self {
+        Self {
+            key: v_str(v.get("key"), ""),
+            label: v_str(v.get("label"), ""),
+            raw: v_opt_f64(v.get("raw")).filter(|x| x.is_finite()),
+            trend: v_opt_f64(v.get("trend")).filter(|x| x.is_finite()),
+            title: v_opt_str(v.get("title")),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct LineChartConfig {
+    pub width: f64,
+    pub height: f64,
+    pub points: Vec<LineChartPoint>,
+    pub raw_color: String,
+    pub trend_color: String,
+    pub area_opacity: f64,
+    pub goal: Option<f64>,
+    pub goal_label: String,
+    pub y_min: Option<f64>,
+    pub y_max: Option<f64>,
+    pub on_tap: String,
+}
+
+impl LineChartConfig {
+    pub fn from_value(v: &Value) -> Self {
+        let points = v
+            .get("points")
+            .and_then(|s| s.as_array())
+            .map(|arr| arr.iter().map(LineChartPoint::from_value).collect())
+            .unwrap_or_default();
+        let raw_color = {
+            let s = v_str(v.get("rawColor"), "");
+            if s.is_empty() {
+                "var(--text-3)".to_string()
+            } else {
+                s
+            }
+        };
+        let trend_color = {
+            let s = v_str(v.get("trendColor"), "");
+            if s.is_empty() {
+                "var(--accent)".to_string()
+            } else {
+                s
+            }
+        };
+        let goal_label = match v.get("goalLabel") {
+            Some(Value::String(s)) => s.clone(),
+            _ => "Goal".to_string(),
+        };
+        Self {
+            width: v_f64(v.get("width"), 320.0).max(80.0),
+            height: v_f64(v.get("height"), 176.0).max(60.0),
+            points,
+            raw_color,
+            trend_color,
+            area_opacity: v_f64(v.get("areaOpacity"), 0.14).clamp(0.0, 1.0),
+            goal: v_opt_f64(v.get("goal")).filter(|x| x.is_finite()),
+            goal_label,
+            y_min: v_opt_f64(v.get("yMin")).filter(|x| x.is_finite()),
+            y_max: v_opt_f64(v.get("yMax")).filter(|x| x.is_finite()),
+            on_tap: v_str(v.get("onTap"), ""),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SmartSearchQuery {
     pub original: String,
@@ -380,15 +471,19 @@ pub struct HealthCounts {
     pub steps: usize,
     pub calories: usize,
     pub weight: usize,
+    pub body_fat: usize,
 }
 
 impl IntoValue for HealthCounts {
     fn into_value(self) -> Value {
-        json!({
-            "steps": self.steps,
-            "calories": self.calories,
-            "weight": self.weight
-        })
+        let mut m = Map::new();
+        m.insert("steps".to_string(), self.steps.into_value());
+        m.insert("calories".to_string(), self.calories.into_value());
+        m.insert("weight".to_string(), self.weight.into_value());
+        if self.body_fat > 0 {
+            m.insert("bodyFat".to_string(), self.body_fat.into_value());
+        }
+        Value::Object(m)
     }
 }
 
@@ -482,23 +577,41 @@ pub struct LabelPrefill {
     pub protein: f64,
     pub carbs: f64,
     pub fats: f64,
+    pub fiber: Option<f64>,
+    pub sugar: Option<f64>,
+    pub added_sugar: Option<f64>,
+    pub saturated_fat: Option<f64>,
     pub micros: BTreeMap<String, f64>,
 }
 
 impl IntoValue for LabelPrefill {
     fn into_value(self) -> Value {
-        json!({
-            "name": self.name,
-            "brand": self.brand,
-            "servingSize": self.serving_size,
-            "servingUnit": self.serving_unit,
-            "servingLabel": self.serving_label,
-            "calories": self.calories,
-            "protein": self.protein,
-            "carbs": self.carbs,
-            "fats": self.fats,
-            "micros": self.micros
-        })
+        let mut m = Map::new();
+        m.insert("name".to_string(), self.name.into_value());
+        m.insert("brand".to_string(), self.brand.into_value());
+        m.insert("servingSize".to_string(), self.serving_size.into_value());
+        m.insert("servingUnit".to_string(), self.serving_unit.into_value());
+        m.insert("servingLabel".to_string(), self.serving_label.into_value());
+        m.insert("calories".to_string(), self.calories.into_value());
+        m.insert("protein".to_string(), self.protein.into_value());
+        m.insert("carbs".to_string(), self.carbs.into_value());
+        m.insert("fats".to_string(), self.fats.into_value());
+        if let Some(f) = self.fiber {
+            let net = (((self.carbs - f).max(0.0) * 10.0 + 0.5).floor()) / 10.0;
+            m.insert("fiber".to_string(), f.into_value());
+            m.insert("netCarbs".to_string(), net.into_value());
+        }
+        if let Some(s) = self.sugar {
+            m.insert("sugar".to_string(), s.into_value());
+        }
+        if let Some(asug) = self.added_sugar {
+            m.insert("addedSugar".to_string(), asug.into_value());
+        }
+        if let Some(sf) = self.saturated_fat {
+            m.insert("saturatedFat".to_string(), sf.into_value());
+        }
+        m.insert("micros".to_string(), self.micros.into_value());
+        Value::Object(m)
     }
 }
 

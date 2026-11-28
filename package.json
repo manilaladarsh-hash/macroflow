@@ -1,16 +1,35 @@
 {
   "name": "macroflow",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "MacroFlow — Privacy-first offline nutrition & macro tracker powered by Rust (WebAssembly) and TypeScript",
   "scripts": {
     "build:wasm": "node scripts/build.mjs --wasm-only",
     "build:ts": "node scripts/build.mjs --ts-only",
     "build": "node scripts/build.mjs",
-    "typecheck": "npx tsc --noEmit",
-    "test": "node --test tests/*.test.cjs"
+    "typecheck": "node ./node_modules/typescript/bin/tsc -p tsconfig.json --noEmit && node ./node_modules/typescript/bin/tsc -p tsconfig.sw.json --noEmit",
+    "test:rust": "cargo test --manifest-path crates/macroflow-core/Cargo.toml",
+    "test": "node --test tests/*.test.cjs",
+    "android:web": "node scripts/stage-android-web.mjs",
+    "android:sync": "node scripts/stage-android-web.mjs && npx cap sync android",
+    "android:test": "cd android && ./gradlew testDebugUnitTest",
+    "android:apk": "node scripts/stage-android-web.mjs && npx cap sync android && cd android && ./gradlew assembleDebug",
+    "android:bundle": "node scripts/stage-android-web.mjs && npx cap sync android && cd android && ./gradlew bundleRelease",
+    "play:assets": "node scripts/generate-play-assets.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "typescript": "^5.8.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4"
   }
 }

@@ -1,5 +1,5 @@
 // MacroFlow — Rust WebAssembly Bridge (`crates/macroflow-core` -> `pkg/macroflow_core.wasm`)
-// Synchronously instantiates the compiled Rust Wasm module and exposes typed FFI wrappers.
+// Synchronously instantiates the compiled Rust Wasm module and exposes strictly-typed FFI wrappers.
 
 interface MacroFlowWasmExports {
     memory: WebAssembly.Memory;
@@ -20,7 +20,7 @@ interface MacroFlowWasmExports {
     wasm_title_case_if_shouting(ptr: number, len: number): number;
     wasm_pick_ios_close_up_camera_index(ptr: number, len: number): number;
 
-    // Nutrition, Portions, OFF/USDA, Targets & Label Reading
+    // Nutrition, Portions, OFF/USDA, Targets, Coaching & Label Reading
     wasm_escape_html(ptr: number, len: number): number;
     wasm_format_amount(value: number): number;
     wasm_scale_food_portion(foodPtr: number, foodLen: number, amount: number): number;
@@ -35,6 +35,12 @@ interface MacroFlowWasmExports {
     wasm_food_from_open_food_facts_product(prodPtr: number, prodLen: number, codePtr: number, codeLen: number): number;
     wasm_check_label_reading(ptr: number, len: number): number;
     wasm_compute_targets(ptr: number, len: number): number;
+    wasm_compute_adaptive_expenditure(ptr: number, len: number): number;
+    wasm_suggest_macro_fillers(ptr: number, len: number): number;
+    wasm_compute_body_composition(ptr: number, len: number): number;
+    wasm_compute_cycled_targets(ptr: number, len: number): number;
+    wasm_micronutrient_gap_advice(ptr: number, len: number): number;
+    wasm_parse_natural_meal(textPtr: number, textLen: number, extraPtr: number, extraLen: number): number;
     wasm_estimate_bmr(sexPtr: number, sexLen: number, age: number, heightFt: number, heightIn: number, weightKg: number): number;
     wasm_estimate_exercise_kcal(typePtr: number, typeLen: number, minutes: number, weightKg: number): bigint | number;
     wasm_is_ai_food(ptr: number, len: number): number;
@@ -42,9 +48,10 @@ interface MacroFlowWasmExports {
     wasm_food_icon(ptr: number, len: number): number;
     wasm_food_icon_html(foodPtr: number, foodLen: number, sizePtr: number, sizeLen: number): number;
 
-    // Smart Search & Fuzzy Matching
+    // Smart Search & Indexed Fuzzy Matching
     wasm_normalize_smart_search_query(ptr: number, len: number): number;
     wasm_local_fuzzy_matches(qPtr: number, qLen: number, dbPtr: number, dbLen: number): number;
+    wasm_search_staples(qPtr: number, qLen: number, limit: number): number;
     wasm_dedupe_foods(ptr: number, len: number): number;
 
     // Analytics, Weight Trend EMA & SVG Chart Builders
@@ -57,10 +64,11 @@ interface MacroFlowWasmExports {
     wasm_top_rounded_bar(x: number, y: number, w: number, h: number, r: number, fillPtr: number, fillLen: number): number;
     wasm_bar_chart_svg(ptr: number, len: number): number;
     wasm_pair_bar_chart_svg(ptr: number, len: number): number;
+    wasm_line_chart_svg(ptr: number, len: number): number;
     wasm_donut_svg(partsPtr: number, partsLen: number, size: number, stroke: number): number;
     wasm_weekly_report_from_rows(rowsPtr: number, rowsLen: number, todayPtr: number, todayLen: number): number;
 
-    // Health Sync, CSV, & Apple Health Shortcut Parser
+    // Health Sync, CSV, XML & Apple Health Shortcut Parser
     wasm_parse_csv(ptr: number, len: number): number;
     wasm_parse_health_date_str(ptr: number, len: number): number;
     wasm_health_number(ptr: number, len: number): number;
@@ -73,9 +81,7 @@ interface MacroFlowWasmExports {
     wasm_parse_health_file(namePtr: number, nameLen: number, textPtr: number, textLen: number): number;
     wasm_merge_health_results(resPtr: number, resLen: number, unitPtr: number, unitLen: number): number;
 
-    // UI Shell, Design System & Staple Food Database
-    wasm_app_stylesheet(): number;
-    wasm_app_shell_html(): number;
+    // Micronutrient Reference & Staple Food Database
     wasm_micronutrient_definitions(): number;
     wasm_upper_limits(): number;
     wasm_rda_profiles(): number;
@@ -89,7 +95,14 @@ interface MacroFlowWasmExports {
 }
 
 function decodeBase64ToBytes(b64: string): Uint8Array {
-    const clean = b64.replace(/[\r\n\s]/g, '');
+    if (typeof atob === 'function') {
+        const bin = atob(b64);
+        const len = bin.length;
+        const out = new Uint8Array(len);
+        for (let i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    }
+    const clean = b64.indexOf('\n') >= 0 || b64.indexOf(' ') >= 0 ? b64.replace(/[\r\n\s]/g, '') : b64;
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
     const lookup = new Uint8Array(256);
     for (let i = 0; i < alphabet.length; i++) lookup[alphabet.charCodeAt(i)] = i;
@@ -119,7 +132,7 @@ function encodeUtf8(str: string): Uint8Array {
     if (utf8Encoder) return utf8Encoder.encode(str);
     const out: number[] = [];
     for (let i = 0; i < str.length; i++) {
-        let c = str.charCodeAt(i);
+        const c = str.charCodeAt(i);
         if (c < 0x80) {
             out.push(c);
         } else if (c < 0x800) {
@@ -162,10 +175,18 @@ function decodeUtf8(bytes: Uint8Array): string {
 }
 
 const rustWasm = (() => {
-    const wasmBytes = decodeBase64ToBytes(MACROFLOW_WASM_BASE64);
-    const wasmModule = new WebAssembly.Module(wasmBytes as BufferSource);
-    const wasmInstance = new WebAssembly.Instance(wasmModule, {});
-    const raw = wasmInstance.exports as unknown as MacroFlowWasmExports;
+    let raw: MacroFlowWasmExports;
+    try {
+        const wasmBytes = decodeBase64ToBytes(MACROFLOW_WASM_BASE64);
+        const wasmModule = new WebAssembly.Module(wasmBytes as BufferSource);
+        const wasmInstance = new WebAssembly.Instance(wasmModule, {});
+        raw = wasmInstance.exports as unknown as MacroFlowWasmExports;
+    } catch (_wasmBlockedErr) {
+        if (typeof createMacroFlowJsFallback === 'function') {
+            return createMacroFlowJsFallback();
+        }
+        throw _wasmBlockedErr;
+    }
 
     function withStr<T>(s: string, fn: (ptr: number, len: number) => T): T {
         const str = String(s ?? '');
@@ -245,7 +266,7 @@ const rustWasm = (() => {
             return withStr(JSON.stringify(labels), (p, l) => raw.wasm_pick_ios_close_up_camera_index(p, l));
         },
 
-        // Nutrition & Portions
+        // Nutrition, Portions & Adaptive Expenditure
         escapeHtml(value: unknown): string {
             withStr(String(value ?? ''), (p, l) => raw.wasm_escape_html(p, l));
             return readResultString();
@@ -272,35 +293,35 @@ const rustWasm = (() => {
             withStr(JSON.stringify(food || {}), (p, l) => raw.wasm_portion_description(p, l));
             return readResultString();
         },
-        normalizeNutritionObject(sourceObj: Record<string, any>, fallbackId: string): FoodItem {
+        normalizeNutritionObject(sourceObj: Record<string, unknown>, fallbackId: string): FoodItem {
             withTwoStrs(JSON.stringify(sourceObj || {}), fallbackId, (p1, l1, p2, l2) =>
                 raw.wasm_normalize_nutrition_object(p1, l1, p2, l2)
             );
             return readResultJson<FoodItem>();
         },
-        normalizeUsdaNutrients(fdcFood: Record<string, any>, fallbackId: string): FoodItem {
+        normalizeUsdaNutrients(fdcFood: Record<string, unknown>, fallbackId: string): FoodItem {
             withTwoStrs(JSON.stringify(fdcFood || {}), fallbackId, (p1, l1, p2, l2) =>
                 raw.wasm_normalize_usda_nutrients(p1, l1, p2, l2)
             );
             return readResultJson<FoodItem>();
         },
-        foodFromUsdaBranded(item: Record<string, any>, code: string, fallbackId: string): FoodItem {
+        foodFromUsdaBranded(item: Record<string, unknown>, code: string, fallbackId: string): FoodItem {
             withThreeStrs(JSON.stringify(item || {}), String(code ?? ''), fallbackId, (p1, l1, p2, l2, p3, l3) =>
                 raw.wasm_food_from_usda_branded(p1, l1, p2, l2, p3, l3)
             );
             return readResultJson<FoodItem>();
         },
-        offNumber(nutriments: Record<string, any> | null | undefined, key: string): number | null {
+        offNumber(nutriments: Record<string, unknown> | null | undefined, key: string): number | null {
             withTwoStrs(JSON.stringify(nutriments || {}), String(key ?? ''), (p1, l1, p2, l2) =>
                 raw.wasm_off_number(p1, l1, p2, l2)
             );
             return readResultJson<number | null>();
         },
-        offMicrosPer100(nutriments: Record<string, any> | null | undefined): MicronutrientMap {
+        offMicrosPer100(nutriments: Record<string, unknown> | null | undefined): MicronutrientMap {
             withStr(JSON.stringify(nutriments || {}), (p, l) => raw.wasm_off_micros_per_100(p, l));
             return readResultJson<MicronutrientMap>();
         },
-        foodFromOpenFoodFactsProduct(product: Record<string, any> | null | undefined, scannedCode = ''): FoodItem {
+        foodFromOpenFoodFactsProduct(product: Record<string, unknown> | null | undefined, scannedCode = ''): FoodItem {
             withTwoStrs(JSON.stringify(product || {}), String(scannedCode ?? ''), (p1, l1, p2, l2) =>
                 raw.wasm_food_from_open_food_facts_product(p1, l1, p2, l2)
             );
@@ -314,6 +335,32 @@ const rustWasm = (() => {
         computeTargets(input: TargetCalculationInput): TargetCalculationOutput {
             withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_compute_targets(p, l));
             return readResultJson<TargetCalculationOutput>();
+        },
+        computeAdaptiveExpenditure(input: AdaptiveExpenditureInput): AdaptiveExpenditureOutput {
+            withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_compute_adaptive_expenditure(p, l));
+            return readResultJson<AdaptiveExpenditureOutput>();
+        },
+        parseNaturalMeal(text: string, extraFoods: FoodItem[] = []): NaturalMealParseOutput {
+            withTwoStrs(String(text ?? ''), JSON.stringify(extraFoods || []), (p1, l1, p2, l2) =>
+                raw.wasm_parse_natural_meal(p1, l1, p2, l2)
+            );
+            return readResultJson<NaturalMealParseOutput>();
+        },
+        suggestMacroFillers(input: MacroFillerInput): MacroFillerOutput {
+            withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_suggest_macro_fillers(p, l));
+            return readResultJson<MacroFillerOutput>();
+        },
+        computeBodyComposition(input: BodyCompositionInput): BodyCompositionOutput {
+            withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_compute_body_composition(p, l));
+            return readResultJson<BodyCompositionOutput>();
+        },
+        computeCycledTargets(input: CycledTargetsInput): CycledTargetsOutput {
+            withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_compute_cycled_targets(p, l));
+            return readResultJson<CycledTargetsOutput>();
+        },
+        micronutrientGapAdvice(input: MicronutrientGapAdviceInput): MicronutrientGapAdviceOutput {
+            withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_micronutrient_gap_advice(p, l));
+            return readResultJson<MicronutrientGapAdviceOutput>();
         },
         estimateBmr(sex: string, age: number, heightFt: number, heightIn: number, weightKg: number): number {
             return withStr(String(sex ?? 'male'), (p, l) =>
@@ -344,7 +391,7 @@ const rustWasm = (() => {
             return readResultString();
         },
 
-        // Smart Search
+        // Smart Search & Indexed Staples
         normalizeSmartSearchQuery(rawQuery: string): SmartSearchQuery {
             withStr(String(rawQuery ?? ''), (p, l) => raw.wasm_normalize_smart_search_query(p, l));
             return readResultJson<SmartSearchQuery>();
@@ -354,6 +401,10 @@ const rustWasm = (() => {
                 raw.wasm_local_fuzzy_matches(p1, l1, p2, l2)
             );
             return readResultJson<FoodItem[]>();
+        },
+        searchStaples(query: string, limit = 25): FoodItem[] {
+            withStr(String(query ?? ''), (p, l) => raw.wasm_search_staples(p, l, Math.max(1, Number(limit) || 25) >>> 0));
+            return readResultJson<FoodItem[]>() || [];
         },
         dedupeFoods(list: FoodItem[]): FoodItem[] {
             withStr(JSON.stringify(list || []), (p, l) => raw.wasm_dedupe_foods(p, l));
@@ -392,26 +443,30 @@ const rustWasm = (() => {
             );
             return readResultString();
         },
-        barChartSvg(cfg: Record<string, any>): string {
+        barChartSvg(cfg: Record<string, unknown>): string {
             withStr(JSON.stringify(cfg), (p, l) => raw.wasm_bar_chart_svg(p, l));
             return readResultString();
         },
-        pairBarChartSvg(cfg: Record<string, any>): string {
+        pairBarChartSvg(cfg: Record<string, unknown>): string {
             withStr(JSON.stringify(cfg), (p, l) => raw.wasm_pair_bar_chart_svg(p, l));
+            return readResultString();
+        },
+        lineChartSvg(cfg: LineChartOptions): string {
+            withStr(JSON.stringify(cfg), (p, l) => raw.wasm_line_chart_svg(p, l));
             return readResultString();
         },
         donutSvg(parts: DonutPart[], size = 112, stroke = 16): string {
             withStr(JSON.stringify(parts || []), (p, l) => raw.wasm_donut_svg(p, l, Number(size), Number(stroke)));
             return readResultString();
         },
-        weeklyReportFromRows(rows: Record<string, any>[], todayKey: string): WeeklyReportSummary {
+        weeklyReportFromRows(rows: Record<string, unknown>[], todayKey: string): WeeklyReportSummary {
             withTwoStrs(JSON.stringify(rows || []), String(todayKey ?? ''), (p1, l1, p2, l2) =>
                 raw.wasm_weekly_report_from_rows(p1, l1, p2, l2)
             );
             return readResultJson<WeeklyReportSummary>();
         },
 
-        // Health Sync & CSV
+        // Health Sync, CSV & Apple Health XML/Shortcut
         parseCsv(text: string): string[][] {
             withStr(String(text ?? ''), (p, l) => raw.wasm_parse_csv(p, l));
             return readResultJson<string[][]>();
@@ -421,7 +476,7 @@ const rustWasm = (() => {
             return readResultJson<string | null>();
         },
         healthNumber(value: unknown): number | null {
-            if (value === null || value === undefined || typeof value === 'number' && !Number.isFinite(value)) return null;
+            if (value === null || value === undefined || (typeof value === 'number' && !Number.isFinite(value))) return null;
             withStr(JSON.stringify(value), (p, l) => raw.wasm_health_number(p, l));
             return readResultJson<number | null>();
         },
@@ -475,15 +530,7 @@ const rustWasm = (() => {
             return readResultJson<MergedHealthSummary>();
         },
 
-        // UI Shell, Design System & Staple Food Database
-        appStylesheet(): string {
-            raw.wasm_app_stylesheet();
-            return readResultString();
-        },
-        appShellHtml(): string {
-            raw.wasm_app_shell_html();
-            return readResultString();
-        },
+        // Reference Tables, Staples, Rings & Streaks
         micronutrientDefinitions(): MicronutrientDefinition[] {
             raw.wasm_micronutrient_definitions();
             return readResultJson<MicronutrientDefinition[]>();
@@ -504,35 +551,20 @@ const rustWasm = (() => {
             raw.wasm_full_staple_foods();
             return readResultJson<FoodItem[]>();
         },
-        ringStrokeMetrics(name: string, fraction: number): {
-            dasharray: string;
-            dashoffset: string;
-            opacity: string;
-            lapDashoffset: string;
-            lapOpacity: string;
-        } {
+        ringStrokeMetrics(name: string, fraction: number): RingStrokeMetrics {
             withStr(String(name ?? ''), (p, l) => raw.wasm_ring_stroke_metrics(p, l, Number(fraction)));
-            return readResultJson();
+            return readResultJson<RingStrokeMetrics>();
         },
-        calculateStreakMetrics(logDates: string[], todayKey: string): { current: number; best: number } {
+        calculateStreakMetrics(logDates: string[], todayKey: string): StreakMetrics {
             withTwoStrs(JSON.stringify(logDates || []), String(todayKey ?? ''), (p1, l1, p2, l2) =>
                 raw.wasm_calculate_streak_metrics(p1, l1, p2, l2)
             );
-            return readResultJson<{ current: number; best: number }>();
+            return readResultJson<StreakMetrics>();
         },
         mountAppShell(): void {
-            if (typeof document === 'undefined') return;
-            const styleEl = document.getElementById('mf-style');
-            if (styleEl && !styleEl.textContent) {
-                styleEl.textContent = this.appStylesheet();
-            }
-            const rootEl = document.getElementById('mf-root');
-            if (rootEl && !rootEl.innerHTML) {
-                rootEl.innerHTML = this.appShellHtml();
+            if (typeof mountAppShell === 'function') {
+                mountAppShell();
             }
         }
     };
 })();
-
-rustWasm.mountAppShell();
-

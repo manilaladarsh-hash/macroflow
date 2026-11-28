@@ -1,0 +1,2390 @@
+// MacroFlow v3.0 — Unified Search, Food Review, Multi-Add, Gemini AI Flows,
+// Custom Food Full CRUD & Scalable Recipes / Saved Meals.
+// Compiled via `tsconfig.json` (`"outFile": "dist/app.js"`, shared global scope — no ES module syntax).
+
+interface FoodReviewOpenOptions {
+    meal?: MealSlot;
+    note?: string;
+    noteKind?: string;
+    onConfirm?: ((portion: FoodItem, meal: MealSlot) => void) | null;
+    confirmLabel?: string;
+    closeSearchOnAdd?: boolean;
+}
+
+interface FoodReviewState {
+    food: FoodItem;
+    options: PortionOption[];
+    optionId: string;
+    meal: MealSlot;
+    onConfirm: ((portion: FoodItem, meal: MealSlot) => void) | null;
+    confirmLabel: string;
+    closeSearchOnAdd: boolean;
+}
+
+interface AiResultsModalState {
+    items: FoodItem[];
+    selected: boolean[];
+    meal: MealSlot;
+}
+
+interface VisionImagePayload {
+    dataUrl: string;
+    base64: string;
+    mimeType: string;
+}
+
+interface CustomFoodPrefill extends Partial<FoodItem> {
+    meal?: MealSlot;
+    onSaved?: (food: FoodItem) => void;
+    editId?: string;
+}
+
+type SaveMealModalState =
+    | { mode: 'create'; meal: MealSlot; foods: FoodItem[] }
+    | { mode: 'edit'; savedId: string; foods: FoodItem[] };
+
+const REVIEW_SCALE_MULTIPLIERS: readonly number[] = [0.5, 1, 1.5, 2];
+
+// ============================================================================
+// USDA FoodData Central, Open Food Facts & Google Gemini AI Network Layer
+// ============================================================================
+
+async function queryUSDAFDC(
+    query: string,
+    { allowDemo = false }: { allowDemo?: boolean } = {}
+): Promise<FoodItem[]> {
+    const usdaKey: string = getUsdaKey({ allowDemo });
+    if (!usdaKey) return [];
+    try {
+        const res: Response = await fetchWithTimeout(
+            `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(usdaKey)}&query=${encodeURIComponent(query)}&pageSize=10`
+        );
+        const data: { foods?: Record<string, any>[] } = (await res.json()) as {
+            foods?: Record<string, any>[];
+        };
+        if (!Array.isArray(data.foods)) return [];
+        return data.foods.map((f: Record<string, any>): FoodItem =>
+            f.dataType === 'Branded'
+                ? foodFromUsdaBranded(f, String(f.gtinUpc || ''))
+                : {
+                      ...normalizeUSDANutrients(f),
+                      name: titleCaseIfShouting(String(f.description || ''))
+                  }
+        );
+    } catch (err: unknown) {
+        console.error('USDA Search error:', err);
+        return [];
+    }
+}
+
+async function searchOpenFoodFacts(
+    query: string,
+    { retries = 1 }: { retries?: number } = {}
+): Promise<FoodItem[]> {
+    try {
+        const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_quantity_unit,serving_size,image_front_small_url`;
+        const res: Response = await fetchWithTimeout(url);
+        if (!res.ok) throw new Error(`Open Food Facts search returned ${res.status}`);
+        const data: { products?: Record<string, any>[] } = (await res.json()) as {
+            products?: Record<string, any>[];
+        };
+        if (!Array.isArray(data.products)) return [];
+        return data.products
+            .map((p: Record<string, any>): FoodItem => foodFromOpenFoodFactsProduct(p))
+            .filter((f: FoodItem): boolean => Boolean(f.hasName && !f.missingNutrition))
+            .map((f: FoodItem): FoodItem => ({
+                ...f,
+                name: f.brand ? `${f.name} (${f.brand})` : f.name
+            }));
+    } catch (err: unknown) {
+        if (retries > 0) {
+            await new Promise<void>((resolve: () => void) => {
+                setTimeout(resolve, 800);
+            });
+            return searchOpenFoodFacts(query, { retries: retries - 1 });
+        }
+        console.warn('Open Food Facts search unavailable:', err);
+        throw new Error('Open Food Facts search is not responding right now.');
+    }
+}
+
+function parseModelJson(text: string): any {
+    if (!text) throw new Error('The AI returned an empty response.');
+    const cleaned: string = String(text)
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```\s*$/, '');
+    return JSON.parse(cleaned);
+}
+
+async function callGemini(
+    parts: Record<string, unknown>[],
+    {
+        timeoutMs = 45000,
+        schema = null
+    }: { timeoutMs?: number; schema?: Record<string, unknown> | null } = {}
+): Promise<any> {
+    const key: string = getGeminiKey();
+    if (!key) throw new Error('Add your Gemini API key in Settings to use AI features.');
+    const generationConfig: Record<string, unknown> = {
+        responseMimeType: 'application/json',
+        temperature: 0.2
+    };
+    if (schema) generationConfig.responseSchema = schema;
+
+    let res!: Response;
+    let data: Record<string, any> = {};
+    for (;;) {
+        const model: string = GEMINI_MODELS[geminiModelIndex];
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        try {
+            res = await fetchWithTimeout(
+                url,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+                    body: JSON.stringify({ contents: [{ parts }], generationConfig })
+                },
+                timeoutMs
+            );
+        } catch (err: unknown) {
+            const errName: string =
+                err && typeof err === 'object' && 'name' in err
+                    ? String((err as { name?: unknown }).name)
+                    : '';
+            throw new Error(
+                errName === 'AbortError'
+                    ? 'The AI request timed out. Try again.'
+                    : 'Could not reach Gemini. Check your connection.'
+            );
+        }
+        data = {};
+        try {
+            data = (await res.json()) as Record<string, any>;
+        } catch (_e) {
+            // Non-JSON error page
+        }
+        const errMsg: string = String(data?.error?.message || '');
+        const unavailable: boolean =
+            res.status === 404 ||
+            (res.status === 400 &&
+                /model.*(not found|not supported|unsupported)|no longer available/i.test(errMsg));
+        if (unavailable && geminiModelIndex < GEMINI_MODELS.length - 1) {
+            geminiModelIndex++;
+            continue;
+        }
+        break;
+    }
+
+    if (!res.ok) {
+        const msg: string = String(data?.error?.message || `Gemini error (${res.status}).`);
+        if (res.status === 400 && /api key/i.test(msg)) {
+            throw new Error('Gemini rejected the API key. Check it in Settings.');
+        }
+        if (res.status === 403) {
+            throw new Error('This API key is not allowed to use Gemini. Check it in Settings.');
+        }
+        if (res.status === 429) {
+            throw new Error('Gemini rate limit reached. Wait a minute and try again.');
+        }
+        throw new Error(msg);
+    }
+
+    const candidateParts: { text?: string }[] =
+        data?.candidates?.[0]?.content?.parts || [];
+    const text: string = candidateParts
+        .map((p: { text?: string }): string => p.text || '')
+        .join('');
+    return parseModelJson(text);
+}
+
+const AI_FOOD_SCHEMA: string =
+    '{"name": string, "calories": number, "protein": number, "carbs": number, "fats": number, "fiber": number, "sugar": number, "addedSugar": number, "saturatedFat": number, "servingSize": number, "servingUnit": "g" | "ml" | "serving", "micros": {"vita": number, "vitd": number, "vite": number, "vitk": number, "vitc": number, "thiamin": number, "riboflavin": number, "niacin": number, "pantothenic": number, "vitb6": number, "biotin": number, "folate": number, "vitb12": number, "calcium": number, "iron": number, "magnesium": number, "phosphorus": number, "zinc": number, "copper": number, "manganese": number, "selenium": number, "iodine": number, "chromium": number, "molybdenum": number, "potassium": number, "sodium": number}}';
+
+const AI_UNITS_NOTE: string =
+    'Secondary macros (fiber, sugar, addedSugar, saturatedFat) in grams. Micronutrient units: vita, vitd, vitk, biotin, folate, vitb12, selenium, iodine, chromium, molybdenum in micrograms; all other micros in milligrams. All nutrition values are totals for the stated servingSize.';
+
+async function queryGeminiGroundedSearch(query: string): Promise<FoodItem[]> {
+    const prompt = `You are a nutrition database. The user searched for: ${JSON.stringify(query)}.
+Return a JSON array of up to 5 plausible matching foods (generic or branded) with typical nutrition per common serving. Each item must match: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Return only the JSON array.`;
+    const list: unknown = await callGemini([{ text: prompt }], { timeoutMs: 25000 });
+    return (Array.isArray(list) ? list : []).map(
+        (item: Record<string, unknown>): FoodItem => ({
+            ...normalizeNutritionObject(item),
+            type: 'AI estimate',
+            store: 'AI estimate'
+        })
+    );
+}
+
+async function queryGeminiMealDescription(description: string): Promise<FoodItem[]> {
+    const prompt = `You are a careful dietitian. Split this meal description into separate foods and estimate each portion's nutrition: ${JSON.stringify(description)}.
+Use the quantities the user gives; otherwise assume typical portions. Return a JSON array where each item matches: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Use a short, specific name including the portion (e.g. "Scrambled eggs, 3 large"). Return only the JSON array.`;
+    const list: unknown = await callGemini([{ text: prompt }]);
+    if (!Array.isArray(list) || list.length === 0) {
+        throw new Error('The AI could not identify any foods. Try adding more detail.');
+    }
+    return list.map(
+        (item: Record<string, unknown>): FoodItem => ({
+            ...normalizeNutritionObject(item),
+            type: 'AI estimate',
+            store: 'AI estimate'
+        })
+    );
+}
+
+async function queryGeminiVisionAI(
+    base64Image: string,
+    mimeType: string = 'image/jpeg',
+    context: string = ''
+): Promise<FoodItem> {
+    const prompt = `You are a careful dietitian estimating the nutrition of the meal in this photo.
+Identify each visible food, estimate its weight from visual cues, then total the meal.${context ? ` The user adds: ${JSON.stringify(context)} — trust these details over visual guesses.` : ''}
+Return one JSON object matching: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Set "name" to a short itemised description with estimated weights (e.g. "Grilled chicken 150 g, rice 120 g, broccoli 60 g"), servingSize to the total weight in grams and servingUnit to "g". If the photo does not show food, return {"name": "", "calories": 0}.`;
+    const result: unknown = await callGemini(
+        [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Image } }],
+        { timeoutMs: 60000 }
+    );
+    const item: Record<string, any> | null = Array.isArray(result)
+        ? (result[0] as Record<string, any>)
+        : (result as Record<string, any> | null);
+    if (!item || !item.name) throw new Error('No food was recognised in that photo.');
+    return {
+        ...normalizeNutritionObject(item),
+        type: 'AI estimate',
+        store: 'AI photo estimate'
+    };
+}
+
+const LABEL_SCHEMA: Record<string, unknown> = {
+    type: 'OBJECT',
+    properties: {
+        readable: { type: 'BOOLEAN' },
+        name: { type: 'STRING' },
+        brand: { type: 'STRING' },
+        basis: { type: 'STRING', enum: ['serving', '100g', '100ml'] },
+        servingSize: { type: 'NUMBER' },
+        servingUnit: { type: 'STRING', enum: ['g', 'ml'] },
+        servingLabel: { type: 'STRING' },
+        calories: { type: 'NUMBER' },
+        protein: { type: 'NUMBER' },
+        carbs: { type: 'NUMBER' },
+        fats: { type: 'NUMBER' },
+        fiber: { type: 'NUMBER', nullable: true },
+        sugar: { type: 'NUMBER', nullable: true },
+        addedSugar: { type: 'NUMBER', nullable: true },
+        saturatedFat: { type: 'NUMBER', nullable: true },
+        sodiumMg: { type: 'NUMBER', nullable: true },
+        potassiumMg: { type: 'NUMBER', nullable: true },
+        calciumMg: { type: 'NUMBER', nullable: true },
+        ironMg: { type: 'NUMBER', nullable: true },
+        vitaminDMcg: { type: 'NUMBER', nullable: true }
+    },
+    required: [
+        'readable',
+        'basis',
+        'servingSize',
+        'servingUnit',
+        'calories',
+        'protein',
+        'carbs',
+        'fats'
+    ]
+};
+
+async function queryGeminiNutritionLabel(
+    images: { base64: string; mimeType: string }[]
+): Promise<LabelReadingInput> {
+    const prompt = `You transcribe nutrition labels from photos of packaged food. Photo 1 is the nutrition facts panel${images.length > 1 ? '; photo 2 is the front of the pack' : ''}.
+Copy the numbers exactly as printed — never estimate or use typical values.
+- If the label has a per-serving (per portion) column with a gram or ml amount, use it: basis "serving", servingSize = that amount, servingUnit "g" or "ml", servingLabel = the household measure as printed (e.g. "2/3 cup (55g)", "1 bar (40 g)").
+- Otherwise use the per 100 g / 100 ml column: basis "100g" or "100ml", servingSize 100, servingLabel "".
+- calories in kcal (if only kJ is printed, divide by 4.184). carbs = total carbohydrate as printed. fats = total fat.
+- fiber, sugar (total sugars), addedSugar (includes added sugars), saturatedFat in grams when printed, otherwise null.
+- sodiumMg in mg; if only salt is printed, sodiumMg = salt in grams × 400. potassiumMg, calciumMg, ironMg in mg and vitaminDMcg in mcg when printed, otherwise null.
+- name: the product name from the front of the pack, or "" if not visible. brand: the brand if visible, else "".
+- readable: false if photo 1 does not show a legible nutrition label; then set numbers to 0.`;
+    const parts: Record<string, unknown>[] = [
+        { text: prompt },
+        ...images.map((img: { base64: string; mimeType: string }): Record<string, unknown> => ({
+            inline_data: { mime_type: img.mimeType, data: img.base64 }
+        }))
+    ];
+    const result: unknown = await callGemini(parts, { timeoutMs: 60000, schema: LABEL_SCHEMA });
+    return (Array.isArray(result) ? result[0] : result) as LabelReadingInput;
+}
+
+async function queryGeminiBarcodeDigits(image: {
+    base64: string;
+    mimeType: string;
+}): Promise<{ digits: string; readable: boolean }> {
+    const prompt = `This photo shows a retail product barcode (EAN-13, EAN-8, UPC-A or UPC-E). Read the human-readable digits printed under or beside the bars, left to right, including the small digits at the far left and right edges. Return only digits in "digits" (no spaces). If any digit is unreadable, set readable to false and give your best reading.`;
+    const schema: Record<string, unknown> = {
+        type: 'OBJECT',
+        properties: { digits: { type: 'STRING' }, readable: { type: 'BOOLEAN' } },
+        required: ['digits', 'readable']
+    };
+    const result: unknown = await callGemini(
+        [
+            { text: prompt },
+            { inline_data: { mime_type: image.mimeType, data: image.base64 } }
+        ],
+        { timeoutMs: 30000, schema }
+    );
+    const r: { digits?: unknown; readable?: unknown } = (
+        Array.isArray(result) ? result[0] : result
+    ) as { digits?: unknown; readable?: unknown };
+    return {
+        digits: String(r?.digits || '').replace(/\D/g, ''),
+        readable: r?.readable !== false
+    };
+}
+
+function requireGemini(): boolean {
+    if (getGeminiKey()) return true;
+    showToast(
+        'Gemini AI needs a free API key in Settings → AI features.',
+        'warn',
+        typeof openSettingsModal === 'function'
+            ? {
+                  label: 'Set up key',
+                  onClick: (): void => {
+                      openSettingsModal();
+                      const aiSec = domEl('settings-ai-section');
+                      if (aiSec && typeof aiSec.scrollIntoView === 'function') {
+                          setTimeout((): void => aiSec.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                      }
+                  }
+              }
+            : null
+    );
+    return false;
+}
+
+// ============================================================================
+// Unified Search Screen, Multi-Add & Food Results
+// ============================================================================
+
+let currentSearchMealSlot: MealSlot = 'breakfast';
+let searchRequestId = 0;
+let lastSearchResults: FoodItem[] = [];
+let lastMatchedMeals: SavedMeal[] = [];
+let selectedSearchFoods: FoodItem[] = [];
+
+function openFoodSearchModal(meal?: MealSlot): void {
+    currentSearchMealSlot = meal && MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    showOverlay('modal-food-search');
+    const searchInput: any = domEl('food-search-input');
+    if (searchInput) searchInput.value = '';
+    const resBox: any = domEl('search-results-container');
+    if (resBox) resBox.innerHTML = '';
+    const aiBox: any = domEl('search-ai-results');
+    if (aiBox) aiBox.innerHTML = '';
+    domEl('smart-search-debug')?.classList?.add('hidden');
+    domEl('often-logged-panel')?.classList?.remove('hidden');
+    selectedSearchFoods = [];
+    lastSearchResults = [];
+    lastMatchedMeals = [];
+    activeSearchDensityFilter = 'all';
+    const chipsWrap: any = domEl('search-filter-chips');
+    if (chipsWrap && typeof chipsWrap.querySelectorAll === 'function') {
+        chipsWrap.querySelectorAll('button[data-filter]').forEach((b: any): void => {
+            const on: boolean = b.dataset?.filter === 'all';
+            b.classList.toggle('is-active', on);
+            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', String(on));
+        });
+    }
+    updateMultiAddBar();
+    setSearchMeal(currentSearchMealSlot);
+    if (prefersPointer()) searchInput?.focus?.();
+}
+
+function setSearchMeal(meal: MealSlot): void {
+    currentSearchMealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    setSegActive('search-meal-seg', currentSearchMealSlot);
+    renderOftenLoggedSection(currentSearchMealSlot);
+}
+
+function closeFoodSearchModal(): void {
+    hideOverlay('modal-food-search');
+    searchRequestId++;
+    selectedSearchFoods = [];
+    updateMultiAddBar();
+}
+
+function handleSearchKeyUp(event: KeyboardEvent): void {
+    if (event.key === 'Enter') void triggerMainSearch();
+}
+
+function findCustomPackForFood(food: FoodItem): FoodItem | undefined {
+    if (!food || !Array.isArray(appState.customPacks) || appState.customPacks.length === 0) {
+        return undefined;
+    }
+    if (food.id) {
+        const byIdMatch: FoodItem | undefined = appState.customPacks.find(
+            (c: FoodItem): boolean => c.id === food.id
+        );
+        if (byIdMatch) return byIdMatch;
+    }
+    const targetName: string = String(food.name || '').trim().toLowerCase();
+    if (!targetName) return undefined;
+    const targetBrand: string = String(food.brand || '').trim().toLowerCase();
+    return appState.customPacks.find((c: FoodItem): boolean => {
+        if (String(c.name || '').trim().toLowerCase() !== targetName) return false;
+        const cBrand: string = String(c.brand || '').trim().toLowerCase();
+        return !targetBrand || !cBrand || cBrand === targetBrand;
+    });
+}
+
+function isCustomPackFood(food: FoodItem): boolean {
+    return Boolean(findCustomPackForFood(food)?.id);
+}
+
+function renderFoodResultRow(food: FoodItem, container: any): void {
+    if (!container) return;
+    const shown: FoodItem = defaultPortionFood(food);
+    const row: any = document.createElement('div');
+    row.className = 'result';
+    if (typeof row.setAttribute === 'function') row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+    const selected: boolean = selectedSearchFoods.includes(food);
+    row.classList.toggle('is-selected', selected);
+
+    const matchedCustom: FoodItem | undefined = findCustomPackForFood(food);
+    const editableCustomId: string | undefined = matchedCustom?.id;
+    const editBtnHtml: string = editableCustomId
+        ? `<button type="button" class="icon-btn custom-edit-btn" aria-label="Edit ${escapeHTML(food.name)}" title="Edit custom food">${svgIcon('pen')}</button>`
+        : '';
+    const pinned: boolean = typeof isFavoriteFood === 'function' && isFavoriteFood(food);
+    const freqCount: number = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(food) : 0;
+    const countTag: string = freqCount >= 2 ? `<span class="result-freq">×${freqCount}</span>` : '';
+    const favBtnHtml: string = `<button type="button" class="icon-btn result-fav${pinned ? ' is-active' : ''}" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin' : 'Pin'} ${escapeHTML(food.name)} to Usuals" title="${pinned ? 'Pinned in Usuals' : 'Pin to Usuals'}">${svgIcon(pinned ? 'star-solid' : 'star')}</button>`;
+    const actionIcon: string = appState.multiAddEnabled
+        ? selected
+            ? 'check'
+            : 'square'
+        : 'plus';
+
+    row.innerHTML = `
+        ${foodIconHtml(food, 'sm')}
+        <div class="result-main">
+            <p class="result-name">${escapeHTML(food.name)}</p>
+            <p class="result-meta">${sourceBadge(food)}<span>${escapeHTML(portionDescription(food))}</span>${countTag}</p>
+        </div>
+        <div class="result-kcal"><b>${shown.calories}</b><span>kcal · ${shown.protein}g P</span></div>
+        ${favBtnHtml}
+        ${editBtnHtml}
+        <button type="button" class="result-add" aria-label="${appState.multiAddEnabled ? 'Select' : 'Quick add'} ${escapeHTML(food.name)}">${svgIcon(actionIcon)}</button>
+    `;
+
+    const open = (): void => {
+        if (appState.multiAddEnabled) {
+            toggleSearchFoodSelection(food, row);
+            return;
+        }
+        openFoodReview(food, { meal: currentSearchMealSlot, closeSearchOnAdd: true });
+    };
+    row.onclick = open;
+    row.onkeydown = (e: KeyboardEvent): void => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            open();
+        }
+    };
+
+    const favBtn: any = row.querySelector('.result-fav');
+    if (favBtn) {
+        favBtn.onclick = (e: Event): void => {
+            e.stopPropagation();
+            if (typeof toggleFavoriteFood === 'function') {
+                toggleFavoriteFood(food);
+            }
+        };
+    }
+
+    if (editableCustomId) {
+        const editBtn: any = row.querySelector('.custom-edit-btn');
+        if (editBtn) {
+            const targetId: string = editableCustomId;
+            editBtn.onclick = (e: Event): void => {
+                e.stopPropagation();
+                editCustomFood(targetId);
+            };
+        }
+    }
+
+    const addBtn: any = row.querySelector('.result-add');
+    if (addBtn) {
+        addBtn.onclick = (e: Event): void => {
+            e.stopPropagation();
+            if (appState.multiAddEnabled) {
+                toggleSearchFoodSelection(food, row);
+                return;
+            }
+            logFood(defaultPortionFood(food), currentSearchMealSlot);
+            addBtn.innerHTML = svgIcon('check');
+            setTimeout((): void => {
+                addBtn.innerHTML = svgIcon('plus');
+            }, 1400);
+        };
+    }
+
+    container.appendChild(row);
+}
+
+function renderOftenLoggedSection(meal: MealSlot = currentSearchMealSlot): void {
+    const list: any = domEl('often-logged-list');
+    const header: any = domEl('often-logged-header');
+    if (!list || !header) return;
+    list.innerHTML = '';
+
+    const savedBox: any = domEl('saved-meals-list');
+    if (savedBox) {
+        savedBox.innerHTML = '';
+        renderSavedMealsList(savedBox);
+    }
+
+    const usuals: FoodItem[] =
+        typeof getMostUsualFoods === 'function'
+            ? getMostUsualFoods(12, meal).map((u: UsualFoodEntry): FoodItem => u.food)
+            : [...getSuggestionsForMeal(meal), ...getRecentFoods(12)];
+    const seen: Set<string> = new Set<string>();
+    const foods: FoodItem[] = usuals
+        .filter((f: FoodItem): boolean => {
+            const key: string = (f.name || '').toLowerCase();
+            if (!key || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        })
+        .slice(0, 12);
+
+    // Always surface ALL custom foods under "My foods" so users can edit/delete them anytime
+    const customs: FoodItem[] = (appState.customPacks || []).slice().reverse();
+
+    if (foods.length === 0 && customs.length === 0) {
+        header.innerText = 'Popular basics';
+        localFoodDatabase
+            .slice(0, 6)
+            .forEach((food: FoodItem): void => renderFoodResultRow(food, list));
+        return;
+    }
+
+    if (foods.length > 0) {
+        header.innerText = `Your usuals · ${MEAL_LABELS[meal]}`;
+        foods.forEach((food: FoodItem): void => renderFoodResultRow(food, list));
+    } else {
+        header.innerText = `My foods (${customs.length})`;
+    }
+
+    if (customs.length) {
+        if (foods.length > 0) {
+            const label: any = document.createElement('p');
+            label.className = 'list-label';
+            label.style.margin = '16px 0 8px';
+            label.innerText = `My foods (${customs.length})`;
+            list.appendChild(label);
+        }
+        customs.forEach((food: FoodItem): void =>
+            renderFoodResultRow({ ...food, type: food.type || 'Custom Import' }, list)
+        );
+    }
+}
+
+function renderSearchResults(
+    foods: FoodItem[],
+    {
+        pending = false,
+        matchedMeals = []
+    }: { pending?: boolean; matchedMeals?: SavedMeal[] } = {}
+): void {
+    const container: any = domEl('search-results-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (matchedMeals.length > 0) {
+        const mealHeader: any = document.createElement('p');
+        mealHeader.className = 'list-label mb-2';
+        mealHeader.innerText = `My meals & recipes (${matchedMeals.length})`;
+        container.appendChild(mealHeader);
+        matchedMeals.forEach((m: SavedMeal): void => renderSavedMealRow(m, container));
+    }
+
+    if (foods.length) {
+        const label: any = document.createElement('p');
+        label.className = 'list-label mb-2';
+        if (matchedMeals.length > 0) label.style.marginTop = '12px';
+        label.innerText = `Results (${foods.length})`;
+        container.appendChild(label);
+        foods.forEach((food: FoodItem): void => renderFoodResultRow(food, container));
+    }
+
+    if (pending) {
+        const wrap: any = document.createElement('div');
+        wrap.className = 'mf-skel-wrap';
+        wrap.setAttribute?.('aria-busy', 'true');
+        wrap.innerHTML = `
+            <p class="state-msg">${svgIcon('circle-notch spin')}<span>Searching online databases…</span></p>
+            <div class="mf-skel-row"><span class="mf-skel mf-skel-ico"></span><div class="mf-skel-body"><span class="mf-skel mf-skel-title"></span><span class="mf-skel mf-skel-sub"></span></div><span class="mf-skel mf-skel-kcal"></span></div>
+            <div class="mf-skel-row"><span class="mf-skel mf-skel-ico"></span><div class="mf-skel-body"><span class="mf-skel mf-skel-title short"></span><span class="mf-skel mf-skel-sub"></span></div><span class="mf-skel mf-skel-kcal"></span></div>
+        `;
+        container.appendChild(wrap);
+    } else if (!foods.length && !matchedMeals.length) {
+        container.innerHTML = `<div class="state-msg">${svgIcon('magnifying-glass')}<span>No matches. Try a simpler name, scan the barcode, or create the food.</span></div>`;
+    }
+}
+
+type SearchDensityFilter = 'all' | 'usuals' | 'high_protein' | 'high_fiber' | 'low_carb' | 'custom';
+let activeSearchDensityFilter: SearchDensityFilter = 'all';
+
+function applyDensityFilterAndSort(foods: FoodItem[]): FoodItem[] {
+    const mode: SearchDensityFilter = activeSearchDensityFilter;
+    if (mode === 'all') return foods;
+    const list: FoodItem[] = foods.slice();
+    if (mode === 'usuals') {
+        return list
+            .filter(
+                (f: FoodItem): boolean =>
+                    (typeof isFavoriteFood === 'function' && isFavoriteFood(f)) ||
+                    (typeof getFoodFrequencyCount === 'function' && getFoodFrequencyCount(f) >= 1)
+            )
+            .sort((a: FoodItem, b: FoodItem): number => {
+                const pa: number = typeof isFavoriteFood === 'function' && isFavoriteFood(a) ? 1 : 0;
+                const pb: number = typeof isFavoriteFood === 'function' && isFavoriteFood(b) ? 1 : 0;
+                if (pb !== pa) return pb - pa;
+                const ca: number = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(a) : 0;
+                const cb: number = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(b) : 0;
+                return cb - ca;
+            });
+    }
+    if (mode === 'custom') {
+        return list.filter((f: FoodItem): boolean => isCustomPackFood(f));
+    }
+    if (mode === 'high_protein') {
+        return list
+            .filter((f: FoodItem): boolean => (Number(f.protein) || 0) >= 5 && (Number(f.calories) || 0) > 0)
+            .sort((a: FoodItem, b: FoodItem): number => {
+                const da: number = (Number(a.protein) || 0) / Math.max(1, Number(a.calories) || 1);
+                const db: number = (Number(b.protein) || 0) / Math.max(1, Number(b.calories) || 1);
+                return db - da;
+            });
+    }
+    if (mode === 'high_fiber') {
+        return list
+            .filter((f: FoodItem): boolean => (Number(f.fiber) || 0) >= 2.5)
+            .sort((a: FoodItem, b: FoodItem): number => (Number(b.fiber) || 0) - (Number(a.fiber) || 0));
+    }
+    if (mode === 'low_carb') {
+        return list
+            .filter((f: FoodItem): boolean => {
+                const carbs: number = Number(f.carbs) || 0;
+                const fib: number = Number(f.fiber) || 0;
+                const net: number = Math.max(0, carbs - fib);
+                return net <= 12 && (Number(f.calories) || 0) >= 20;
+            })
+            .sort((a: FoodItem, b: FoodItem): number => {
+                const netA: number = Math.max(0, (Number(a.carbs) || 0) - (Number(a.fiber) || 0));
+                const netB: number = Math.max(0, (Number(b.carbs) || 0) - (Number(b.fiber) || 0));
+                if (netA !== netB) return netA - netB;
+                return (Number(b.protein) || 0) - (Number(a.protein) || 0);
+            });
+    }
+    return list;
+}
+
+function setSearchDensityFilter(rawMode: string): void {
+    const valid: SearchDensityFilter[] = ['all', 'usuals', 'high_protein', 'high_fiber', 'low_carb', 'custom'];
+    activeSearchDensityFilter = valid.includes(rawMode as SearchDensityFilter)
+        ? (rawMode as SearchDensityFilter)
+        : 'all';
+
+    const wrap: any = domEl('search-filter-chips');
+    if (wrap && typeof wrap.querySelectorAll === 'function') {
+        wrap.querySelectorAll('button[data-filter]').forEach((b: any): void => {
+            const on: boolean = b.dataset?.filter === activeSearchDensityFilter;
+            b.classList.toggle('is-active', on);
+            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', String(on));
+        });
+    }
+
+    const q: string = String(domEl('food-search-input')?.value || '').trim();
+    if (!q) {
+        if (activeSearchDensityFilter === 'all') {
+            domEl('often-logged-panel')?.classList?.remove('hidden');
+            const resBox: any = domEl('search-results-container');
+            if (resBox) resBox.innerHTML = '';
+            return;
+        }
+        domEl('often-logged-panel')?.classList?.add('hidden');
+        if (activeSearchDensityFilter === 'usuals') {
+            lastSearchResults =
+                typeof getMostUsualFoods === 'function'
+                    ? getMostUsualFoods(24, currentSearchMealSlot).map((u: UsualFoodEntry): FoodItem => u.food)
+                    : getRecentFoods(24);
+            lastMatchedMeals = [];
+            renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+            return;
+        }
+        const pool: FoodItem[] =
+            activeSearchDensityFilter === 'custom'
+                ? (appState.customPacks || []).slice().reverse()
+                : dedupeFoods([...(appState.customPacks || []), ...localFoodDatabase]);
+        lastSearchResults = applyDensityFilterAndSort(pool).slice(0, 24);
+        lastMatchedMeals = [];
+        renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+    } else {
+        renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+            pending: false,
+            matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+        });
+    }
+}
+
+async function triggerMainSearch(): Promise<void> {
+    const input: any = domEl('food-search-input');
+    const q: string = String(input?.value || '').trim();
+    const reqId: number = ++searchRequestId;
+    const aiBox: any = domEl('search-ai-results');
+    if (aiBox) aiBox.innerHTML = '';
+
+    if (!q) {
+        if (activeSearchDensityFilter !== 'all') {
+            setSearchDensityFilter(activeSearchDensityFilter);
+            return;
+        }
+        domEl('often-logged-panel')?.classList?.remove('hidden');
+        const resBox: any = domEl('search-results-container');
+        if (resBox) resBox.innerHTML = '';
+        domEl('smart-search-debug')?.classList?.add('hidden');
+        return;
+    }
+
+    if (typeof input?.blur === 'function') input.blur();
+    domEl('often-logged-panel')?.classList?.add('hidden');
+
+    const info: SmartSearchQuery = normalizeSmartSearchQuery(q);
+    const debugBox: any = domEl('smart-search-debug');
+    if (debugBox) {
+        if (info.normalized.toLowerCase() !== q.toLowerCase()) {
+            debugBox.classList.remove('hidden');
+            debugBox.innerHTML = `Showing results for <b style="color:var(--text)">${escapeHTML(info.normalized)}</b>`;
+        } else {
+            debugBox.classList.add('hidden');
+        }
+    }
+
+    const wantCustom: boolean = Boolean(domEl('source-toggle-custom')?.checked ?? true);
+    const wantStaples: boolean = Boolean(domEl('source-toggle-staples')?.checked ?? true);
+    const wantOff: boolean = Boolean(domEl('source-toggle-off')?.checked ?? true);
+    const usdaToggleChecked: boolean = Boolean(domEl('source-toggle-usda')?.checked ?? true);
+    const wantUsda: boolean = usdaToggleChecked && Boolean(getUsdaKey());
+    const wantAi: boolean = Boolean(domEl('source-toggle-ai')?.checked ?? true);
+
+    const unified = searchLocalUnified(q, {
+        includeStaples: wantStaples,
+        includeCustom: wantCustom
+    });
+    lastMatchedMeals = unified.meals;
+    lastSearchResults = unified.foods;
+    renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+        pending: wantOff || wantUsda,
+        matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+    });
+
+    if (wantAi && getGeminiKey()) {
+        void runAiSearch(info.normalized, reqId);
+    }
+
+    if (!wantOff && !wantUsda) return;
+
+    const promises: Promise<FoodItem[]>[] = [];
+    let usdaStandIn = false;
+    if (wantOff) {
+        promises.push(
+            searchOpenFoodFacts(info.normalized).catch(async (err: unknown): Promise<FoodItem[]> => {
+                if (wantUsda || !usdaToggleChecked) throw err;
+                const foods: FoodItem[] = await queryUSDAFDC(info.normalized, { allowDemo: true });
+                if (!foods.length) throw err;
+                usdaStandIn = true;
+                return foods;
+            })
+        );
+    }
+    if (wantUsda) {
+        promises.push(queryUSDAFDC(info.normalized));
+    }
+
+    const results: PromiseSettledResult<FoodItem[]>[] = await Promise.allSettled(promises);
+    if (reqId !== searchRequestId) return;
+
+    const online: FoodItem[] = [];
+    const failures: string[] = [];
+    results.forEach((r: PromiseSettledResult<FoodItem[]>): void => {
+        if (r.status === 'fulfilled') {
+            online.push(...r.value);
+        } else {
+            const msg: string =
+                r.reason instanceof Error
+                    ? r.reason.message
+                    : String(r.reason?.message || 'An online source failed.');
+            failures.push(msg);
+        }
+    });
+
+    lastSearchResults = dedupeFoods([...unified.foods, ...online]);
+    renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+        matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+    });
+
+    const noteText: string = failures.length
+        ? `${failures[0]} Packaged foods can still be added by scanning or typing their barcode.`
+        : usdaStandIn
+          ? 'Open Food Facts is busy right now, so online results are from USDA.'
+          : '';
+    if (noteText) {
+        const note: any = document.createElement('div');
+        note.className = 'note info mt-3';
+        note.innerHTML = `${svgIcon('circle-info')}<span>${escapeHTML(noteText)}</span>`;
+        domEl('search-results-container')?.appendChild(note);
+    }
+}
+
+async function runAiSearch(query: string, reqId: number): Promise<void> {
+    const box: any = domEl('search-ai-results');
+    if (!box) return;
+    box.innerHTML = `<p class="list-label mt-4 mb-2">AI suggestions</p><p class="small muted px-1">${svgIcon('circle-notch spin', 'mr-2')}Asking Gemini…</p>`;
+    try {
+        const foods: FoodItem[] = await queryGeminiGroundedSearch(query);
+        if (reqId !== searchRequestId) return;
+        box.innerHTML = '<p class="list-label mt-4 mb-2">AI suggestions · estimates</p>';
+        if (!foods.length) box.innerHTML += '<p class="small muted px-1">No AI suggestions.</p>';
+        foods.forEach((food: FoodItem): void => renderFoodResultRow(food, box));
+    } catch (err: unknown) {
+        if (reqId !== searchRequestId) return;
+        const msg: string = err instanceof Error ? err.message : 'AI search failed.';
+        box.innerHTML = `<p class="list-label mt-4 mb-2">AI suggestions</p><p class="small muted px-1">${escapeHTML(msg)}</p>`;
+    }
+}
+
+function toggleMultiAddMode(checked: boolean): void {
+    appState.multiAddEnabled = Boolean(checked);
+    selectedSearchFoods = [];
+    updateMultiAddBar();
+    if (lastSearchResults.length || lastMatchedMeals.length) {
+        renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+            matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+        });
+    }
+    renderOftenLoggedSection();
+}
+
+function toggleSearchFoodSelection(food: FoodItem, element: any): void {
+    if (!appState.multiAddEnabled) return;
+    const idx: number = selectedSearchFoods.indexOf(food);
+    const selected: boolean = idx === -1;
+    if (selected) selectedSearchFoods.push(food);
+    else selectedSearchFoods.splice(idx, 1);
+
+    if (element) {
+        element.classList?.toggle('is-selected', selected);
+        const addBtn: any = element.querySelector?.('.result-add');
+        if (addBtn) addBtn.innerHTML = svgIcon(selected ? 'check' : 'square');
+    }
+    updateMultiAddBar();
+}
+
+function updateMultiAddBar(): void {
+    const bar: any = domEl('multi-add-floating-bar');
+    if (bar) bar.classList.toggle('hidden', selectedSearchFoods.length === 0);
+    const badge: any = domEl('multi-add-count-badge');
+    if (badge) badge.innerText = selectedSearchFoods.length;
+}
+
+function executeMultiAddLog(): void {
+    if (selectedSearchFoods.length === 0) return;
+    const count: number = selectedSearchFoods.length;
+    selectedSearchFoods.forEach((food: FoodItem): void => {
+        logFood(defaultPortionFood(food), currentSearchMealSlot, { silent: true });
+    });
+    showToast(`Added ${count} items to ${MEAL_LABELS[currentSearchMealSlot].toLowerCase()}.`);
+    selectedSearchFoods = [];
+    closeFoodSearchModal();
+}
+
+// ============================================================================
+// Food Review Sheet (`#modal-food-review`) with Scale Pills & Secondary Macros
+// ============================================================================
+
+let reviewState: FoodReviewState | null = null;
+
+function renderReviewScalePills(): void {
+    const pillsBox: any = domEl('review-scale-pills');
+    if (!pillsBox || !reviewState) return;
+    const option: PortionOption = currentReviewOption();
+    const currentAmount: number = Number(domEl('review-amount')?.value) || 0;
+    pillsBox.classList.remove('hidden');
+    pillsBox.innerHTML = '';
+
+    REVIEW_SCALE_MULTIPLIERS.forEach((mult: number): void => {
+        const btn: any = document.createElement('button');
+        btn.type = 'button';
+        const targetAmt: number = Number(formatAmount(option.defaultAmount * mult));
+        const active: boolean =
+            currentAmount > 0 && Math.abs(currentAmount - targetAmt) < 0.005;
+        if (active) btn.className = 'is-active';
+        btn.textContent = `${mult}×`;
+        btn.onclick = (): void => scaleReviewPortion(mult);
+        pillsBox.appendChild(btn);
+    });
+}
+
+function scaleReviewPortion(multiplier: number): void {
+    if (!reviewState || !(multiplier > 0)) return;
+    const option: PortionOption = currentReviewOption();
+    const input: any = domEl('review-amount');
+    if (input) {
+        input.value = formatAmount(option.defaultAmount * multiplier);
+    }
+    renderFoodReview();
+}
+
+function openFoodReview(
+    food: FoodItem,
+    {
+        meal = currentSearchMealSlot,
+        note = '',
+        noteKind = '',
+        onConfirm = null,
+        confirmLabel = '',
+        closeSearchOnAdd = false
+    }: FoodReviewOpenOptions = {}
+): void {
+    const options: PortionOption[] = buildPortionOptions(food);
+    const resolvedMeal: MealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    reviewState = {
+        food,
+        options,
+        optionId: options[0].id,
+        meal: resolvedMeal,
+        onConfirm,
+        confirmLabel,
+        closeSearchOnAdd
+    };
+
+    const nameEl: any = domEl('review-name');
+    if (nameEl) nameEl.innerText = food.name;
+    const brand: string =
+        food.brand ||
+        (food.store &&
+        !/^(Generic|Generic Staple|Open Food Facts|AI.*|Manual Entry|Custom)$/i.test(food.store)
+            ? food.store
+            : '');
+    const brandEl: any = domEl('review-brand');
+    if (brandEl) {
+        brandEl.innerText = [brand, food.barcode ? `Barcode ${food.barcode}` : '']
+            .filter(Boolean)
+            .join(' · ');
+    }
+    const badgesEl: any = domEl('review-badges');
+    if (badgesEl) badgesEl.innerHTML = sourceBadge(food);
+
+    const img: any = domEl('review-image');
+    if (img) {
+        img.classList.add('hidden');
+        if (food.imageUrl) {
+            img.onload = (): void => img.classList.remove('hidden');
+            img.onerror = (): void => img.classList.add('hidden');
+            img.src = food.imageUrl;
+        } else if (typeof img.removeAttribute === 'function') {
+            img.onload = null;
+            img.removeAttribute('src');
+        }
+    }
+
+    const select: any = domEl('review-unit');
+    if (select) {
+        select.innerHTML = options
+            .map(
+                (o: PortionOption): string =>
+                    `<option value="${escapeHTML(o.id)}">${escapeHTML(o.label)}</option>`
+            )
+            .join('');
+        select.value = options[0].id;
+    }
+    const amtInput: any = domEl('review-amount');
+    if (amtInput) amtInput.value = formatAmount(options[0].defaultAmount);
+
+    const noteEl: any = domEl('review-note');
+    if (noteEl) {
+        let noteText: string = note;
+        let kind: string = noteKind;
+        if (!noteText && isAiFood(food)) {
+            noteText = 'AI estimate — check the amount and values before logging.';
+            kind = 'ai';
+        }
+        noteEl.className = `note ${kind}`.trim();
+        noteEl.innerHTML = noteText
+            ? `${svgIcon(kind === 'ai' ? 'wand-magic-sparkles' : 'circle-info')}<span>${escapeHTML(noteText)}</span>`
+            : '';
+        noteEl.classList.toggle('hidden', !noteText);
+    }
+
+    setReviewMeal(reviewState.meal);
+    const repeatCheck: any = domEl('review-repeat-daily');
+    const repeatSched: any = domEl('review-repeat-schedule');
+    if (repeatCheck) repeatCheck.checked = false;
+    if (repeatSched) {
+        repeatSched.value = 'daily';
+        repeatSched.classList.add('hidden');
+    }
+    if (typeof syncReviewFavoriteButton === 'function') {
+        syncReviewFavoriteButton();
+    }
+    showOverlay('modal-food-review');
+    renderFoodReview();
+}
+
+function currentReviewOption(): PortionOption {
+    if (!reviewState || !reviewState.options.length) {
+        return { id: 'unit', label: 'g', size: 1, defaultAmount: 100, step: 1 };
+    }
+    return (
+        reviewState.options.find((o: PortionOption): boolean => o.id === reviewState!.optionId) ||
+        reviewState.options[0]
+    );
+}
+
+function getReviewPortion(): FoodItem {
+    if (!reviewState) throw new Error('No food selected for review.');
+    const option: PortionOption = currentReviewOption();
+    const amount: number = Number(domEl('review-amount')?.value);
+    return scaleFoodPortion(reviewState.food, amount * option.size);
+}
+
+function renderFoodReview(): void {
+    if (!reviewState) return;
+    const option: PortionOption = currentReviewOption();
+    const hint: any = domEl('review-amount-hint');
+    const btn: any = domEl('review-add-btn');
+
+    renderReviewScalePills();
+
+    try {
+        const portion: FoodItem = getReviewPortion();
+        const kcalEl: any = domEl('review-kcal');
+        const protEl: any = domEl('review-protein');
+        const carbsEl: any = domEl('review-carbs');
+        const fatsEl: any = domEl('review-fats');
+        const fibEl: any = domEl('review-fiber');
+        const sugEl: any = domEl('review-sugar');
+        const satEl: any = domEl('review-satfat');
+
+        if (kcalEl) kcalEl.innerText = portion.calories;
+        if (protEl) protEl.innerText = portion.protein;
+        if (carbsEl) carbsEl.innerText = portion.carbs;
+        if (fatsEl) fatsEl.innerText = portion.fats;
+        if (fibEl) fibEl.innerText = formatAmount(Number(portion.fiber) || 0);
+        if (sugEl) sugEl.innerText = formatAmount(Number(portion.sugar) || 0);
+        if (satEl) satEl.innerText = formatAmount(Number(portion.saturatedFat) || 0);
+
+        if (hint) {
+            hint.innerText =
+                option.id === 'serving'
+                    ? `= ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
+                    : '';
+        }
+        if (btn) btn.disabled = false;
+    } catch (_e: unknown) {
+        [
+            'review-kcal',
+            'review-protein',
+            'review-carbs',
+            'review-fats',
+            'review-fiber',
+            'review-sugar',
+            'review-satfat'
+        ].forEach((id: string): void => {
+            const elNode: any = domEl(id);
+            if (elNode) elNode.innerText = '–';
+        });
+        if (hint) hint.innerText = 'Enter an amount greater than zero.';
+        if (btn) btn.disabled = true;
+    }
+}
+
+function onReviewUnitChange(): void {
+    if (!reviewState) return;
+    const select: any = domEl('review-unit');
+    const amtInput: any = domEl('review-amount');
+    if (!select || !amtInput) return;
+
+    const previous: PortionOption = currentReviewOption();
+    const amount: number = Number(amtInput.value) || 0;
+    reviewState.optionId = String(select.value);
+    const next: PortionOption = currentReviewOption();
+    const converted: number =
+        amount > 0 ? (amount * previous.size) / next.size : next.defaultAmount;
+    amtInput.value = formatAmount(converted);
+    renderFoodReview();
+}
+
+function stepReviewAmount(direction: number): void {
+    if (!reviewState) return;
+    const option: PortionOption = currentReviewOption();
+    const input: any = domEl('review-amount');
+    if (!input) return;
+    const value: number = Number(input.value) || 0;
+    const step: number = option.step > 0 ? option.step : 1;
+    const next: number = Math.max(step, Math.round((value + direction * step) / step) * step);
+    input.value = formatAmount(next);
+    renderFoodReview();
+}
+
+function setReviewMeal(meal: MealSlot): void {
+    if (!reviewState) return;
+    reviewState.meal = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    setSegActive('review-meal-seg', reviewState.meal);
+    const addLbl: any = domEl('review-add-label');
+    if (addLbl) {
+        addLbl.innerText = reviewState.confirmLabel || `Add to ${MEAL_LABELS[reviewState.meal]}`;
+    }
+}
+
+function closeFoodReview(): void {
+    hideOverlay('modal-food-review');
+    reviewState = null;
+}
+
+function rememberBarcodeFood(food: FoodItem): void {
+    if (!food.barcode || !/open food facts|usda branded/i.test(food.type || '')) return;
+    if (!appState.barcodeCache) appState.barcodeCache = {};
+    const { missingNutrition: _m, hasName: _h, ...stored } = food;
+    appState.barcodeCache[food.barcode] = { ...stored, cachedAt: Date.now() };
+    const keys: string[] = Object.keys(appState.barcodeCache);
+    if (keys.length > 150) {
+        keys.sort(
+            (a: string, b: string): number =>
+                (appState.barcodeCache![a].cachedAt || 0) -
+                (appState.barcodeCache![b].cachedAt || 0)
+        )
+            .slice(0, keys.length - 150)
+            .forEach((k: string): void => {
+                delete appState.barcodeCache![k];
+            });
+    }
+}
+
+function confirmFoodReview(): void {
+    if (!reviewState) return;
+    let portion: FoodItem;
+    try {
+        portion = getReviewPortion();
+    } catch (e: unknown) {
+        const msg: string = e instanceof Error ? e.message : 'Enter a valid amount.';
+        showToast(msg, true);
+        return;
+    }
+    const wantRepeat: boolean = Boolean(domEl('review-repeat-daily')?.checked);
+    const repeatSchedule: RecurringSchedule =
+        (String(domEl('review-repeat-schedule')?.value || 'daily') as RecurringSchedule);
+    const { onConfirm, meal, closeSearchOnAdd, food } = reviewState;
+    closeFoodReview();
+    if (onConfirm) {
+        onConfirm(portion, meal);
+        return;
+    }
+    rememberBarcodeFood(food);
+    const logged: FoodItem = logFood(portion, meal, { silent: wantRepeat });
+    if (wantRepeat && typeof addRecurringItem === 'function') {
+        addRecurringItem(portion, meal, repeatSchedule, { alreadyLoggedEntry: logged });
+    }
+    if (closeSearchOnAdd && isOverlayOpen('modal-food-search')) {
+        closeFoodSearchModal();
+    }
+}
+
+function showReviewLabel(): void {
+    if (!reviewState) return;
+    try {
+        openNutritionLabel(getReviewPortion());
+    } catch (_e: unknown) {
+        openNutritionLabel(reviewState.food);
+    }
+}
+
+// ============================================================================
+// AI Results, Describe Meal, Photo Vision & Quick Add
+// ============================================================================
+
+let aiResultsState: AiResultsModalState = {
+    items: [],
+    selected: [],
+    meal: 'breakfast'
+};
+
+function openAiResults(items: FoodItem[], meal: MealSlot): void {
+    aiResultsState = {
+        items,
+        selected: items.map((): boolean => true),
+        meal: MEAL_KEYS.includes(meal) ? meal : guessMealForNow()
+    };
+    renderAiResults();
+    showOverlay('modal-ai-results');
+}
+
+function renderAiResults(): void {
+    const list: any = domEl('ai-results-list');
+    if (!list) return;
+    list.innerHTML = '';
+    let total = 0;
+
+    aiResultsState.items.forEach((food: FoodItem, i: number): void => {
+        if (aiResultsState.selected[i]) total += Number(food.calories) || 0;
+        const row: any = document.createElement('div');
+        row.className = 'ai-item';
+        const fibStr: string =
+            Number(food.fiber) > 0 ? ` · Fib ${formatAmount(Number(food.fiber))}g` : '';
+        row.innerHTML = `
+            <input type="checkbox" ${aiResultsState.selected[i] ? 'checked' : ''} aria-label="Include ${escapeHTML(food.name)}">
+            <button type="button" class="flex-1 min-w-0 text-left">
+                <p class="font-semibold">${escapeHTML(food.name)}</p>
+                <p class="small muted">${formatAmount(food.servingSize)} ${escapeHTML(food.servingUnit)} · P ${food.protein}g · C ${food.carbs}g · F ${food.fats}g${fibStr}</p>
+            </button>
+            <div class="result-kcal"><b>${food.calories}</b><span>kcal</span></div>
+        `;
+        const checkbox: any = row.querySelector('input');
+        if (checkbox) {
+            checkbox.onchange = (e: Event): void => {
+                aiResultsState.selected[i] = Boolean((e.target as HTMLInputElement)?.checked);
+                renderAiResults();
+            };
+        }
+        const itemBtn: any = row.querySelector('button');
+        if (itemBtn) {
+            itemBtn.onclick = (): void => {
+                openFoodReview(food, {
+                    meal: aiResultsState.meal,
+                    confirmLabel: 'Update item',
+                    onConfirm: (portion: FoodItem, updatedMeal: MealSlot): void => {
+                        aiResultsState.items[i] = portion;
+                        aiResultsState.meal = updatedMeal;
+                        renderAiResults();
+                    }
+                });
+            };
+        }
+        list.appendChild(row);
+    });
+
+    const count: number = aiResultsState.selected.filter(Boolean).length;
+    const totalEl: any = domEl('ai-results-total');
+    if (totalEl) totalEl.innerText = `${count} selected · ${total} kcal`;
+    const btn: any = domEl('ai-results-log-btn');
+    if (btn) {
+        btn.disabled = count === 0;
+        btn.innerText = `Log ${count} to ${MEAL_LABELS[aiResultsState.meal].toLowerCase()}`;
+    }
+}
+
+function closeAiResults(): void {
+    hideOverlay('modal-ai-results');
+}
+
+function logAiResults(): void {
+    const chosen: FoodItem[] = aiResultsState.items.filter(
+        (_: FoodItem, i: number): boolean => aiResultsState.selected[i]
+    );
+    if (!chosen.length) return;
+    chosen.forEach((food: FoodItem): void => {
+        logFood(food, aiResultsState.meal, { silent: true });
+    });
+    showToast(
+        `Logged ${chosen.length} item${chosen.length === 1 ? '' : 's'} to ${MEAL_LABELS[aiResultsState.meal].toLowerCase()}.`
+    );
+    closeAiResults();
+    if (isOverlayOpen('modal-food-search')) closeFoodSearchModal();
+}
+
+let describeParsedOfflineItems: FoodItem[] = [];
+
+function openDescribeModal(meal?: MealSlot): void {
+    if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
+    setDescribeMeal(currentSearchMealSlot);
+    const textarea: any = domEl('describe-meal-textarea');
+    if (textarea) {
+        updateCharCount(textarea);
+        renderDescribeOfflinePreview(String(textarea.value || ''));
+    }
+    showOverlay('modal-describe-meal');
+    if (prefersPointer()) textarea?.focus?.();
+}
+
+function setDescribeMeal(meal: MealSlot): void {
+    if (!MEAL_KEYS.includes(meal)) return;
+    currentSearchMealSlot = meal;
+    setSegActive('describe-meal-seg', meal);
+}
+
+function closeDescribeModal(): void {
+    hideOverlay('modal-describe-meal');
+}
+
+function updateCharCount(textareaEl: { value?: string } | null): void {
+    const countEl: any = domEl('describe-char-count');
+    if (countEl) {
+        countEl.innerText = `${String(textareaEl?.value || '').length}/500`;
+    }
+}
+
+function onDescribeMealInput(textareaEl: { value?: string } | null): void {
+    updateCharCount(textareaEl);
+    renderDescribeOfflinePreview(String(textareaEl?.value || ''));
+}
+
+function fillDescribeExample(text: string): void {
+    const textarea: any = domEl('describe-meal-textarea');
+    if (!textarea) return;
+    textarea.value = text;
+    onDescribeMealInput(textarea);
+    textarea.focus?.();
+}
+
+function renderDescribeOfflinePreview(rawText: string): void {
+    const previewEl: any = domEl('describe-offline-preview');
+    const logBtn: any = domEl('describe-offline-btn');
+    const txt: string = String(rawText || '').trim();
+    describeParsedOfflineItems = [];
+
+    if (!previewEl) return;
+    if (!txt) {
+        previewEl.innerHTML = '';
+        previewEl.classList.add('hidden');
+        if (logBtn) logBtn.disabled = false;
+        return;
+    }
+
+    const parsed: NaturalMealParseOutput = parseNaturalMeal(txt);
+    const matched: FoodItem[] = (parsed.items || [])
+        .filter((it: NaturalMealParsedItem): boolean => Boolean(it.matched && it.food))
+        .map((it: NaturalMealParsedItem): FoodItem => it.food as FoodItem);
+    const unmatched: string[] = (parsed.items || [])
+        .filter((it: NaturalMealParsedItem): boolean => !it.matched)
+        .map((it: NaturalMealParsedItem): string => it.clause);
+
+    describeParsedOfflineItems = matched;
+    previewEl.classList.remove('hidden');
+
+    if (matched.length === 0) {
+        previewEl.innerHTML = `<p class="tiny muted">No built-in staple match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or tap <b>Gemini AI</b> for complex dishes.</p>`;
+        return;
+    }
+
+    const totalKcal: number = Math.round(
+        matched.reduce((s: number, f: FoodItem): number => s + (Number(f.calories) || 0), 0)
+    );
+    const totalP: number = Math.round(
+        matched.reduce((s: number, f: FoodItem): number => s + (Number(f.protein) || 0), 0)
+    );
+    const totalC: number = Math.round(
+        matched.reduce((s: number, f: FoodItem): number => s + (Number(f.carbs) || 0), 0)
+    );
+    const totalF: number = Math.round(
+        matched.reduce((s: number, f: FoodItem): number => s + (Number(f.fats) || 0), 0)
+    );
+
+    const rowsHtml: string = matched
+        .map(
+            (f: FoodItem): string => `
+                <div class="describe-preview-row">
+                    <span class="min-w-0 truncate"><b>${escapeHTML(f.name)}</b> <small class="muted">${formatAmount(f.servingSize)} ${escapeHTML(f.servingUnit || '')}</small></span>
+                    <span class="tiny num muted shrink-0">${Math.round(f.calories)} kcal · ${Math.round(f.protein)}P</span>
+                </div>`
+        )
+        .join('');
+
+    const missHtml: string =
+        unmatched.length > 0
+            ? `<p class="tiny faint mt-1.5">Unmatched offline: ${escapeHTML(unmatched.join(', '))} (use Gemini AI or log separately)</p>`
+            : '';
+
+    previewEl.innerHTML = `
+        <div class="describe-preview-head">
+            <span class="mono-kicker">OFFLINE MATCH (${matched.length})</span>
+            <span class="tiny num"><b>${totalKcal} kcal</b> · ${totalP}P · ${totalC}C · ${totalF}F</span>
+        </div>
+        <div class="describe-preview-list">${rowsHtml}</div>
+        ${missHtml}
+    `;
+}
+
+function logDescribeOfflineMeal(): void {
+    const textarea: any = domEl('describe-meal-textarea');
+    const txt: string = String(textarea?.value || '').trim();
+    if (!txt) {
+        showToast('Describe what you ate first (e.g. "3 eggs, 80g oats").', true);
+        return;
+    }
+    if (describeParsedOfflineItems.length === 0) {
+        renderDescribeOfflinePreview(txt);
+    }
+    if (describeParsedOfflineItems.length === 0) {
+        showToast('No built-in staples matched. Try e.g. "200g chicken breast, 150g rice" or tap Gemini AI.', 'warn');
+        return;
+    }
+    const items: FoodItem[] = describeParsedOfflineItems.slice();
+    const totalKcal: number = Math.round(
+        items.reduce((s: number, f: FoodItem): number => s + (Number(f.calories) || 0), 0)
+    );
+    items.forEach((food: FoodItem): void => {
+        logFood(food, currentSearchMealSlot, { silent: true });
+    });
+    if (textarea) {
+        textarea.value = '';
+        onDescribeMealInput(textarea);
+    }
+    closeDescribeModal();
+    if (isOverlayOpen('modal-food-search')) closeFoodSearchModal();
+    showToast(
+        `Logged ${items.length} item${items.length === 1 ? '' : 's'} (${totalKcal.toLocaleString('en-US')} kcal) to ${MEAL_LABELS[currentSearchMealSlot].toLowerCase()}.`
+    );
+}
+
+async function processDescribeMealAI(): Promise<void> {
+    const textarea: any = domEl('describe-meal-textarea');
+    const txt: string = String(textarea?.value || '').trim();
+    if (!txt) {
+        showToast('Describe what you ate first.', true);
+        return;
+    }
+    if (!requireGemini()) return;
+    const btn: any = domEl('describe-submit-btn');
+    const original: string = btn?.innerHTML || '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${svgIcon('circle-notch spin')}<span>Estimating…</span>`;
+    }
+    try {
+        const items: FoodItem[] = await queryGeminiMealDescription(txt);
+        closeDescribeModal();
+        if (textarea) {
+            textarea.value = '';
+            onDescribeMealInput(textarea);
+        }
+        openAiResults(items, currentSearchMealSlot);
+    } catch (e: unknown) {
+        console.error('Describe meal failed:', e);
+        const msg: string = e instanceof Error ? e.message : 'Could not estimate that meal.';
+        showToast(msg, true);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = original;
+        }
+    }
+}
+
+function openQuickLogModal(meal?: MealSlot): void {
+    if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
+    const lbl: any = domEl('quick-log-btn-label');
+    if (lbl) lbl.innerText = `Log to ${MEAL_LABELS[currentSearchMealSlot]}`;
+    showOverlay('modal-quick-log');
+    if (prefersPointer()) domEl('quick-log-calories')?.focus?.();
+}
+
+function closeQuickLogModal(): void {
+    hideOverlay('modal-quick-log');
+    const nameInput: any = domEl('quick-log-name');
+    if (nameInput) nameInput.value = 'Quick add';
+    ['calories', 'protein', 'carbs', 'fats', 'fiber'].forEach((k: string): void => {
+        const input: any = domEl(`quick-log-${k}`);
+        if (input) input.value = '';
+    });
+}
+
+function saveQuickLog(): void {
+    const name: string = String(domEl('quick-log-name')?.value || '').trim() || 'Quick add';
+    const calRaw: string = String(domEl('quick-log-calories')?.value ?? '');
+    const cal: number = parseFloat(calRaw);
+    if (calRaw === '' || !Number.isFinite(cal) || cal < 0) {
+        showToast('Enter the calories.', true);
+        return;
+    }
+    const carbs: number = parseFloat(domEl('quick-log-carbs')?.value) || 0;
+    const fiber: number = Math.max(0, parseFloat(domEl('quick-log-fiber')?.value) || 0);
+    const food: FoodItem = {
+        name,
+        calories: Math.round(cal),
+        protein: parseFloat(domEl('quick-log-protein')?.value) || 0,
+        carbs,
+        fats: parseFloat(domEl('quick-log-fats')?.value) || 0,
+        fiber,
+        netCarbs: Math.round(Math.max(0, carbs - fiber) * 10) / 10,
+        servingSize: 1,
+        servingUnit: 'serving',
+        store: 'Manual Entry',
+        type: 'Quick Log'
+    };
+    logFood(food, currentSearchMealSlot);
+    closeQuickLogModal();
+    if (isOverlayOpen('modal-food-search')) closeFoodSearchModal();
+}
+
+let activeVisionImage: VisionImagePayload | null = null;
+
+function triggerVisionUpload(meal?: MealSlot): void {
+    if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
+    if (!requireGemini()) return;
+    const input: any = domEl('vision-file-input');
+    if (input) {
+        input.value = '';
+        input.click?.();
+    }
+}
+
+function loadImageFromFile(file: File): Promise<{ img: HTMLImageElement; url: string }> {
+    return new Promise<{ img: HTMLImageElement; url: string }>((resolve, reject) => {
+        const url: string = URL.createObjectURL(file);
+        const img: HTMLImageElement = new Image();
+        img.onload = (): void => resolve({ img, url });
+        img.onerror = (): void => {
+            URL.revokeObjectURL(url);
+            reject(new Error('That image could not be opened. Try a JPEG or PNG.'));
+        };
+        img.src = url;
+    });
+}
+
+async function downscaleImage(
+    file: File,
+    maxSide: number = 1280,
+    quality: number = 0.85
+): Promise<VisionImagePayload> {
+    const { img, url } = await loadImageFromFile(file);
+    try {
+        const scale: number = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas: HTMLCanvasElement = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        const ctx: CanvasRenderingContext2D | null = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl: string = canvas.toDataURL('image/jpeg', quality);
+        return {
+            dataUrl,
+            base64: dataUrl.split(',')[1] || '',
+            mimeType: 'image/jpeg'
+        };
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+async function processVisionUpload(event: Event): Promise<void> {
+    const target = event.target as HTMLInputElement | null;
+    const file: File | undefined = target?.files?.[0];
+    if (!file) return;
+    try {
+        activeVisionImage = await downscaleImage(file);
+        const previewImg: any = domEl('vision-preview-img');
+        if (previewImg) previewImg.src = activeVisionImage.dataUrl;
+        showOverlay('modal-vision-confirm');
+    } catch (e: unknown) {
+        const msg: string = e instanceof Error ? e.message : 'Could not open image.';
+        showToast(msg, true);
+    }
+}
+
+function openVisionConfirmModal(): void {
+    showOverlay('modal-vision-confirm');
+}
+
+function closeVisionConfirmModal(): void {
+    hideOverlay('modal-vision-confirm');
+    const desc: any = domEl('vision-confirm-description');
+    if (desc) desc.value = '';
+    activeVisionImage = null;
+}
+
+async function executeVisionScan(): Promise<void> {
+    if (!activeVisionImage || !requireGemini()) return;
+    const desc: string = String(domEl('vision-confirm-description')?.value || '').trim();
+    const btn: any = domEl('vision-confirm-btn');
+    const original: string = btn?.innerHTML || '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${svgIcon('circle-notch spin')}<span>Analyzing photo…</span>`;
+    }
+    try {
+        const food: FoodItem = await queryGeminiVisionAI(
+            activeVisionImage.base64,
+            activeVisionImage.mimeType,
+            desc
+        );
+        closeVisionConfirmModal();
+        openFoodReview(food, { meal: currentSearchMealSlot, closeSearchOnAdd: true });
+    } catch (e: unknown) {
+        console.error('Vision AI failed:', e);
+        const msg: string = e instanceof Error ? e.message : 'Could not analyze that photo.';
+        showToast(msg, true);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = original;
+        }
+    }
+}
+
+// ============================================================================
+// Custom Foods Full CRUD (`#modal-custom-food` — Create, Edit, Update, Delete)
+// ============================================================================
+
+let customFoodContext: CustomFoodPrefill | null = null;
+let isCustomMicrosOpen = false;
+
+function allCustomMicroIds(): string[] {
+    return micronutrients.map((m: MicronutrientDefinition): string => m.id);
+}
+
+function resetCustomFoodFormFields(): void {
+    const editIdInput: any = domEl('custom-food-edit-id');
+    if (editIdInput) editIdInput.value = '';
+    const titleEl: any = domEl('custom-title');
+    if (titleEl) titleEl.innerText = 'Create a food';
+    domEl('custom-food-delete-btn')?.classList?.add('hidden');
+
+    const noteEl: any = domEl('custom-food-note');
+    if (noteEl) {
+        noteEl.classList.add('hidden');
+        noteEl.innerHTML = '';
+    }
+
+    [
+        'name',
+        'brand',
+        'barcode',
+        'calories',
+        'protein',
+        'carbs',
+        'fats',
+        'fiber',
+        'sugar',
+        'added-sugar',
+        'satfat'
+    ].forEach((k: string): void => {
+        const input: any = domEl(`custom-food-${k}`);
+        if (input) input.value = '';
+    });
+
+    const sizeInput: any = domEl('custom-food-size');
+    const unitInput: any = domEl('custom-food-unit');
+    if (sizeInput) sizeInput.value = '100';
+    if (unitInput) unitInput.value = 'g';
+
+    allCustomMicroIds().forEach((mId: string): void => {
+        const input: any = domEl(`custom-micro-${mId}`);
+        if (input) input.value = '';
+    });
+    const customRepeatEl: any = domEl('custom-repeat-daily');
+    if (customRepeatEl) customRepeatEl.checked = false;
+}
+
+function normalizeCustomUnitOption(rawUnit: string | undefined): string {
+    const u: string = String(rawUnit || '').trim().toLowerCase();
+    if (u === 'ml' || u === 'oz' || u === 'pcs' || u === 'serving' || u === 'tablet') return u;
+    return 'g';
+}
+
+function openCustomFoodModal(prefill: CustomFoodPrefill | null = null): void {
+    resetCustomFoodFormFields();
+    customFoodContext = prefill;
+    const noteEl: any = domEl('custom-food-note');
+
+    if (prefill) {
+        const nameEl: any = domEl('custom-food-name');
+        const brandEl: any = domEl('custom-food-brand');
+        const barcodeEl: any = domEl('custom-food-barcode');
+        if (nameEl) nameEl.value = prefill.name || '';
+        if (brandEl) brandEl.value = prefill.brand || '';
+        if (barcodeEl) barcodeEl.value = prefill.barcode || '';
+
+        const fromLabel: boolean = prefill.calories !== undefined;
+        if (fromLabel) {
+            const sizeEl: any = domEl('custom-food-size');
+            const unitEl: any = domEl('custom-food-unit');
+            if (sizeEl) sizeEl.value = formatAmount(prefill.servingSize || 100);
+            if (unitEl) unitEl.value = normalizeCustomUnitOption(prefill.servingUnit);
+
+            const macroKeys: [string, number | undefined][] = [
+                ['calories', prefill.calories],
+                ['protein', prefill.protein],
+                ['carbs', prefill.carbs],
+                ['fats', prefill.fats]
+            ];
+            macroKeys.forEach(([k, val]: [string, number | undefined]): void => {
+                const input: any = domEl(`custom-food-${k}`);
+                if (input) input.value = formatAmount(Number(val) || 0);
+            });
+
+            const optionalSecKeys: [string, number | undefined][] = [
+                ['fiber', prefill.fiber],
+                ['sugar', prefill.sugar],
+                ['added-sugar', prefill.addedSugar],
+                ['satfat', prefill.saturatedFat]
+            ];
+            optionalSecKeys.forEach(([k, val]: [string, number | undefined]): void => {
+                if (val !== undefined && val !== null && Number.isFinite(Number(val))) {
+                    const input: any = domEl(`custom-food-${k}`);
+                    if (input) input.value = formatAmount(Number(val));
+                }
+            });
+
+            Object.entries(prefill.micros || {}).forEach(([m, v]: [string, number]): void => {
+                const input: any = domEl(`custom-micro-${m}`);
+                if (input && Number.isFinite(Number(v))) {
+                    input.value = formatAmount(Number(v));
+                }
+            });
+
+            if (noteEl) {
+                const lines: string[] = [
+                    `Read from your photo by AI${prefill.servingLabel ? ` · serving: ${prefill.servingLabel}` : ''}. Compare with the label before saving.`,
+                    ...(prefill.aiWarnings || [])
+                ];
+                const hasWarn: boolean = Boolean(prefill.aiWarnings && prefill.aiWarnings.length);
+                noteEl.className = `note ${hasWarn ? '' : 'ai'}`.trim();
+                noteEl.innerHTML = `${svgIcon(hasWarn ? 'triangle-exclamation' : 'wand-magic-sparkles')}<span>${lines.map(escapeHTML).join('<br>')}</span>`;
+                noteEl.classList.remove('hidden');
+            }
+        }
+    }
+
+    showOverlay('modal-custom-food');
+    const focusId: string | null = !prefill
+        ? 'custom-food-name'
+        : !prefill.name
+          ? 'custom-food-name'
+          : prefill.calories === undefined
+            ? 'custom-food-calories'
+            : null;
+    if (focusId && (prefersPointer() || prefill)) {
+        domEl(focusId)?.focus?.();
+    }
+}
+
+function editCustomFood(foodId: string): void {
+    const existing: FoodItem | undefined = (appState.customPacks || []).find(
+        (f: FoodItem): boolean => f.id === foodId
+    );
+    if (!existing) return;
+
+    resetCustomFoodFormFields();
+    customFoodContext = {
+        editId: foodId,
+        servingLabel: existing.servingLabel,
+        servingQuantity: existing.servingQuantity,
+        servingSize: existing.servingSize,
+        servingUnit: existing.servingUnit
+    };
+
+    const editIdInput: any = domEl('custom-food-edit-id');
+    if (editIdInput) editIdInput.value = foodId;
+    const titleEl: any = domEl('custom-title');
+    if (titleEl) titleEl.innerText = 'Edit food';
+    domEl('custom-food-delete-btn')?.classList?.remove('hidden');
+
+    const nameEl: any = domEl('custom-food-name');
+    const brandEl: any = domEl('custom-food-brand');
+    const barcodeEl: any = domEl('custom-food-barcode');
+    const sizeEl: any = domEl('custom-food-size');
+    const unitEl: any = domEl('custom-food-unit');
+
+    if (nameEl) nameEl.value = existing.name || '';
+    if (brandEl) {
+        brandEl.value =
+            existing.brand ||
+            (existing.store && existing.store !== 'Custom' ? existing.store : '');
+    }
+    if (barcodeEl) barcodeEl.value = existing.barcode || '';
+    if (sizeEl) sizeEl.value = formatAmount(existing.servingSize || 100);
+    if (unitEl) unitEl.value = normalizeCustomUnitOption(existing.servingUnit);
+
+    const fieldPairs: [string, number | undefined][] = [
+        ['calories', existing.calories],
+        ['protein', existing.protein],
+        ['carbs', existing.carbs],
+        ['fats', existing.fats],
+        ['fiber', existing.fiber],
+        ['sugar', existing.sugar],
+        ['added-sugar', existing.addedSugar],
+        ['satfat', existing.saturatedFat]
+    ];
+    fieldPairs.forEach(([k, val]: [string, number | undefined]): void => {
+        if (val !== undefined && Number.isFinite(Number(val))) {
+            const input: any = domEl(`custom-food-${k}`);
+            if (input) input.value = formatAmount(Number(val));
+        }
+    });
+
+    allCustomMicroIds().forEach((mId: string): void => {
+        const val: number = Number(existing.micros?.[mId]) || 0;
+        const input: any = domEl(`custom-micro-${mId}`);
+        if (input) input.value = val > 0 ? formatAmount(val) : '';
+    });
+
+    showOverlay('modal-custom-food');
+    if (prefersPointer()) domEl('custom-food-name')?.focus?.();
+}
+
+function closeCustomFoodModal(): void {
+    hideOverlay('modal-custom-food');
+    customFoodContext = null;
+    resetCustomFoodFormFields();
+}
+
+function toggleCustomMicrosSection(): void {
+    isCustomMicrosOpen = !isCustomMicrosOpen;
+    domEl('custom-micros-content')?.classList?.toggle('hidden', !isCustomMicrosOpen);
+    const chevron: any = domEl('custom-micros-chevron');
+    if (chevron && chevron.style) {
+        chevron.style.transform = isCustomMicrosOpen ? 'rotate(180deg)' : '';
+    }
+    const toggle: any = domEl('custom-micros-toggle');
+    if (toggle && typeof toggle.setAttribute === 'function') {
+        toggle.setAttribute('aria-expanded', String(isCustomMicrosOpen));
+    }
+}
+
+function saveCustomFood(): void {
+    const name: string = String(domEl('custom-food-name')?.value || '').trim();
+    const brand: string = String(domEl('custom-food-brand')?.value || '').trim();
+    const barcode: string = String(domEl('custom-food-barcode')?.value || '').replace(/\D/g, '');
+    const size: number = parseFloat(String(domEl('custom-food-size')?.value ?? ''));
+    const calories: number = parseFloat(String(domEl('custom-food-calories')?.value ?? ''));
+
+    if (!name) {
+        showToast('Enter a name for the food.', true);
+        return;
+    }
+    if (!(size > 0)) {
+        showToast('Serving size must be greater than zero.', true);
+        return;
+    }
+    if (!(calories >= 0)) {
+        showToast('Enter the calories per serving.', true);
+        return;
+    }
+
+    const round1 = (v: number): number => Math.round(v * 10) / 10;
+    const readOpt = (id: string): number => {
+        const raw: number = parseFloat(String(domEl(id)?.value ?? ''));
+        return Number.isFinite(raw) && raw >= 0 ? round1(raw) : 0;
+    };
+
+    const protein: number = readOpt('custom-food-protein');
+    const carbs: number = readOpt('custom-food-carbs');
+    const fats: number = readOpt('custom-food-fats');
+    const fiber: number = readOpt('custom-food-fiber');
+    const sugar: number = readOpt('custom-food-sugar');
+    const addedSugar: number = readOpt('custom-food-added-sugar');
+    const saturatedFat: number = readOpt('custom-food-satfat');
+    const netCarbs: number = round1(Math.max(0, carbs - fiber));
+    const unit: string = String(domEl('custom-food-unit')?.value || 'g');
+
+    const micros: MicronutrientMap = {};
+    allCustomMicroIds().forEach((mId: string): void => {
+        const val: number = parseFloat(String(domEl(`custom-micro-${mId}`)?.value ?? ''));
+        micros[mId] = !Number.isNaN(val) && val >= 0 ? val : 0;
+    });
+
+    const editId: string =
+        String(domEl('custom-food-edit-id')?.value || '').trim() ||
+        customFoodContext?.editId ||
+        '';
+    const ctx: CustomFoodPrefill | null = customFoodContext;
+    const wantDaily: boolean = Boolean(domEl('custom-repeat-daily')?.checked);
+
+    const foodItem: FoodItem = {
+        id: editId || `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        store: brand || 'Custom',
+        brand,
+        barcode,
+        calories: Math.round(calories),
+        protein,
+        carbs,
+        fats,
+        fiber,
+        sugar,
+        addedSugar,
+        saturatedFat,
+        netCarbs,
+        servingSize: size,
+        servingUnit: unit,
+        micros,
+        type: 'Custom Import'
+    };
+
+    if (
+        ctx?.servingLabel &&
+        Number(ctx.servingSize) === size &&
+        foodItem.servingUnit === normalizeCustomUnitOption(ctx.servingUnit)
+    ) {
+        foodItem.servingLabel = ctx.servingLabel;
+        foodItem.servingQuantity = ctx.servingQuantity || size;
+    }
+
+    if (!Array.isArray(appState.customPacks)) appState.customPacks = [];
+
+    if (editId) {
+        if (barcode) {
+            appState.customPacks = appState.customPacks.filter(
+                (f: FoodItem): boolean => f.id === editId || f.barcode !== barcode
+            );
+        }
+        const idx: number = appState.customPacks.findIndex(
+            (f: FoodItem): boolean => f.id === editId
+        );
+        if (idx >= 0) {
+            appState.customPacks[idx] = foodItem;
+        } else {
+            appState.customPacks.push(foodItem);
+        }
+        saveStateToLocalStorage();
+        closeCustomFoodModal();
+        if (wantDaily && typeof addRecurringItem === 'function') {
+            addRecurringItem(foodItem, currentSearchMealSlot, 'daily');
+        } else {
+            showToast(`Updated "${name}".`);
+        }
+        if (isOverlayOpen('modal-food-search')) {
+            const q: string = String(domEl('food-search-input')?.value || '').trim();
+            if (q) void triggerMainSearch();
+            else renderOftenLoggedSection();
+        }
+        return;
+    }
+
+    if (barcode) {
+        appState.customPacks = appState.customPacks.filter(
+            (f: FoodItem): boolean => f.barcode !== barcode
+        );
+    }
+    appState.customPacks.push(foodItem);
+    saveStateToLocalStorage();
+
+    const meal: MealSlot = ctx?.meal || currentSearchMealSlot;
+    const onSaved = ctx?.onSaved;
+    closeCustomFoodModal();
+    if (wantDaily && typeof addRecurringItem === 'function') {
+        addRecurringItem(foodItem, meal, 'daily');
+        if (isOverlayOpen('modal-food-search')) renderOftenLoggedSection();
+        return;
+    }
+    showToast(`Saved "${name}" to My foods.`);
+    if (onSaved) {
+        onSaved(foodItem);
+    } else {
+        openFoodReview(foodItem, { meal, closeSearchOnAdd: true });
+    }
+    if (isOverlayOpen('modal-food-search')) renderOftenLoggedSection();
+}
+
+function deleteCustomFood(): void {
+    const editId: string =
+        String(domEl('custom-food-edit-id')?.value || '').trim() ||
+        customFoodContext?.editId ||
+        '';
+    if (!editId || !Array.isArray(appState.customPacks)) return;
+    const index: number = appState.customPacks.findIndex(
+        (f: FoodItem): boolean => f.id === editId
+    );
+    if (index < 0) return;
+
+    const removed: FoodItem = appState.customPacks[index];
+    appState.customPacks.splice(index, 1);
+    saveStateToLocalStorage();
+    closeCustomFoodModal();
+
+    if (isOverlayOpen('modal-food-search')) {
+        const q: string = String(domEl('food-search-input')?.value || '').trim();
+        if (q) void triggerMainSearch();
+        else renderOftenLoggedSection();
+    }
+
+    showToast(`Deleted "${removed.name}".`, false, {
+        label: 'Undo',
+        onClick: (): void => {
+            if (!Array.isArray(appState.customPacks)) appState.customPacks = [];
+            appState.customPacks.splice(
+                Math.min(index, appState.customPacks.length),
+                0,
+                removed
+            );
+            saveStateToLocalStorage();
+            if (isOverlayOpen('modal-food-search')) {
+                const q: string = String(domEl('food-search-input')?.value || '').trim();
+                if (q) void triggerMainSearch();
+                else renderOftenLoggedSection();
+            }
+        }
+    });
+}
+
+// ============================================================================
+// Scalable Recipes & Saved Meals (`#modal-save-meal`)
+// ============================================================================
+
+let saveMealSource: SaveMealModalState | null = null;
+
+function openSaveMealModal(mealOrSavedId: string): void {
+    if (MEAL_KEYS.includes(mealOrSavedId as MealSlot)) {
+        const meal = mealOrSavedId as MealSlot;
+        const foods: FoodItem[] = getDayLog().meals?.[meal] || [];
+        if (foods.length < 1) return;
+        saveMealSource = {
+            mode: 'create',
+            meal,
+            foods: JSON.parse(JSON.stringify(foods)) as FoodItem[]
+        };
+
+        const idInput: any = domEl('save-meal-id');
+        const titleEl: any = domEl('save-meal-title');
+        const nameInput: any = domEl('save-meal-name');
+        const servingsInput: any = domEl('save-meal-servings');
+        const summaryEl: any = domEl('save-meal-summary');
+
+        if (idInput) idInput.value = '';
+        if (titleEl) titleEl.innerText = 'Save meal or recipe';
+        const firstWords: string = foods
+            .slice(0, 2)
+            .map((f: FoodItem): string => f.name.split(/[,(]/)[0].trim())
+            .join(' & ');
+        if (nameInput) {
+            nameInput.value =
+                firstWords.length > 40 ? `My ${MEAL_LABELS[meal].toLowerCase()}` : firstWords;
+        }
+        if (servingsInput) servingsInput.value = '1';
+        const totalKcal: number = foods.reduce(
+            (s: number, f: FoodItem): number => s + (Number(f.calories) || 0),
+            0
+        );
+        if (summaryEl) {
+            summaryEl.innerText = `${foods.length} item${foods.length === 1 ? '' : 's'} · ${totalKcal.toLocaleString('en-US')} kcal`;
+        }
+        showOverlay('modal-save-meal');
+        nameInput?.select?.();
+        return;
+    }
+
+    const saved: SavedMeal | undefined = (appState.savedMeals || []).find(
+        (m: SavedMeal): boolean => m.id === mealOrSavedId
+    );
+    if (!saved) return;
+
+    saveMealSource = {
+        mode: 'edit',
+        savedId: saved.id,
+        foods: JSON.parse(JSON.stringify(saved.items || [])) as FoodItem[]
+    };
+
+    const idInput: any = domEl('save-meal-id');
+    const titleEl: any = domEl('save-meal-title');
+    const nameInput: any = domEl('save-meal-name');
+    const servingsInput: any = domEl('save-meal-servings');
+    const summaryEl: any = domEl('save-meal-summary');
+
+    if (idInput) idInput.value = saved.id;
+    if (titleEl) titleEl.innerText = 'Edit meal or recipe';
+    if (nameInput) nameInput.value = saved.name;
+    if (servingsInput) {
+        servingsInput.value = formatAmount(
+            Number(saved.servings) > 0 ? Number(saved.servings) : 1
+        );
+    }
+    const totalKcal: number = (saved.items || []).reduce(
+        (s: number, f: FoodItem): number => s + (Number(f.calories) || 0),
+        0
+    );
+    if (summaryEl) {
+        summaryEl.innerText = `${saved.items.length} item${saved.items.length === 1 ? '' : 's'} · ${totalKcal.toLocaleString('en-US')} kcal batch total`;
+    }
+    showOverlay('modal-save-meal');
+    nameInput?.select?.();
+}
+
+function editSavedMeal(mealId: string): void {
+    if (typeof openRecipeBuilderModal === 'function') {
+        openRecipeBuilderModal(mealId);
+        return;
+    }
+    openSaveMealModal(mealId);
+}
+
+function closeSaveMealModal(): void {
+    hideOverlay('modal-save-meal');
+    saveMealSource = null;
+}
+
+function confirmSaveMeal(): void {
+    if (!saveMealSource) return;
+    const rawServings: number = Number(domEl('save-meal-servings')?.value);
+    const servings: number = Math.max(
+        0.25,
+        Number.isFinite(rawServings) && rawServings > 0 ? rawServings : 1
+    );
+    const editId: string =
+        String(domEl('save-meal-id')?.value || '').trim() ||
+        (saveMealSource.mode === 'edit' ? saveMealSource.savedId : '');
+
+    if (!Array.isArray(appState.savedMeals)) appState.savedMeals = [];
+
+    if (editId) {
+        const existing: SavedMeal | undefined = appState.savedMeals.find(
+            (m: SavedMeal): boolean => m.id === editId
+        );
+        const name: string =
+            String(domEl('save-meal-name')?.value || '').trim() ||
+            existing?.name ||
+            'Saved recipe';
+        if (existing) {
+            existing.name = name;
+            existing.servings = servings;
+            existing.updatedAt = Date.now();
+        }
+        closeSaveMealModal();
+        saveStateToLocalStorage();
+        renderQuickLog();
+        if (isOverlayOpen('modal-food-search')) {
+            const q: string = String(domEl('food-search-input')?.value || '').trim();
+            if (q) void triggerMainSearch();
+            else renderOftenLoggedSection();
+        }
+        showToast(`Updated "${name}" (${formatAmount(servings)} serving${servings === 1 ? '' : 's'}).`);
+        return;
+    }
+
+    const fallbackName: string =
+        saveMealSource.mode === 'create'
+            ? `My ${MEAL_LABELS[saveMealSource.meal].toLowerCase()}`
+            : 'Saved meal';
+    const name: string =
+        String(domEl('save-meal-name')?.value || '').trim() || fallbackName;
+
+    const cleanItems: FoodItem[] = saveMealSource.foods.map((rawFood: FoodItem): FoodItem => {
+        const {
+            id: _id,
+            timestamp: _ts,
+            loggedAt: _la,
+            portionBase: _pb,
+            ...food
+        } = rawFood;
+        return food;
+    });
+
+    appState.savedMeals.unshift({
+        id: createDiaryEntryId(),
+        name,
+        servings,
+        items: cleanItems,
+        createdAt: Date.now()
+    });
+    closeSaveMealModal();
+    saveStateToLocalStorage();
+    renderQuickLog();
+    showToast(`Saved "${name}". Find it under My meals when adding food.`);
+}
+
+function logSavedMeal(
+    mealId: string,
+    meal: MealSlot = currentSearchMealSlot,
+    scaleServings: number = 1
+): FoodItem[] {
+    const saved: SavedMeal | undefined = (appState.savedMeals || []).find(
+        (m: SavedMeal): boolean => m.id === mealId
+    );
+    if (!saved || !Array.isArray(saved.items) || !saved.items.length) return [];
+
+    const targetMeal: MealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    const yieldServings: number = Number(saved.servings) > 0 ? Number(saved.servings) : 1;
+    const requested: number = Number(scaleServings) > 0 ? Number(scaleServings) : 1;
+    const factor: number = requested / yieldServings;
+
+    const loggedEntries: FoodItem[] = saved.items.map((item: FoodItem): FoodItem => {
+        const baseAmount: number = Number(item.servingSize) > 0 ? Number(item.servingSize) : 1;
+        const scaled: FoodItem =
+            Math.abs(factor - 1) < 1e-9
+                ? item
+                : scaleFoodPortion(item, Math.max(0.01, baseAmount * factor));
+        return logFood(scaled, targetMeal, { silent: true });
+    });
+
+    saved.lastUsedAt = Date.now();
+    saveStateToLocalStorage();
+
+    const totalKcal: number = loggedEntries.reduce(
+        (s: number, e: FoodItem): number => s + (Number(e.calories) || 0),
+        0
+    );
+    const portionNote: string =
+        yieldServings !== 1 || requested !== 1
+            ? `${formatAmount(requested)} srv · ${totalKcal.toLocaleString('en-US')} kcal`
+            : `${saved.items.length} items · ${totalKcal.toLocaleString('en-US')} kcal`;
+
+    showToast(
+        `Added ${saved.name} (${portionNote}) to ${MEAL_LABELS[targetMeal].toLowerCase()}.`,
+        false,
+        {
+            label: 'Undo',
+            onClick: (): void => {
+                const log: DayLog = ensureDayLog();
+                const ids: Set<string | undefined> = new Set(
+                    loggedEntries.map((e: FoodItem): string | undefined => e.id)
+                );
+                log.meals[targetMeal] = (log.meals[targetMeal] || []).filter(
+                    (e: FoodItem): boolean => !ids.has(e.id)
+                );
+                renderAll();
+                saveStateToLocalStorage();
+            }
+        }
+    );
+
+    if (isOverlayOpen('modal-food-search')) closeFoodSearchModal();
+    return loggedEntries;
+}
+
+function deleteSavedMeal(mealId: string): void {
+    if (!Array.isArray(appState.savedMeals)) return;
+    const index: number = appState.savedMeals.findIndex(
+        (m: SavedMeal): boolean => m.id === mealId
+    );
+    if (index < 0) return;
+
+    const removed: SavedMeal = appState.savedMeals[index];
+    appState.savedMeals.splice(index, 1);
+    saveStateToLocalStorage();
+    renderQuickLog();
+    if (isOverlayOpen('modal-food-search')) {
+        const q: string = String(domEl('food-search-input')?.value || '').trim();
+        if (q) void triggerMainSearch();
+        else renderOftenLoggedSection();
+    }
+
+    showToast(`Deleted "${removed.name}".`, false, {
+        label: 'Undo',
+        onClick: (): void => {
+            if (!Array.isArray(appState.savedMeals)) appState.savedMeals = [];
+            appState.savedMeals.splice(
+                Math.min(index, appState.savedMeals.length),
+                0,
+                removed
+            );
+            saveStateToLocalStorage();
+            renderQuickLog();
+            if (isOverlayOpen('modal-food-search')) {
+                const q: string = String(domEl('food-search-input')?.value || '').trim();
+                if (q) void triggerMainSearch();
+                else renderOftenLoggedSection();
+            }
+        }
+    });
+}
+
+function renderSavedMealRow(m: SavedMeal, container: any): void {
+    if (!container) return;
+    const yieldServings: number = Number(m.servings) > 0 ? Number(m.servings) : 1;
+    const batchKcal: number = (m.items || []).reduce(
+        (s: number, f: FoodItem): number => s + (Number(f.calories) || 0),
+        0
+    );
+    const batchProt: number = (m.items || []).reduce(
+        (s: number, f: FoodItem): number => s + (Number(f.protein) || 0),
+        0
+    );
+    const perServingKcal: number = Math.round(batchKcal / yieldServings);
+    const perServingProt: number = Math.round(batchProt / yieldServings);
+
+    const ingPreview: string = (m.items || [])
+        .map((f: FoodItem): string => f.name.split(/[,(]/)[0].trim())
+        .slice(0, 3)
+        .join(', ');
+    const yieldMeta: string =
+        yieldServings !== 1 ? `yields ${formatAmount(yieldServings)} srv · ` : '';
+
+    const row: any = document.createElement('div');
+    row.className = 'result';
+    row.innerHTML = `
+        <span class="fi sm fi-meal" aria-hidden="true">${svgIcon('bookmark')}</span>
+        <div class="result-main">
+            <p class="result-name">${escapeHTML(m.name)}</p>
+            <p class="result-meta"><span>${escapeHTML(yieldMeta)}${m.items.length} item${m.items.length === 1 ? '' : 's'} · ${escapeHTML(ingPreview)}</span></p>
+            <div class="recipe-scale-pills">
+                <button type="button" data-scale="0.5" aria-label="Log 0.5 serving of ${escapeHTML(m.name)}">0.5×</button>
+                <button type="button" data-scale="1" class="is-active" aria-label="Log 1 serving of ${escapeHTML(m.name)}">1×</button>
+                <button type="button" data-scale="2" aria-label="Log 2 servings of ${escapeHTML(m.name)}">2×</button>
+            </div>
+        </div>
+        <div class="result-kcal"><b>${perServingKcal.toLocaleString('en-US')}</b><span>kcal · ${perServingProt}g P</span></div>
+        <button type="button" class="icon-btn saved-edit" aria-label="Edit ${escapeHTML(m.name)}" title="Edit recipe">${svgIcon('pen')}</button>
+        <button type="button" class="icon-btn saved-del" aria-label="Delete ${escapeHTML(m.name)}" title="Delete recipe">${svgIcon('trash-can')}</button>
+        <button type="button" class="result-add" aria-label="Add ${escapeHTML(m.name)}">${svgIcon('plus')}</button>`;
+
+    const scaleBtns: NodeListOf<HTMLButtonElement> | HTMLButtonElement[] =
+        typeof row.querySelectorAll === 'function'
+            ? row.querySelectorAll('[data-scale]')
+            : [];
+    Array.from(scaleBtns).forEach((btn: HTMLButtonElement): void => {
+        btn.onclick = (e: Event): void => {
+            e.stopPropagation();
+            const scaleVal: number = Number(btn.getAttribute('data-scale')) || 1;
+            logSavedMeal(m.id, currentSearchMealSlot, scaleVal);
+        };
+    });
+
+    const addBtn: any = row.querySelector('.result-add');
+    if (addBtn) {
+        addBtn.onclick = (e: Event): void => {
+            e.stopPropagation();
+            logSavedMeal(m.id, currentSearchMealSlot, 1);
+        };
+    }
+    const editBtn: any = row.querySelector('.saved-edit');
+    if (editBtn) {
+        editBtn.onclick = (e: Event): void => {
+            e.stopPropagation();
+            editSavedMeal(m.id);
+        };
+    }
+    const delBtn: any = row.querySelector('.saved-del');
+    if (delBtn) {
+        delBtn.onclick = (e: Event): void => {
+            e.stopPropagation();
+            deleteSavedMeal(m.id);
+        };
+    }
+    row.onclick = (): void => {
+        logSavedMeal(m.id, currentSearchMealSlot, 1);
+    };
+
+    container.appendChild(row);
+}
+
+function renderSavedMealsList(container: HTMLElement | null): void {
+    if (!container) return;
+    const meals: SavedMeal[] = (appState.savedMeals || [])
+        .slice()
+        .sort(
+            (a: SavedMeal, b: SavedMeal): number =>
+                (b.lastUsedAt || b.createdAt || 0) - (a.lastUsedAt || a.createdAt || 0)
+        );
+    if (!meals.length) return;
+
+    const label: any = document.createElement('p');
+    label.className = 'list-label mb-1';
+    label.innerText = 'My meals & recipes';
+    container.appendChild(label);
+
+    meals.forEach((m: SavedMeal): void => renderSavedMealRow(m, container));
+
+    const spacer: any = document.createElement('div');
+    spacer.style.height = '20px';
+    container.appendChild(spacer);
+}

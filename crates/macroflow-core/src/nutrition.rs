@@ -92,6 +92,50 @@ fn val_to_str(v: Option<&Value>) -> String {
     }
 }
 
+#[inline]
+pub fn round1(x: f64) -> f64 {
+    js_round(x * 10.0) / 10.0
+}
+
+fn norm_alias_key(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut prev_sep = true;
+    for ch in s.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+            prev_sep = false;
+        } else if (ch == ' ' || ch == '_' || ch == '-') && !prev_sep {
+            out.push(' ');
+            prev_sep = true;
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
+}
+
+fn lookup_ci<'a>(map: &'a Map, aliases: &[&str]) -> Option<&'a Value> {
+    for &alias in aliases {
+        if let Some(v) = map.get(alias) {
+            if !v.is_null() {
+                return Some(v);
+            }
+        }
+    }
+    let normalized_aliases: Vec<String> = aliases.iter().map(|a| norm_alias_key(a)).collect();
+    for (k, v) in map {
+        if v.is_null() {
+            continue;
+        }
+        let nk = norm_alias_key(k);
+        if normalized_aliases.iter().any(|na| na == &nk) {
+            return Some(v);
+        }
+    }
+    None
+}
+
 pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
     let obj = food
         .as_object()
@@ -112,6 +156,10 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
             "protein": obj.get("protein").cloned().unwrap_or(Value::Null),
             "carbs": obj.get("carbs").cloned().unwrap_or(Value::Null),
             "fats": obj.get("fats").cloned().unwrap_or(Value::Null),
+            "fiber": obj.get("fiber").cloned().unwrap_or(Value::Null),
+            "sugar": obj.get("sugar").cloned().unwrap_or(Value::Null),
+            "addedSugar": obj.get("addedSugar").cloned().unwrap_or(Value::Null),
+            "saturatedFat": obj.get("saturatedFat").cloned().unwrap_or(Value::Null),
             "micros": Value::Object(micros_clone)
         })
     };
@@ -126,7 +174,16 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
     scaled.insert("servingSize".to_string(), json!(amount));
     scaled.insert("portionBase".to_string(), base_val.clone());
 
-    for key in ["calories", "protein", "carbs", "fats"] {
+    for key in [
+        "calories",
+        "protein",
+        "carbs",
+        "fats",
+        "fiber",
+        "sugar",
+        "addedSugar",
+        "saturatedFat",
+    ] {
         let base_num = val_to_f64(base_val.get(key)).unwrap_or(0.0);
         let value = base_num * factor;
         if !value.is_finite() {
@@ -135,7 +192,7 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
         let rounded = if key == "calories" {
             js_round(value)
         } else {
-            js_round(value * 10.0) / 10.0
+            round1(value)
         };
         if !rounded.is_finite() {
             return Err("Amount is too large.".to_string());
@@ -146,6 +203,13 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
             scaled.insert(key.to_string(), json!(rounded));
         }
     }
+
+    let scaled_carbs = val_to_f64(scaled.get("carbs")).unwrap_or(0.0);
+    let scaled_fiber = val_to_f64(scaled.get("fiber")).unwrap_or(0.0);
+    scaled.insert(
+        "netCarbs".to_string(),
+        json!(round1((scaled_carbs - scaled_fiber).max(0.0))),
+    );
 
     let mut scaled_micros = Map::new();
     if let Some(Value::Object(base_micros)) = base_val.get("micros") {
@@ -219,7 +283,7 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
     if metric {
         options.push(PortionOption {
             id: "unit".to_string(),
-            label: unit,
+            label: unit.clone(),
             size: 1.0,
             step: 10.0,
             default_amount: if serving_size > 0.0 {
@@ -228,6 +292,23 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
                 100.0
             },
         });
+        if unit == "g" {
+            options.push(PortionOption {
+                id: "oz".to_string(),
+                label: "oz (28 g)".to_string(),
+                size: 28.3495,
+                step: 0.5,
+                default_amount: 1.0,
+            });
+        } else if unit == "ml" {
+            options.push(PortionOption {
+                id: "fl oz".to_string(),
+                label: "fl oz (30 ml)".to_string(),
+                size: 29.5735,
+                step: 0.5,
+                default_amount: 1.0,
+            });
+        }
     } else {
         options.push(PortionOption {
             id: "unit".to_string(),
@@ -268,6 +349,10 @@ pub fn portion_description(food: &Value) -> String {
 }
 
 pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
+    let empty_map = Map::new();
+    let src_map = source.as_object().unwrap_or(&empty_map);
+    let s_micros_opt = source.get("micros").and_then(|v| v.as_object());
+
     let id = {
         let s = val_to_str(source.get("id"));
         if s.is_empty() {
@@ -284,10 +369,61 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
             s
         }
     };
-    let calories = js_round(val_to_f64(source.get("calories")).unwrap_or(0.0)) as i64;
-    let protein = js_round(val_to_f64(source.get("protein")).unwrap_or(0.0) * 10.0) / 10.0;
-    let carbs = js_round(val_to_f64(source.get("carbs")).unwrap_or(0.0) * 10.0) / 10.0;
-    let fats = js_round(val_to_f64(source.get("fats")).unwrap_or(0.0) * 10.0) / 10.0;
+
+    let find_secondary = |aliases: &[&str]| -> f64 {
+        if let Some(v) = lookup_ci(src_map, aliases).and_then(|x| val_to_f64(Some(x))) {
+            return v.max(0.0);
+        }
+        if let Some(sm) = s_micros_opt {
+            if let Some(v) = lookup_ci(sm, aliases).and_then(|x| val_to_f64(Some(x))) {
+                return v.max(0.0);
+            }
+        }
+        0.0
+    };
+
+    let calories = js_round(val_to_f64(lookup_ci(src_map, &["calories", "kcal", "energy"])).unwrap_or(0.0)) as i64;
+    let protein = round1(val_to_f64(lookup_ci(src_map, &["protein", "proteins"])).unwrap_or(0.0));
+    let carbs = round1(val_to_f64(lookup_ci(src_map, &["carbs", "carbohydrates", "total carbohydrate", "total carbs"])).unwrap_or(0.0));
+    let fats = round1(val_to_f64(lookup_ci(src_map, &["fats", "fat", "total fat"])).unwrap_or(0.0));
+
+    let fiber = round1(find_secondary(&[
+        "fiber",
+        "dietary fiber",
+        "dietary_fiber",
+        "dietary-fiber",
+        "fibre",
+        "fiberg",
+    ]));
+    let sugar = round1(find_secondary(&[
+        "sugar",
+        "sugars",
+        "total sugars",
+        "total_sugars",
+        "total-sugars",
+        "sugarg",
+    ]));
+    let added_sugar = round1(find_secondary(&[
+        "addedSugar",
+        "added sugar",
+        "added sugars",
+        "added_sugar",
+        "added_sugars",
+        "added-sugar",
+        "added-sugars",
+        "addedsugarg",
+    ]));
+    let saturated_fat = round1(find_secondary(&[
+        "saturatedFat",
+        "saturated fat",
+        "saturated_fat",
+        "saturated-fat",
+        "sat fat",
+        "sat_fat",
+        "saturatedfatg",
+    ]));
+    let net_carbs = round1((carbs - fiber).max(0.0));
+
     let raw_size = val_to_f64(source.get("servingSize")).unwrap_or(0.0);
     let serving_size = if raw_size > 0.0 { raw_size } else { 100.0 };
     let serving_unit = {
@@ -321,21 +457,21 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
         micros.insert(m_id.to_string(), json!(0));
     }
 
-    if let Some(Value::Object(s_micros)) = source.get("micros") {
+    if let Some(s_micros) = s_micros_opt {
         let alias_map: &[(&str, &[&str])] = &[
-            ("vita", &["vita", "vitamin_a", "vitamin-a", "retinol", "rae", "vitamin a"]),
-            ("vitd", &["vitd", "vitamin_d", "vitamin-d", "calciferol", "vitamin d"]),
-            ("vite", &["vite", "vitamin_e", "vitamin-e", "tocopherol", "vitamin e"]),
-            ("vitk", &["vitk", "vitamin_k", "vitamin-k", "phylloquinone", "vitamin k"]),
-            ("vitc", &["vitc", "vitamin_c", "vitamin-c", "ascorbic acid", "vitamin c"]),
-            ("thiamin", &["thiamin", "thiamine", "vitamin b1", "vitamin-b1", "b1", "vitamin_b1"]),
-            ("riboflavin", &["riboflavin", "vitamin b2", "vitamin-b2", "b2", "vitamin_b2"]),
-            ("niacin", &["niacin", "vitamin b3", "vitamin-b3", "b3", "vitamin_b3"]),
-            ("pantothenic", &["pantothenic", "pantothenic acid", "pantothenic_acid", "vitamin b5", "vitamin-b5", "b5", "vitamin_b5"]),
-            ("vitb6", &["vitb6", "vitamin b6", "vitamin-b6", "b6", "pyridoxine", "vitamin_b6"]),
-            ("biotin", &["biotin", "vitamin b7", "vitamin-b7", "b7", "vitamin_b7"]),
-            ("folate", &["folate", "folic acid", "folic_acid", "vitamin b9", "vitamin-b9", "b9", "dfe", "vitamin_b9"]),
-            ("vitb12", &["vitb12", "vitamin b12", "vitamin-b12", "b12", "cobalamin", "vitamin_b12"]),
+            ("vita", &["vita", "vitamin a", "retinol", "rae"]),
+            ("vitd", &["vitd", "vitamin d", "calciferol"]),
+            ("vite", &["vite", "vitamin e", "tocopherol"]),
+            ("vitk", &["vitk", "vitamin k", "phylloquinone"]),
+            ("vitc", &["vitc", "vitamin c", "ascorbic acid"]),
+            ("thiamin", &["thiamin", "thiamine", "vitamin b1", "b1"]),
+            ("riboflavin", &["riboflavin", "vitamin b2", "b2"]),
+            ("niacin", &["niacin", "vitamin b3", "b3"]),
+            ("pantothenic", &["pantothenic", "pantothenic acid", "vitamin b5", "b5"]),
+            ("vitb6", &["vitb6", "vitamin b6", "b6", "pyridoxine"]),
+            ("biotin", &["biotin", "vitamin b7", "b7"]),
+            ("folate", &["folate", "folic acid", "vitamin b9", "b9", "dfe"]),
+            ("vitb12", &["vitb12", "vitamin b12", "b12", "cobalamin"]),
             ("calcium", &["calcium", "ca"]),
             ("iron", &["iron", "fe"]),
             ("magnesium", &["magnesium", "mg"]),
@@ -352,27 +488,9 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
         ];
 
         for &(key, aliases) in alias_map {
-            for &alias in aliases {
-                let candidates = [
-                    alias.to_string(),
-                    alias.to_uppercase(),
-                    alias.replacen(' ', "_", 1),
-                    alias.replacen(' ', "-", 1),
-                ];
-                let mut found_val = None;
-                for c in &candidates {
-                    if let Some(v) = s_micros.get(c) {
-                        if !v.is_null() {
-                            found_val = Some(v);
-                            break;
-                        }
-                    }
-                }
-                if let Some(v) = found_val {
-                    let parsed = val_to_f64(Some(v)).unwrap_or(0.0);
-                    micros.insert(key.to_string(), json!(parsed));
-                    break;
-                }
+            if let Some(v) = lookup_ci(s_micros, aliases) {
+                let parsed = val_to_f64(Some(v)).unwrap_or(0.0);
+                micros.insert(key.to_string(), json!(parsed));
             }
         }
     }
@@ -384,6 +502,11 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
     result.insert("protein".to_string(), json!(protein));
     result.insert("carbs".to_string(), json!(carbs));
     result.insert("fats".to_string(), json!(fats));
+    result.insert("fiber".to_string(), json!(fiber));
+    result.insert("sugar".to_string(), json!(sugar));
+    result.insert("addedSugar".to_string(), json!(added_sugar));
+    result.insert("saturatedFat".to_string(), json!(saturated_fat));
+    result.insert("netCarbs".to_string(), json!(net_carbs));
     result.insert("servingSize".to_string(), json!(serving_size));
     result.insert("servingUnit".to_string(), json!(serving_unit));
     result.insert("store".to_string(), json!(store));
@@ -404,19 +527,35 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
         .cloned()
         .unwrap_or_default();
 
-    let find_nutrient = |ids: &[i64]| -> f64 {
+    let nutrient_id = |n: &Value| -> Option<i64> {
+        val_to_f64(n.get("nutrientId"))
+            .or_else(|| n.get("nutrient").and_then(|inner| val_to_f64(inner.get("id"))))
+            .map(|x| x as i64)
+    };
+
+    let nutrient_amount = |n: &Value| -> Option<f64> {
+        val_to_f64(n.get("value")).or_else(|| val_to_f64(n.get("amount")))
+    };
+
+    let lookup_nutrient = |target_id: i64| -> Option<f64> {
         for n in &nutrients {
-            let nid = val_to_f64(n.get("nutrientId")).unwrap_or(-1.0) as i64;
-            if ids.contains(&nid) {
-                return val_to_f64(n.get("value")).unwrap_or(0.0);
+            if nutrient_id(n) == Some(target_id) {
+                if let Some(v) = nutrient_amount(n) {
+                    return Some(v);
+                }
+            }
+        }
+        None
+    };
+
+    let find_nutrient = |ids: &[i64]| -> f64 {
+        for &id in ids {
+            if let Some(v) = lookup_nutrient(id) {
+                return v;
             }
         }
         0.0
     };
-
-    let has_1110 = nutrients
-        .iter()
-        .any(|n| val_to_f64(n.get("nutrientId")).unwrap_or(-1.0) as i64 == 1110);
 
     let raw_size = val_to_f64(fdc_food.get("servingSize")).unwrap_or(0.0);
     let size = if raw_size > 0.0 { raw_size } else { 100.0 };
@@ -439,21 +578,43 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
         }
     };
 
+    // Vitamin A: prefer 1106 (RAE µg) directly; ONLY if 1106 is absent, convert 1104 (IU) * 0.3.
+    let vita = if let Some(rae) = lookup_nutrient(1106) {
+        rae * scale
+    } else if let Some(iu) = lookup_nutrient(1104) {
+        iu * 0.3 * scale
+    } else {
+        0.0
+    };
+
+    // Vitamin D: prefer 1114 (µg) directly; ONLY multiply by 0.025 when falling back to 1110 (IU).
+    let vitd = if let Some(mcg) = lookup_nutrient(1114) {
+        mcg * scale
+    } else if let Some(iu) = lookup_nutrient(1110) {
+        iu * 0.025 * scale
+    } else {
+        0.0
+    };
+
     let item = json!({
         "name": fdc_food.get("description").cloned().unwrap_or(Value::Null),
         "calories": js_round(find_nutrient(&[1008, 2047, 2048]) * scale) as i64,
-        "protein": js_round((find_nutrient(&[1003]) * scale) * 10.0) / 10.0,
-        "carbs": js_round((find_nutrient(&[1005]) * scale) * 10.0) / 10.0,
-        "fats": js_round((find_nutrient(&[1004]) * scale) * 10.0) / 10.0,
+        "protein": round1(find_nutrient(&[1003]) * scale),
+        "carbs": round1(find_nutrient(&[1005]) * scale),
+        "fats": round1(find_nutrient(&[1004]) * scale),
+        "fiber": round1(find_nutrient(&[1079]) * scale),
+        "sugar": round1(find_nutrient(&[2000, 1063]) * scale),
+        "addedSugar": round1(find_nutrient(&[1235]) * scale),
+        "saturatedFat": round1(find_nutrient(&[1258]) * scale),
         "servingSize": size,
         "servingUnit": serving_unit,
         "store": store,
         "type": "USDA",
         "barcode": val_to_str(fdc_food.get("gtinUpc")),
         "micros": {
-            "vita": find_nutrient(&[1104]) * scale,
+            "vita": vita,
             "vitc": find_nutrient(&[1162]) * scale,
-            "vitd": find_nutrient(&[1114, 1110]) * (if has_1110 { 0.025 } else { 1.0 }) * scale,
+            "vitd": vitd,
             "vite": find_nutrient(&[1109]) * scale,
             "vitk": find_nutrient(&[1185]) * scale,
             "thiamin": find_nutrient(&[1165]) * scale,
@@ -461,6 +622,7 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
             "niacin": find_nutrient(&[1167]) * scale,
             "pantothenic": find_nutrient(&[1170]) * scale,
             "vitb6": find_nutrient(&[1175]) * scale,
+            "biotin": find_nutrient(&[1176]) * scale,
             "folate": find_nutrient(&[1186, 1187]) * scale,
             "vitb12": find_nutrient(&[1178]) * scale,
             "calcium": find_nutrient(&[1087]) * scale,
@@ -472,7 +634,10 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
             "zinc": find_nutrient(&[1095]) * scale,
             "selenium": find_nutrient(&[1103]) * scale,
             "copper": find_nutrient(&[1098]) * scale,
-            "manganese": find_nutrient(&[1101]) * scale
+            "manganese": find_nutrient(&[1101]) * scale,
+            "iodine": find_nutrient(&[1100]) * scale,
+            "chromium": find_nutrient(&[1096]) * scale,
+            "molybdenum": find_nutrient(&[1102]) * scale
         }
     });
     normalize_nutrition_object(&item, fallback_id)
@@ -575,20 +740,68 @@ pub fn off_number(nutriments: &Value, key: &str) -> Option<f64> {
     }
 }
 
+fn convert_off_micro_unit(raw: f64, off_unit: &str, target_is_mcg: bool, m_id: &str) -> f64 {
+    let u = off_unit.trim().to_lowercase();
+    let is_mcg_src = matches!(
+        u.as_str(),
+        "µg" | "\u{03bc}g" | "mcg" | "ug" | "µg dfe" | "mcg dfe"
+    );
+    if is_mcg_src {
+        if target_is_mcg {
+            raw
+        } else {
+            raw * 1e-3
+        }
+    } else if u == "mg" {
+        if target_is_mcg {
+            raw * 1e3
+        } else {
+            raw
+        }
+    } else if u == "iu" {
+        match m_id {
+            "vitd" => raw * 0.025,
+            "vita" => raw * 0.3,
+            "vite" => raw * 0.67,
+            _ => raw,
+        }
+    } else {
+        // Default Open Food Facts `_100g` unit is grams ("g" or unspecified).
+        if target_is_mcg {
+            raw * 1e6
+        } else {
+            raw * 1e3
+        }
+    }
+}
+
 pub fn off_micros_per_100(nutriments: &Value) -> Value {
     let mut micros = Map::new();
     for &(m_id, unit) in MICRO_SPECS {
+        let target_is_mcg = unit.starts_with("mcg");
         let off_key = OFF_MICRO_KEYS
             .iter()
             .find(|&&(id, _)| id == m_id)
             .map(|&(_, k)| k);
-        let mut grams = off_key.and_then(|k| off_number(nutriments, &format!("{}_100g", k)));
-        if grams.is_none() && m_id == "niacin" {
-            grams = off_number(nutriments, "vitamin-b3_100g");
+
+        let mut resolved: Option<(f64, String)> = off_key.and_then(|k| {
+            off_number(nutriments, &format!("{}_100g", k))
+                .map(|v| (v, val_to_str(nutriments.get(&format!("{}_unit", k)))))
+        });
+
+        if resolved.is_none() && m_id == "niacin" {
+            resolved = off_number(nutriments, "vitamin-b3_100g")
+                .map(|v| (v, val_to_str(nutriments.get("vitamin-b3_unit"))));
         }
-        if let Some(g) = grams {
-            let factor = if unit.starts_with("mcg") { 1e6 } else { 1e3 };
-            let converted = js_round(g * factor * 1000.0) / 1000.0;
+
+        if resolved.is_none() && m_id == "sodium" {
+            resolved = off_number(nutriments, "salt_100g")
+                .map(|v| (v * 0.4, val_to_str(nutriments.get("salt_unit"))));
+        }
+
+        if let Some((raw_val, src_unit)) = resolved {
+            let scaled = convert_off_micro_unit(raw_val, &src_unit, target_is_mcg, m_id);
+            let converted = js_round(scaled * 1000.0) / 1000.0;
             micros.insert(m_id.to_string(), json!(converted));
         } else {
             micros.insert(m_id.to_string(), json!(0));
@@ -665,6 +878,15 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         String::new()
     };
 
+    let protein = round1(per_100("proteins").unwrap_or(0.0));
+    let carbs = round1(per_100("carbohydrates").unwrap_or(0.0));
+    let fats = round1(per_100("fat").unwrap_or(0.0));
+    let fiber = round1(per_100("fiber").unwrap_or(0.0));
+    let sugar = round1(per_100("sugars").unwrap_or(0.0));
+    let added_sugar = round1(per_100("added-sugars").unwrap_or(0.0));
+    let saturated_fat = round1(per_100("saturated-fat").unwrap_or(0.0));
+    let net_carbs = round1((carbs - fiber).max(0.0));
+
     json!({
         "name": if !name.is_empty() { name.clone() } else { format!("Product {}", code) },
         "brand": brand.clone(),
@@ -672,9 +894,14 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         "type": "Open Food Facts",
         "barcode": code,
         "calories": kcal.map(|k| js_round(k) as i64).unwrap_or(0),
-        "protein": js_round(per_100("proteins").unwrap_or(0.0) * 10.0) / 10.0,
-        "carbs": js_round(per_100("carbohydrates").unwrap_or(0.0) * 10.0) / 10.0,
-        "fats": js_round(per_100("fat").unwrap_or(0.0) * 10.0) / 10.0,
+        "protein": protein,
+        "carbs": carbs,
+        "fats": fats,
+        "fiber": fiber,
+        "sugar": sugar,
+        "addedSugar": added_sugar,
+        "saturatedFat": saturated_fat,
+        "netCarbs": net_carbs,
         "servingSize": 100,
         "servingUnit": unit,
         "servingQuantity": serving_qty,
@@ -694,10 +921,28 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
     let num = |v: Option<&Value>| -> f64 {
         val_to_f64(v).filter(|&x| x >= 0.0).unwrap_or(0.0)
     };
+    let opt_num = |keys: &[&str]| -> Option<f64> {
+        for &k in keys {
+            if let Some(v) = r.get(k) {
+                if !v.is_null() {
+                    if let Some(n) = val_to_f64(Some(v)).filter(|&x| x >= 0.0) {
+                        return Some(round1(n));
+                    }
+                }
+            }
+        }
+        None
+    };
+
     let kcal = num(r.get("calories"));
     let protein = num(r.get("protein"));
     let carbs = num(r.get("carbs"));
     let fats = num(r.get("fats"));
+    let fiber = opt_num(&["fiber", "fiberG", "dietaryFiber"]);
+    let sugar = opt_num(&["sugar", "sugarG", "sugars"]);
+    let added_sugar = opt_num(&["addedSugar", "addedSugarG", "addedSugars"]);
+    let saturated_fat = opt_num(&["saturatedFat", "saturatedFatG"]);
+
     let unit = if val_to_str(r.get("servingUnit")) == "ml" || val_to_str(r.get("basis")) == "100ml"
     {
         "ml".to_string()
@@ -731,6 +976,24 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
             format_amount(size)
         ));
     }
+    if let Some(fib) = fiber {
+        if fib > carbs + 0.5 {
+            warnings.push(format!(
+                "Dietary fiber ({} g) exceeds total carbs ({} g) \u{2014} check the label.",
+                format_amount(fib),
+                format_amount(carbs)
+            ));
+        }
+    }
+    if let Some(sf) = saturated_fat {
+        if sf > fats + 0.5 {
+            warnings.push(format!(
+                "Saturated fat ({} g) exceeds total fat ({} g) \u{2014} check the label.",
+                format_amount(sf),
+                format_amount(fats)
+            ));
+        }
+    }
 
     let mut micros = BTreeMap::new();
     if let Some(v) = r.get("sodiumMg").filter(|v| !v.is_null()) {
@@ -753,17 +1016,152 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
         prefill: LabelPrefill {
             name: val_to_str(r.get("name")).trim().to_string(),
             brand: val_to_str(r.get("brand")).trim().to_string(),
-            serving_size: js_round(size * 10.0) / 10.0,
+            serving_size: round1(size),
             serving_unit: unit,
             serving_label: val_to_str(r.get("servingLabel")).trim().to_string(),
             calories: js_round(kcal) as i64,
-            protein: js_round(protein * 10.0) / 10.0,
-            carbs: js_round(carbs * 10.0) / 10.0,
-            fats: js_round(fats * 10.0) / 10.0,
+            protein: round1(protein),
+            carbs: round1(carbs),
+            fats: round1(fats),
+            fiber,
+            sugar,
+            added_sugar,
+            saturated_fat,
             micros,
         },
         warnings,
     })
+}
+
+pub fn normalize_diet_style(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "high_protein" | "high-protein" | "high protein" => "high_protein",
+        "low_carb" | "low-carb" | "low carb" => "low_carb",
+        "keto" | "ketogenic" => "keto",
+        "plant_forward" | "plant-forward" | "plant forward" | "plant_based" | "vegan"
+        | "vegetarian" => "plant_forward",
+        _ => "balanced",
+    }
+}
+
+pub fn goal_calorie_multiplier(goal: &str) -> f64 {
+    match goal.trim().to_ascii_lowercase().as_str() {
+        "aggressive" | "aggressive_cut" => 0.75,
+        "moderate_loss" | "cut" => 0.80,
+        "recomp" | "mild_loss" => 0.85,
+        "lean_bulk" | "bulk" => 1.10,
+        "maintenance" | "maintain" | "" => 1.0,
+        _ => 1.0,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MacroTargets {
+    pub calories: i64,
+    pub protein: i64,
+    pub carbs: i64,
+    pub fats: i64,
+    pub fiber: i64,
+    pub net_carbs: i64,
+    pub sugar_max: i64,
+    pub saturated_fat_max: i64,
+    pub diet_style: String,
+}
+
+pub fn compute_macros_for_calories(
+    calories: i64,
+    weight_lbs: f64,
+    height_cm: f64,
+    diet_style: &str,
+) -> MacroTargets {
+    let calories = calories.max(0);
+    let cal_f = calories as f64;
+    let w_lbs = weight_lbs.max(0.0);
+    let style = normalize_diet_style(diet_style);
+
+    let ref_lbs = if height_cm > 0.0 {
+        ((height_cm / 100.0).powi(2) * 23.5) * LB_PER_KG
+    } else {
+        w_lbs
+    };
+
+    let (mut protein, mut fats, mut carbs) = match style {
+        "balanced" => {
+            let mut p = js_round(w_lbs * 1.0) as i64;
+            let mut f = js_round(w_lbs * 0.35) as i64;
+            if (4 * p + 9 * f) as f64 > cal_f * 0.92 {
+                let eff_lbs = w_lbs.min(ref_lbs);
+                p = js_round(eff_lbs * 1.0).min(js_round(cal_f * 0.45 / 4.0)) as i64;
+                f = (js_round(eff_lbs * 0.35).min(js_round(cal_f * 0.35 / 9.0)) as i64).max(25);
+            }
+            let c = (js_round((cal_f - p as f64 * 4.0 - f as f64 * 9.0) / 4.0) as i64).max(0);
+            (p, f, c)
+        }
+        "high_protein" => {
+            let mut p = js_round(w_lbs * 1.15).min(js_round(cal_f * 0.45 / 4.0)) as i64;
+            let mut f = js_round(w_lbs * 0.30) as i64;
+            if (4 * p + 9 * f) as f64 > cal_f * 0.92 {
+                let eff_lbs = w_lbs.min(ref_lbs);
+                p = js_round(eff_lbs * 1.15).min(js_round(cal_f * 0.45 / 4.0)) as i64;
+                f = (js_round(eff_lbs * 0.30).min(js_round(cal_f * 0.35 / 9.0)) as i64).max(20);
+            }
+            let c = (js_round((cal_f - p as f64 * 4.0 - f as f64 * 9.0) / 4.0) as i64).max(0);
+            (p, f, c)
+        }
+        "low_carb" => {
+            let p = js_round(w_lbs.min(ref_lbs.max(w_lbs * 0.85)) * 1.0)
+                .min(js_round(cal_f * 0.45 / 4.0)) as i64;
+            let c = (js_round(cal_f * 0.22 / 4.0) as i64).max(0);
+            let f = (js_round((cal_f - p as f64 * 4.0 - c as f64 * 4.0) / 9.0) as i64).max(0);
+            (p, f, c)
+        }
+        "keto" => {
+            let p = js_round(w_lbs.min(ref_lbs.max(w_lbs * 0.85)) * 1.0)
+                .min(js_round(cal_f * 0.40 / 4.0)) as i64;
+            let c = (js_round(cal_f * 0.08 / 4.0) as i64).min(35).max(0);
+            let f = (js_round((cal_f - p as f64 * 4.0 - c as f64 * 4.0) / 9.0) as i64).max(0);
+            (p, f, c)
+        }
+        "plant_forward" => {
+            let mut p = js_round(w_lbs * 0.85) as i64;
+            let mut f = js_round(w_lbs * 0.32) as i64;
+            if (4 * p + 9 * f) as f64 > cal_f * 0.90 {
+                let eff_lbs = w_lbs.min(ref_lbs);
+                p = js_round(eff_lbs * 0.85).min(js_round(cal_f * 0.35 / 4.0)) as i64;
+                f = (js_round(eff_lbs * 0.32).min(js_round(cal_f * 0.35 / 9.0)) as i64).max(20);
+            }
+            let c = (js_round((cal_f - p as f64 * 4.0 - f as f64 * 9.0) / 4.0) as i64).max(0);
+            (p, f, c)
+        }
+        _ => unreachable!(),
+    };
+
+    // Strict physiological invariant: 4*P + 9*F <= calories always holds.
+    if 4 * protein + 9 * fats > calories {
+        fats = ((calories - 4 * protein).max(0) / 9).max(0);
+        if 4 * protein + 9 * fats > calories {
+            protein = (calories / 4).max(0);
+            fats = 0;
+        }
+        carbs = ((calories - 4 * protein - 9 * fats).max(0)) / 4;
+    }
+
+    let fiber = js_round((cal_f / 1000.0) * 14.0) as i64;
+    let net_carbs = (carbs - fiber).max(0);
+    let sugar_max = js_round((cal_f * 0.10) / 4.0) as i64;
+    let saturated_fat_max = js_round((cal_f * 0.10) / 9.0) as i64;
+
+    MacroTargets {
+        calories,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        net_carbs,
+        sugar_max,
+        saturated_fat_max,
+        diet_style: style.to_string(),
+    }
 }
 
 pub fn compute_targets(input: &TargetInput) -> TargetOutput {
@@ -779,28 +1177,22 @@ pub fn compute_targets(input: &TargetInput) -> TargetOutput {
         _ => 1.55,
     };
     let tdee = bmr * activity_factor;
-    let goal_modifier = match input.goal.as_str() {
-        "aggressive" => 0.75,
-        "moderate_loss" => 0.80,
-        "recomp" => 0.85,
-        "lean_bulk" => 1.10,
-        "maintenance" => 1.0,
-        _ => 0.85,
-    };
+    let goal_modifier = goal_calorie_multiplier(&input.goal);
     let calories = js_round(tdee * goal_modifier) as i64;
-    let protein = js_round(input.weight_lbs * 1.0) as i64;
-    let fats = js_round(input.weight_lbs * 0.35) as i64;
-    let carbs = (js_round((calories as f64 - protein as f64 * 4.0 - fats as f64 * 9.0) / 4.0)
-        as i64)
-        .max(0);
+    let m = compute_macros_for_calories(calories, input.weight_lbs, input.height_cm, &input.diet_style);
 
     TargetOutput {
         bmr: js_round(bmr) as i64,
         tdee: js_round(tdee) as i64,
-        calories,
-        protein,
-        carbs,
-        fats,
+        calories: m.calories,
+        protein: m.protein,
+        carbs: m.carbs,
+        fats: m.fats,
+        fiber: m.fiber,
+        net_carbs: m.net_carbs,
+        sugar_max: m.sugar_max,
+        saturated_fat_max: m.saturated_fat_max,
+        diet_style: m.diet_style,
     }
 }
 
@@ -1095,4 +1487,232 @@ pub fn food_icon_html(food: &Value, size: &str) -> String {
         "<span class=\"food-ico {} fi-{}\" aria-hidden=\"true\"><i class=\"fa-solid {}\"></i></span>",
         size, tone, icon
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scales_secondary_macros_without_cumulative_drift() {
+        let base = json!({
+            "name": "Raspberries",
+            "servingSize": 100,
+            "servingUnit": "g",
+            "calories": 52,
+            "protein": 1.2,
+            "carbs": 11.9,
+            "fats": 0.7,
+            "fiber": 6.5,
+            "sugar": 4.4,
+            "addedSugar": 0.0,
+            "saturatedFat": 0.1,
+            "micros": { "vitc": 26.2 }
+        });
+        let third = scale_food_portion(&base, 33.3).unwrap();
+        let seventh = scale_food_portion(&third, 14.2).unwrap();
+        let restored = scale_food_portion(&seventh, 100.0).unwrap();
+        assert_eq!(restored.get("fiber").and_then(|v| v.as_f64()), Some(6.5));
+        assert_eq!(restored.get("sugar").and_then(|v| v.as_f64()), Some(4.4));
+        assert_eq!(restored.get("netCarbs").and_then(|v| v.as_f64()), Some(5.4));
+        assert_eq!(
+            restored.get("saturatedFat").and_then(|v| v.as_f64()),
+            Some(0.1)
+        );
+    }
+
+    #[test]
+    fn normalizes_case_insensitive_micro_and_macro_aliases() {
+        let raw = json!({
+            "name": "Bar",
+            "calories": 210,
+            "protein": 12,
+            "carbs": 24,
+            "fats": 8,
+            "Dietary Fiber": 7.2,
+            "Sugars": 5.1,
+            "Added Sugars": 3.0,
+            "Saturated Fat": 2.4,
+            "micros": {
+                "Sodium": 195,
+                "Vitamin D": 4.5,
+                "VITAMIN_B12": 1.8
+            }
+        });
+        let norm = normalize_nutrition_object(&raw, "f1");
+        assert_eq!(norm.get("fiber").and_then(|v| v.as_f64()), Some(7.2));
+        assert_eq!(norm.get("sugar").and_then(|v| v.as_f64()), Some(5.1));
+        assert_eq!(norm.get("addedSugar").and_then(|v| v.as_f64()), Some(3.0));
+        assert_eq!(norm.get("saturatedFat").and_then(|v| v.as_f64()), Some(2.4));
+        assert_eq!(norm.get("netCarbs").and_then(|v| v.as_f64()), Some(16.8));
+        assert_eq!(
+            norm.pointer("/micros/sodium").and_then(|v| v.as_f64()),
+            Some(195.0)
+        );
+        assert_eq!(
+            norm.pointer("/micros/vitd").and_then(|v| v.as_f64()),
+            Some(4.5)
+        );
+        assert_eq!(
+            norm.pointer("/micros/vitb12").and_then(|v| v.as_f64()),
+            Some(1.8)
+        );
+    }
+
+    #[test]
+    fn usda_handles_detail_schema_vit_a_vit_d_and_expanded_ids() {
+        let detail = json!({
+            "description": "FORTIFIED MILK",
+            "servingSize": 100,
+            "servingSizeUnit": "ml",
+            "foodNutrients": [
+                { "nutrient": { "id": 1008 }, "amount": 61 },
+                { "nutrient": { "id": 1003 }, "amount": 3.2 },
+                { "nutrient": { "id": 1005 }, "amount": 4.8 },
+                { "nutrient": { "id": 1004 }, "amount": 3.3 },
+                { "nutrient": { "id": 1079 }, "amount": 0.0 },
+                { "nutrient": { "id": 2000 }, "amount": 5.0 },
+                { "nutrient": { "id": 1235 }, "amount": 0.0 },
+                { "nutrient": { "id": 1258 }, "amount": 1.9 },
+                { "nutrient": { "id": 1104 }, "amount": 200.0 },
+                { "nutrient": { "id": 1106 }, "amount": 46.0 },
+                { "nutrient": { "id": 1110 }, "amount": 52.0 },
+                { "nutrient": { "id": 1114 }, "amount": 1.3 },
+                { "nutrient": { "id": 1176 }, "amount": 2.1 },
+                { "nutrient": { "id": 1100 }, "amount": 34.0 },
+                { "nutrient": { "id": 1096 }, "amount": 0.5 },
+                { "nutrient": { "id": 1102 }, "amount": 4.8 }
+            ]
+        });
+        let f = normalize_usda_nutrients(&detail, "usda1");
+        assert_eq!(f.pointer("/micros/vita").and_then(|v| v.as_f64()), Some(46.0));
+        assert_eq!(f.pointer("/micros/vitd").and_then(|v| v.as_f64()), Some(1.3));
+        assert_eq!(f.pointer("/micros/biotin").and_then(|v| v.as_f64()), Some(2.1));
+        assert_eq!(f.pointer("/micros/iodine").and_then(|v| v.as_f64()), Some(34.0));
+        assert_eq!(f.pointer("/micros/chromium").and_then(|v| v.as_f64()), Some(0.5));
+        assert_eq!(f.pointer("/micros/molybdenum").and_then(|v| v.as_f64()), Some(4.8));
+        assert_eq!(f.get("sugar").and_then(|v| v.as_f64()), Some(5.0));
+        assert_eq!(f.get("saturatedFat").and_then(|v| v.as_f64()), Some(1.9));
+
+        // Fallback when only IU (1104 / 1110) are present:
+        let iu_only = json!({
+            "description": "EGG",
+            "foodNutrients": [
+                { "nutrientId": 1104, "value": 500.0 },
+                { "nutrientId": 1110, "value": 80.0 }
+            ]
+        });
+        let f2 = normalize_usda_nutrients(&iu_only, "usda2");
+        assert_eq!(f2.pointer("/micros/vita").and_then(|v| v.as_f64()), Some(150.0));
+        assert_eq!(f2.pointer("/micros/vitd").and_then(|v| v.as_f64()), Some(2.0));
+    }
+
+    #[test]
+    fn off_extracts_secondary_macros_salt_fallback_and_explicit_units() {
+        let prod = json!({
+            "code": "1234567890123",
+            "product_name": "Oat Crisps",
+            "nutriments": {
+                "energy-kcal_100g": 420,
+                "proteins_100g": 11.2,
+                "carbohydrates_100g": 64.0,
+                "fat_100g": 12.5,
+                "fiber_100g": 9.4,
+                "sugars_100g": 8.2,
+                "added-sugars_100g": 6.0,
+                "saturated-fat_100g": 1.8,
+                "salt_100g": 1.25,
+                "calcium_100g": 120,
+                "calcium_unit": "mg",
+                "vitamin-d_100g": 2.5,
+                "vitamin-d_unit": "µg"
+            }
+        });
+        let f = food_from_open_food_facts_product(&prod, "1234567890123");
+        assert_eq!(f.get("fiber").and_then(|v| v.as_f64()), Some(9.4));
+        assert_eq!(f.get("sugar").and_then(|v| v.as_f64()), Some(8.2));
+        assert_eq!(f.get("addedSugar").and_then(|v| v.as_f64()), Some(6.0));
+        assert_eq!(f.get("saturatedFat").and_then(|v| v.as_f64()), Some(1.8));
+        assert_eq!(f.get("netCarbs").and_then(|v| v.as_f64()), Some(54.6));
+        // 1.25 g salt * 0.4 = 0.5 g sodium = 500 mg
+        assert_eq!(f.pointer("/micros/sodium").and_then(|v| v.as_f64()), Some(500.0));
+        assert_eq!(f.pointer("/micros/calcium").and_then(|v| v.as_f64()), Some(120.0));
+        assert_eq!(f.pointer("/micros/vitd").and_then(|v| v.as_f64()), Some(2.5));
+    }
+
+    #[test]
+    fn portion_options_include_oz_and_fl_oz() {
+        let g_opts = build_portion_options(&json!({ "servingSize": 100, "servingUnit": "g" }));
+        assert!(g_opts.iter().any(|o| o.id == "oz" && (o.size - 28.3495).abs() < 1e-4));
+
+        let ml_opts = build_portion_options(&json!({ "servingSize": 100, "servingUnit": "ml" }));
+        assert!(ml_opts.iter().any(|o| o.id == "fl oz" && (o.size - 29.5735).abs() < 1e-4));
+    }
+
+    #[test]
+    fn label_reading_warns_on_impossible_fiber_and_sat_fat() {
+        let bad = check_label_reading(&json!({
+            "readable": true,
+            "servingSize": 50,
+            "servingUnit": "g",
+            "calories": 200,
+            "protein": 10,
+            "carbs": 12,
+            "fats": 12,
+            "fiber": 15,
+            "saturatedFat": 14
+        }))
+        .unwrap();
+        assert!(bad.warnings.iter().any(|w| w.contains("fiber")));
+        assert!(bad.warnings.iter().any(|w| w.contains("Saturated fat")));
+        assert_eq!(bad.prefill.fiber, Some(15.0));
+        assert_eq!(bad.prefill.saturated_fat, Some(14.0));
+    }
+
+    #[test]
+    fn compute_targets_preserves_baseline_clamps_overflow_and_supports_diet_styles() {
+        // Exact setup.test.cjs baseline
+        let base = compute_targets(&TargetInput {
+            sex: "female".to_string(),
+            age: 30.0,
+            height_cm: 165.0,
+            weight_lbs: 60.0 * LB_PER_KG,
+            activity: "moderate".to_string(),
+            goal: "recomp".to_string(),
+            diet_style: "balanced".to_string(),
+        });
+        assert_eq!(base.bmr, 1320);
+        assert_eq!(base.tdee, 2046);
+        assert_eq!(base.calories, 1739);
+        assert_eq!(base.protein, 132);
+        assert_eq!(base.fats, 46);
+        assert_eq!(base.carbs, 199);
+
+        // Aggressive cut on high body weight: must NEVER overflow calories
+        let heavy = compute_targets(&TargetInput {
+            sex: "female".to_string(),
+            age: 55.0,
+            height_cm: 158.0,
+            weight_lbs: 320.0,
+            activity: "sedentary".to_string(),
+            goal: "aggressive".to_string(),
+            diet_style: "balanced".to_string(),
+        });
+        assert!(4 * heavy.protein + 9 * heavy.fats <= heavy.calories);
+        assert!(heavy.carbs >= 0);
+
+        // Keto keeps carbs <= 35g
+        let keto = compute_targets(&TargetInput {
+            sex: "male".to_string(),
+            age: 30.0,
+            height_cm: 180.0,
+            weight_lbs: 180.0,
+            activity: "moderate".to_string(),
+            goal: "maintenance".to_string(),
+            diet_style: "keto".to_string(),
+        });
+        assert!(keto.carbs <= 35);
+        assert_eq!(keto.diet_style, "keto");
+        assert!(4 * keto.protein + 9 * keto.fats <= keto.calories);
+    }
 }

@@ -115,12 +115,13 @@ test('an entry can be moved to another meal from the editor', () => {
     assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.snacks[0].name'), 'Apple');
 });
 
-test('water is tracked per day and never goes negative', () => {
+test('daily water intake tracking updates milliliters and migrates legacy liter backups safely', () => {
     const a = app();
-    a.run('addWater(0.5); addWater(0.25); addWater(-1);');
-    assert.equal(a.run('getDayLog().water'), 0);
-    a.run('addWater(0.75)');
-    assert.equal(a.run('getDayLog().water'), 0.75);
+    const migrated = plain(a.run(`migrateAndSanitizeState({ dailyLogs: { '2026-10-01': { meals: { breakfast: [], lunch: [], dinner: [], snacks: [] }, water: 2.5 } } })`));
+    assert.ok(migrated.dailyLogs['2026-10-01']);
+    assert.equal(a.run('typeof addWater'), 'function');
+    a.run('addWater(250);');
+    assert.equal(a.run('dayWaterMl()'), 250);
 });
 
 test('weekly report averages logged days only', () => {

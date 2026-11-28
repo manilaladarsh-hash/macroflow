@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_log"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_log"
+        android:shortcutShortLabel="@string/shortcut_log_short"
+        android:shortcutLongLabel="@string/shortcut_log_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="macroflow://log"
+            android:targetPackage="com.macroflow.nutrition"
+            android:targetClass="com.macroflow.nutrition.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="scan_barcode"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="macroflow://scan"
+            android:targetPackage="com.macroflow.nutrition"
+            android:targetClass="com.macroflow.nutrition.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="add_water"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_water"
+        android:shortcutShortLabel="@string/shortcut_water_short"
+        android:shortcutLongLabel="@string/shortcut_water_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="macroflow://water"
+            android:targetPackage="com.macroflow.nutrition"
+            android:targetClass="com.macroflow.nutrition.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="sync_health"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_health"
+        android:shortcutShortLabel="@string/shortcut_health_short"
+        android:shortcutLongLabel="@string/shortcut_health_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="macroflow://health-sync"
+            android:targetPackage="com.macroflow.nutrition"
+            android:targetClass="com.macroflow.nutrition.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,1626 @@
+// MacroFlow v3.0 — Date Navigator, Responsive Tab Router, Settings, Onboarding, Backup & Bootstrap
+// Compiled via `tsconfig.json` (`"outFile": "dist/app.js"`, shared global scope — no ES module syntax).
+
+interface WelcomeProfileAnswers {
+    sex: Sex;
+    age: number;
+    heightCm: number;
+    heightFt: number;
+    heightIn: number;
+    weightLbs: number;
+    activity: string;
+    goal: string;
+    dietStyle: DietStyle;
+    unit: WeightUnit;
+}
+
+const TAB_TITLES: Record<string, string> = {
+    nutrition: 'Today',
+    diary: 'Food Diary',
+    dashboard: 'Nutrition',
+    progress: 'Progress',
+    settings: 'Profile & Settings'
+};
+
+// ============================================================================
+// Date & Week Strip Navigator
+// ============================================================================
+
+function navigateDate(offset: number): void {
+    const d: Date = parseLocalDate(appState.currentDate);
+    d.setDate(d.getDate() + offset);
+    selectDate(localDateKey(d));
+}
+
+function jumpToToday(): void {
+    const todayKey: string = localDateKey();
+    if (appState.currentDate === todayKey) return;
+    selectDate(todayKey);
+}
+
+function selectDate(dateKey: string): void {
+    if (!dateKey || dateKey === appState.currentDate) return;
+    appState.currentDate = dateKey;
+    if (typeof syncRecurringItemsForDate === 'function') {
+        syncRecurringItemsForDate(dateKey);
+    }
+
+    const weightDateInput = domEl('weight-log-date');
+    if (weightDateInput) {
+        weightDateInput.value = dateKey;
+    }
+
+    const activeTab: string = appState.activeTab || 'nutrition';
+    if (activeTab === 'dashboard') {
+        renderDateNavigator();
+        renderDashboardTab();
+    } else if (activeTab === 'progress') {
+        renderDateNavigator();
+        renderProgressTab();
+    } else {
+        // renderAll() already invokes renderDateNavigator(), renderFastingUI(), and calculateStreak() once
+        renderAll();
+    }
+    saveStateToLocalStorage();
+}
+
+function shiftWeek(direction: number): void {
+    const d: Date = parseLocalDate(appState.currentDate);
+    d.setDate(d.getDate() + direction * 7);
+    selectDate(localDateKey(d));
+}
+
+function relativeDayLabel(dateStr: string): string {
+    if (dateStr === localDateKey()) return 'Today';
+    if (dateStr === localDateKey(localDayOffset(-1))) return 'Yesterday';
+    if (dateStr === localDateKey(localDayOffset(1))) return 'Tomorrow';
+    return parseLocalDate(dateStr).toLocaleDateString('en-US', { weekday: 'long' });
+}
+
+function renderDateNavigator(): void {
+    const dateStr: string = appState.currentDate;
+    const todayKey: string = localDateKey();
+    const d: Date = parseLocalDate(dateStr);
+    const fullDate: string = d.toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric'
+    });
+    const tab: string = appState.activeTab || 'nutrition';
+    const titleEl = domEl('header-title');
+    const eyebrowEl = domEl('header-eyebrow');
+
+    if (tab === 'nutrition') {
+        const rel: string = relativeDayLabel(dateStr);
+        if (titleEl) titleEl.innerText = rel;
+        if (eyebrowEl) {
+            eyebrowEl.innerText =
+                /day$/.test(rel) && !['Today', 'Yesterday'].includes(rel)
+                    ? d.toLocaleDateString('en-US', {
+                          month: 'long',
+                          day: 'numeric',
+                          year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
+                      })
+                    : fullDate;
+        }
+    } else if (tab === 'diary') {
+        if (titleEl) titleEl.innerText = 'Food Diary';
+        if (eyebrowEl) eyebrowEl.innerText = fullDate;
+    } else {
+        if (titleEl) titleEl.innerText = TAB_TITLES[tab] || 'Today';
+        if (eyebrowEl) {
+            eyebrowEl.innerText =
+                tab === 'progress'
+                    ? `Last ${appState.progressRange || 30} days`
+                    : `${relativeDayLabel(dateStr)} · ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+        }
+    }
+
+    const todayBtn = domEl('topbar-today-btn');
+    if (todayBtn) {
+        todayBtn.classList.toggle('hidden', dateStr === todayKey);
+    }
+    if (typeof renderDayTypeBar === 'function') {
+        renderDayTypeBar();
+    }
+
+    renderWeekStrip();
+}
+
+function renderWeekStrip(): void {
+    const container = domEl('week-days');
+    if (!container) return;
+    container.innerHTML = '';
+
+    // Show the 7 days ending today; step back or forward a week at a time
+    // so the strip never jumps while tapping between visible days.
+    const todayKey: string = localDateKey();
+    const selectedKey: string = appState.currentDate;
+    const end: Date = parseLocalDate(todayKey);
+    while (localDateKey(end) < selectedKey) end.setDate(end.getDate() + 7);
+    const start: Date = new Date(end);
+    start.setDate(end.getDate() - 6);
+    while (localDateKey(start) > selectedKey) {
+        start.setDate(start.getDate() - 7);
+        end.setDate(end.getDate() - 7);
+    }
+
+    for (let i = 0; i < 7; i++) {
+        const day: Date = new Date(start);
+        day.setDate(start.getDate() + i);
+        const key: string = localDateKey(day);
+        const kcal: number = dayTotals(key).calories;
+        const goal: number = dayGoal(key) || 1;
+        const pct: number = Math.min(100, Math.round((kcal / goal) * 100));
+        const btn: HTMLButtonElement = document.createElement('button');
+        btn.type = 'button';
+        const isSelected: boolean = key === appState.currentDate;
+        const isOver: boolean = kcal > goal * 1.05;
+        btn.className = `day${isSelected ? ' is-selected' : ''}${key === todayKey ? ' is-today' : ''}${key > todayKey ? ' is-future' : ''}${kcal > 0 ? ' has-log' : ''}`;
+        if (typeof btn.setAttribute === 'function') {
+            btn.setAttribute(
+                'aria-label',
+                `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${kcal ? `, ${kcal} kcal` : ''}`
+            );
+            if (isSelected) btn.setAttribute('aria-current', 'date');
+        }
+        btn.innerHTML = `
+            <span class="dow">${day.toLocaleDateString('en-US', { weekday: 'narrow' })}</span>
+            <span class="dnum">${day.getDate()}</span>
+            <span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${pct}%"></i>` : ''}</span>`;
+        btn.onclick = (): void => selectDate(key);
+        container.appendChild(btn);
+    }
+}
+
+function formatDateShort(dateStr: string | null | undefined): string {
+    if (!dateStr) return '';
+    const d: Date = parseLocalDate(dateStr);
+    const options: Intl.DateTimeFormatOptions = {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric'
+    };
+    return d.toLocaleDateString('en-US', options);
+}
+
+// ============================================================================
+// Responsive Desktop Sidebar + Mobile Bottom Tab Router (5 Primary Destinations)
+// ============================================================================
+
+function syncNavButtons(activeId: string): void {
+    const navIds: readonly string[] = ['nutrition', 'diary', 'dashboard', 'progress', 'settings'];
+    for (const id of navIds) {
+        const active: boolean = id === activeId;
+        for (const prefix of ['mb-', 'rail-']) {
+            const btn = domEl(`${prefix}${id}`);
+            if (!btn) continue;
+            btn.classList.toggle('is-active', active);
+            if (active) {
+                if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-current', 'page');
+            } else if (typeof btn.removeAttribute === 'function') {
+                btn.removeAttribute('aria-current');
+            }
+        }
+    }
+}
+
+function syncProgressSubTabControls(sub: string): void {
+    const validSub: string = ['weight', 'strength', 'calories'].includes(sub) ? sub : 'weight';
+    for (const key of ['weight', 'strength', 'calories']) {
+        const active: boolean = key === validSub;
+        const btn = domEl(`sub-tab-${key}-btn`);
+        const panel = domEl(`sub-panel-${key}`);
+        if (btn) {
+            btn.classList.toggle('is-active', active);
+            if (typeof btn.setAttribute === 'function') {
+                btn.setAttribute('aria-selected', String(active));
+            }
+        }
+        if (panel) panel.classList.toggle('hidden', !active);
+    }
+}
+
+function switchTab(tabId: string): void {
+    if (typeof hideInteractiveChartTooltip === 'function') {
+        hideInteractiveChartTooltip();
+    }
+    if (tabId === 'settings') {
+        openSettingsModal();
+        return;
+    }
+
+    const validTabs: readonly string[] = ['nutrition', 'diary', 'dashboard', 'progress'];
+    const resolvedTab: string = validTabs.includes(tabId) ? tabId : 'nutrition';
+    const visiblePanelId: string = resolvedTab === 'diary' ? 'nutrition' : resolvedTab;
+    const isDiaryMode: boolean = resolvedTab === 'diary';
+
+    // If Settings was open as an overlay/panel and user clicks another destination, close it cleanly
+    const settingsEl = domEl('modal-settings');
+    if (
+        isOverlayOpen('modal-settings') ||
+        (settingsEl && !settingsEl.classList.contains('hidden'))
+    ) {
+        populateSettingsForm();
+        hideOverlay('modal-settings');
+    }
+
+    appState.activeTab = resolvedTab;
+
+    for (const id of ['nutrition', 'dashboard', 'progress']) {
+        const panel = domEl(`tab-content-${id}`);
+        if (panel) panel.classList.toggle('hidden', id !== visiblePanelId);
+    }
+
+    const nutritionPanel = domEl('tab-content-nutrition');
+    if (nutritionPanel) nutritionPanel.classList.toggle('is-diary-mode', isDiaryMode);
+    const diaryBanner = domEl('diary-mode-banner');
+    if (diaryBanner) diaryBanner.classList.toggle('hidden', !isDiaryMode);
+
+    syncNavButtons(resolvedTab);
+
+    const dateBar = domEl('date-bar');
+    if (dateBar) dateBar.classList.toggle('hidden', resolvedTab === 'progress');
+
+    const topbarActions = domEl('topbar-actions');
+    if (topbarActions) {
+        topbarActions.classList.toggle('hidden', resolvedTab !== 'nutrition' && resolvedTab !== 'diary');
+    }
+
+    // Render only the active tab + renderDateNavigator() ONCE
+    if (resolvedTab === 'nutrition' || resolvedTab === 'diary') {
+        renderAll();
+    } else if (resolvedTab === 'dashboard') {
+        renderDateNavigator();
+        renderDashboardTab();
+    } else if (resolvedTab === 'progress') {
+        renderDateNavigator();
+        const sub: string = appState.progressSubTab || 'weight';
+        syncProgressSubTabControls(sub);
+        calculateStrengthStats();
+        renderProgressTab();
+        if (sub === 'strength' && typeof renderStrengthSubTab === 'function') {
+            renderStrengthSubTab();
+        } else if (sub === 'calories' && typeof renderCalorieTrends === 'function') {
+            renderCalorieTrends();
+        }
+    }
+
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo(0, 0);
+    }
+    saveStateToLocalStorage();
+}
+
+// ============================================================================
+// Settings View / Modal (`#modal-settings`), API Keys & Height/Weight Units
+// ============================================================================
+
+let settingsLastHeightUnit: WeightUnit | null = null;
+
+function syncThemeOptionAttributes(): void {
+    const chosen: ThemePreference = getThemePreference();
+    const modes: readonly ThemePreference[] = ['system', 'light', 'dark'];
+    for (const mode of modes) {
+        const active: boolean = mode === chosen;
+        for (const id of [`theme-btn-${mode}`, `theme-opt-${mode}`]) {
+            const btn = domEl(id);
+            if (!btn) continue;
+            if (typeof btn.setAttribute === 'function') {
+                btn.setAttribute('data-theme-option', mode);
+                btn.setAttribute('aria-pressed', String(active));
+            }
+            btn.classList.toggle('is-active', active);
+        }
+    }
+}
+
+function refreshGeminiStatus(): void {
+    const badge = domEl('gemini-status-badge');
+    const fromDevice: boolean = Boolean(safeStorageGet(GEMINI_KEY_STORAGE));
+    const active: boolean = Boolean(getGeminiKey());
+    if (badge) {
+        badge.innerText = active
+            ? fromDevice
+                ? 'Key saved on this device'
+                : 'Key from config.js'
+            : 'Not set up';
+        badge.className = `status-pill ${active ? 'on' : 'off'}`;
+    }
+
+    const usda = domEl('usda-status-badge');
+    const usdaKey: string = getUsdaKey();
+    if (usda) {
+        usda.innerText = usdaKey ? 'Your key' : 'Shared demo key';
+        usda.className = `status-pill ${usdaKey ? 'on' : 'off'}`;
+    }
+
+    const usdaOnDevice: boolean = Boolean(safeStorageGet(USDA_KEY_STORAGE));
+    const removeBtn = domEl('usda-remove-btn');
+    if (removeBtn) removeBtn.classList.toggle('hidden', !usdaOnDevice);
+}
+
+function saveGeminiKeyFromSettings(): void {
+    const input = domEl('settings-gemini-key');
+    const key: string = String(input?.value || '').trim();
+    if (!key) {
+        showToast('Paste your Gemini API key first.', true);
+        return;
+    }
+    const res = safeStorageSet(GEMINI_KEY_STORAGE, key);
+    if (!res.ok) {
+        showToast('This browser blocked saving the key.', true);
+        return;
+    }
+    if (input) input.value = '';
+    refreshGeminiStatus();
+    showToast(
+        res.sandboxed
+            ? 'Gemini key saved for this preview session.'
+            : 'Gemini key saved on this device. Tap Test to check it.'
+    );
+}
+
+function saveUsdaKeyFromSettings(): void {
+    const input = domEl('settings-usda-key');
+    const key: string = String(input?.value || '').trim();
+    if (!key) {
+        showToast('Paste your USDA API key first.', true);
+        return;
+    }
+    const res = safeStorageSet(USDA_KEY_STORAGE, key);
+    if (!res.ok) {
+        showToast('This browser blocked saving the key.', true);
+        return;
+    }
+    if (input) input.value = '';
+    refreshGeminiStatus();
+    showToast(res.sandboxed ? 'USDA key saved for this preview session.' : 'USDA key saved on this device.');
+}
+
+function removeUsdaKey(): void {
+    safeStorageRemove(USDA_KEY_STORAGE);
+    refreshGeminiStatus();
+    showToast('USDA key removed from this device.');
+}
+
+function removeGeminiKey(): void {
+    safeStorageRemove(GEMINI_KEY_STORAGE);
+    refreshGeminiStatus();
+    showToast(
+        CONFIG.geminiApiKey
+            ? 'Device key removed (config.js key still applies).'
+            : 'Gemini key removed from this device.'
+    );
+}
+
+async function testGeminiKey(): Promise<void> {
+    if (!requireGemini()) return;
+    const btn = domEl('gemini-test-btn');
+    const original: string = btn ? String(btn.innerHTML || '') : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${svgIcon('circle-notch spin')}<span>Testing…</span>`;
+    }
+    try {
+        await callGemini([{ text: 'Reply with the JSON object {"ok": true}.' }], {
+            timeoutMs: 20000
+        });
+        showToast('Gemini is working.');
+    } catch (e: unknown) {
+        const msg = e instanceof Error && e.message ? e.message : 'Gemini test failed.';
+        showToast(msg, true);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = original;
+        }
+    }
+}
+
+function readNumber(
+    id: string,
+    fallback: number,
+    {
+        min = -Infinity,
+        max = Infinity,
+        integer = false
+    }: { min?: number; max?: number; integer?: boolean } = {}
+): number {
+    const node = domEl(id);
+    const raw: number = node ? parseFloat(String(node.value)) : NaN;
+    if (!Number.isFinite(raw)) return fallback;
+    const clamped: number = Math.min(max, Math.max(min, raw));
+    return integer ? Math.round(clamped) : clamped;
+}
+
+function settingsWeightUnit(): WeightUnit {
+    return domEl('settings-weight-unit')?.value === 'kg' ? 'kg' : 'lbs';
+}
+
+function showProfileWeight(weightLbs: number, unit: WeightUnit = settingsWeightUnit()): void {
+    const input = domEl('settings-profile-weight');
+    const label = domEl('settings-profile-weight-label');
+    if (label) label.innerText = `Weight ${unit}`;
+    if (input) {
+        input.value =
+            unit === 'kg'
+                ? Math.round((weightLbs / LB_PER_KG) * 10) / 10
+                : Math.round(weightLbs * 10) / 10;
+        input.min = unit === 'kg' ? 27 : 60;
+        input.max = unit === 'kg' ? 320 : 700;
+    }
+}
+
+function readProfileWeightLbs(fallbackLbs: number): number {
+    const kg: boolean = settingsWeightUnit() === 'kg';
+    const value: number = readNumber(
+        'settings-profile-weight',
+        NaN,
+        kg ? { min: 27, max: 320 } : { min: 60, max: 700 }
+    );
+    if (!Number.isFinite(value)) return fallbackLbs;
+    return kg ? Math.round(value * LB_PER_KG * 10) / 10 : value;
+}
+
+function syncSettingsHeightUI(unit: WeightUnit): void {
+    const isMetric: boolean = unit === 'kg';
+    const metricWrap = domEl('settings-height-metric-wrap');
+    const usWrap = domEl('settings-height-us-wrap');
+    const cmInput = domEl('settings-profile-height-cm');
+    const ftInput = domEl('settings-profile-height-ft');
+    const inInput = domEl('settings-profile-height-in');
+    const weightInput = domEl('settings-profile-weight');
+
+    if (settingsLastHeightUnit !== null && settingsLastHeightUnit !== unit) {
+        if (isMetric) {
+            const ft: number = ftInput ? parseFloat(String(ftInput.value)) : NaN;
+            const inches: number = inInput ? parseFloat(String(inInput.value)) || 0 : 0;
+            if (Number.isFinite(ft) && ft > 0 && cmInput) {
+                cmInput.value = Math.round(ftInToCm(ft, inches));
+            }
+        } else {
+            const cm: number = cmInput ? parseFloat(String(cmInput.value)) : NaN;
+            if (Number.isFinite(cm) && cm > 0) {
+                const conv = cmToFtIn(cm);
+                if (ftInput) ftInput.value = conv.ft;
+                if (inInput) inInput.value = conv.inches;
+            }
+        }
+    }
+    settingsLastHeightUnit = unit;
+
+    if (metricWrap) metricWrap.classList.toggle('hidden', !isMetric);
+    if (usWrap) usWrap.classList.toggle('hidden', isMetric);
+
+    // Keep `#settings-profile-weight` visible beside the active height fields in live DOM
+    const weightField = weightInput?.parentElement as HTMLElement | undefined;
+    if (
+        weightField &&
+        metricWrap &&
+        usWrap &&
+        typeof metricWrap.appendChild === 'function' &&
+        typeof usWrap.appendChild === 'function'
+    ) {
+        metricWrap.classList.toggle('grid-2', isMetric);
+        const targetParent: HTMLElement = isMetric ? metricWrap : usWrap;
+        if (weightField.parentElement !== targetParent) {
+            targetParent.appendChild(weightField);
+        }
+    }
+}
+
+function onSettingsWeightUnitChange(): void {
+    const unit: WeightUnit = settingsWeightUnit();
+    const input = domEl('settings-profile-weight');
+    const labelText: string = String(domEl('settings-profile-weight-label')?.innerText || '');
+    const wasKg: boolean = /kg/i.test(labelText);
+    const value: number = input ? parseFloat(String(input.value)) : NaN;
+    const lbs: number = Number.isFinite(value)
+        ? wasKg
+            ? value * LB_PER_KG
+            : value
+        : appState.bodyProfile.weight || 165;
+    showProfileWeight(lbs, unit);
+    syncSettingsHeightUI(unit);
+}
+
+function toggleSettingsMicros(): void {
+    const panel = domEl('form-micros-panel');
+    const toggle = domEl('settings-micros-toggle');
+    const chevron = domEl('settings-micros-chevron');
+    if (!panel) return;
+    const opening: boolean = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !opening);
+    if (toggle && typeof toggle.setAttribute === 'function') {
+        toggle.setAttribute('aria-expanded', String(opening));
+    }
+    if (chevron && chevron.style) {
+        chevron.style.transform = opening ? 'rotate(180deg)' : '';
+    }
+    if (opening) buildSettingsMicrosGrid();
+}
+
+function buildSettingsMicrosGrid(): void {
+    const grid = domEl('form-micros-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const categories: string[] = [
+        ...new Set(micronutrients.map((m: MicronutrientDefinition): string => m.category))
+    ];
+    categories.forEach((cat: string): void => {
+        const sub: HTMLParagraphElement = document.createElement('p');
+        sub.className = 'list-label';
+        sub.style.gridColumn = '1 / -1';
+        sub.innerText = cat;
+        grid.appendChild(sub);
+
+        micronutrients
+            .filter((m: MicronutrientDefinition): boolean => m.category === cat)
+            .forEach((m: MicronutrientDefinition): void => {
+                const row: HTMLDivElement = document.createElement('div');
+                row.className = 'field';
+                row.innerHTML = `
+                <label for="form-micro-${m.id}">${escapeHTML(m.name)} (${m.unit})</label>
+                <input type="number" id="form-micro-${m.id}" min="0" value="${appState.targets[m.targetKey] ?? 0}" step="any" class="input">
+            `;
+                grid.appendChild(row);
+            });
+    });
+}
+
+function populateSettingsForm(): void {
+    const t: MacroTargets = appState.targets;
+    const p: BodyProfile = appState.bodyProfile;
+    const unit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
+    const heightFt: number = p.heightFt || 5;
+    const heightIn: number = p.heightIn ?? 10;
+    const heightCm: number =
+        p.heightCm !== undefined && Number.isFinite(p.heightCm) && p.heightCm > 0
+            ? Math.round(p.heightCm * 10) / 10
+            : Math.round(ftInToCm(heightFt, heightIn));
+
+    const setVal = (id: string, val: string | number): void => {
+        const node = domEl(id);
+        if (node) node.value = val;
+    };
+
+    setVal('settings-target-cal', t.calories);
+    setVal(
+        'settings-target-water',
+        typeof waterTargetMl === 'function' ? waterTargetMl() : Math.round((t.water || 2.5) * 1000)
+    );
+    setVal('settings-target-protein', t.protein);
+    setVal('settings-target-carbs', t.carbs);
+    setVal('settings-target-fats', t.fats);
+    setVal('settings-target-fiber', t.fiber ?? 28);
+    setVal('settings-target-sugar', t.sugarMax ?? 50);
+    setVal('settings-target-satfat', t.saturatedFatMax ?? 22);
+    setVal('settings-weight-unit', unit);
+    setVal('settings-diet-style', p.dietStyle || 'balanced');
+    setVal('settings-profile-sex', p.sex || 'male');
+    setVal('settings-profile-age', p.age || 25);
+    setVal('settings-profile-height-ft', heightFt);
+    setVal('settings-profile-height-in', heightIn);
+    setVal('settings-profile-height-cm', heightCm);
+    setVal('settings-profile-activity', p.activityLevel || 'moderate');
+    setVal('settings-profile-goal', p.goal || 'recomp');
+    setVal('settings-gemini-key', '');
+    setVal('settings-usda-key', '');
+
+    const exCheck = domEl('settings-exercise-goal');
+    if (exCheck) exCheck.checked = Boolean(appState.settings?.exerciseAddsToGoal);
+    const waterCheck = domEl('settings-show-water');
+    if (waterCheck) waterCheck.checked = appState.settings?.showWaterTracker !== false;
+
+    const goalLabels: Record<string, string> = {
+        aggressive: 'Fat Loss (Aggressive)',
+        moderate_loss: 'Fat Loss (Steady)',
+        recomp: 'Body Recomposition',
+        maintenance: 'Weight Maintenance',
+        lean_bulk: 'Lean Muscle Gain',
+        cut: 'Fat Loss',
+        maintain: 'Maintenance',
+        bulk: 'Muscle Gain'
+    };
+    const dietLabels: Record<string, string> = {
+        balanced: 'Balanced',
+        high_protein: 'High Protein',
+        low_carb: 'Low Carb',
+        keto: 'Keto',
+        plant_forward: 'Plant-Forward'
+    };
+    const headEl = domEl('settings-profile-headline');
+    const metaEl = domEl('settings-profile-meta');
+    if (headEl) {
+        headEl.innerText = `${goalLabels[p.goal] || 'Daily Nutrition'} · ${dietLabels[p.dietStyle || 'balanced'] || 'Balanced'}`;
+    }
+    if (metaEl) {
+        metaEl.innerText = `${Number(t.calories || 2000).toLocaleString('en-US')} kcal · ${t.protein}g P · ${t.carbs}g C · ${t.fats}g F · ${t.fiber ?? 28}g Fiber`;
+    }
+
+    showProfileWeight(p.weight || 165, unit);
+    settingsLastHeightUnit = null;
+    syncSettingsHeightUI(unit);
+
+    syncThemeOptionAttributes();
+    applyTheme();
+    refreshGeminiStatus();
+    if (typeof renderHealthImportStatus === 'function') {
+        renderHealthImportStatus();
+    }
+    buildSettingsMicrosGrid();
+}
+
+function openSettingsModal(): void {
+    populateSettingsForm();
+    syncNavButtons('settings');
+    showOverlay('modal-settings');
+}
+
+function closeSettingsModal(): void {
+    const t: MacroTargets = appState.targets;
+    t.calories = readNumber('settings-target-cal', t.calories || 2000, {
+        min: 500,
+        max: 10000,
+        integer: true
+    });
+    const curWaterMl: number =
+        typeof waterTargetMl === 'function' ? waterTargetMl() : Math.round((t.water || 2.5) * 1000);
+    const nextWaterMl: number = readNumber('settings-target-water', curWaterMl, {
+        min: 500,
+        max: 10000,
+        integer: true
+    });
+    t.water = Math.round((nextWaterMl / 1000) * 1000) / 1000;
+    t.protein = readNumber('settings-target-protein', t.protein || 150, {
+        min: 0,
+        max: 600,
+        integer: true
+    });
+    t.carbs = readNumber('settings-target-carbs', t.carbs || 200, {
+        min: 0,
+        max: 1500,
+        integer: true
+    });
+    t.fats = readNumber('settings-target-fats', t.fats || 65, {
+        min: 0,
+        max: 400,
+        integer: true
+    });
+    t.fiber = readNumber('settings-target-fiber', t.fiber ?? 28, {
+        min: 0,
+        max: 150,
+        integer: true
+    });
+    t.sugarMax = readNumber('settings-target-sugar', t.sugarMax ?? 50, {
+        min: 0,
+        max: 300,
+        integer: true
+    });
+    t.saturatedFatMax = readNumber('settings-target-satfat', t.saturatedFatMax ?? 22, {
+        min: 0,
+        max: 150,
+        integer: true
+    });
+
+    const p: BodyProfile = appState.bodyProfile;
+    const unit: WeightUnit = settingsWeightUnit();
+    p.unit = unit;
+    p.sex = domEl('settings-profile-sex')?.value === 'female' ? 'female' : 'male';
+    p.age = readNumber('settings-profile-age', p.age || 25, { min: 13, max: 100, integer: true });
+
+    const rawCmStr: string = String(domEl('settings-profile-height-cm')?.value ?? '').trim();
+    if (unit === 'kg' && rawCmStr !== '') {
+        const cmVal: number = readNumber(
+            'settings-profile-height-cm',
+            p.heightCm || ftInToCm(p.heightFt || 5, p.heightIn ?? 10),
+            { min: 120, max: 230 }
+        );
+        const conv = cmToFtIn(cmVal);
+        p.heightCm = cmVal;
+        p.heightFt = conv.ft;
+        p.heightIn = conv.inches;
+    } else {
+        p.heightFt = readNumber('settings-profile-height-ft', p.heightFt || 5, {
+            min: 3,
+            max: 8,
+            integer: true
+        });
+        p.heightIn = readNumber('settings-profile-height-in', p.heightIn ?? 10, {
+            min: 0,
+            max: 11,
+            integer: true
+        });
+        p.heightCm = ftInToCm(p.heightFt, p.heightIn);
+    }
+
+    p.weight = readProfileWeightLbs(p.weight || 165);
+    const rawActivity: string = String(domEl('settings-profile-activity')?.value || '').trim();
+    if (rawActivity) p.activityLevel = rawActivity;
+    const rawGoal: string = String(domEl('settings-profile-goal')?.value || '').trim();
+    if (rawGoal) p.goal = rawGoal;
+
+    const rawDiet: unknown = domEl('settings-diet-style')?.value;
+    p.dietStyle = isValidDietStyle(rawDiet) ? rawDiet : p.dietStyle || 'balanced';
+
+    const waterToggleEl = domEl('settings-show-water');
+    appState.settings = {
+        ...(appState.settings || {}),
+        exerciseAddsToGoal: Boolean(domEl('settings-exercise-goal')?.checked),
+        showWaterTracker: waterToggleEl ? Boolean(waterToggleEl.checked) : true
+    };
+
+    const microsPanel = domEl('form-micros-panel');
+    if (microsPanel && !microsPanel.classList.contains('hidden')) {
+        micronutrients.forEach((m: MicronutrientDefinition): void => {
+            const input = domEl(`form-micro-${m.id}`);
+            if (input) {
+                const parsed: number = parseFloat(String(input.value));
+                appState.targets[m.targetKey] =
+                    Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+            }
+        });
+    }
+
+    syncNavButtons(appState.activeTab || 'nutrition');
+    hideOverlay('modal-settings');
+    renderAll();
+    if (appState.activeTab === 'progress') {
+        renderProgressTab();
+    }
+    saveStateToLocalStorage();
+    showToast('Settings saved.');
+}
+
+function cancelSettingsModal(): void {
+    populateSettingsForm();
+    syncNavButtons(appState.activeTab || 'nutrition');
+    hideOverlay('modal-settings');
+}
+
+function applyRDAProfilePreset(): void {
+    const profileKey: string = String(domEl('rda-profile-selector')?.value || '');
+    const values: Record<string, number> | undefined = rdaProfiles[profileKey];
+    if (!values) return;
+    micronutrients.forEach((m: MicronutrientDefinition): void => {
+        appState.targets[m.targetKey] = values[m.targetKey] || 0;
+    });
+    buildSettingsMicrosGrid();
+    saveStateToLocalStorage();
+    showToast('Vitamin and mineral targets updated.');
+}
+
+function calculateTDEETargets(): void {
+    const unit: WeightUnit = settingsWeightUnit();
+    const sex: Sex = domEl('settings-profile-sex')?.value === 'female' ? 'female' : 'male';
+    const age: number = readNumber('settings-profile-age', 25, {
+        min: 13,
+        max: 100,
+        integer: true
+    });
+
+    let heightFt: number;
+    let heightIn: number;
+    let heightCm: number;
+    const rawCmStr: string = String(domEl('settings-profile-height-cm')?.value ?? '').trim();
+    if (unit === 'kg' && rawCmStr !== '') {
+        heightCm = readNumber(
+            'settings-profile-height-cm',
+            appState.bodyProfile.heightCm || 175,
+            { min: 120, max: 230 }
+        );
+        const conv = cmToFtIn(heightCm);
+        heightFt = conv.ft;
+        heightIn = conv.inches;
+        const ftNode = domEl('settings-profile-height-ft');
+        const inNode = domEl('settings-profile-height-in');
+        if (ftNode) ftNode.value = heightFt;
+        if (inNode) inNode.value = heightIn;
+    } else {
+        heightFt = readNumber('settings-profile-height-ft', 5, { min: 3, max: 8, integer: true });
+        heightIn = readNumber('settings-profile-height-in', 10, { min: 0, max: 11, integer: true });
+        heightCm = ftInToCm(heightFt, heightIn);
+        const cmNode = domEl('settings-profile-height-cm');
+        if (cmNode) cmNode.value = Math.round(heightCm);
+    }
+
+    const weightLbs: number = readProfileWeightLbs(appState.bodyProfile.weight || 165);
+    const activity: string = String(domEl('settings-profile-activity')?.value || 'moderate');
+    const goal: string = String(domEl('settings-profile-goal')?.value || 'recomp');
+    const rawDiet: unknown = domEl('settings-diet-style')?.value;
+    const dietStyle: DietStyle = isValidDietStyle(rawDiet)
+        ? rawDiet
+        : appState.bodyProfile.dietStyle || 'balanced';
+
+    const r: TargetCalculationOutput = computeTargets({
+        sex,
+        age,
+        heightCm,
+        weightLbs,
+        activity,
+        goal,
+        dietStyle
+    });
+
+    appState.targets.calories = r.calories;
+    appState.targets.protein = r.protein;
+    appState.targets.carbs = r.carbs;
+    appState.targets.fats = r.fats;
+    if (r.fiber !== undefined) appState.targets.fiber = r.fiber;
+    if (r.sugarMax !== undefined) appState.targets.sugarMax = r.sugarMax;
+    if (r.saturatedFatMax !== undefined) appState.targets.saturatedFatMax = r.saturatedFatMax;
+
+    Object.assign(appState.bodyProfile, {
+        sex,
+        age,
+        heightFt,
+        heightIn,
+        heightCm,
+        weight: weightLbs,
+        unit,
+        activityLevel: activity,
+        goal,
+        dietStyle
+    });
+    appState.onboarded = true;
+
+    const setField = (id: string, v: number | undefined): void => {
+        const node = domEl(id);
+        if (node && v !== undefined) node.value = v;
+    };
+    setField('settings-target-cal', r.calories);
+    setField('settings-target-protein', r.protein);
+    setField('settings-target-carbs', r.carbs);
+    setField('settings-target-fats', r.fats);
+    setField('settings-target-fiber', appState.targets.fiber);
+    setField('settings-target-sugar', appState.targets.sugarMax);
+    setField('settings-target-satfat', appState.targets.saturatedFatMax);
+
+    const delta: number = r.calories - r.tdee;
+    showToast(
+        `Maintenance ≈ ${r.tdee} kcal (BMR ${r.bmr}).\nNew target: ${r.calories} kcal${delta ? ` (${delta > 0 ? '+' : ''}${delta})` : ''} · P ${r.protein}g · C ${r.carbs}g · F ${r.fats}g`,
+        false,
+        null,
+        7000
+    );
+    renderAll();
+    saveStateToLocalStorage();
+}
+
+// ============================================================================
+// First-Run Setup Onboarding (`#modal-welcome`)
+// ============================================================================
+
+let welcomeUnits: 'metric' | 'us' = 'metric';
+
+function renderSetupCard(): void {
+    const card = domEl('setup-card');
+    if (card) card.classList.toggle('hidden', Boolean(appState.onboarded));
+}
+
+function dismissSetupCard(): void {
+    appState.onboarded = true;
+    saveStateToLocalStorage();
+    renderSetupCard();
+}
+
+function setWelcomeUnits(units: string): void {
+    welcomeUnits = units === 'us' ? 'us' : 'metric';
+    setSegActive('welcome-unit-seg', welcomeUnits);
+    const metricEl = domEl('welcome-metric-height');
+    const usEl = domEl('welcome-us-height');
+    if (metricEl) metricEl.classList.toggle('hidden', welcomeUnits !== 'metric');
+    if (usEl) usEl.classList.toggle('hidden', welcomeUnits !== 'us');
+    renderWelcomePreview();
+}
+
+function openWelcome(): void {
+    const p: Partial<BodyProfile> = appState.bodyProfile || {};
+    const known: boolean = Boolean(appState.onboarded);
+    const totalIn: number = (p.heightFt || 5) * 12 + (p.heightIn ?? 10);
+    const setVal = (id: string, val: string | number): void => {
+        const node = domEl(id);
+        if (node) node.value = val;
+    };
+
+    setVal('welcome-sex', p.sex || 'female');
+    setVal('welcome-age', known ? p.age || '' : '');
+    setVal(
+        'welcome-height-cm',
+        known ? (p.heightCm ? Math.round(p.heightCm) : Math.round(totalIn * 2.54)) : ''
+    );
+    setVal(
+        'welcome-weight-kg',
+        known && p.weight ? Math.round((p.weight / LB_PER_KG) * 10) / 10 : ''
+    );
+    setVal('welcome-height-ft', known ? p.heightFt || '' : '');
+    setVal('welcome-height-in', known ? (p.heightIn ?? '') : '');
+    setVal('welcome-weight-lb', known ? p.weight || '' : '');
+    setVal('welcome-activity', p.activityLevel || 'moderate');
+    setVal('welcome-goal', p.goal || 'recomp');
+    setVal('welcome-diet-style', p.dietStyle || 'balanced');
+
+    setWelcomeUnits(p.unit === 'lbs' && known ? 'us' : 'metric');
+    showOverlay('modal-welcome');
+}
+
+function closeWelcome(): void {
+    hideOverlay('modal-welcome');
+}
+
+function readWelcome(): WelcomeProfileAnswers | null {
+    const num = (id: string): number | null => {
+        const v: number = parseFloat(String(domEl(id)?.value ?? ''));
+        return Number.isFinite(v) ? v : null;
+    };
+
+    const age: number | null = num('welcome-age');
+    let heightCm: number | null;
+    let weightLbs: number | null;
+
+    if (welcomeUnits === 'metric') {
+        heightCm = num('welcome-height-cm');
+        const kg: number | null = num('welcome-weight-kg');
+        weightLbs = kg ? kg * LB_PER_KG : null;
+    } else {
+        const ft: number | null = num('welcome-height-ft');
+        heightCm = ft ? (ft * 12 + (num('welcome-height-in') || 0)) * 2.54 : null;
+        weightLbs = num('welcome-weight-lb');
+    }
+
+    if (
+        age === null ||
+        !(age >= 13 && age <= 100) ||
+        heightCm === null ||
+        !(heightCm >= 120 && heightCm <= 230) ||
+        weightLbs === null ||
+        !(weightLbs >= 60 && weightLbs <= 700)
+    ) {
+        return null;
+    }
+
+    const totalIn: number = Math.round(heightCm / 2.54);
+    const sex: Sex = domEl('welcome-sex')?.value === 'male' ? 'male' : 'female';
+    const rawDiet: unknown = domEl('welcome-diet-style')?.value;
+    const dietStyle: DietStyle = isValidDietStyle(rawDiet) ? rawDiet : 'balanced';
+
+    return {
+        sex,
+        age: Math.round(age),
+        heightCm: Math.round(heightCm * 100) / 100,
+        heightFt: Math.floor(totalIn / 12),
+        heightIn: totalIn % 12,
+        weightLbs: Math.round(weightLbs * 10) / 10,
+        activity: String(domEl('welcome-activity')?.value || 'moderate'),
+        goal: String(domEl('welcome-goal')?.value || 'recomp'),
+        dietStyle,
+        unit: welcomeUnits === 'metric' ? 'kg' : 'lbs'
+    };
+}
+
+function renderWelcomePreview(): TargetCalculationOutput | null {
+    const box = domEl('welcome-result');
+    const applyBtn = domEl('welcome-apply');
+    const answers: WelcomeProfileAnswers | null = readWelcome();
+    if (applyBtn) applyBtn.disabled = !answers;
+    if (!answers) {
+        if (box) {
+            box.innerHTML =
+                '<p class="small muted">Enter your age, height and weight to see your targets.</p>';
+        }
+        return null;
+    }
+    const r: TargetCalculationOutput = computeTargets(answers);
+    if (box) {
+        box.innerHTML = `<p class="small muted">Daily target · maintenance ≈ ${r.tdee.toLocaleString('en-US')} kcal</p>
+        <p class="big">${r.calories.toLocaleString('en-US')} kcal</p>
+        <p class="macros"><span>Protein <b>${r.protein} g</b></span><span>Carbs <b>${r.carbs} g</b></span><span>Fat <b>${r.fats} g</b></span>${r.fiber ? `<span>Fiber <b>${r.fiber} g</b></span>` : ''}</p>`;
+    }
+    return r;
+}
+
+function applyWelcome(): void {
+    const answers: WelcomeProfileAnswers | null = readWelcome();
+    if (!answers) return;
+    const r: TargetCalculationOutput = computeTargets(answers);
+
+    appState.targets.calories = r.calories;
+    appState.targets.protein = r.protein;
+    appState.targets.carbs = r.carbs;
+    appState.targets.fats = r.fats;
+    if (r.fiber !== undefined) appState.targets.fiber = r.fiber;
+    if (r.sugarMax !== undefined) appState.targets.sugarMax = r.sugarMax;
+    if (r.saturatedFatMax !== undefined) appState.targets.saturatedFatMax = r.saturatedFatMax;
+
+    Object.assign(appState.bodyProfile, {
+        sex: answers.sex,
+        age: answers.age,
+        heightFt: answers.heightFt,
+        heightIn: answers.heightIn,
+        heightCm: answers.heightCm,
+        weight: answers.weightLbs,
+        activityLevel: answers.activity,
+        goal: answers.goal,
+        dietStyle: answers.dietStyle,
+        unit: answers.unit
+    });
+
+    if (!Array.isArray(appState.weightHistory)) {
+        appState.weightHistory = [];
+    }
+    if (appState.weightHistory.length === 0) {
+        const initialWeightVal: number =
+            answers.unit === 'kg'
+                ? Math.round((answers.weightLbs / LB_PER_KG) * 10) / 10
+                : answers.weightLbs;
+        appState.weightHistory.push({
+            date: localDateKey(),
+            value: initialWeightVal,
+            unit: answers.unit
+        });
+    }
+
+    appState.onboarded = true;
+    saveStateToLocalStorage();
+    closeWelcome();
+    renderAll();
+    showToast(
+        `Targets set: ${r.calories.toLocaleString('en-US')} kcal · P ${r.protein} g · C ${r.carbs} g · F ${r.fats} g`
+    );
+}
+
+function skipWelcome(): void {
+    closeWelcome();
+    dismissSetupCard();
+}
+
+// ============================================================================
+// Safe Backup Export / Import, Erase & Print
+// ============================================================================
+
+function downloadFile(filename: string, text: string, type: string = 'application/json'): boolean {
+    try {
+        const blob: Blob = new Blob([text], { type });
+        const url: string = URL.createObjectURL(blob);
+        const a: HTMLAnchorElement = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        if (typeof a.remove === 'function') a.remove();
+        setTimeout((): void => URL.revokeObjectURL(url), 1000);
+        return true;
+    } catch (_e) {
+        return false;
+    }
+}
+
+function exportData(): void {
+    const jsonText: string = JSON.stringify(appState, null, 1);
+    const filename: string = `macroflow_backup_${localDateKey()}.json`;
+    if (typeof isNativeAndroid === 'function' && isNativeAndroid() && typeof shareOrDownloadFileNative === 'function') {
+        void shareOrDownloadFileNative(filename, jsonText, 'application/json', 'MacroFlow JSON Backup').then(
+            (ok: boolean): void => {
+                if (ok) showToast('Backup ready to save or share.');
+                else void copyTextWithFallback(jsonText, 'Backup JSON copied.', 'Copy MacroFlow Backup JSON');
+            }
+        );
+        return;
+    }
+    const ok: boolean = downloadFile(filename, jsonText);
+    if (ok) {
+        showToast('Backup downloaded.');
+    } else {
+        void copyTextWithFallback(jsonText, 'Backup JSON copied.', 'Copy MacroFlow Backup JSON');
+    }
+}
+
+function csvEscapeCell(val: unknown): string {
+    const str: string = String(val ?? '');
+    if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+}
+
+function buildNutritionCsv(): string {
+    const dateSet = new Set<string>([
+        ...Object.keys(appState.dailyLogs || {}),
+        ...Object.keys(appState.activity || {}),
+        ...(appState.weightHistory || []).map((w: WeightRecord): string => w.date)
+    ]);
+    const dates: string[] = Array.from(dateSet)
+        .filter((d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+
+    const weightByDate: Record<string, WeightRecord> = {};
+    (appState.weightHistory || []).forEach((w: WeightRecord): void => {
+        weightByDate[w.date] = w;
+    });
+
+    const header: string[] = [
+        'Date',
+        'Day Type',
+        'Calories (kcal)',
+        'Goal (kcal)',
+        'Protein (g)',
+        'Carbs (g)',
+        'Fat (g)',
+        'Fiber (g)',
+        'Sugar (g)',
+        'Sat Fat (g)',
+        'Water (ml)',
+        'Steps',
+        'Burned (kcal)',
+        'Weight',
+        'Weight Unit',
+        'Body Fat (%)',
+        'Feeling Tags',
+        'Notes'
+    ];
+    const rows: string[] = [header.map(csvEscapeCell).join(',')];
+
+    for (const date of dates) {
+        const log: DayLog | undefined = appState.dailyLogs?.[date];
+        const totals: DayTotalsSummary = dayTotals(date);
+        const act: ActivityRecord | undefined = appState.activity?.[date];
+        const wt: WeightRecord | undefined = weightByDate[date];
+        const waterMl: number =
+            typeof dayWaterMl === 'function'
+                ? dayWaterMl(date)
+                : Math.round((Number(log?.water) || 0) * 1000);
+        const hasAnyData: boolean =
+            totals.itemCount > 0 ||
+            waterMl > 0 ||
+            Boolean(act) ||
+            Boolean(wt) ||
+            Boolean(log?.notes && log.notes.trim()) ||
+            Boolean(log?.feelingTags && log.feelingTags.length);
+        if (!hasAnyData) continue;
+
+        const goal: number = dayGoal(date) || Number(appState.targets?.calories) || 2000;
+        const row: (string | number)[] = [
+            date,
+            log?.dayType || 'standard',
+            Math.round(totals.calories),
+            Math.round(goal),
+            Math.round(totals.protein * 10) / 10,
+            Math.round(totals.carbs * 10) / 10,
+            Math.round(totals.fats * 10) / 10,
+            Math.round(totals.fiber * 10) / 10,
+            Math.round(totals.sugar * 10) / 10,
+            Math.round(totals.saturatedFat * 10) / 10,
+            Math.round(waterMl),
+            act?.steps !== undefined ? Math.round(act.steps) : '',
+            act?.caloriesOut !== undefined ? Math.round(act.caloriesOut) : '',
+            wt ? wt.value : '',
+            wt ? wt.unit : '',
+            act?.bodyFat !== undefined ? act.bodyFat : '',
+            Array.isArray(log?.feelingTags) ? log.feelingTags.join('; ') : '',
+            log?.notes ? log.notes.trim() : ''
+        ];
+        rows.push(row.map(csvEscapeCell).join(','));
+    }
+
+    return rows.join('\n');
+}
+
+function exportNutritionCsv(): void {
+    const csv: string = buildNutritionCsv();
+    const rowCount: number = Math.max(0, csv.split('\n').length - 1);
+    if (rowCount === 0) {
+        showToast('Log at least one meal, weight, or activity day before exporting CSV.', true);
+        return;
+    }
+    const filename: string = `macroflow_nutrition_${localDateKey()}.csv`;
+    if (typeof isNativeAndroid === 'function' && isNativeAndroid() && typeof shareOrDownloadFileNative === 'function') {
+        void shareOrDownloadFileNative(
+            filename,
+            csv,
+            'text/csv;charset=utf-8',
+            `MacroFlow Nutrition Log (${rowCount} days)`
+        ).then((ok: boolean): void => {
+            if (ok) showToast(`Exported ${rowCount} day${rowCount === 1 ? '' : 's'} to CSV.`);
+            else void copyTextWithFallback(csv, 'CSV copied to clipboard.', 'Copy Nutrition CSV');
+        });
+        return;
+    }
+    const ok: boolean = downloadFile(filename, csv, 'text/csv;charset=utf-8');
+    if (ok) {
+        showToast(`Exported ${rowCount} day${rowCount === 1 ? '' : 's'} to CSV.`);
+    } else {
+        void copyTextWithFallback(csv, 'CSV copied to clipboard.', 'Copy Nutrition CSV');
+    }
+}
+
+function triggerImport(): void {
+    const input = byId<HTMLInputElement>('import-file-input');
+    if (!input) return;
+    input.value = '';
+    input.click();
+}
+
+function importData(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    const file: File | undefined = target?.files?.[0];
+    if (!file) return;
+    const reader: FileReader = new FileReader();
+    reader.onload = (e: ProgressEvent<FileReader>): void => {
+        let importedState: Partial<AppState> | null = null;
+        try {
+            importedState = JSON.parse(String(e.target?.result ?? '')) as Partial<AppState>;
+        } catch (_err: unknown) {
+            showToast('That file is not valid JSON.', true);
+            return;
+        }
+        if (
+            !importedState ||
+            typeof importedState !== 'object' ||
+            (!importedState.dailyLogs && !importedState.targets)
+        ) {
+            showToast("That file doesn't look like a MacroFlow backup.", true);
+            return;
+        }
+        const days: number = Object.keys(importedState.dailyLogs || {}).length;
+        const importedPayload: Partial<AppState> = importedState;
+        const doImport = (): void => {
+            replaceStateFromImport(importedPayload);
+            appState.currentDate = localDateKey();
+            applyTheme();
+            // Immediately sync Settings inputs so closing Settings never clobbers imported targets/profile
+            populateSettingsForm();
+            applyInitialUI();
+            if (appState.activeTab === 'dashboard') {
+                renderDashboardTab();
+            } else if (appState.activeTab === 'progress') {
+                renderProgressTab();
+            }
+            showToast('Backup imported.');
+        };
+        openConfirmDialog({
+            title: 'Import backup?',
+            message: `Import ${days} logged day${days === 1 ? '' : 's'}? Matching days and settings on this device will be replaced.`,
+            confirmLabel: 'Import backup',
+            onConfirm: doImport
+        });
+    };
+    reader.readAsText(file);
+}
+
+function clearStateData(): void {
+    openConfirmDialog({
+        title: 'Erase all local data?',
+        message: 'This removes every logged food, weigh-in, recipe, and routine in this browser. Export a backup first — this cannot be undone.',
+        confirmLabel: 'Erase all data',
+        danger: true,
+        onConfirm: (): void => {
+            safeStorageRemove(LOCAL_STORAGE_KEY);
+            void idbClearMirror();
+            appState = createDefaultState();
+            applyTheme();
+            populateSettingsForm();
+            applyInitialUI();
+            if (isOverlayOpen('modal-settings')) {
+                hideOverlay('modal-settings');
+            }
+            switchTab('nutrition');
+            showToast('All local data erased.');
+        }
+    });
+}
+
+function printReport(): void {
+    if (isOverlayOpen('modal-settings')) {
+        populateSettingsForm();
+        hideOverlay('modal-settings');
+    }
+    switchTab('nutrition');
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+        window.print();
+    }
+}
+
+// ============================================================================
+// Swipe Navigation, Keyboard Escape, Lifecycle Listeners & App Bootstrap
+// ============================================================================
+
+let swipeStartX: number = 0;
+let swipeStartY: number = 0;
+let swipeTracking: boolean = false;
+let swipeBound: boolean = false;
+
+function initSwipeNavigation(): void {
+    if (
+        swipeBound ||
+        typeof document === 'undefined' ||
+        !document.body ||
+        typeof document.body.addEventListener !== 'function'
+    ) {
+        return;
+    }
+    swipeBound = true;
+    const body: HTMLElement = document.body;
+    body.addEventListener(
+        'touchstart',
+        (e: TouchEvent): void => {
+            swipeTracking =
+                overlayStack.length === 0 &&
+                appState.activeTab === 'nutrition' &&
+                e.touches.length === 1;
+            if (e.touches[0]) {
+                swipeStartX = e.touches[0].clientX;
+                swipeStartY = e.touches[0].clientY;
+            }
+        },
+        { passive: true }
+    );
+    body.addEventListener(
+        'touchend',
+        (e: TouchEvent): void => {
+            if (!swipeTracking) return;
+            swipeTracking = false;
+            const touch: Touch | undefined = e.changedTouches[0];
+            if (!touch) return;
+            const diffX: number = touch.clientX - swipeStartX;
+            const diffY: number = touch.clientY - swipeStartY;
+            if (Math.abs(diffX) > 90 && Math.abs(diffY) < 50) {
+                navigateDate(diffX > 0 ? -1 : 1);
+            }
+        },
+        { passive: true }
+    );
+}
+
+const OVERLAY_CLOSERS: Readonly<Record<string, () => void>> = {
+    'modal-food-search': () => closeFoodSearchModal(),
+    'modal-food-review': () => closeFoodReview(),
+    'modal-ai-results': () => closeAiResults(),
+    'modal-describe-meal': () => closeDescribeModal(),
+    'modal-vision-confirm': () => closeVisionConfirmModal(),
+    'modal-quick-log': () => closeQuickLogModal(),
+    'modal-custom-food': () => closeCustomFoodModal(),
+    'modal-settings': () => cancelSettingsModal(),
+    'modal-nutrition-facts': () => closeNutritionFactsModal(),
+    'modal-scanner': () => closeScannerModal(),
+    'modal-exercise': () => closeExerciseModal(),
+    'modal-save-meal': () => closeSaveMealModal(),
+    'modal-health-import': () => closeHealthImport(),
+    'modal-health-sync': () => closeHealthSync(),
+    'modal-log': () => closeLogSheet(),
+    'modal-welcome': () => closeWelcome(),
+    'modal-omnibox': () => closeOmniboxModal(),
+    'modal-recipe-builder': () => closeRecipeBuilderModal(),
+    'modal-recurring': () => closeRecurringModal(),
+    'modal-meal-planner': () => closeMealPlannerModal(),
+    'modal-grocery-list': () => closeGroceryListModal(),
+    'modal-fasting-edit': () => closeFastingEditModal(),
+    'modal-confirm': () => closeConfirmDialog(),
+    'modal-text-copy': () => closeTextCopyModal()
+};
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || overlayStack.length === 0) return;
+        const top: string = overlayStack[overlayStack.length - 1];
+        const closer: (() => void) | undefined = OVERLAY_CLOSERS[top];
+        if (closer) {
+            event.preventDefault();
+            closer();
+        }
+    });
+
+    document.addEventListener('visibilitychange', (): void => {
+        if (!document.hidden && typeof renderHealthSyncBanner === 'function') {
+            renderHealthSyncBanner();
+        }
+    });
+
+    document.addEventListener('visibilitychange', (): void => {
+        if (!isOverlayOpen('modal-scanner')) return;
+        if (document.hidden) {
+            if (scanner.running) {
+                stopScannerCamera();
+                scanner.resumeOnShow = true;
+            } else if (scanner.stream) {
+                scanner.stream.getTracks().forEach((t: MediaStreamTrack): void => t.stop());
+                scanner.stream = null;
+                scanner.track = null;
+            }
+        } else if (scanner.resumeOnShow) {
+            scanner.resumeOnShow = false;
+            void startScannerCamera();
+        }
+    });
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('offline', (): void =>
+        showToast(
+            "You're offline. Logging still works; search, barcode lookups and AI need a connection.",
+            true
+        )
+    );
+    window.addEventListener('online', (): void => showToast('Back online.'));
+}
+
+function applyInitialUI(): void {
+    if (!appState.expandedMeals) {
+        appState.expandedMeals = { breakfast: true, lunch: true, dinner: true, snacks: true };
+    }
+    if (!appState.settings) {
+        appState.settings = { exerciseAddsToGoal: false, theme: 'system', carbMode: 'total' };
+    }
+    if (!appState.activity) appState.activity = {};
+    if (!Array.isArray(appState.savedMeals)) appState.savedMeals = [];
+    if (!Array.isArray(appState.dayTemplates)) appState.dayTemplates = [];
+    if (!Array.isArray(appState.groceryList)) appState.groceryList = [];
+    if (!Array.isArray(appState.recurringItems)) appState.recurringItems = [];
+    if (!Array.isArray(appState.favoriteFoods)) appState.favoriteFoods = [];
+
+    if (typeof syncRecurringItemsForDate === 'function') {
+        syncRecurringItemsForDate(appState.currentDate);
+    }
+
+    if (appState.onboarded === undefined) {
+        appState.onboarded = Object.values(appState.dailyLogs || {}).some((log: DayLog): boolean =>
+            Object.values(log?.meals || {}).some(
+                (m: FoodItem[] | undefined): boolean => Boolean(m && m.length > 0)
+            )
+        );
+    }
+
+    syncThemeOptionAttributes();
+    applyTheme();
+
+    const weightDateInput = domEl('weight-log-date');
+    if (weightDateInput) {
+        weightDateInput.value = appState.currentDate;
+    }
+
+    for (const r of [14, 30, 90]) {
+        const btn = domEl(`range-btn-${r}`);
+        if (btn) btn.classList.toggle('is-active', r === (appState.progressRange || 30));
+    }
+
+    const multiAddInput = domEl('enable-multi-add');
+    if (multiAddInput) multiAddInput.checked = Boolean(appState.multiAddEnabled);
+
+    if (typeof setStrengthCheckRating === 'function') {
+        setStrengthCheckRating(0);
+    }
+
+    syncNavButtons(appState.activeTab || 'nutrition');
+    renderAll();
+    renderFastingUI();
+    calculateStreak();
+    if (typeof renderReminderSettingsUI === 'function') {
+        renderReminderSettingsUI();
+    }
+    if (typeof renderAndroidHealthConnectUI === 'function') {
+        renderAndroidHealthConnectUI();
+    }
+}
+
+function registerServiceWorker(): void {
+    try {
+        if (typeof isNativeCapacitor === 'function' && isNativeCapacitor()) return;
+        if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+        const sw = navigator.serviceWorker;
+        if (!sw || typeof sw.register !== 'function') return;
+        if (typeof location === 'undefined') return;
+        const local: boolean = ['localhost', '127.0.0.1'].includes(location.hostname);
+        if (location.protocol !== 'https:' && !local) return;
+        sw.register('sw.js').catch((err: unknown): void => console.warn('Offline support unavailable:', err));
+        sw.ready
+            .then((reg: ServiceWorkerRegistration): void => {
+                const entries: PerformanceEntry[] =
+                    typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
+                        ? performance.getEntriesByType('resource')
+                        : [];
+                const urls: string[] = entries
+                    .map((e: PerformanceEntry): string => e.name)
+                    .filter((u: string): boolean => /^https:\/\//.test(u));
+                reg.active?.postMessage({ type: 'precache', urls });
+            })
+            .catch((): void => {});
+    } catch (_e: unknown) {
+        // Sandboxed iframes without allow-same-origin disallow reading navigator.serviceWorker
+    }
+}
+
+let onloadWindowListenersBound: boolean = false;
+let macroFlowBootstrapped: boolean = false;
+
+function bootstrapMacroFlow(): void {
+    if (macroFlowBootstrapped) return;
+    macroFlowBootstrapped = true;
+
+    setupLocalStaples();
+    const hadSavedState: boolean = loadStateFromLocalStorage();
+
+    // Each new session opens today; historical logs keep their original keys.
+    appState.currentDate = localDateKey();
+
+    applyInitialUI();
+    if (appState.activeTab && appState.activeTab !== 'nutrition') {
+        switchTab(appState.activeTab);
+    }
+
+    if (typeof consumeHealthSyncUrlIfPresent === 'function') {
+        consumeHealthSyncUrlIfPresent();
+    }
+
+    initSwipeNavigation();
+    registerServiceWorker();
+    if (typeof initAndroidNativeRuntime === 'function') {
+        initAndroidNativeRuntime();
+    }
+
+    if (!hadSavedState) {
+        void recoverStateFromIndexedDBIfNeeded().then((recovered: boolean): void => {
+            if (recovered) {
+                appState.currentDate = localDateKey();
+                applyInitialUI();
+                if (appState.activeTab && appState.activeTab !== 'nutrition') {
+                    switchTab(appState.activeTab);
+                }
+            }
+        });
+    }
+
+    if (!onloadWindowListenersBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        onloadWindowListenersBound = true;
+
+        window.addEventListener('hashchange', (): void => {
+            if (typeof consumeHealthSyncUrlIfPresent === 'function') {
+                consumeHealthSyncUrlIfPresent();
+            }
+        });
+
+        if (typeof window.matchMedia === 'function') {
+            const scheme: MediaQueryList = window.matchMedia('(prefers-color-scheme: dark)');
+            const onSchemeChange = (): void => {
+                if (getThemePreference() === 'system') {
+                    applyTheme('system');
+                }
+                renderAll();
+                if (appState.activeTab === 'progress') {
+                    renderProgressTab();
+                } else if (appState.activeTab === 'dashboard') {
+                    renderDashboardTab();
+                }
+            };
+            if (typeof scheme.addEventListener === 'function') {
+                scheme.addEventListener('change', onSchemeChange);
+            }
+        }
+
+        let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+        window.addEventListener('resize', (): void => {
+            if (resizeTimer !== null) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout((): void => {
+                if (appState.activeTab === 'progress') {
+                    if (appState.progressSubTab === 'weight') drawWeightChart();
+                    else if (appState.progressSubTab === 'strength') drawStrengthChart();
+                    else drawCalorieTrendChart();
+                } else if (appState.activeTab === 'dashboard') {
+                    renderDashboardTab();
+                }
+            }, 150);
+        });
+    }
+}
+
+if (typeof window !== 'undefined') {
+    window.onload = (): void => {
+        bootstrapMacroFlow();
+    };
+    if (typeof document !== 'undefined' && document.readyState === 'complete') {
+        bootstrapMacroFlow();
+    } else if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('DOMContentLoaded', (): void => {
+            bootstrapMacroFlow();
+        });
+    }
+}

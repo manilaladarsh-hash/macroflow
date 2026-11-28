@@ -120,7 +120,7 @@ test('Fitbit via Google Health has no resting energy: total burned adds an estim
     const fitbitOnly = ['MacroFlow Health v1', 'steps;2026-09-30;11200 count', 'active;2026-09-30;640 kcal', 'weight;2026-09-30;150.2 lb'].join('\n');
     a.run(`applyShortcutSync(parseShortcutPayload(${JSON.stringify(fitbitOnly)}))`);
     const day = plain(a.run("appState.activity['2026-09-30']"));
-    assert.equal(day.caloriesOut, Math.round(bmr + 640));
+    assert.equal(day.caloriesOut, Math.round(a.run('estimateBmr()') + 640));
     assert.equal(day.caloriesOutEstimated, true);
     assert.equal(a.run("appState.dailyLogs['2026-09-30'].exercise[0].calories"), 640);
 
@@ -257,3 +257,90 @@ test('the copied Text template has the labels the parser expects', () => {
     const lines = t.split('\n').filter(Boolean);
     assert.deepEqual(lines, ['MacroFlow Health', 'steps', 'active', 'weight', 'body fat']);
 });
+
+test('Zero-Paste Apple Health URL auto-sync parses query params, encoded text, and base64 with water undo', () => {
+    const a = app();
+    a.run(`appState.bodyProfile.unit = 'kg';`);
+
+    // 1. Simple single-day query URL (`#health-sync?steps=...`)
+    const q = plain(a.run(`parseHealthSyncUrlPayload('#health-sync?steps=8940&active=545&resting=1710&weight=165.8&unit=lb&bf=0.164&water=2250&date=2026-11-28')`));
+    assert.equal(q.days['2026-11-28'].steps, 8940);
+    assert.equal(q.days['2026-11-28'].active, 545);
+    assert.equal(q.days['2026-11-28'].resting, 1710);
+    assert.equal(q.days['2026-11-28'].total, 2255);
+    assert.equal(q.days['2026-11-28'].weight, 75.21);
+    assert.equal(q.days['2026-11-28'].bodyFat, 16.4);
+    assert.equal(q.days['2026-11-28'].waterMl, 2250);
+    assert.equal(q.counts.water, 1);
+
+    // 2. URL-encoded multiline Shortcut payload (`#health-sync=...`) and base64 (`#health-sync=b64:...`)
+    const encoded = '#health-sync=' + encodeURIComponent(payload);
+    const encRes = plain(a.run(`parseHealthSyncUrlPayload(${json(encoded)})`));
+    assert.equal(encRes.days['2026-10-15'].steps, 8432);
+    assert.equal(encRes.days['2026-10-15'].total, 2262);
+
+    const b64 = '#health-sync=b64:' + Buffer.from(payload, 'utf8').toString('base64');
+    const b64Res = plain(a.run(`parseHealthSyncUrlPayload(${json(b64)})`));
+    assert.equal(b64Res.days['2026-10-15'].steps, 8432);
+
+    // 3. Applying sync updates water and snapshot/restore undoes water + connected indicator cleanly
+    a.run(`ensureDayLog('2026-11-28').water = 0.5;
+        const snap = snapshotHealthState(['2026-11-28']);
+        applyShortcutSync(parseHealthSyncUrlPayload('#health-sync?steps=9100&water=2500&date=2026-11-28'));`);
+    assert.equal(a.run(`appState.dailyLogs['2026-11-28'].water`), 2.5);
+    assert.equal(a.document.getElementById('rail-health-dot').classes.has('is-connected'), true);
+    a.run(`restoreHealthState(snap);`);
+    assert.equal(a.run(`appState.dailyLogs['2026-11-28'].water`), 0.5);
+});
+
+test('Health Auto Export JSON parser handles kJ, lb, body fat fractions, water units, and paste box', () => {
+    const a = app();
+    const haeJson = JSON.stringify({
+        data: {
+            metrics: [
+                { name: 'step_count', units: 'count', data: [{ date: '2026-11-20 00:00:00', qty: 4000 }, { date: '2026-11-20 12:00:00', qty: 5250 }] },
+                { name: 'active_energy', units: 'kJ', data: [{ date: '2026-11-20 00:00:00', qty: 2092 }] },
+                { name: 'basal_energy_burned', units: 'kcal', data: [{ date: '2026-11-20 00:00:00', qty: 1700 }] },
+                { name: 'weight_body_mass', units: 'lb', data: [{ date: '2026-11-20 07:30:00', qty: 176.37 }] },
+                { name: 'body_fat_percentage', units: '%', data: [{ date: '2026-11-20 07:30:00', qty: 0.175 }] },
+                { name: 'dietary_water', units: 'L', data: [{ date: '2026-11-20 18:00:00', qty: 2.3 }] }
+            ]
+        }
+    });
+    const r = plain(a.run(`parseHealthAutoExportJson(${json(haeJson)})`));
+    assert.equal(r.origin, 'apple-health');
+    assert.equal(r.days['2026-11-20'].steps, 9250);
+    assert.equal(r.days['2026-11-20'].active, 500);
+    assert.equal(r.days['2026-11-20'].resting, 1700);
+    assert.equal(r.days['2026-11-20'].total, 2200);
+    assert.equal(r.days['2026-11-20'].weight, 80);
+    assert.equal(r.days['2026-11-20'].bodyFat, 17.5);
+    assert.equal(r.days['2026-11-20'].waterMl, 2300);
+
+    // Pasting Health Auto Export JSON into the sync modal works seamlessly too
+    a.run(`openHealthSync('paste', ${json(haeJson)});`);
+    assert.match(a.document.getElementById('health-sync-preview').innerHTML, /Ready to sync:.*1 day of steps/);
+    const synced = plain(a.run('syncPastedHealthData()'));
+    assert.equal(synced.days['2026-11-20'].steps, 9250);
+});
+
+test('Apple Health Hub 2-way write-back exports accurate daily nutrition & water JSON', () => {
+    const a = app();
+    a.run(`
+        logFood({ name: 'Salmon Bowl', calories: 640, protein: 46, carbs: 58, fats: 22, fiber: 9, sugar: 6, saturatedFat: 4, servingSize: 1, servingUnit: 'bowl', micros: { sodium: 620 } }, 'dinner', { silent: true });
+        addWater(750);
+        openHealthSync('export');
+    `);
+    const out = plain(a.run('buildTodayAppleHealthExportPayload()'));
+    assert.equal(out.app, 'MacroFlow');
+    assert.equal(out.calories, 640);
+    assert.equal(out.protein, 46);
+    assert.equal(out.carbs, 58);
+    assert.equal(out.fat, 22);
+    assert.equal(out.fiber, 9);
+    assert.equal(out.sodiumMg, 620);
+    assert.equal(out.waterMl, 750);
+    assert.match(a.document.getElementById('health-writeback-grid').innerHTML, /640 kcal/);
+    assert.match(a.document.getElementById('health-writeback-json').innerText, /"waterMl": 750/);
+});
+

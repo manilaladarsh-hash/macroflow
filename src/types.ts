@@ -1,5 +1,6 @@
-// MacroFlow — TypeScript Domain & UI Type Definitions
+// MacroFlow v3.0 — Strict TypeScript Domain, Wasm & UI Type Contracts
 // Paired with the Rust WebAssembly core engine (`crates/macroflow-core`).
+// Compiled via `tsconfig.json` (`"outFile": "dist/app.js"`, shared global scope — no ES module syntax).
 
 interface MacroFlowConfig {
     geminiApiKey?: string;
@@ -7,79 +8,102 @@ interface MacroFlowConfig {
     usdaApiKey?: string;
 }
 
-interface Document {
-    getElementById(elementId: string): any;
+interface ZoomCapability {
+    min?: number;
+    max?: number;
+    step?: number;
 }
 
 interface MediaTrackConstraintSet {
-    focusMode?: any;
-    zoom?: any;
-    torch?: any;
+    focusMode?: ConstrainDOMString | string;
+    zoom?: ConstrainDouble | number;
+    torch?: ConstrainBoolean | boolean;
 }
 
 interface MediaTrackCapabilities {
     torch?: boolean;
-    zoom?: any;
-    focusMode?: any;
+    zoom?: ZoomCapability;
+    focusMode?: string[];
+}
+
+interface BarcodeDetectedItem {
+    rawValue: string;
+    format: string;
+}
+
+interface BarcodeDetectorInstance {
+    detect(source: ImageBitmapSource): Promise<BarcodeDetectedItem[]>;
+}
+
+interface BarcodeDetectorConstructor {
+    new (options?: { formats?: string[] }): BarcodeDetectorInstance;
+    getSupportedFormats(): Promise<string[]>;
+}
+
+interface BarcodeDetectionAPIGlobal {
+    BarcodeDetector: BarcodeDetectorConstructor;
+}
+
+interface FflateFilterFile {
+    name: string;
+    size: number;
+    originalSize: number;
+    compression: number;
+}
+
+interface FflateGlobal {
+    unzipSync(
+        data: Uint8Array,
+        opts?: { filter?: (file: FflateFilterFile) => boolean }
+    ): Record<string, Uint8Array>;
 }
 
 interface Window {
     MACROFLOW_CONFIG?: MacroFlowConfig;
     ZXing?: any;
-    BarcodeDetector?: any;
-    BarcodeDetectorPolyfill?: any;
-    BarcodeDetectionAPI?: any;
-    fflate?: any;
-}
-
-interface EventTarget {
-    classList?: DOMTokenList;
-    closest?: (selector: string) => Element | null;
-    checked?: boolean;
-    value?: any;
-    files?: FileList | null;
-}
-
-interface Element {
-    onclick?: ((ev?: any) => any) | null;
-    value?: any;
-    disabled?: boolean;
-    checked?: boolean;
-    style?: any;
-}
-
-interface HTMLElement {
-    value?: any;
-    disabled?: boolean;
-    checked?: boolean;
-    min?: any;
-    max?: any;
-    step?: any;
-    placeholder?: string;
-    files?: FileList | null;
-    src?: string;
-    srcObject?: MediaStream | null;
-    width?: number;
-    height?: number;
-    videoWidth?: number;
-    videoHeight?: number;
-    getContext?: (contextId: string, options?: any) => any;
-    play?: () => Promise<void>;
-    pause?: () => void;
-    select?: () => void;
+    BarcodeDetector?: BarcodeDetectorConstructor;
+    BarcodeDetectorPolyfill?: BarcodeDetectorConstructor;
+    BarcodeDetectionAPI?: BarcodeDetectionAPIGlobal;
+    fflate?: FflateGlobal;
 }
 
 type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
 type WeightUnit = 'lbs' | 'kg';
 type Sex = 'male' | 'female';
-type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
-type GoalType = 'cut' | 'recomp' | 'maintain' | 'bulk';
+type ActivityLevel =
+    | 'sedentary'
+    | 'light'
+    | 'moderate'
+    | 'very'
+    | 'extreme'
+    | 'active'
+    | 'very_active';
+type GoalType =
+    | 'aggressive'
+    | 'moderate_loss'
+    | 'recomp'
+    | 'maintenance'
+    | 'lean_bulk'
+    | 'cut'
+    | 'maintain'
+    | 'bulk';
+type DietStyle = 'balanced' | 'high_protein' | 'low_carb' | 'keto' | 'plant_forward';
+type ThemePreference = 'system' | 'light' | 'dark';
+type CarbDisplayMode = 'total' | 'net';
 type CalorieDisplayMode = 'consumed' | 'remaining';
+
+interface FastRecord {
+    startDate: string;
+    endDate: string;
+    targetHours: number;
+    completedHours: number;
+}
 
 interface FastingState {
     isFasting: boolean;
     startDate: string | null;
     targetHours: number;
+    history?: FastRecord[];
 }
 
 interface MacroTargets {
@@ -87,6 +111,9 @@ interface MacroTargets {
     protein: number;
     carbs: number;
     fats: number;
+    fiber: number;
+    sugarMax: number;
+    saturatedFatMax: number;
     water: number;
     vita: number;
     vitd: number;
@@ -118,15 +145,16 @@ interface MacroTargets {
 }
 
 interface BodyProfile {
-    sex: Sex | string;
+    sex: Sex;
     age: number;
     heightFt: number;
     heightIn: number;
-    weight: number;
-    unit: WeightUnit | string;
-    activityLevel: ActivityLevel | string;
-    goal: GoalType | string;
-    [key: string]: any;
+    heightCm?: number;
+    weight: number; // Stored in lbs for backward compatibility with tests/setup.test.cjs
+    unit: WeightUnit;
+    activityLevel: string;
+    goal: string;
+    dietStyle?: DietStyle;
 }
 
 type MicronutrientMap = Record<string, number>;
@@ -139,28 +167,49 @@ interface FoodItem {
     protein: number;
     carbs: number;
     fats: number;
+    fiber?: number;
+    sugar?: number;
+    addedSugar?: number;
+    saturatedFat?: number;
+    netCarbs?: number;
     servingSize: number;
     servingUnit: string;
     servingQuantity?: number;
     servingLabel?: string;
     store?: string;
     type?: string;
+    source?: string;
     sourceUrl?: string;
     barcode?: string;
     imageUrl?: string;
     micros?: MicronutrientMap;
+    portionBase?: Record<string, any>;
     missingNutrition?: boolean;
     hasName?: boolean;
     aiWarnings?: string[];
+    timestamp?: string;
     loggedAt?: string;
-    [key: string]: any;
+    cachedAt?: number;
+    recurringId?: string;
+}
+
+type RecurringSchedule = 'daily' | 'weekdays' | 'weekends' | 'training' | 'rest';
+
+interface RecurringItem {
+    id: string;
+    food: FoodItem;
+    meal: MealSlot;
+    schedule: RecurringSchedule;
+    enabled: boolean;
+    startDate: string;
+    createdAt: number;
 }
 
 interface ExerciseEntry {
     id: string;
     name: string;
     calories: number;
-    minutes: number;
+    minutes?: number | null;
     source?: string;
 }
 
@@ -172,11 +221,52 @@ interface DayMeals {
     [key: string]: FoodItem[] | undefined;
 }
 
+type DayType = 'standard' | 'training' | 'rest';
+
 interface DayLog {
     meals: DayMeals;
     water: number;
     exercise?: ExerciseEntry[];
-    [key: string]: any;
+    dayType?: DayType;
+    notes?: string;
+    feelingTags?: string[];
+    skippedRecurringIds?: string[];
+}
+
+interface DayTemplate {
+    id: string;
+    name: string;
+    dayType?: DayType;
+    meals: DayMeals;
+    createdAt: number;
+    lastUsedAt?: number;
+}
+
+type GroceryCategory = 'produce' | 'protein' | 'dairy' | 'grains' | 'pantry' | 'other';
+
+interface GroceryItem {
+    id: string;
+    name: string;
+    amountText: string;
+    category: GroceryCategory;
+    checked: boolean;
+    custom?: boolean;
+}
+
+interface AppleHealthWritePayload {
+    app: string;
+    version: number;
+    date: string;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fiber: number;
+    sugar: number;
+    saturatedFat: number;
+    sodiumMg: number;
+    waterMl: number;
+    itemCount: number;
 }
 
 interface ActivityRecord {
@@ -185,13 +275,12 @@ interface ActivityRecord {
     caloriesOutEstimated?: boolean;
     bodyFat?: number;
     source?: string;
-    [key: string]: any;
 }
 
 interface WeightRecord {
     date: string;
     value: number;
-    unit: WeightUnit | string;
+    unit: WeightUnit;
     source?: string;
 }
 
@@ -201,6 +290,18 @@ interface StrengthRecord {
     notes: string;
 }
 
+interface BodyMeasurementRecord {
+    date: string;
+    unit: 'cm' | 'in';
+    waist?: number;
+    neck?: number;
+    hip?: number;
+    chest?: number;
+    arm?: number;
+    bodyFatPct?: number | null;
+    whtr?: number | null;
+}
+
 interface FoodFrequencyEntry {
     count: number;
     meals: string[];
@@ -208,16 +309,17 @@ interface FoodFrequencyEntry {
     lastLogged?: number;
     lastUsed?: string;
     lastUsedAt?: number;
-    [key: string]: any;
 }
 
 interface SavedMeal {
     id: string;
     name: string;
     items: FoodItem[];
+    servings?: number;
+    cookedWeightG?: number;
     createdAt?: number;
+    updatedAt?: number;
     lastUsedAt?: number;
-    [key: string]: any;
 }
 
 interface HealthCounts {
@@ -225,6 +327,7 @@ interface HealthCounts {
     calories: number;
     weight: number;
     bodyFat?: number;
+    water?: number;
 }
 
 interface HealthSyncRecord {
@@ -233,13 +336,75 @@ interface HealthSyncRecord {
     to: string | null;
     counts: HealthCounts;
     origin?: string | null;
-    files?: any;
-    [key: string]: any;
+    caloriesKind?: string | null;
+    files?: number | string[];
+}
+
+type QuickLogFilterMode = 'all' | 'frequent' | 'recent' | 'favorites' | 'saved';
+
+interface ReminderSettings {
+    enabled: boolean;
+    breakfast: boolean;
+    lunch: boolean;
+    dinner: boolean;
+    water: boolean;
+    breakfastHour?: number;
+    breakfastMinute?: number;
+    lunchHour?: number;
+    lunchMinute?: number;
+    dinnerHour?: number;
+    dinnerMinute?: number;
+    waterHour?: number;
+    waterMinute?: number;
+}
+
+type HealthConnectSdkAvailability = 'AVAILABLE' | 'UPDATE_REQUIRED' | 'UNAVAILABLE' | 'WEB_PREVIEW';
+
+interface AndroidHealthConnectStatus {
+    available: boolean;
+    sdkStatus: HealthConnectSdkAvailability;
+    grantedPermissions: string[];
+    missingPermissions: string[];
+    hasReadAccess: boolean;
+    hasWriteAccess: boolean;
+}
+
+interface AndroidHealthConnectDayEntry {
+    date: string;
+    steps?: number;
+    active?: number;
+    resting?: number;
+    total?: number;
+    weightKg?: number;
+    bodyFat?: number;
+    waterMl?: number;
+}
+
+interface AndroidHealthConnectSyncResponse {
+    days: AndroidHealthConnectDayEntry[];
+    from?: string | null;
+    to?: string | null;
+}
+
+interface AndroidHealthConnectWriteResponse {
+    writtenNutrition: boolean;
+    writtenHydration: boolean;
+    recordId?: string;
+    date: string;
 }
 
 interface AppSettings {
     exerciseAddsToGoal?: boolean;
-    [key: string]: any;
+    theme?: ThemePreference;
+    carbMode?: CarbDisplayMode;
+    showWaterTracker?: boolean;
+    insightsCustomMode?: boolean;
+    insightsCustomStart?: string | null;
+    insightsCustomEnd?: string | null;
+    lastCoachingCheckIn?: string | null;
+    coachingDismissedFor?: string | null;
+    healthConnectAutoSync?: boolean;
+    reminders?: ReminderSettings;
 }
 
 interface AppState {
@@ -252,9 +417,14 @@ interface AppState {
     weightHistory: WeightRecord[];
     weighInFrequency: number;
     strengthHistory: StrengthRecord[];
+    measurementHistory?: BodyMeasurementRecord[];
     foodFrequency: Record<string, FoodFrequencyEntry>;
     customPacks: FoodItem[];
     savedMeals?: SavedMeal[];
+    dayTemplates?: DayTemplate[];
+    groceryList?: GroceryItem[];
+    recurringItems?: RecurringItem[];
+    favoriteFoods?: FoodItem[];
     barcodeCache?: Record<string, FoodItem>;
     activity?: Record<string, ActivityRecord>;
     settings?: AppSettings;
@@ -262,13 +432,14 @@ interface AppState {
     lastHealthSync?: HealthSyncRecord | null;
     onboarded?: boolean;
     healthBannerDismissed?: boolean;
+    goalWeight?: number | null;
+    bestStreak?: number;
     activeTab: string;
-    calorieDisplayMode: CalorieDisplayMode | string;
+    calorieDisplayMode: CalorieDisplayMode;
     expandedMeals: Record<string, boolean>;
     progressRange: number;
     progressSubTab: string;
     insightsRange?: number;
-    [key: string]: any;
 }
 
 interface MicronutrientDefinition {
@@ -286,7 +457,8 @@ interface PortionOption {
     label: string;
     size: number;
     defaultAmount: number;
-    unit: string;
+    step: number;
+    unit?: string;
 }
 
 interface SmartSearchQuery {
@@ -307,6 +479,10 @@ interface LabelReadingInput {
     protein?: number;
     carbs?: number;
     fats?: number;
+    fiber?: number | null;
+    sugar?: number | null;
+    addedSugar?: number | null;
+    saturatedFat?: number | null;
     sodiumMg?: number | null;
     potassiumMg?: number | null;
     calciumMg?: number | null;
@@ -326,6 +502,7 @@ interface TargetCalculationInput {
     weightLbs: number;
     activity: string;
     goal: string;
+    dietStyle?: string;
 }
 
 interface TargetCalculationOutput {
@@ -335,6 +512,86 @@ interface TargetCalculationOutput {
     protein: number;
     carbs: number;
     fats: number;
+    fiber?: number;
+    netCarbs?: number;
+    sugarMax?: number;
+    saturatedFatMax?: number;
+    dietStyle?: string;
+}
+
+interface AdaptiveSeriesPoint {
+    date: string;
+    tdee: number;
+    trendWeightKg: number;
+    intake: number;
+}
+
+interface AdaptiveWeightPoint {
+    date: string;
+    value?: number;
+    kg?: number;
+    weightKg?: number;
+}
+
+interface AdaptiveIntakePoint {
+    date: string;
+    calories?: number;
+    kcal?: number;
+    intake?: number;
+}
+
+interface AdaptiveExpenditureInput {
+    weights?: AdaptiveWeightPoint[];
+    intakes?: AdaptiveIntakePoint[];
+    intake?: AdaptiveIntakePoint[];
+    days?: AdaptiveIntakePoint[];
+    dailyIntake?: Record<string, number> | AdaptiveIntakePoint[];
+    baselineTdee?: number;
+    sex?: string;
+    age?: number;
+    heightCm?: number;
+    weightKg?: number;
+    weightLbs?: number;
+    activity?: string;
+    goal?: string;
+    dietStyle?: string;
+    currentCalories?: number;
+    today?: string;
+    windowDays?: number;
+    lastCheckIn?: string | null;
+}
+
+type CoachingConfidence = 'calibrating' | 'insufficient' | 'low' | 'medium' | 'high' | (string & {});
+
+interface AdaptiveRecommendedTargets {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fats: number;
+    fiber?: number;
+    netCarbs?: number;
+    sugarMax?: number;
+    saturatedFatMax?: number;
+    bmr?: number;
+    tdee?: number;
+    deltaCalories?: number;
+    dietStyle?: string;
+}
+
+interface AdaptiveExpenditureOutput {
+    estimatedTdee: number;
+    baselineTdee: number;
+    deltaFromBaseline: number;
+    confidence: CoachingConfidence;
+    confidenceScore: number;
+    loggedDays: number;
+    partialDaysSkipped: number;
+    weighInCount: number;
+    spanDays: number;
+    weeklyRateKg: number;
+    checkInReady: boolean;
+    recommended: AdaptiveRecommendedTargets;
+    series: AdaptiveSeriesPoint[];
 }
 
 interface ChartSegment {
@@ -385,9 +642,55 @@ interface PairBarChartOptions {
     fmt?: (n: number) => string;
 }
 
+interface LineChartPoint {
+    date?: string;
+    key?: string;
+    label?: string;
+    title?: string;
+    value: number;
+    trend?: number | null;
+    secondary?: number | null;
+}
+
+interface LineChartOptions {
+    width: number;
+    height?: number;
+    points: LineChartPoint[];
+    goal?: number | null;
+    goalLabel?: string;
+    color?: string;
+    dotColor?: string;
+    trendColor?: string;
+    secondaryColor?: string;
+    fill?: boolean;
+    showDots?: boolean;
+    decimals?: number;
+    unit?: string;
+    minY?: number | null;
+    maxY?: number | null;
+    startLabel?: string;
+    endLabel?: string;
+    onTap?: string;
+    fmtKind?: string;
+    fmt?: (n: number) => string;
+}
+
 interface DonutPart {
     value: number;
     color: string;
+}
+
+interface RingStrokeMetrics {
+    dasharray: string;
+    dashoffset: string;
+    opacity: string;
+    lapDashoffset: string;
+    lapOpacity: string;
+}
+
+interface StreakMetrics {
+    current: number;
+    best: number;
 }
 
 interface WeeklyReportSummary {
@@ -398,17 +701,17 @@ interface WeeklyReportSummary {
     avgProtein: number | null;
     avgCarbs?: number | null;
     avgFats?: number | null;
+    avgFiber?: number | null;
     onTarget: number;
     proteinHit?: number;
     avgSteps: number | null;
     avgBalance: number | null;
     balanceDays?: number;
     totalExercise?: number;
-    [key: string]: any;
 }
 
 interface HealthFieldClassification {
-    metric: 'steps' | 'calories' | 'weight';
+    metric: 'steps' | 'calories' | 'weight' | 'bodyFat';
     kind?: 'active' | 'total' | null;
     unit?: 'kg' | 'lbs' | null;
 }
@@ -454,7 +757,8 @@ interface HealthDayData {
     resting?: number;
     total?: number;
     weight?: number;
-    [key: string]: any;
+    bodyFat?: number;
+    waterMl?: number;
 }
 
 interface ShortcutPayloadSummary {
@@ -463,10 +767,9 @@ interface ShortcutPayloadSummary {
     from: string | null;
     to: string | null;
     origin: string;
-    files?: any;
+    files?: number | string[];
     caloriesKind?: string | null;
     weightUnit?: string | null;
-    [key: string]: any;
 }
 
 interface HealthFileParseResult {
@@ -486,19 +789,24 @@ interface MergedHealthSummary {
     weightUnit: string;
     from: string | null;
     to: string | null;
-    files: any;
+    files: string[];
     origin: string | null;
-    [key: string]: any;
 }
 
 interface BarcodeLookupResult {
     status: 'found' | 'not_found' | 'no_nutrition' | 'invalid' | 'error';
-    code: string;
+    code?: string;
     food?: FoodItem;
     source?: string;
     fromCache?: boolean;
     usdaSkipped?: boolean;
     message?: string;
+}
+
+interface BarcodeDecoderAdapter {
+    kind: 'native' | 'wasm' | 'zxing';
+    canvasOnly?: boolean;
+    detect(source: HTMLVideoElement | HTMLCanvasElement): Promise<{ text: string; format: string }[]>;
 }
 
 interface ScannerState {
@@ -507,8 +815,8 @@ interface ScannerState {
     track: MediaStreamTrack | null;
     running: boolean;
     busy: boolean;
-    timer: any;
-    decoder: any;
+    timer: ReturnType<typeof setTimeout> | number | null;
+    decoder: BarcodeDecoderAdapter | null;
     reads: { code: string; at: number }[];
     torchOn: boolean;
     canvas: HTMLCanvasElement | null;
@@ -519,12 +827,139 @@ interface ScannerState {
     appliedZoom?: number;
     batch: boolean;
     batchCount: number;
-    ignoreCode: string;
+    ignoreCode: string | null;
     ignoreUntil: number;
+    lastPhoto?: File | null;
     autoLensDone: boolean;
     startedAt?: number;
     hinted?: boolean;
-    lastMiss?: any;
+    lastMiss?: { result: BarcodeLookupResult; code: string } | null;
     resumeOnShow?: boolean;
-    [key: string]: any;
+}
+
+interface ToastAction {
+    label: string;
+    onClick: () => void;
+}
+
+interface NaturalMealParsedItem {
+    clause: string;
+    matched: boolean;
+    amount: number;
+    unitLabel: string;
+    food: FoodItem | null;
+}
+
+interface NaturalMealParseOutput {
+    mealOverride: MealSlot | null;
+    items: NaturalMealParsedItem[];
+    totals: {
+        calories: number;
+        protein: number;
+        carbs: number;
+        fats: number;
+        fiber: number;
+    };
+}
+
+interface MacroFillerSuggestion {
+    title: string;
+    reason: string;
+    matchScore: number;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fats: number;
+    fiber: number;
+    items: FoodItem[];
+}
+
+interface MacroFillerInput {
+    remCalories: number;
+    remProtein: number;
+    remCarbs: number;
+    remFats: number;
+    remFiber?: number;
+    extraFoods?: FoodItem[];
+}
+
+interface MacroFillerOutput {
+    suggestions: MacroFillerSuggestion[];
+}
+
+interface BodyCompositionInput {
+    sex: string;
+    heightCm: number;
+    waistCm: number;
+    neckCm?: number;
+    hipCm?: number;
+    weightKg?: number;
+}
+
+interface BodyCompositionOutput {
+    whtr: number | null;
+    whtrStatus: 'athletic' | 'healthy' | 'elevated' | 'high' | string | null;
+    bodyFatPct: number | null;
+    bodyFatCategory: 'essential' | 'athletic' | 'fitness' | 'average' | 'elevated' | string | null;
+    fatMassKg: number | null;
+    leanMassKg: number | null;
+    ffmi: number | null;
+}
+
+interface CycledTargetsInput {
+    baseTargets: {
+        calories: number;
+        protein: number;
+        carbs: number;
+        fats: number;
+        fiber: number;
+        netCarbs?: number;
+        sugarMax?: number;
+        saturatedFatMax?: number;
+    };
+    dayType: DayType;
+    trainingDaysPerWeek?: number;
+}
+
+interface CycledTargetsOutput {
+    dayType: DayType;
+    trainingDaysPerWeek: number;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fats: number;
+    fiber: number;
+    netCarbs: number;
+    sugarMax: number;
+    saturatedFatMax: number;
+    calorieDelta: number;
+    weeklyCalories: number;
+}
+
+interface MicronutrientGapFood {
+    name: string;
+    amount: number;
+    portionLabel: string;
+    food: FoodItem;
+}
+
+interface MicronutrientGapItem {
+    id: string;
+    name: string;
+    unit: string;
+    avg: number;
+    target: number;
+    pct: number;
+    topFoods: MicronutrientGapFood[];
+}
+
+interface MicronutrientGapAdviceInput {
+    avgIntakes: Record<string, number>;
+    targets: Record<string, number>;
+    daysCount?: number;
+}
+
+interface MicronutrientGapAdviceOutput {
+    completenessScore: number;
+    gaps: MicronutrientGapItem[];
 }

@@ -4,15 +4,28 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "outFile": "dist/app.js",
     "removeComments": false,
-    "strict": false,
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
     "skipLibCheck": true
   },
   "files": [
     "src/types.ts",
     "src/wasm-bytes.ts",
+    "src/wasm-fallback.ts",
     "src/wasm.ts",
-    "src/data.ts",
+    "src/ui/icons.ts",
+    "src/ui/shell.ts",
+    "src/state/store.ts",
     "src/domain.ts",
-    "src/app.ts"
+    "src/features/diary.ts",
+    "src/features/search-ai.ts",
+    "src/features/coaching-insights.ts",
+    "src/features/progress-health.ts",
+    "src/features/scanner.ts",
+    "src/features/power-tools.ts",
+    "src/features/routines.ts",
+    "src/features/android-native.ts",
+    "src/features/settings-app.ts"
   ]
 }
