@@ -18,75 +18,81 @@ Welcome! This guide walks you step by step from **zero** to publishing **MacroFl
 
 ---
 
-## 2. Step 1 — Publish Your Free Privacy Policy URL (5 Minutes)
+## 2. Step 1 — Free Privacy Policy URL (Already Done & Live!)
 
-Google Play **requires** a live, publicly reachable Privacy Policy URL for both your Store Listing and Android Health Connect review.
+Your Privacy Policy is already pushed to `main` and live on GitHub Pages (HTTPS enforced):
+- **`https://manilaladarsh-hash.github.io/macroflow/privacy.html`**
 
-1. Push your latest `macroflow` repo (including `privacy.html`) to GitHub.
-2. Open your repo on GitHub → **Settings → Pages**.
-3. Under **Build and deployment → Source**, choose **Deploy from a branch** → branch **`main`**, folder **`/ (root)`**, and click **Save**.
-4. Wait ~1 minute and verify that your Privacy Policy loads in a browser:
-   - `https://manilaladarsh-hash.github.io/macroflow/privacy.html`
-5. Keep this URL handy — you will paste it into Google Play Console in Step 5.
+Keep this URL handy — you will paste it into Google Play Console in Step 5.
 
 ---
 
-## 3. Step 2 — Test the App on Your Own Android Phone Today (Optional, Free!)
+## 3. Step 2 — One-Time Windows PC Setup & Test on Your Android Phone
 
-Before even paying the \$25 Play Console fee, you can test the real Android app on your own phone:
+On a **Windows PC**, you only need two free tools:
+1. **[Node.js (LTS)](https://nodejs.org/)** (includes `npm`)
+2. **[Android Studio for Windows](https://developer.android.com/studio)** (automatically installs Java 21 / `keytool`, Android SDK, and `adb` — no manual Java install needed!)
 
-```bash
+Open **PowerShell** (or **Windows Terminal**) in your cloned `macroflow` folder:
+
+```powershell
+git pull
+npm install
 npm run android:apk
 ```
 
-This outputs:
-- `android/app/build/outputs/apk/debug/app-debug.apk`
+*(All `npm run android:*` commands automatically use `gradlew.bat` on Windows!)*
+
+This builds:
+- `android\app\build\outputs\apk\debug\app-debug.apk`
 
 Install it on your Android phone either by:
-- **USB cable (`adb`)**: Enable *Developer Options → USB Debugging* on your Android phone, connect via USB, and run:
-  ```bash
-  adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-  ```
-- **Direct file copy**: Copy `app-debug.apk` to your phone (Google Drive / USB), tap it, and allow *"Install unknown apps"* for testing.
+- **Easiest (No cables/ADB):** Upload `app-debug.apk` to Google Drive or email/copy it over USB to your phone's **Downloads** folder, tap it on your phone, and allow *"Install unknown apps"* for testing.
+- **Via Android Studio:** Open the `android` folder in Android Studio, plug in your Android phone with **USB Debugging** enabled, and click the green **Run ▶** button!
 
 ---
 
-## 4. Step 3 — Create Your Private Upload Keystore & Build the Signed `.aab`
+## 4. Step 3 — Create Your Private Upload Keystore & Build the Signed `.aab` (Windows)
 
-Google Play requires a **signed Android App Bundle (`.aab`)**, not an `.apk`.
+Google Play requires a **signed Android App Bundle (`.aab`)**, not an `.apk`. Pick whichever method feels easier on Windows:
 
-### A. Generate your upload keystore (ONE TIME ONLY)
-Run this on your own computer and **back up `macroflow-upload-key.jks` + passwords in a password manager (e.g., 1Password / Bitwarden / encrypted cloud drive)**. Never commit `.jks` or `keystore.properties` to GitHub (both are already in `.gitignore`).
+### Option A (Easiest on Windows — Android Studio GUI, 4 Clicks!)
+1. Run `npm run android:sync` in PowerShell so the latest web app is synced into `android\`.
+2. Open **Android Studio** → **Open** → select the `macroflow\android` folder.
+3. Wait for Gradle sync to finish, then click **Build → Generate Signed App Bundle or APK… → Android App Bundle → Next**.
+4. Click **Create new…** to create `macroflow-upload-key.jks` (save it somewhere safe like `C:\Users\<You>\Keys\macroflow-upload-key.jks` and back up the file + passwords in a password manager — **never** commit it to GitHub!).
+5. Choose **`release`** → click **Create**. Android Studio builds your signed bundle at:
+   - **`android\app\release\app-release.aab`** (ready to upload straight to Google Play Console!).
 
-```bash
-keytool -genkeypair -v \
-  -storetype PKCS12 \
-  -keystore android/macroflow-upload-key.jks \
-  -alias macroflow \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000
-```
+### Option B (Windows PowerShell Command Line)
+1. **Generate your upload keystore (ONE TIME ONLY)** — run this single line in PowerShell (uses Android Studio's built-in `keytool.exe`):
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -storetype PKCS12 -keystore android\macroflow-upload-key.jks -alias macroflow -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   *(If you installed standalone JDK 21 on `PATH`, you can simply start with `keytool` instead of `& "C:\Program Files\..."`.)*
+   Back up `android\macroflow-upload-key.jks` and your passwords in a password manager. Never commit `.jks` or `keystore.properties` to GitHub (both are already in `.gitignore`).
 
-### B. Configure `android/keystore.properties`
-Copy `android/keystore.properties.example` to `android/keystore.properties` and fill in your passwords:
+2. **Create `android\keystore.properties`** (copy `android\keystore.properties.example`):
+   ```powershell
+   Copy-Item android\keystore.properties.example android\keystore.properties
+   notepad android\keystore.properties
+   ```
+   Fill in your passwords:
+   ```properties
+   storeFile=macroflow-upload-key.jks
+   storePassword=YOUR_STORE_PASSWORD
+   keyAlias=macroflow
+   keyPassword=YOUR_KEY_PASSWORD
+   ```
 
-```properties
-storeFile=macroflow-upload-key.jks
-storePassword=YOUR_STORE_PASSWORD
-keyAlias=macroflow
-keyPassword=YOUR_KEY_PASSWORD
-```
+3. **Build your signed Play Store App Bundle (`.aab`)**:
+   ```powershell
+   npm run android:bundle
+   ```
+   Your Play Store–ready bundle is generated at:
+   - **`android\app\build\outputs\bundle\release\app-release.aab`**
 
-### C. Build your signed Play Store App Bundle (`.aab`)
-```bash
-npm run android:bundle
-```
-
-Your Play Store–ready bundle is generated at:
-- **`android/app/build/outputs/bundle/release/app-release.aab`**
-
-*(Whenever you release an update later, increment `versionCode` by +1 and update `versionName` in `android/app/build.gradle`, then run `npm run android:bundle` again.)*
+*(Whenever you release an update later, increment `versionCode` by +1 and update `versionName` in `android\app\build.gradle`, then run `npm run android:bundle` again.)*
 
 ---
 
