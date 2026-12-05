@@ -221,11 +221,20 @@ interface DayMeals {
     [key: string]: FoodItem[] | undefined;
 }
 
-type DayType = 'standard' | 'training' | 'rest';
+type DayType = 'standard' | 'training' | 'rest' | 'refeed';
+
+interface CaffeineEntry {
+    id: string;
+    name: string;
+    mg: number;
+    time: string;
+    timestamp?: string;
+}
 
 interface DayLog {
     meals: DayMeals;
     water: number;
+    caffeine?: CaffeineEntry[];
     exercise?: ExerciseEntry[];
     dayType?: DayType;
     notes?: string;
@@ -393,6 +402,16 @@ interface AndroidHealthConnectWriteResponse {
     date: string;
 }
 
+interface LiftEntry {
+    id: string;
+    date: string;
+    lift: string;
+    weight: number;
+    unit: WeightUnit;
+    reps: number;
+    notes?: string;
+}
+
 interface AppSettings {
     exerciseAddsToGoal?: boolean;
     theme?: ThemePreference;
@@ -405,6 +424,11 @@ interface AppSettings {
     coachingDismissedFor?: string | null;
     healthConnectAutoSync?: boolean;
     reminders?: ReminderSettings;
+    caffeineLimitMg?: number;
+    bedtime?: string;
+    goalPacePct?: number;
+    goalTargetDate?: string | null;
+    goalRefeedDays?: number;
 }
 
 interface AppState {
@@ -417,6 +441,7 @@ interface AppState {
     weightHistory: WeightRecord[];
     weighInFrequency: number;
     strengthHistory: StrengthRecord[];
+    liftHistory?: LiftEntry[];
     measurementHistory?: BodyMeasurementRecord[];
     foodFrequency: Record<string, FoodFrequencyEntry>;
     customPacks: FoodItem[];
@@ -919,6 +944,7 @@ interface CycledTargetsInput {
     };
     dayType: DayType;
     trainingDaysPerWeek?: number;
+    maintenanceCalories?: number;
 }
 
 interface CycledTargetsOutput {
@@ -934,6 +960,38 @@ interface CycledTargetsOutput {
     saturatedFatMax: number;
     calorieDelta: number;
     weeklyCalories: number;
+}
+
+interface GoalSimulationInput {
+    currentWeightKg: number;
+    goalWeightKg: number;
+    tdee: number;
+    heightCm?: number;
+    sex?: string;
+    dietStyle?: string;
+    today?: string;
+    weeklyRatePct?: number | null;
+    targetDate?: string | null;
+    refeedDaysPerWeek?: number;
+}
+
+interface GoalSimulationOutput {
+    dailyCalories: number;
+    dietDayCalories: number;
+    refeedCalories: number;
+    refeedDaysPerWeek: number;
+    dailyDelta: number;
+    protein: number;
+    carbs: number;
+    fats: number;
+    fiber: number;
+    weeklyRateKg: number;
+    weeklyRatePct: number;
+    totalWeeks: number;
+    etaDate: string;
+    paceZone: 'sustainable' | 'moderate' | 'aggressive' | 'maintenance';
+    warning: string | null;
+    projectedCurve: { date: string; weightKg: number }[];
 }
 
 interface MicronutrientGapFood {

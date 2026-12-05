@@ -750,6 +750,10 @@ function computeCycledTargets(input: CycledTargetsInput): CycledTargetsOutput {
     return rustWasm.computeCycledTargets(input);
 }
 
+function computeGoalSimulation(input: GoalSimulationInput): GoalSimulationOutput {
+    return rustWasm.computeGoalSimulation(input);
+}
+
 function micronutrientGapAdvice(input: MicronutrientGapAdviceInput): MicronutrientGapAdviceOutput {
     return rustWasm.micronutrientGapAdvice(input);
 }

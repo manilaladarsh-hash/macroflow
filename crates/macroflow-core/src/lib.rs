@@ -456,6 +456,17 @@ pub unsafe extern "C" fn wasm_compute_cycled_targets(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn wasm_compute_goal_simulation(
+    input_ptr: *const u8,
+    input_len: usize,
+) -> usize {
+    let s = unsafe { str_from_raw(input_ptr, input_len) };
+    let v = json::from_str(s).unwrap_or_else(|_| json!({}));
+    let out = coaching::compute_goal_simulation(&v);
+    set_value_result(&out)
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn wasm_micronutrient_gap_advice(
     input_ptr: *const u8,
     input_len: usize,
@@ -1219,5 +1230,10 @@ mod lib_tests {
         let mg_len = unsafe { wasm_micronutrient_gap_advice(mg_in.as_ptr(), mg_in.len()) };
         let mg_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), mg_len) }).unwrap();
         assert!(mg_json.get("completenessScore").and_then(|v| v.as_i64()).is_some());
+
+        let sim_in = r#"{"currentWeightKg":82,"goalWeightKg":76,"tdee":2650,"sex":"male","today":"2026-12-04","weeklyRatePct":-0.5}"#;
+        let sim_len = unsafe { wasm_compute_goal_simulation(sim_in.as_ptr(), sim_in.len()) };
+        let sim_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), sim_len) }).unwrap();
+        assert_eq!(sim_json.get("paceZone").and_then(|v| v.as_str()), Some("sustainable"));
     }
 }

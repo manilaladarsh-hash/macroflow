@@ -25,6 +25,7 @@
     "src/features/scanner.ts",
     "src/features/power-tools.ts",
     "src/features/routines.ts",
+    "src/features/v32-features.ts",
     "src/features/android-native.ts",
     "src/features/settings-app.ts"
   ]

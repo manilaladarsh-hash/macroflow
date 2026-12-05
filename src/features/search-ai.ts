@@ -935,6 +935,9 @@ function renderReviewScalePills(): void {
         btn.onclick = (): void => scaleReviewPortion(mult);
         pillsBox.appendChild(btn);
     });
+    if (typeof renderReviewFitPills === 'function') {
+        renderReviewFitPills();
+    }
 }
 
 function scaleReviewPortion(multiplier: number): void {
@@ -1325,6 +1328,9 @@ function setDescribeMeal(meal: MealSlot): void {
 }
 
 function closeDescribeModal(): void {
+    if (typeof stopVoiceMealLogging === 'function') {
+        stopVoiceMealLogging();
+    }
     hideOverlay('modal-describe-meal');
 }
 

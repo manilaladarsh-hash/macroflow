@@ -670,6 +670,9 @@ function renderAll(): void {
     if (ribbonFib) ribbonFib.innerText = `${Math.round(totals.fiber)} / ${Number(targets.fiber) || 28}g`;
 
     renderWaterSection();
+    if (typeof renderCaffeineCard === 'function') {
+        renderCaffeineCard(dateKey);
+    }
     renderExerciseSection();
     renderDayNotesCard();
 
@@ -824,6 +827,27 @@ function buildNutritionInsights(
             kind: 'ul',
             tone: 'danger'
         });
+    }
+
+    if (typeof dailyCaffeineTotalMg === 'function' && typeof projectedBedtimeCaffeineMg === 'function') {
+        const cafTotal: number = dailyCaffeineTotalMg(dateKey);
+        const cafLimit: number = Number(appState.settings?.caffeineLimitMg) || 400;
+        const cafBed: number = projectedBedtimeCaffeineMg(dateKey);
+        if (cafTotal > cafLimit) {
+            out.push({
+                html: `<b>Caffeine</b> (${cafTotal} mg) is above your ${cafLimit} mg daily cap ${dayWord} (~${cafBed} mg estimated at bedtime).`,
+                badge: 'Caffeine',
+                kind: 'ul',
+                tone: 'danger'
+            });
+        } else if (cafBed > 100) {
+            out.push({
+                html: `Estimated bedtime caffeine is <b>~${cafBed} mg</b> ${dayWord} — may reduce deep sleep quality.`,
+                badge: 'Sleep',
+                kind: 'ul',
+                tone: 'warn'
+            });
+        }
     }
 
     // 2. Daily protein remaining / met

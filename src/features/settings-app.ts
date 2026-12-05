@@ -1151,6 +1151,7 @@ function buildNutritionCsv(): string {
         'Sugar (g)',
         'Sat Fat (g)',
         'Water (ml)',
+        'Caffeine (mg)',
         'Steps',
         'Burned (kcal)',
         'Weight',
@@ -1170,9 +1171,12 @@ function buildNutritionCsv(): string {
             typeof dayWaterMl === 'function'
                 ? dayWaterMl(date)
                 : Math.round((Number(log?.water) || 0) * 1000);
+        const cafMg: number =
+            typeof dailyCaffeineTotalMg === 'function' ? dailyCaffeineTotalMg(date) : 0;
         const hasAnyData: boolean =
             totals.itemCount > 0 ||
             waterMl > 0 ||
+            cafMg > 0 ||
             Boolean(act) ||
             Boolean(wt) ||
             Boolean(log?.notes && log.notes.trim()) ||
@@ -1192,6 +1196,7 @@ function buildNutritionCsv(): string {
             Math.round(totals.sugar * 10) / 10,
             Math.round(totals.saturatedFat * 10) / 10,
             Math.round(waterMl),
+            cafMg > 0 ? cafMg : '',
             act?.steps !== undefined ? Math.round(act.steps) : '',
             act?.caloriesOut !== undefined ? Math.round(act.caloriesOut) : '',
             wt ? wt.value : '',

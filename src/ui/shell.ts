@@ -194,6 +194,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <button type="button" id="day-type-standard" data-day-type="standard" class="is-active" onclick="setDayType('standard')">Standard</button>
                             <button type="button" id="day-type-training" data-day-type="training" onclick="setDayType('training')">Training</button>
                             <button type="button" id="day-type-rest" data-day-type="rest" onclick="setDayType('rest')">Rest</button>
+                            <button type="button" id="day-type-refeed" data-day-type="refeed" onclick="setDayType('refeed')">Refeed</button>
                         </div>
                         <span id="day-type-badge" class="tiny muted day-type-badge"></span>
                     </div>
@@ -244,9 +245,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="today-search">
                             <form id="nlp-quick-form" class="nlp-quick-form" onsubmit="event.preventDefault(); submitNaturalQuickLog()">
                                 <span class="nlp-lead-ico" aria-hidden="true">${svgIcon('magnifying-glass')}</span>
-                                <input type="text" id="nlp-quick-input" class="nlp-quick-input" placeholder="Search foods or type &quot;3 eggs, 80g oats&quot; — ⌘K" oninput="previewNaturalQuickLog(this.value)" autocomplete="off" aria-label="Quick food search and natural language logger">
+                                <input type="text" id="nlp-quick-input" class="nlp-quick-input" placeholder="Search, speak, or type &quot;3 eggs, 80g oats&quot; — ⌘K" oninput="previewNaturalQuickLog(this.value)" autocomplete="off" aria-label="Quick food search and natural language logger">
                                 <div class="nlp-quick-actions">
                                     <button type="submit" id="nlp-quick-submit" class="btn btn-primary btn-sm hidden">Log</button>
+                                    <button type="button" id="nlp-voice-btn" class="voice-btn icon-btn" onclick="toggleVoiceMealLogging('quick')" title="Voice meal logging" aria-label="Speak meal to log" aria-pressed="false">${svgIcon('microphone')}</button>
                                     <button type="button" class="log-search icon-btn" onclick="openFoodSearchModal(guessMealForNow())" title="Full food database (/)" aria-label="Search food database">${svgIcon('sliders')}</button>
                                     <button type="button" class="log-scan icon-btn" onclick="openScannerModal(guessMealForNow())" title="Scan barcode" aria-label="Scan a barcode">${svgIcon('barcode')}</button>
                                 </div>
@@ -428,6 +430,45 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                 </div>
                                 <div class="water-track" aria-hidden="true"><div class="water-fill" id="water-bar" style="width:0%"></div></div>
+                            </section>
+
+                            <section class="inspector-band caffeine-band" id="caffeine-section" aria-label="Caffeine and sleep cutoff tracker">
+                                <div class="caf-head">
+                                    <div class="caf-title-wrap">
+                                        <span class="caf-ico" aria-hidden="true">${svgIcon('mug-hot')}</span>
+                                        <div class="min-w-0">
+                                            <span class="mono-kicker">CAFFEINE &amp; SLEEP CUTOFF</span>
+                                            <div class="water-readout num"><b id="caffeine-total-display">0</b> <span class="muted">/ <span id="caffeine-limit-display">400</span> mg</span></div>
+                                        </div>
+                                    </div>
+                                    <label class="caf-bed-wrap tiny muted" title="Target bedtime for caffeine decay estimate">
+                                        <span>Bed</span>
+                                        <input type="time" id="caffeine-bedtime-input" class="caf-bed-input" value="22:30" onchange="setCaffeineBedtime(this.value)" aria-label="Bedtime">
+                                    </label>
+                                </div>
+                                <div class="caf-track" aria-hidden="true"><div class="caf-fill" id="caffeine-bar" style="width:0%"></div></div>
+                                <div class="caf-metrics-row">
+                                    <span class="muted" id="caffeine-active-readout">Active now: <b>0 mg</b></span>
+                                    <span class="caf-sleep-pill is-safe" id="caffeine-bedtime-pill">0 mg at 10:30 PM</span>
+                                </div>
+                                <div class="caf-curve-wrap hidden" id="caffeine-curve-wrap">
+                                    <div id="caffeine-curve-svg"></div>
+                                    <p class="tiny faint mt-0.5" id="caffeine-cutoff-hint"></p>
+                                </div>
+                                <div class="caf-presets" role="group" aria-label="Quick caffeine presets">
+                                    <button type="button" class="caf-preset-btn" onclick="quickAddCaffeine('Espresso', 65)">+65 Espresso</button>
+                                    <button type="button" class="caf-preset-btn" onclick="quickAddCaffeine('Coffee', 95)">+95 Coffee</button>
+                                    <button type="button" class="caf-preset-btn" onclick="quickAddCaffeine('Matcha', 70)">+70 Matcha</button>
+                                    <button type="button" class="caf-preset-btn" onclick="quickAddCaffeine('Pre-workout', 200)">+200 Pre</button>
+                                    <button type="button" class="caf-preset-btn" id="caf-custom-toggle" onclick="toggleCustomCaffeineForm()">Custom</button>
+                                </div>
+                                <form id="caffeine-custom-form" class="caf-custom-row hidden" onsubmit="event.preventDefault(); submitCustomCaffeine()">
+                                    <input type="text" id="caf-custom-name" class="input" placeholder="Drink" value="Coffee" style="flex:1;min-height:32px;padding:4px 8px;font-size:12.5px">
+                                    <input type="number" id="caf-custom-mg" class="input" min="5" max="600" step="5" placeholder="mg" value="100" aria-label="Caffeine mg">
+                                    <input type="time" id="caf-custom-time" class="input" aria-label="Time consumed">
+                                    <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                                </form>
+                                <div id="caffeine-entries-list" class="caf-entries"></div>
                             </section>
                         </div>
 
@@ -772,21 +813,55 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </form>
                     </div>
 
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title">${svgIcon('bullseye')}<span>Goal estimator</span></h3></div>
+                    <div class="card" id="goal-simulator-card">
+                        <div class="card-head">
+                            <h3 class="card-title">${svgIcon('bullseye')}<span>Goal pace simulator</span></h3>
+                            <span id="goal-sim-zone" class="pace-zone-badge is-maintenance hidden">Maintenance</span>
+                        </div>
                         <form class="flex gap-2" onsubmit="event.preventDefault(); calculateGoalEstimate()">
                             <div class="input-unit flex-1">
-                                <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" aria-label="Goal weight">
+                                <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" oninput="if (typeof renderGoalSimulator === 'function') renderGoalSimulator()" aria-label="Goal weight">
                                 <span id="goal-weight-unit-label">lbs</span>
                             </div>
-                            <button type="submit" class="btn btn-soft">Estimate</button>
+                            <button type="submit" class="btn btn-soft">Simulate</button>
                         </form>
+                        <div id="goal-sim-controls" class="goal-sim-controls hidden">
+                            <div class="seg seg-compact" id="goal-sim-mode-seg" role="group" aria-label="Simulation mode">
+                                <button type="button" id="goal-sim-mode-pace" class="is-active" onclick="setGoalSimMode('pace')">By pace</button>
+                                <button type="button" id="goal-sim-mode-date" onclick="setGoalSimMode('date')">By target date</button>
+                            </div>
+                            <div id="goal-sim-pace-wrap">
+                                <div class="goal-sim-slider-row tiny muted">
+                                    <span>Weekly pace</span>
+                                    <b id="goal-sim-pace-label" class="num">−0.50% BW/wk</b>
+                                </div>
+                                <input type="range" id="goal-sim-pace-slider" class="goal-sim-range" min="0.15" max="1.20" step="0.05" value="0.50" oninput="onGoalSimPaceInput(this.value)" aria-label="Weekly pace percentage of bodyweight">
+                            </div>
+                            <div id="goal-sim-date-wrap" class="hidden">
+                                <div class="field">
+                                    <label for="goal-sim-date-input">Target date</label>
+                                    <input type="date" id="goal-sim-date-input" class="input" onchange="onGoalSimDateChange(this.value)">
+                                </div>
+                            </div>
+                            <div id="goal-sim-refeed-row" class="flex items-center justify-between gap-2 hidden">
+                                <span class="tiny muted">Refeed days / wk</span>
+                                <div class="seg seg-compact" id="goal-sim-refeed-seg" role="group" aria-label="Refeed days per week">
+                                    <button type="button" data-refeed="0" class="is-active" onclick="setGoalSimRefeedDays(0)">0</button>
+                                    <button type="button" data-refeed="1" onclick="setGoalSimRefeedDays(1)">1</button>
+                                    <button type="button" data-refeed="2" onclick="setGoalSimRefeedDays(2)">2</button>
+                                </div>
+                            </div>
+                            <div id="goal-sim-macros" class="goal-sim-macros"></div>
+                            <p id="goal-sim-refeed-note" class="tiny muted hidden"></p>
+                            <p id="goal-sim-warning" class="tiny hidden" style="color:var(--danger)"></p>
+                            <button type="button" id="goal-sim-apply-btn" class="btn btn-primary btn-sm btn-block" onclick="applyGoalSimulationTargets()">Apply simulated targets</button>
+                        </div>
                         <div id="goal-weight-result" class="hidden mt-3 space-y-2 small">
                             <div class="flex justify-between"><span class="muted">Current</span><b id="goal-current-weight">--</b></div>
                             <div class="flex justify-between"><span class="muted">Goal</span><b id="goal-target-weight" style="color:var(--ink-kcal)">--</b></div>
                             <div class="flex justify-between"><span class="muted">Difference</span><b id="goal-weight-diff">--</b></div>
                             <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
-                            <p class="tiny faint">Based on your recent weekly rate, or your calorie target if there is not enough history.</p>
+                            <p class="tiny faint">Based on your simulated pace, recent trend, or calorie target.</p>
                         </div>
                     </div>
 
@@ -795,7 +870,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="chart-kpis" id="weight-kpis"></div>
                         <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 10px"></p>
                         <div class="chart" id="weight-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
+                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
                     </div>
 
                     <div class="card span-full" id="measurements-card">
@@ -873,6 +948,57 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
                 <!-- Strength Sub-Panel -->
                 <div id="sub-panel-strength" role="tabpanel" aria-labelledby="sub-tab-strength-btn" class="hidden progress-grid">
+                    <div class="card span-full space-y-3" id="lift-tracker-card">
+                        <div class="card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title">${svgIcon('trophy')}<span>Key Lifts &amp; Estimated 1RM</span></h3>
+                                <p class="tiny muted mt-0.5">Track top working sets with automatic Epley 1RM, PR badges, and strength-to-bodyweight ratio</p>
+                            </div>
+                        </div>
+                        <form class="space-y-2.5" onsubmit="event.preventDefault(); logLiftEntry()">
+                            <div class="lift-form-grid">
+                                <div class="field lift-name-field">
+                                    <label for="lift-name-select">Lift</label>
+                                    <select id="lift-name-select" class="select" onchange="onLiftSelectChange(this.value)">
+                                        <option value="Bench Press">Bench Press</option>
+                                        <option value="Back Squat">Back Squat</option>
+                                        <option value="Deadlift">Deadlift</option>
+                                        <option value="Overhead Press">Overhead Press</option>
+                                        <option value="Barbell Row">Barbell Row</option>
+                                        <option value="Romanian Deadlift">Romanian Deadlift</option>
+                                        <option value="Weighted Pull-Up">Weighted Pull-Up</option>
+                                        <option value="__custom__">Custom lift…</option>
+                                    </select>
+                                    <input type="text" id="lift-custom-name" class="input hidden mt-1.5" placeholder="Enter lift name" maxlength="40" aria-label="Custom lift name">
+                                </div>
+                                <div class="field">
+                                    <label for="lift-weight-input">Weight</label>
+                                    <div class="input-unit">
+                                        <input type="number" id="lift-weight-input" class="input" step="0.5" min="1" inputmode="decimal" placeholder="185" oninput="previewLift1RM()">
+                                        <span id="lift-unit-label">lbs</span>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label for="lift-reps-input">Reps</label>
+                                    <input type="number" id="lift-reps-input" class="input" min="1" max="30" step="1" value="5" inputmode="numeric" oninput="previewLift1RM()">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span id="lift-1rm-preview" class="tiny muted num">Enter weight &amp; reps to preview est. 1RM</span>
+                                <button type="submit" class="btn btn-primary btn-sm">${svgIcon('plus')}<span>Log top set</span></button>
+                            </div>
+                        </form>
+                        <div id="lift-pr-grid" class="lift-pr-grid"></div>
+                        <div class="pt-2" style="border-top:1px solid var(--line)">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="tiny muted" id="lift-chart-title">Estimated 1RM trend</span>
+                                <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
+                            </div>
+                            <div class="chart" id="lift-1rm-chart"></div>
+                        </div>
+                        <div id="lift-history-list" class="max-h-[240px] overflow-y-auto"></div>
+                    </div>
+
                     <div class="card space-y-3.5">
                         <h3 class="card-title"><span>Strength check-in</span></h3>
                         <div class="rating-grid">
@@ -887,12 +1013,12 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <button type="button" onclick="saveStrengthCheckIn()" class="btn btn-primary btn-block">Save check-in</button>
                     </div>
                     <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Trend</span></h3></div>
+                        <div class="card-head"><h3 class="card-title"><span>Check-in trend</span></h3></div>
                         <div class="chart" id="strength-chart"></div>
                         <canvas id="strength-chart-canvas" class="hidden"></canvas>
                     </div>
                     <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>History</span></h3></div>
+                        <div class="card-head"><h3 class="card-title"><span>Check-in history</span></h3></div>
                         <div id="strength-inputs-list" class="max-h-[320px] overflow-y-auto"></div>
                     </div>
                 </div>
@@ -1150,6 +1276,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <button type="button" class="stepper" onclick="stepReviewAmount(1)" aria-label="More">+</button>
                 </div>
                 <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
+                <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
                 <p id="review-amount-hint" class="tiny faint"></p>
             </div>
             <div>
@@ -1229,7 +1356,13 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" data-meal="snacks" onclick="setDescribeMeal('snacks')">Snacks</button>
             </div>
             <div class="field">
-                <div class="flex justify-between items-center"><label for="describe-meal-textarea">What did you eat?</label><span class="tiny faint" id="describe-char-count">0/500</span></div>
+                <div class="flex justify-between items-center">
+                    <label for="describe-meal-textarea">What did you eat?</label>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="describe-voice-btn" class="voice-btn chip" onclick="toggleVoiceMealLogging('describe')" aria-pressed="false">${svgIcon('microphone')}<span>Speak</span></button>
+                        <span class="tiny faint" id="describe-char-count">0/500</span>
+                    </div>
+                </div>
                 <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 3 eggs, 80g oats, 1 banana, 200g greek yogurt" class="textarea"></textarea>
                 <div class="describe-examples" aria-label="Example meals">
                     <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>

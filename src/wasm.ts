@@ -39,6 +39,7 @@ interface MacroFlowWasmExports {
     wasm_suggest_macro_fillers(ptr: number, len: number): number;
     wasm_compute_body_composition(ptr: number, len: number): number;
     wasm_compute_cycled_targets(ptr: number, len: number): number;
+    wasm_compute_goal_simulation(ptr: number, len: number): number;
     wasm_micronutrient_gap_advice(ptr: number, len: number): number;
     wasm_parse_natural_meal(textPtr: number, textLen: number, extraPtr: number, extraLen: number): number;
     wasm_estimate_bmr(sexPtr: number, sexLen: number, age: number, heightFt: number, heightIn: number, weightKg: number): number;
@@ -357,6 +358,10 @@ const rustWasm = (() => {
         computeCycledTargets(input: CycledTargetsInput): CycledTargetsOutput {
             withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_compute_cycled_targets(p, l));
             return readResultJson<CycledTargetsOutput>();
+        },
+        computeGoalSimulation(input: GoalSimulationInput): GoalSimulationOutput {
+            withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_compute_goal_simulation(p, l));
+            return readResultJson<GoalSimulationOutput>();
         },
         micronutrientGapAdvice(input: MicronutrientGapAdviceInput): MicronutrientGapAdviceOutput {
             withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_micronutrient_gap_advice(p, l));

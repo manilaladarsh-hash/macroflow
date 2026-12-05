@@ -633,6 +633,32 @@ function createMacroFlowJsFallback(): any {
         const baseFiber = base.fiber ?? 30;
         const baseSugar = base.sugarMax ?? 50;
         const baseSat = base.saturatedFatMax ?? 22;
+        if (input.dayType === 'refeed') {
+            const maintIn = Number(input.maintenanceCalories) || 0;
+            const targetCal = Math.max(base.calories, maintIn > 0 ? Math.round(maintIn) : Math.round(base.calories * 1.2));
+            const protein = base.protein;
+            const minFat = Math.min(base.fats, 35);
+            let fats = Math.min(base.fats, Math.max(minFat, Math.round(base.fats * 0.88)));
+            if (4 * protein + 9 * fats > targetCal) {
+                fats = Math.max(0, Math.floor(Math.max(0, targetCal - 4 * protein) / 9));
+            }
+            const carbs = Math.max(0, Math.round((targetCal - protein * 4 - fats * 9) / 4));
+            const fiber = base.calories > 0 ? Math.round(baseFiber * (targetCal / base.calories)) : baseFiber;
+            return {
+                dayType: 'refeed',
+                trainingDaysPerWeek,
+                calories: targetCal,
+                protein,
+                carbs,
+                fats,
+                fiber,
+                netCarbs: Math.max(0, carbs - fiber),
+                sugarMax: Math.round((targetCal * 0.1) / 4),
+                saturatedFatMax: Math.round((targetCal * 0.1) / 9),
+                calorieDelta: targetCal - base.calories,
+                weeklyCalories: Math.round(base.calories * 6 + targetCal)
+            };
+        }
         if (input.dayType === 'standard') {
             return {
                 dayType: 'standard',
@@ -665,6 +691,115 @@ function createMacroFlowJsFallback(): any {
             saturatedFatMax: baseSat,
             calorieDelta: delta,
             weeklyCalories: Math.round(base.calories * 7)
+        };
+    };
+
+    const computeGoalSimulation = (input: GoalSimulationInput): GoalSimulationOutput => {
+        const curKg = Number(input.currentWeightKg) > 20 ? Number(input.currentWeightKg) : 75;
+        const goalKg = Number(input.goalWeightKg) > 20 ? Number(input.goalWeightKg) : curKg;
+        const tdee = Number(input.tdee) >= 900 ? Number(input.tdee) : 2200;
+        const sex = String(input.sex || 'male').toLowerCase();
+        const floorKcal = sex === 'female' ? 1200 : 1500;
+        const todayStr = typeof input.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.today) ? input.today : '2026-01-01';
+        const todayMs = new Date(todayStr + 'T12:00:00').getTime();
+        const diffKg = goalKg - curKg;
+        const isCutting = diffKg < -0.05;
+        const isBulking = diffKg > 0.05;
+        const refeedDays = isCutting ? Math.max(0, Math.min(2, Math.round(Number(input.refeedDaysPerWeek) || 0))) : 0;
+
+        let rawWeeklyKg = 0;
+        if (isCutting || isBulking) {
+            if (input.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(input.targetDate)) {
+                const tdMs = new Date(input.targetDate + 'T12:00:00').getTime();
+                const spanDays = Math.max(7, Math.round((tdMs - todayMs) / 86400000));
+                rawWeeklyKg = diffKg / (spanDays / 7);
+            } else {
+                const pctIn = Number.isFinite(Number(input.weeklyRatePct)) ? Number(input.weeklyRatePct) : isCutting ? -0.5 : 0.25;
+                const aligned = isCutting
+                    ? -Math.max(0.1, Math.min(1.25, Math.abs(pctIn)))
+                    : Math.max(0.1, Math.min(0.75, Math.abs(pctIn)));
+                rawWeeklyKg = curKg * (aligned / 100);
+            }
+        }
+
+        const rawDailyDelta = (rawWeeklyKg * 7700) / 7;
+        const dietDays = Math.max(1, 7 - refeedDays);
+        let dietDayCalF = refeedDays > 0 ? tdee + (rawDailyDelta * 7) / dietDays : tdee + rawDailyDelta;
+        let warning: string | null = null;
+        if (dietDayCalF < floorKcal) {
+            dietDayCalF = floorKcal;
+            warning = `Clamped at safe minimum (${floorKcal} kcal/day) — consider a longer timeline or fewer refeed days.`;
+        } else if (dietDayCalF > tdee + 900) {
+            dietDayCalF = tdee + 900;
+            warning = 'Surplus capped at +900 kcal/day to minimize excess fat gain.';
+        }
+
+        const dietDayCalories = Math.round(dietDayCalF);
+        const refeedCalories = Math.round(tdee);
+        const avgDailyCalF = refeedDays > 0 ? (dietDayCalories * dietDays + refeedCalories * refeedDays) / 7 : dietDayCalories;
+        const dailyCalories = Math.round(avgDailyCalF);
+        const effectiveDelta = avgDailyCalF - tdee;
+        const weeklyRateKg = Math.round(((effectiveDelta * 7) / 7700) * 100) / 100;
+        const weeklyRatePct = Math.round(((weeklyRateKg / curKg) * 100) * 100) / 100;
+
+        let paceZone: GoalSimulationOutput['paceZone'] = 'maintenance';
+        if (isCutting) {
+            const absPct = Math.abs(weeklyRatePct);
+            paceZone = absPct <= 0.65 ? 'sustainable' : absPct <= 1.0 ? 'moderate' : 'aggressive';
+            if (paceZone === 'aggressive' && !warning) {
+                warning = 'Aggressive deficit (>1.0% BW/week) increases lean-mass loss risk — keep protein high.';
+            }
+        } else if (isBulking) {
+            const absPct = Math.abs(weeklyRatePct);
+            paceZone = absPct <= 0.35 ? 'sustainable' : absPct <= 0.55 ? 'moderate' : 'aggressive';
+            if (paceZone === 'aggressive' && !warning) {
+                warning = 'Fast surplus (>0.55% BW/week) may add extra body fat alongside muscle.';
+            }
+        }
+
+        const totalWeeks =
+            (isCutting || isBulking) && Math.abs(weeklyRateKg) >= 0.02 && Math.sign(weeklyRateKg) === Math.sign(diffKg)
+                ? Math.round(Math.min(104, Math.abs(diffKg / weeklyRateKg)) * 10) / 10
+                : 0;
+        const fmtYmd = (ms: number): string => {
+            const d = new Date(ms);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        const etaMs = todayMs + Math.round(totalWeeks * 7) * 86400000;
+        const projectedCurve: { date: string; weightKg: number }[] = [{ date: todayStr, weightKg: Math.round(curKg * 100) / 100 }];
+        if (totalWeeks > 0) {
+            const steps = Math.max(1, Math.min(52, Math.ceil(Math.min(totalWeeks, 52))));
+            for (let w = 1; w <= steps; w++) {
+                const isLast = w === steps && totalWeeks <= 52;
+                const offsetDays = isLast ? Math.max(1, Math.round(totalWeeks * 7)) : w * 7;
+                const wKg = isLast ? goalKg : curKg + weeklyRateKg * (offsetDays / 7);
+                projectedCurve.push({ date: fmtYmd(todayMs + offsetDays * 86400000), weightKg: Math.round(wKg * 100) / 100 });
+            }
+        }
+
+        const weightLbs = curKg * 2.20462;
+        const protein = Math.round(Math.max(70, Math.min((dietDayCalories * 0.42) / 4, weightLbs * 0.95)));
+        const fats = Math.max(35, Math.round((dietDayCalories * 0.27) / 9));
+        const carbs = Math.max(40, Math.round((dietDayCalories - protein * 4 - fats * 9) / 4));
+        const fiber = Math.max(22, Math.round((dietDayCalories / 1000) * 14));
+
+        return {
+            dailyCalories,
+            dietDayCalories,
+            refeedCalories,
+            refeedDaysPerWeek: refeedDays,
+            dailyDelta: Math.round(effectiveDelta),
+            protein,
+            carbs,
+            fats,
+            fiber,
+            weeklyRateKg,
+            weeklyRatePct,
+            totalWeeks,
+            etaDate: fmtYmd(etaMs),
+            paceZone,
+            warning,
+            projectedCurve
         };
     };
 
@@ -1062,6 +1197,7 @@ function createMacroFlowJsFallback(): any {
         suggestMacroFillers,
         computeBodyComposition,
         computeCycledTargets,
+        computeGoalSimulation,
         micronutrientGapAdvice,
         estimateBmr,
         estimateExerciseKcal,

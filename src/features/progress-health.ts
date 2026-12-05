@@ -345,11 +345,21 @@ function drawWeightChart(): void {
     const w: number = width - padL - padR;
     const h: number = height - padT - padB;
 
+    const projPts: { date: string; value: number }[] =
+        typeof getActiveGoalProjectionPoints === 'function' ? getActiveGoalProjectionPoints(unit) : [];
+    const projLegend: HTMLElement | null = byId('weight-proj-legend');
+    const hasProj: boolean = projPts.length >= 2 && Boolean(goal);
+    if (projLegend) projLegend.classList.toggle('hidden', !hasProj);
+
     const values: number[] = pts.flatMap((p): number[] => [p.value, p.trend]);
     const showGoal: boolean = Boolean(
-        goal !== null && Math.abs(goal - last.trend) <= Math.max(5, last.trend * 0.08)
+        goal !== null && (hasProj || Math.abs(goal - last.trend) <= Math.max(5, last.trend * 0.08))
     );
     if (showGoal && goal !== null) values.push(goal);
+    if (hasProj) {
+        // Plot up to the next 8 weeks of forecast cleanly alongside history
+        projPts.slice(0, 9).forEach(pp => values.push(pp.value));
+    }
 
     let lo: number = Math.min(...values);
     let hi: number = Math.max(...values);
@@ -357,8 +367,14 @@ function drawWeightChart(): void {
     lo -= padY;
     hi += padY;
 
+    const projSlice: { date: string; value: number }[] = hasProj ? projPts.slice(0, 9) : [];
+    const endDateForAxis: string =
+        projSlice.length >= 2 && projSlice[projSlice.length - 1].date > last.date
+            ? projSlice[projSlice.length - 1].date
+            : last.date;
+
     const t0: number = new Date(first.date + 'T12:00:00').getTime();
-    const t1: number = new Date(last.date + 'T12:00:00').getTime();
+    const t1: number = new Date(endDateForAxis + 'T12:00:00').getTime();
     const x = (d: string): number =>
         padL + ((new Date(d + 'T12:00:00').getTime() - t0) / Math.max(1, t1 - t0)) * w;
     const y = (v: number): number => padT + h - ((v - lo) / (hi - lo)) * h;
@@ -378,12 +394,21 @@ function drawWeightChart(): void {
     if (showGoal && goal !== null) {
         svg += rustWasm.goalLineSvg({ width, padL, padR, y: y(goal), label: `Goal ${goal}` });
     }
+    if (projSlice.length >= 2) {
+        const projPath: string = [
+            `M${svgNum(x(last.date))},${svgNum(y(last.trend))}`,
+            ...projSlice
+                .slice(1)
+                .map(pp => `L${svgNum(x(pp.date))},${svgNum(y(pp.value))}`)
+        ].join('');
+        svg += `<path d="${projPath}" fill="none" stroke="var(--fat)" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`;
+    }
     pts.forEach((p): void => {
         svg += `<circle cx="${svgNum(x(p.date))}" cy="${svgNum(y(p.value))}" r="2.75" fill="var(--carbs)" fill-opacity=".8"/>`;
     });
     svg += `<path d="${line}" fill="none" stroke="var(--ink-kcal)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
     svg += `<circle cx="${svgNum(x(last.date))}" cy="${svgNum(y(last.trend))}" r="4.5" fill="var(--ink-kcal)" stroke="var(--surface)" stroke-width="2"/>`;
-    svg += `<text x="${padL}" y="${height - 6}">${escapeHTML(formatDateShort(first.date))}</text><text x="${width - padR}" y="${height - 6}" text-anchor="end">${escapeHTML(formatDateShort(last.date))}</text>`;
+    svg += `<text x="${padL}" y="${height - 6}">${escapeHTML(formatDateShort(first.date))}</text><text x="${width - padR}" y="${height - 6}" text-anchor="end">${escapeHTML(formatDateShort(endDateForAxis))}</text>`;
     chartEl.innerHTML = svg + '</svg>';
 }
 
@@ -540,6 +565,9 @@ function getFilteredStrengthHistory(): StrengthRecord[] {
 }
 
 function renderStrengthSubTab(): void {
+    if (typeof renderLiftTracker === 'function') {
+        renderLiftTracker();
+    }
     const list: HTMLElement | null = byId('strength-inputs-list');
     if (!list) return;
     list.innerHTML = '';
@@ -657,10 +685,6 @@ function renderProgressTab(): void {
     calculateWeightStats();
     renderWeightHistoryList();
     renderWeeklyAveragesTable();
-    drawWeightChart();
-    if (typeof renderBodyMeasurementsCard === 'function') {
-        renderBodyMeasurementsCard();
-    }
 
     const unit: WeightUnit = activeWeightUnit();
     const wUnitLbl: HTMLElement | null = byId('weight-input-unit-label');
@@ -681,6 +705,17 @@ function renderProgressTab(): void {
     const goalInput = domEl('goal-weight-input') as HTMLInputElement | null;
     if (goalInput && appState.goalWeight && !goalInput.value) {
         goalInput.value = String(appState.goalWeight);
+    }
+
+    if (typeof renderGoalSimulator === 'function') {
+        renderGoalSimulator();
+    }
+    drawWeightChart();
+    if (typeof renderBodyMeasurementsCard === 'function') {
+        renderBodyMeasurementsCard();
+    }
+    if (typeof renderLiftTracker === 'function') {
+        renderLiftTracker();
     }
 }
 
@@ -709,6 +744,9 @@ function calculateGoalEstimate(): void {
 
     appState.goalWeight = targetVal;
     saveStateToLocalStorage();
+    if (typeof renderGoalSimulator === 'function') {
+        renderGoalSimulator();
+    }
     drawWeightChart();
 
     const curEl: HTMLElement | null = byId('goal-current-weight');
@@ -786,7 +824,9 @@ function calculateGoalEstimate(): void {
     }
 
     const etaEl: HTMLElement | null = byId('goal-eta');
-    if (etaEl) etaEl.innerText = etaText;
+    if (etaEl && !(typeof lastGoalSimulation !== 'undefined' && lastGoalSimulation && lastGoalSimulation.totalWeeks > 0)) {
+        etaEl.innerText = etaText;
+    }
     byId('goal-weight-result')?.classList.remove('hidden');
 }
 

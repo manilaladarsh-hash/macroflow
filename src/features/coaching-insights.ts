@@ -686,13 +686,15 @@ function selectInsightsDay(key: string): void {
 function renderNutritionPageInsights(): void {
     if (typeof buildNutritionInsights !== 'function' || typeof renderInsightsListInto !== 'function') return;
     const dateKey: string = appState.currentDate;
-    const items = buildNutritionInsights(
+    const baseItems = buildNutritionInsights(
         dayTotals(dateKey),
         activeTargetsForDate(dateKey),
         computeMicrosForDay(dateKey),
         4
     );
-    renderInsightsListInto('nutrition-insights-list', items);
+    const patternItems =
+        typeof buildFeelingPatternInsights === 'function' ? buildFeelingPatternInsights(30) : [];
+    renderInsightsListInto('nutrition-insights-list', [...baseItems, ...patternItems].slice(0, 6));
 }
 
 function computeAverageStatsForDays(

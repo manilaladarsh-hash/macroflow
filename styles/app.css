@@ -8467,19 +8467,20 @@ body {
     #tab-content-nutrition .today-search { order: 3; }
     #tab-content-nutrition #quick-log-section { order: 4; }
     #tab-content-nutrition #water-section { order: 5; }
-    #tab-content-nutrition #daily-insights-card { order: 6; }
-    #tab-content-nutrition .ledger-col-head { order: 7; }
-    #tab-content-nutrition #meal-cards { order: 8; }
-    #tab-content-nutrition .ledger-foot { order: 9; }
-    #tab-content-nutrition #weekly-bank-section { order: 10; }
-    #tab-content-nutrition #today-coaching-card { order: 11; }
-    #tab-content-nutrition #macro-solver-card { order: 12; }
-    #tab-content-nutrition #daily-routine-card { order: 13; }
-    #tab-content-nutrition #health-sync-banner { order: 14; }
-    #tab-content-nutrition #today-fasting-card { order: 15; }
-    #tab-content-nutrition #exercise-section { order: 16; }
-    #tab-content-nutrition #day-notes-card { order: 17; }
-    #tab-content-nutrition #micros-section { order: 18; }
+    #tab-content-nutrition #caffeine-section { order: 6; }
+    #tab-content-nutrition #daily-insights-card { order: 7; }
+    #tab-content-nutrition .ledger-col-head { order: 8; }
+    #tab-content-nutrition #meal-cards { order: 9; }
+    #tab-content-nutrition .ledger-foot { order: 10; }
+    #tab-content-nutrition #weekly-bank-section { order: 11; }
+    #tab-content-nutrition #today-coaching-card { order: 12; }
+    #tab-content-nutrition #macro-solver-card { order: 13; }
+    #tab-content-nutrition #daily-routine-card { order: 14; }
+    #tab-content-nutrition #health-sync-banner { order: 15; }
+    #tab-content-nutrition #today-fasting-card { order: 16; }
+    #tab-content-nutrition #exercise-section { order: 17; }
+    #tab-content-nutrition #day-notes-card { order: 18; }
+    #tab-content-nutrition #micros-section { order: 19; }
 
     #tab-content-nutrition.is-diary-mode .today-rail,
     #tab-content-nutrition.is-diary-mode .hero,
@@ -9571,3 +9572,341 @@ html.is-android-native body {
 
 
 
+
+/* ============================================================================
+   MacroFlow v3.2 — Voice Logging, Caffeine Half-Life, Lift PRs, Goal Simulator
+   ============================================================================ */
+
+/* Voice dictation mic button */
+.voice-btn {
+    position: relative;
+    transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+.voice-btn.is-listening {
+    color: #fff;
+    background: var(--danger);
+    box-shadow: 0 0 0 4px rgba(184, 74, 57, 0.22);
+    animation: mf-voice-pulse 1.35s ease-in-out infinite;
+}
+@keyframes mf-voice-pulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(184, 74, 57, 0.25); }
+    50% { box-shadow: 0 0 0 7px rgba(184, 74, 57, 0.08); }
+}
+
+/* 4-button day-type seg mobile safety (Standard / Training / Rest / Refeed) */
+@media (max-width: 480px) {
+    .day-type-seg button {
+        padding: 5px 8px;
+        font-size: 11.5px;
+    }
+}
+
+/* Caffeine & Bedtime Cutoff Card */
+.caffeine-band .caf-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.caffeine-band .caf-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.caffeine-band .caf-ico {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(166, 123, 46, 0.14);
+    color: var(--fat);
+    flex-shrink: 0;
+}
+.caffeine-band .caf-bed-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+.caffeine-band .caf-bed-input {
+    font-size: 12px;
+    padding: 3px 6px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    min-height: 28px;
+}
+.caf-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface-3);
+    overflow: hidden;
+    margin-top: 10px;
+}
+.caf-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--fat);
+    transition: width 0.25s ease, background 0.25s ease;
+}
+.caf-fill.is-warn { background: var(--warn); }
+.caf-fill.is-over { background: var(--danger); }
+
+.caf-metrics-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    margin-top: 8px;
+    font-size: 12px;
+}
+.caf-sleep-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+.caf-sleep-pill.is-safe { background: rgba(43, 122, 75, 0.13); color: var(--ink-kcal); }
+.caf-sleep-pill.is-warn { background: rgba(166, 123, 46, 0.16); color: var(--warn); }
+.caf-sleep-pill.is-alert { background: rgba(184, 74, 57, 0.15); color: var(--danger); }
+
+.caf-curve-wrap {
+    margin-top: 8px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    padding: 6px 8px 4px;
+}
+.caf-curve-svg {
+    display: block;
+    width: 100%;
+    height: 54px;
+}
+.caf-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 9px;
+}
+.caf-preset-btn {
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+.caf-preset-btn:hover {
+    border-color: var(--fat);
+    background: var(--surface-2);
+}
+.caf-custom-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+.caf-custom-row input[type="number"] {
+    width: 84px;
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+}
+.caf-custom-row input[type="time"] {
+    width: 98px;
+    min-height: 32px;
+    padding: 4px 6px;
+    font-size: 12px;
+}
+.caf-entries {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.caf-entry-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: var(--surface-2);
+}
+.caf-entry-del {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+}
+.caf-entry-del:hover { color: var(--danger); }
+
+/* Auto-Scale to Remaining Macros Pills */
+.fit-macro-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+}
+.fit-macro-pills .fit-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(43, 122, 75, 0.35);
+    background: rgba(43, 122, 75, 0.08);
+    color: var(--ink-kcal);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+}
+.fit-macro-pills .fit-pill-btn:hover {
+    background: rgba(43, 122, 75, 0.16);
+}
+.fit-macro-pills .fit-pill-btn.is-protein {
+    border-color: rgba(184, 74, 57, 0.35);
+    background: rgba(184, 74, 57, 0.08);
+    color: var(--protein);
+}
+.fit-macro-pills .fit-pill-btn.is-protein:hover {
+    background: rgba(184, 74, 57, 0.16);
+}
+
+/* Interactive Goal Pace & Target-Date Simulator */
+.goal-sim-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
+.goal-sim-slider-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.goal-sim-range {
+    width: 100%;
+    accent-color: var(--brand);
+    cursor: pointer;
+}
+.goal-sim-macros {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+}
+.goal-sim-macro-box {
+    padding: 7px 6px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    text-align: center;
+}
+.goal-sim-macro-box b {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+}
+.goal-sim-macro-box span {
+    font-size: 10.5px;
+    color: var(--muted);
+}
+.pace-zone-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+.pace-zone-badge.is-sustainable { background: rgba(43, 122, 75, 0.14); color: var(--ink-kcal); }
+.pace-zone-badge.is-moderate { background: rgba(53, 96, 153, 0.14); color: var(--carbs); }
+.pace-zone-badge.is-aggressive { background: rgba(184, 74, 57, 0.14); color: var(--danger); }
+.pace-zone-badge.is-maintenance { background: var(--surface-3); color: var(--muted); }
+
+/* Lift PR & Estimated 1RM Tracker */
+.lift-form-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 0.8fr;
+    gap: 8px;
+}
+@media (max-width: 540px) {
+    .lift-form-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    .lift-form-grid .lift-name-field {
+        grid-column: 1 / -1;
+    }
+}
+.lift-pr-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+}
+.lift-pr-tile {
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease;
+}
+.lift-pr-tile.is-active,
+.lift-pr-tile:hover {
+    border-color: var(--brand);
+}
+.lift-pr-tile .lift-pr-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.lift-pr-tile .lift-pr-val {
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 2px;
+}
+.lift-pr-tile .lift-pr-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+}
+.pr-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(166, 123, 46, 0.18);
+    color: var(--fat);
+}

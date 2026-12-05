@@ -4,7 +4,7 @@
 // - On-demand jsDelivr modules (barcode Wasm ponyfill, ZXing fallback, fflate ZIP import): cache-first.
 // - Food database lookups and AI requests are never cached here.
 
-const CACHE = 'macroflow-v3';
+const CACHE = 'macroflow-v3.2';
 const SHELL: string[] = [
     './',
     'index.html',

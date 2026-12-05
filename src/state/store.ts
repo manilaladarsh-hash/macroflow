@@ -274,6 +274,7 @@ function createDefaultState(): AppState {
         weightHistory: [],
         weighInFrequency: 7,
         strengthHistory: [],
+        liftHistory: [],
         foodFrequency: {},
         customPacks: [],
         savedMeals: [],
@@ -292,7 +293,10 @@ function createDefaultState(): AppState {
             insightsCustomStart: null,
             insightsCustomEnd: null,
             lastCoachingCheckIn: null,
-            coachingDismissedFor: null
+            coachingDismissedFor: null,
+            caffeineLimitMg: 400,
+            bedtime: '22:30',
+            goalRefeedDays: 0
         },
         lastHealthImport: null,
         lastHealthSync: null,
@@ -512,7 +516,32 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
         lastCoachingCheckIn:
             typeof rawSettings.lastCoachingCheckIn === 'string' ? rawSettings.lastCoachingCheckIn : null,
         coachingDismissedFor:
-            typeof rawSettings.coachingDismissedFor === 'string' ? rawSettings.coachingDismissedFor : null
+            typeof rawSettings.coachingDismissedFor === 'string' ? rawSettings.coachingDismissedFor : null,
+        healthConnectAutoSync: Boolean(rawSettings.healthConnectAutoSync),
+        reminders:
+            rawSettings.reminders && typeof rawSettings.reminders === 'object'
+                ? rawSettings.reminders
+                : undefined,
+        caffeineLimitMg:
+            Number.isFinite(Number(rawSettings.caffeineLimitMg)) && Number(rawSettings.caffeineLimitMg) >= 50
+                ? Math.min(1000, Math.round(Number(rawSettings.caffeineLimitMg)))
+                : 400,
+        bedtime:
+            typeof rawSettings.bedtime === 'string' && /^\d{2}:\d{2}$/.test(rawSettings.bedtime)
+                ? rawSettings.bedtime
+                : '22:30',
+        goalPacePct:
+            Number.isFinite(Number(rawSettings.goalPacePct))
+                ? Math.max(-1.25, Math.min(0.75, Number(rawSettings.goalPacePct)))
+                : undefined,
+        goalTargetDate:
+            typeof rawSettings.goalTargetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawSettings.goalTargetDate)
+                ? rawSettings.goalTargetDate
+                : null,
+        goalRefeedDays:
+            Number.isFinite(Number(rawSettings.goalRefeedDays))
+                ? Math.max(0, Math.min(2, Math.round(Number(rawSettings.goalRefeedDays))))
+                : 0
     };
 
     // 5. Sanitize dailyLogs
@@ -535,6 +564,25 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                         ? Number(rawLog.water)
                         : 0
             };
+            if (Array.isArray(rawLog.caffeine)) {
+                dayLog.caffeine = rawLog.caffeine
+                    .filter(
+                        (c): c is CaffeineEntry =>
+                            Boolean(
+                                c &&
+                                    typeof c === 'object' &&
+                                    Number.isFinite(Number(c.mg)) &&
+                                    Number(c.mg) > 0
+                            )
+                    )
+                    .map(c => ({
+                        id: typeof c.id === 'string' && c.id.trim() ? c.id : createDiaryEntryId(),
+                        name: typeof c.name === 'string' && c.name.trim() ? c.name.trim() : 'Caffeine',
+                        mg: Math.min(1000, Math.round(Number(c.mg))),
+                        time: typeof c.time === 'string' && /^\d{2}:\d{2}$/.test(c.time) ? c.time : '09:00',
+                        timestamp: typeof c.timestamp === 'string' ? c.timestamp : undefined
+                    }));
+            }
             if (Array.isArray(rawLog.exercise)) {
                 dayLog.exercise = rawLog.exercise;
             }
@@ -589,6 +637,33 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
               }))
         : [];
 
+    const liftHistory: LiftEntry[] = Array.isArray(raw.liftHistory)
+        ? raw.liftHistory
+              .filter(
+                  (l): l is LiftEntry =>
+                      Boolean(
+                          l &&
+                              typeof l === 'object' &&
+                              typeof l.date === 'string' &&
+                              typeof l.lift === 'string' &&
+                              l.lift.trim() &&
+                              Number.isFinite(Number(l.weight)) &&
+                              Number(l.weight) > 0 &&
+                              Number.isFinite(Number(l.reps)) &&
+                              Number(l.reps) >= 1
+                      )
+              )
+              .map(l => ({
+                  id: typeof l.id === 'string' && l.id.trim() ? l.id : createDiaryEntryId(),
+                  date: l.date,
+                  lift: l.lift.trim(),
+                  weight: Math.round(Number(l.weight) * 10) / 10,
+                  unit: /^kg/i.test(String(l.unit || '')) ? 'kg' : 'lbs',
+                  reps: Math.max(1, Math.min(30, Math.round(Number(l.reps)))),
+                  notes: typeof l.notes === 'string' ? l.notes.trim() : undefined
+              }))
+        : [];
+
     const measurementHistory: BodyMeasurementRecord[] = Array.isArray(raw.measurementHistory)
         ? raw.measurementHistory.filter(
               (m): m is BodyMeasurementRecord =>
@@ -623,7 +698,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
               .map(t => ({
                   id: typeof t.id === 'string' && t.id.trim() ? t.id : `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                   name: typeof t.name === 'string' && t.name.trim() ? t.name.trim() : 'Day template',
-                  dayType: t.dayType === 'training' || t.dayType === 'rest' ? t.dayType : undefined,
+                  dayType: t.dayType === 'training' || t.dayType === 'rest' || t.dayType === 'refeed' ? t.dayType : undefined,
                   meals: {
                       breakfast: Array.isArray(t.meals.breakfast) ? t.meals.breakfast : [],
                       lunch: Array.isArray(t.meals.lunch) ? t.meals.lunch : [],
@@ -715,6 +790,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                 ? Number(raw.weighInFrequency)
                 : 7,
         strengthHistory,
+        liftHistory,
         measurementHistory,
         foodFrequency,
         customPacks,

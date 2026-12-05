@@ -12,7 +12,7 @@
 
 function getDayType(dateKey: string = appState.currentDate): DayType {
     const raw: DayType | undefined = appState.dailyLogs?.[dateKey]?.dayType;
-    if (raw === 'training' || raw === 'rest') return raw;
+    if (raw === 'training' || raw === 'rest' || raw === 'refeed') return raw;
     return 'standard';
 }
 
@@ -20,6 +20,11 @@ function activeTargetsForDate(dateKey: string = appState.currentDate): MacroTarg
     const base: MacroTargets = appState.targets;
     const dt: DayType = getDayType(dateKey);
     if (dt === 'standard') return base;
+
+    const maintCal: number | undefined =
+        dt === 'refeed' && typeof activeMaintenanceTdee === 'function'
+            ? activeMaintenanceTdee()
+            : undefined;
 
     const cycled: CycledTargetsOutput = computeCycledTargets({
         baseTargets: {
@@ -32,7 +37,8 @@ function activeTargetsForDate(dateKey: string = appState.currentDate): MacroTarg
             saturatedFatMax: Number(base.saturatedFatMax) || 22
         },
         dayType: dt,
-        trainingDaysPerWeek: 4
+        trainingDaysPerWeek: 4,
+        maintenanceCalories: maintCal
     });
 
     return {
@@ -48,7 +54,8 @@ function activeTargetsForDate(dateKey: string = appState.currentDate): MacroTarg
 }
 
 function setDayType(dayType: DayType): void {
-    const valid: DayType = dayType === 'training' || dayType === 'rest' ? dayType : 'standard';
+    const valid: DayType =
+        dayType === 'training' || dayType === 'rest' || dayType === 'refeed' ? dayType : 'standard';
     const log: DayLog = ensureDayLog(appState.currentDate);
     if (valid === 'standard') {
         delete log.dayType;
@@ -69,7 +76,7 @@ function renderDayTypeBar(): void {
         barEl.classList.toggle('hidden', t !== 'nutrition' && t !== 'diary');
     }
     const dt: DayType = getDayType(appState.currentDate);
-    (['standard', 'training', 'rest'] as DayType[]).forEach((mode: DayType): void => {
+    (['standard', 'training', 'rest', 'refeed'] as DayType[]).forEach((mode: DayType): void => {
         const btn: any = domEl(`day-type-${mode}`);
         if (!btn) return;
         const active: boolean = mode === dt;
@@ -90,7 +97,9 @@ function renderDayTypeBar(): void {
             badgeEl.innerText =
                 dt === 'training'
                     ? `${sign}${Math.abs(delta)} kcal · High-carb fuel`
-                    : `${sign}${Math.abs(delta)} kcal · Recovery balance`;
+                    : dt === 'refeed'
+                      ? `${sign}${Math.abs(delta)} kcal · Maintenance refeed`
+                      : `${sign}${Math.abs(delta)} kcal · Recovery balance`;
         }
     }
 }
@@ -843,6 +852,7 @@ function renderSavedRecipesInStudio(): void {
                     <p class="tiny muted num">${escapeHTML(yieldMeta)} · <b>${perKcal} kcal</b> (${perP}P · ${perC}C · ${perF}F)</p>
                 </div>
                 <div class="recipe-saved-actions">
+                    <button type="button" class="btn btn-soft btn-sm recipe-fit-pro-btn" title="Auto-scale servings to fit remaining protein">Fit P</button>
                     <button type="button" class="btn btn-primary btn-sm recipe-log-srv-btn">+ 1 srv</button>
                     <button type="button" class="icon-btn recipe-edit-saved-btn" aria-label="Edit ${escapeHTML(meal.name)}" title="Edit recipe">${svgIcon('pen')}</button>
                     <button type="button" class="icon-btn recipe-del-saved-btn" aria-label="Delete ${escapeHTML(meal.name)}" title="Delete recipe">${svgIcon('trash-can')}</button>
@@ -850,6 +860,15 @@ function renderSavedRecipesInStudio(): void {
             </div>
             ${weighRowHtml}
         `;
+
+        const fitProBtn: any = card.querySelector('.recipe-fit-pro-btn');
+        if (fitProBtn) {
+            fitProBtn.onclick = (): void => {
+                if (typeof autoScaleRecipePortion === 'function') {
+                    autoScaleRecipePortion(meal.id, 'protein', recipeStudioMeal);
+                }
+            };
+        }
 
         const logSrvBtn: any = card.querySelector('.recipe-log-srv-btn');
         if (logSrvBtn) {

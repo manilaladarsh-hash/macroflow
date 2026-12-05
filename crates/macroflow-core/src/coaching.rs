@@ -1096,6 +1096,7 @@ pub fn compute_cycled_targets(input: &Value) -> Value {
     let day_type = match day_type_raw.trim() {
         "training" | "train" | "workout" => "training",
         "rest" | "recovery" | "off" => "rest",
+        "refeed" | "diet_break" | "dietbreak" | "maintenance_day" => "refeed",
         _ => "standard",
     };
 
@@ -1104,6 +1105,51 @@ pub fn compute_cycled_targets(input: &Value) -> Value {
         .unwrap_or(4)
         .clamp(0, 7);
     let r_days = 7 - t_days;
+
+    if day_type == "refeed" {
+        let maint_in = v_opt_f64(input.get("maintenanceCalories"))
+            .filter(|&x| x > 0.0)
+            .map(|x| js_round(x) as i64);
+        let fallback_refeed = js_round(base_cal as f64 * 1.20) as i64;
+        let target_cal = maint_in
+            .map(|m| m.max(base_cal))
+            .unwrap_or(fallback_refeed)
+            .max(base_cal);
+        let protein = base_p;
+        let min_safe_fat = base_f.min(35);
+        let mut fats = (js_round(base_f as f64 * 0.88) as i64)
+            .max(min_safe_fat)
+            .min(base_f);
+        if 4 * protein + 9 * fats > target_cal {
+            fats = ((target_cal - 4 * protein).max(0) / 9).max(0);
+        }
+        let carbs = (js_round((target_cal as f64 - protein as f64 * 4.0 - fats as f64 * 9.0) / 4.0)
+            as i64)
+            .max(0);
+        let fiber = if base_cal > 0 {
+            js_round(base_fib as f64 * (target_cal as f64 / base_cal as f64)) as i64
+        } else {
+            base_fib
+        };
+        let net_carbs = (carbs - fiber).max(0);
+        let sugar_max = js_round((target_cal as f64 * 0.10) / 4.0) as i64;
+        let sat_max = js_round((target_cal as f64 * 0.10) / 9.0) as i64;
+
+        return json!({
+            "dayType": "refeed",
+            "trainingDaysPerWeek": t_days,
+            "calories": target_cal,
+            "protein": protein,
+            "carbs": carbs,
+            "fats": fats,
+            "fiber": fiber,
+            "netCarbs": net_carbs,
+            "sugarMax": sugar_max,
+            "saturatedFatMax": sat_max,
+            "calorieDelta": target_cal - base_cal,
+            "weeklyCalories": 6 * base_cal + target_cal
+        });
+    }
 
     // Compute exact weekly-neutral training & rest calories:
     // For default t_days = 4, r_days = 3: shift = 0.36 -> train_mult = 1.09 (+9%), rest_mult = 0.88 (-12%)
@@ -1187,6 +1233,208 @@ pub fn compute_cycled_targets(input: &Value) -> Value {
         "saturatedFatMax": sat_max,
         "calorieDelta": target_cal - base_cal,
         "weeklyCalories": t_days * train_cal + r_days * rest_cal
+    })
+}
+
+// ============================================================================
+// 3C. Interactive Goal Pace & Target-Date Simulator (`compute_goal_simulation`)
+// ============================================================================
+
+pub fn compute_goal_simulation(input: &Value) -> Value {
+    let cur_kg = v_opt_f64(input.get("currentWeightKg"))
+        .filter(|&x| x > 20.0 && x < 400.0)
+        .unwrap_or(75.0);
+    let goal_kg = v_opt_f64(input.get("goalWeightKg"))
+        .filter(|&x| x > 20.0 && x < 400.0)
+        .unwrap_or(cur_kg);
+    let tdee = v_opt_f64(input.get("tdee"))
+        .filter(|&x| x >= 900.0 && x <= 10000.0)
+        .unwrap_or(2200.0);
+    let height_cm = v_opt_f64(input.get("heightCm"))
+        .filter(|&x| x > 100.0 && x < 250.0)
+        .unwrap_or(175.0);
+    let sex = v_str(input.get("sex"), "male").to_ascii_lowercase();
+    let diet_style = v_str(input.get("dietStyle"), "balanced");
+    let today_str = v_str(input.get("today"), "2026-01-01");
+    let today_days = parse_ymd_strict(&today_str).unwrap_or(20454);
+    let refeed_days = v_opt_f64(input.get("refeedDaysPerWeek"))
+        .map(|x| js_round(x) as i64)
+        .unwrap_or(0)
+        .clamp(0, 2);
+
+    let floor_kcal: f64 = if sex == "female" { 1200.0 } else { 1500.0 };
+    let diff_kg = goal_kg - cur_kg; // negative = cutting, positive = bulking
+    let is_cutting = diff_kg < -0.05;
+    let is_bulking = diff_kg > 0.05;
+
+    // Determine weekly rate (kg/week, signed) from targetDate OR weeklyRatePct
+    let target_date_str = input
+        .get("targetDate")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+
+    let mut raw_weekly_kg: f64 = if !is_cutting && !is_bulking {
+        0.0
+    } else if let Some(td_str) = target_date_str {
+        if let Some(td_days) = parse_ymd_strict(td_str) {
+            let span_days = (td_days - today_days).max(7) as f64;
+            diff_kg / (span_days / 7.0)
+        } else {
+            let pct = v_opt_f64(input.get("weeklyRatePct")).unwrap_or(if is_cutting { -0.5 } else { 0.25 });
+            cur_kg * (pct / 100.0)
+        }
+    } else {
+        let default_pct = if is_cutting { -0.5 } else { 0.25 };
+        let pct_in = v_opt_f64(input.get("weeklyRatePct")).unwrap_or(default_pct);
+        let pct_aligned = if is_cutting {
+            -pct_in.abs().clamp(0.1, 1.25)
+        } else {
+            pct_in.abs().clamp(0.1, 0.75)
+        };
+        cur_kg * (pct_aligned / 100.0)
+    };
+
+    // Convert weekly weight change into average daily calorie delta (7700 kcal/kg)
+    let raw_daily_delta = (raw_weekly_kg * 7700.0) / 7.0;
+    let mut warning: Option<String> = None;
+
+    // Account for maintenance refeed days during a cut by concentrating weekly deficit into diet days
+    let active_refeed_days = if is_cutting { refeed_days } else { 0 };
+    let diet_days = (7 - active_refeed_days).max(1) as f64;
+
+    let mut diet_day_cal_f = if active_refeed_days > 0 {
+        tdee + (raw_daily_delta * 7.0) / diet_days
+    } else {
+        tdee + raw_daily_delta
+    };
+
+    if diet_day_cal_f < floor_kcal {
+        diet_day_cal_f = floor_kcal;
+        warning = Some(format!(
+            "Clamped at safe minimum ({} kcal/day) — consider a longer timeline or fewer refeed days.",
+            floor_kcal as i64
+        ));
+    }
+    let max_safe_cal = tdee + 900.0;
+    if diet_day_cal_f > max_safe_cal {
+        diet_day_cal_f = max_safe_cal;
+        warning = Some(
+            "Surplus capped at +900 kcal/day to minimize excess fat gain.".to_string(),
+        );
+    }
+
+    let diet_day_cal = js_round(diet_day_cal_f) as i64;
+    let refeed_cal = js_round(tdee) as i64;
+    let avg_daily_cal_f = if active_refeed_days > 0 {
+        (diet_day_cal as f64 * diet_days + refeed_cal as f64 * active_refeed_days as f64) / 7.0
+    } else {
+        diet_day_cal as f64
+    };
+    let avg_daily_cal = js_round(avg_daily_cal_f) as i64;
+    let effective_daily_delta = avg_daily_cal_f - tdee;
+
+    // Recompute effective rate after any floor/cap clamping
+    raw_weekly_kg = (effective_daily_delta * 7.0) / 7700.0;
+    let effective_rate_pct = if cur_kg > 0.0 {
+        (raw_weekly_kg / cur_kg) * 100.0
+    } else {
+        0.0
+    };
+
+    // Determine pace zone & muscle-retention advisory
+    let pace_zone = if !is_cutting && !is_bulking {
+        "maintenance"
+    } else if is_cutting {
+        let abs_pct = effective_rate_pct.abs();
+        if abs_pct <= 0.65 {
+            "sustainable"
+        } else if abs_pct <= 1.0 {
+            "moderate"
+        } else {
+            if warning.is_none() {
+                warning = Some(
+                    "Aggressive deficit (>1.0% BW/week) increases lean-mass loss risk — keep protein high."
+                        .to_string(),
+                );
+            }
+            "aggressive"
+        }
+    } else {
+        let abs_pct = effective_rate_pct.abs();
+        if abs_pct <= 0.35 {
+            "sustainable"
+        } else if abs_pct <= 0.55 {
+            "moderate"
+        } else {
+            if warning.is_none() {
+                warning = Some(
+                    "Fast surplus (>0.55% BW/week) may add extra body fat alongside muscle."
+                        .to_string(),
+                );
+            }
+            "aggressive"
+        }
+    };
+
+    // Total weeks & ETA date
+    let (total_weeks, eta_days) = if !is_cutting && !is_bulking {
+        (0.0, today_days)
+    } else if raw_weekly_kg.abs() < 0.02 || raw_weekly_kg.signum() != diff_kg.signum() {
+        (0.0, today_days)
+    } else {
+        let wks = (diff_kg / raw_weekly_kg).abs().min(104.0);
+        let d = today_days + js_round(wks * 7.0) as i64;
+        (round1(wks), d)
+    };
+
+    // Weekly projected curve points (capped to 52 weeks for clean chart plotting)
+    let mut curve: Vec<Value> = Vec::new();
+    curve.push(json!({
+        "date": ymd_from_days(today_days),
+        "weightKg": round2(cur_kg)
+    }));
+    if total_weeks > 0.0 {
+        let plot_weeks = total_weeks.min(52.0);
+        let steps = (plot_weeks.ceil() as i64).clamp(1, 52);
+        for w in 1..=steps {
+            let day_offset = if w == steps && total_weeks <= 52.0 {
+                (eta_days - today_days).max(1)
+            } else {
+                w * 7
+            };
+            let frac_wks = day_offset as f64 / 7.0;
+            let proj_kg = if w == steps && total_weeks <= 52.0 {
+                goal_kg
+            } else {
+                cur_kg + raw_weekly_kg * frac_wks
+            };
+            curve.push(json!({
+                "date": ymd_from_days(today_days + day_offset),
+                "weightKg": round2(proj_kg)
+            }));
+        }
+    }
+
+    let macros = compute_macros_for_calories(diet_day_cal, cur_kg * LB_PER_KG, height_cm, &diet_style);
+
+    json!({
+        "dailyCalories": avg_daily_cal,
+        "dietDayCalories": diet_day_cal,
+        "refeedCalories": refeed_cal,
+        "refeedDaysPerWeek": active_refeed_days,
+        "dailyDelta": js_round(effective_daily_delta) as i64,
+        "protein": macros.protein,
+        "carbs": macros.carbs,
+        "fats": macros.fats,
+        "fiber": macros.fiber,
+        "weeklyRateKg": round2(raw_weekly_kg),
+        "weeklyRatePct": round2(effective_rate_pct),
+        "totalWeeks": total_weeks,
+        "etaDate": ymd_from_days(eta_days),
+        "paceZone": pace_zone,
+        "warning": warning.map(Value::String).unwrap_or(Value::Null),
+        "projectedCurve": Value::Array(curve)
     })
 }
 
@@ -1653,6 +1901,65 @@ mod tests {
                 assert!(tf.get("amount").and_then(|v| v.as_f64()).unwrap() > 0.0);
             }
         }
+    }
+
+    #[test]
+    fn cycled_targets_support_high_carb_maintenance_refeed_day() {
+        let base = json!({
+            "calories": 2000,
+            "protein": 175,
+            "carbs": 185,
+            "fats": 62,
+            "fiber": 28
+        });
+        let refeed = compute_cycled_targets(&json!({
+            "baseTargets": base,
+            "dayType": "refeed",
+            "maintenanceCalories": 2550
+        }));
+        assert_eq!(refeed.get("dayType").and_then(|v| v.as_str()), Some("refeed"));
+        assert_eq!(refeed.get("calories").and_then(|v| v.as_i64()), Some(2550));
+        assert_eq!(refeed.get("protein").and_then(|v| v.as_i64()), Some(175));
+        assert!(refeed.get("carbs").and_then(|v| v.as_i64()).unwrap() >= 330);
+        assert!(refeed.get("fats").and_then(|v| v.as_i64()).unwrap() <= 62);
+        assert_eq!(refeed.get("calorieDelta").and_then(|v| v.as_i64()), Some(550));
+    }
+
+    #[test]
+    fn goal_simulation_computes_pace_refeed_spreading_floor_and_curve() {
+        let sim = compute_goal_simulation(&json!({
+            "currentWeightKg": 82.0,
+            "goalWeightKg": 76.0,
+            "tdee": 2700.0,
+            "heightCm": 178.0,
+            "sex": "male",
+            "dietStyle": "high_protein",
+            "today": "2026-12-04",
+            "weeklyRatePct": -0.6,
+            "refeedDaysPerWeek": 1
+        }));
+        let diet_cal = sim.get("dietDayCalories").and_then(|v| v.as_i64()).unwrap();
+        let refeed_cal = sim.get("refeedCalories").and_then(|v| v.as_i64()).unwrap();
+        let avg_cal = sim.get("dailyCalories").and_then(|v| v.as_i64()).unwrap();
+        assert_eq!(refeed_cal, 2700);
+        assert!(diet_cal < avg_cal && avg_cal < refeed_cal);
+        assert_eq!(sim.get("paceZone").and_then(|v| v.as_str()), Some("sustainable"));
+        assert!(sim.get("warning").unwrap().is_null());
+        let curve = sim.get("projectedCurve").and_then(|v| v.as_array()).unwrap();
+        assert!(curve.len() >= 10);
+        assert_eq!(curve.last().unwrap().get("weightKg").and_then(|v| v.as_f64()), Some(76.0));
+
+        // Verify safe calorie floor clamping on extreme target date
+        let clamped = compute_goal_simulation(&json!({
+            "currentWeightKg": 65.0,
+            "goalWeightKg": 55.0,
+            "tdee": 1850.0,
+            "sex": "female",
+            "today": "2026-12-04",
+            "targetDate": "2026-12-25"
+        }));
+        assert_eq!(clamped.get("dietDayCalories").and_then(|v| v.as_i64()), Some(1200));
+        assert!(clamped.get("warning").and_then(|v| v.as_str()).is_some());
     }
 }
 
