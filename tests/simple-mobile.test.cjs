@@ -19,10 +19,11 @@ test('v3.3 Simple mobile mode: More tools disclosure markup keeps advanced featu
     }
 });
 
-test('v3.3 Simple mobile mode: phone CSS hides advanced cards until body.mf-more-open', () => {
+test('v3.3 Simple mobile mode: phone CSS hides advanced cards until body.mf-more-open and frames 390x844 on wider screens', () => {
     const block = css.slice(css.indexOf('v3.3 SIMPLE MOBILE MODE'));
     assert.ok(block.length > 0, 'simple mobile CSS block present');
-    assert.match(block, /@media \(max-width: 767px\)/);
+    assert.match(block, /width:\s*390px/);
+    assert.match(block, /844px/);
     for (const sel of ['#caffeine-section', '#weekly-bank-section', '#today-coaching-card', '#micros-section']) {
         assert.ok(block.includes(`body:not(.mf-more-open) #tab-content-nutrition ${sel}`), `${sel} hidden by default on phones`);
     }

@@ -5115,15 +5115,25 @@ function installInteractiveChartTooltips() {
         return txt;
     };
     const positionTip = (tip, clientX, clientY) => {
-        const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+        const root = document.getElementById('mf-root');
+        const rootRect = root &&
+            typeof window !== 'undefined' &&
+            typeof window.getComputedStyle === 'function' &&
+            window.getComputedStyle(root).transform !== 'none' &&
+            typeof root.getBoundingClientRect === 'function'
+            ? root.getBoundingClientRect()
+            : null;
+        const vw = rootRect ? rootRect.width : typeof window !== 'undefined' ? window.innerWidth : 1200;
+        const relX = rootRect ? clientX - rootRect.left : clientX;
+        const relY = rootRect ? clientY - rootRect.top : clientY;
         const rect = tip.getBoundingClientRect ? tip.getBoundingClientRect() : { width: 180, height: 48 };
         const w = Math.max(120, rect.width || 180);
         const h = Math.max(36, rect.height || 48);
-        let left = clientX - w / 2;
+        let left = relX - w / 2;
         left = Math.max(10, Math.min(vw - w - 10, left));
-        let top = clientY - h - 14;
+        let top = relY - h - 14;
         if (top < 10)
-            top = clientY + 18;
+            top = relY + 18;
         tip.style.left = `${Math.round(left)}px`;
         tip.style.top = `${Math.round(top)}px`;
     };
@@ -5188,14 +5198,7 @@ function installInteractiveChartTooltips() {
 const MORE_TOOLS_STORAGE_KEY = 'mf_more_tools_open';
 const SIMPLE_SEARCH_PLACEHOLDER = 'Search food';
 function isCompactPhoneViewport() {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
-        return false;
-    try {
-        return window.matchMedia('(max-width: 767px)').matches;
-    }
-    catch {
-        return false;
-    }
+    return true;
 }
 function applyMoreToolsState(open) {
     if (typeof document === 'undefined')

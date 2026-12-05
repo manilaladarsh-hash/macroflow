@@ -3,7 +3,7 @@
 //   so updates appear immediately when online, falling back to the cached shell when offline.
 // - On-demand jsDelivr modules (barcode Wasm ponyfill, ZXing fallback, fflate ZIP import): cache-first.
 // - Food database lookups and AI requests are never cached here.
-const CACHE = 'macroflow-v3.4';
+const CACHE = 'macroflow-v3.5';
 const SHELL = [
     './',
     'index.html',
