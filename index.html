@@ -241,6 +241,7 @@
                         <div id="meal-cards" class="meal-ledger">
                         <section class="meal" id="meal-breakfast">
                             <div class="meal-head">
+                                <span class="meal-ico mi-breakfast" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg></span>
                                 <div class="meal-title">
                                     <h3>Breakfast</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-breakfast" title="Meets ≥25g meal protein threshold"></span>
@@ -259,6 +260,7 @@
 
                         <section class="meal" id="meal-lunch">
                             <div class="meal-head">
+                                <span class="meal-ico mi-lunch" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18a9 9 0 0 1-9 9 9 9 0 0 1-9-9Z"/><path d="M5 12a4 4 0 0 1 4-4c.9 0 1.7.3 2.4.8A4.5 4.5 0 0 1 19 12"/><path d="M8 21h8"/></svg></span>
                                 <div class="meal-title">
                                     <h3>Lunch</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-lunch" title="Meets ≥25g meal protein threshold"></span>
@@ -277,6 +279,7 @@
 
                         <section class="meal" id="meal-dinner">
                             <div class="meal-head">
+                                <span class="meal-ico mi-dinner" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span>
                                 <div class="meal-title">
                                     <h3>Dinner</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-dinner" title="Meets ≥25g meal protein threshold"></span>
@@ -295,6 +298,7 @@
 
                         <section class="meal" id="meal-snacks">
                             <div class="meal-head">
+                                <span class="meal-ico mi-snacks" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10 3.5 3.5 0 0 1-4.5-3.5 3.5 3.5 0 0 1-3.5-4.5A3 3 0 0 1 12 2Z"/><path d="M8.5 9v.01"/><path d="M15.5 15.5v.01"/><path d="M11.5 12.5v.01"/><path d="M10.5 17v.01"/><path d="M7.5 14v.01"/></svg></span>
                                 <div class="meal-title">
                                     <h3>Snacks</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-snacks" title="Meets ≥25g meal protein threshold"></span>
@@ -366,16 +370,16 @@
                                             <linearGradient id="grad-carbs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--carbs)"/><stop offset="1" style="stop-color:var(--carbs-2)"/></linearGradient>
                                             <linearGradient id="grad-fat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--fat)"/><stop offset="1" style="stop-color:var(--fat-2)"/></linearGradient>
                                         </defs>
-                                        <circle class="ring-track" cx="100" cy="100" r="87" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-kcal" cx="100" cy="100" r="87" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-kcal" cx="100" cy="100" r="87" stroke="url(#grad-kcal)" stroke-width="10" style="stroke-dasharray:546.64 546.64;stroke-dashoffset:546.64;opacity:0"/>
                                         <circle class="ring-lap" id="ring-kcal-lap" style="stroke-dasharray:546.64 546.64;stroke-dashoffset:546.64;opacity:0" cx="100" cy="100" r="87" stroke="var(--ink-kcal)" stroke-width="10"/>
-                                        <circle class="ring-track" cx="100" cy="100" r="65" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-protein" cx="100" cy="100" r="65" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-protein" cx="100" cy="100" r="65" stroke="url(#grad-protein)" stroke-width="10" style="stroke-dasharray:408.41 408.41;stroke-dashoffset:408.41;opacity:0"/>
                                         <circle class="ring-lap" id="ring-protein-lap" style="stroke-dasharray:408.41 408.41;stroke-dashoffset:408.41;opacity:0" cx="100" cy="100" r="65" stroke="var(--protein)" stroke-width="10"/>
-                                        <circle class="ring-track" cx="100" cy="100" r="43" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-carbs" cx="100" cy="100" r="43" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-carbs" cx="100" cy="100" r="43" stroke="url(#grad-carbs)" stroke-width="10" style="stroke-dasharray:270.18 270.18;stroke-dashoffset:270.18;opacity:0"/>
                                         <circle class="ring-lap" id="ring-carbs-lap" style="stroke-dasharray:270.18 270.18;stroke-dashoffset:270.18;opacity:0" cx="100" cy="100" r="43" stroke="var(--carbs)" stroke-width="10"/>
-                                        <circle class="ring-track" cx="100" cy="100" r="21" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-fat" cx="100" cy="100" r="21" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-fat" cx="100" cy="100" r="21" stroke="url(#grad-fat)" stroke-width="10" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0"/>
                                         <circle class="ring-lap" id="ring-fat-lap" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0" cx="100" cy="100" r="21" stroke="var(--fat)" stroke-width="10"/>
                                     </svg>
@@ -448,7 +452,7 @@
                         <div class="rail-group">
                             <section class="inspector-band insights-band" id="daily-insights-card" aria-label="Daily nutrition insights">
                                 <div class="insights-band-head">
-                                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span>DAILY SUMMARY</span></span>
+                                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span>Daily summary</span></span>
                                     <button type="button" class="link-btn tiny" onclick="switchTab('dashboard')">Full nutrition →</button>
                                 </div>
                                 <div id="daily-insights-list" class="daily-insights-list"></div>
@@ -459,7 +463,7 @@
                                     <div class="water-title-wrap">
                                         <span class="water-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
                                         <div>
-                                            <span class="mono-kicker">WATER INTAKE</span>
+                                            <span class="mono-kicker">Water</span>
                                             <div class="water-readout num"><b id="water-display">0</b> <span class="muted">/ <span id="water-target-display">2,500</span> ml</span> <span class="water-pct" id="water-pct">0%</span></div>
                                         </div>
                                     </div>
@@ -477,7 +481,7 @@
                                     <div class="caf-title-wrap">
                                         <span class="caf-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg></span>
                                         <div class="min-w-0">
-                                            <span class="mono-kicker">CAFFEINE &amp; SLEEP CUTOFF</span>
+                                            <span class="mono-kicker">Caffeine</span>
                                             <div class="water-readout num"><b id="caffeine-total-display">0</b> <span class="muted">/ <span id="caffeine-limit-display">400</span> mg</span></div>
                                         </div>
                                     </div>
@@ -578,7 +582,7 @@
                                 <div class="habit-row">
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-2">
-                                            <span class="mono-kicker">FASTING</span>
+                                            <span class="mono-kicker">Fasting</span>
                                             <span class="badge" id="today-fasting-badge">Eating window</span>
                                         </div>
                                         <span class="habit-val num" id="today-fasting-time">00h 00m</span>
@@ -593,7 +597,7 @@
                             <section class="inspector-band habit-band" id="exercise-section">
                                 <div class="habit-row">
                                     <div class="flex items-center gap-2">
-                                        <span class="mono-kicker">ACTIVITY</span>
+                                        <span class="mono-kicker">Exercise</span>
                                         <span class="tiny num muted" id="exercise-kcal"></span>
                                     </div>
                                     <button type="button" class="meal-plus" onclick="openExerciseModal()" aria-label="Log exercise"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
@@ -610,7 +614,7 @@
 
                             <section class="inspector-band day-notes-card" id="day-notes-card" aria-label="Daily check-in journal">
                                 <div class="day-notes-head">
-                                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg><span>DAILY CHECK-IN</span></span>
+                                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg><span>Daily notes</span></span>
                                     <span class="tiny faint" id="day-notes-status"></span>
                                 </div>
                                 <div id="day-feeling-tags" class="feeling-tags-row" role="group" aria-label="Daily feeling tags"></div>

@@ -164,9 +164,11 @@ function renderWeekStrip(): void {
             );
             if (isSelected) btn.setAttribute('aria-current', 'date');
         }
+        const ringCirc: number = 97.39;
+        const ringOff: number = ringCirc * (1 - pct / 100);
         btn.innerHTML = `
             <span class="dow">${day.toLocaleDateString('en-US', { weekday: 'narrow' })}</span>
-            <span class="dnum">${day.getDate()}</span>
+            <span class="dnum"><svg class="day-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5"/><circle class="prog${isOver ? ' over' : ''}" cx="18" cy="18" r="15.5" style="stroke-dasharray:${ringCirc} ${ringCirc};stroke-dashoffset:${kcal > 0 ? ringOff.toFixed(2) : ringCirc};opacity:${kcal > 0 ? 1 : 0}"/></svg><span class="dnum-txt">${day.getDate()}</span></span>
             <span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${pct}%"></i>` : ''}</span>`;
         btn.onclick = (): void => selectDate(key);
         container.appendChild(btn);

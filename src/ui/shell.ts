@@ -54,10 +54,11 @@ const SHELL_CUSTOM_MICRO_FIELDS: readonly ShellMicroField[] = [
 ];
 
 function renderMealCardHtml(slot: ShellMealSlot): string {
-    const { key, label } = slot;
+    const { key, label, icon } = slot;
     return `
                         <section class="meal" id="meal-${key}">
                             <div class="meal-head">
+                                <span class="meal-ico mi-${key}" aria-hidden="true">${svgIcon(icon)}</span>
                                 <div class="meal-title">
                                     <h3>${label}</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-${key}" title="Meets ≥25g meal protein threshold"></span>
@@ -346,16 +347,16 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                             <linearGradient id="grad-carbs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--carbs)"/><stop offset="1" style="stop-color:var(--carbs-2)"/></linearGradient>
                                             <linearGradient id="grad-fat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--fat)"/><stop offset="1" style="stop-color:var(--fat-2)"/></linearGradient>
                                         </defs>
-                                        <circle class="ring-track" cx="100" cy="100" r="87" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-kcal" cx="100" cy="100" r="87" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-kcal" cx="100" cy="100" r="87" stroke="url(#grad-kcal)" stroke-width="10" style="stroke-dasharray:546.64 546.64;stroke-dashoffset:546.64;opacity:0"/>
                                         <circle class="ring-lap" id="ring-kcal-lap" style="stroke-dasharray:546.64 546.64;stroke-dashoffset:546.64;opacity:0" cx="100" cy="100" r="87" stroke="var(--ink-kcal)" stroke-width="10"/>
-                                        <circle class="ring-track" cx="100" cy="100" r="65" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-protein" cx="100" cy="100" r="65" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-protein" cx="100" cy="100" r="65" stroke="url(#grad-protein)" stroke-width="10" style="stroke-dasharray:408.41 408.41;stroke-dashoffset:408.41;opacity:0"/>
                                         <circle class="ring-lap" id="ring-protein-lap" style="stroke-dasharray:408.41 408.41;stroke-dashoffset:408.41;opacity:0" cx="100" cy="100" r="65" stroke="var(--protein)" stroke-width="10"/>
-                                        <circle class="ring-track" cx="100" cy="100" r="43" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-carbs" cx="100" cy="100" r="43" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-carbs" cx="100" cy="100" r="43" stroke="url(#grad-carbs)" stroke-width="10" style="stroke-dasharray:270.18 270.18;stroke-dashoffset:270.18;opacity:0"/>
                                         <circle class="ring-lap" id="ring-carbs-lap" style="stroke-dasharray:270.18 270.18;stroke-dashoffset:270.18;opacity:0" cx="100" cy="100" r="43" stroke="var(--carbs)" stroke-width="10"/>
-                                        <circle class="ring-track" cx="100" cy="100" r="21" stroke-width="10"/>
+                                        <circle class="ring-track ring-track-fat" cx="100" cy="100" r="21" stroke-width="10"/>
                                         <circle class="ring-arc" id="ring-fat" cx="100" cy="100" r="21" stroke="url(#grad-fat)" stroke-width="10" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0"/>
                                         <circle class="ring-lap" id="ring-fat-lap" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0" cx="100" cy="100" r="21" stroke="var(--fat)" stroke-width="10"/>
                                     </svg>
@@ -428,7 +429,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="rail-group">
                             <section class="inspector-band insights-band" id="daily-insights-card" aria-label="Daily nutrition insights">
                                 <div class="insights-band-head">
-                                    <span class="mono-kicker">${svgIcon('lightbulb')}<span>DAILY SUMMARY</span></span>
+                                    <span class="mono-kicker">${svgIcon('lightbulb')}<span>Daily summary</span></span>
                                     <button type="button" class="link-btn tiny" onclick="switchTab('dashboard')">Full nutrition →</button>
                                 </div>
                                 <div id="daily-insights-list" class="daily-insights-list"></div>
@@ -439,7 +440,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     <div class="water-title-wrap">
                                         <span class="water-ico" aria-hidden="true">${svgIcon('droplet')}</span>
                                         <div>
-                                            <span class="mono-kicker">WATER INTAKE</span>
+                                            <span class="mono-kicker">Water</span>
                                             <div class="water-readout num"><b id="water-display">0</b> <span class="muted">/ <span id="water-target-display">2,500</span> ml</span> <span class="water-pct" id="water-pct">0%</span></div>
                                         </div>
                                     </div>
@@ -457,7 +458,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     <div class="caf-title-wrap">
                                         <span class="caf-ico" aria-hidden="true">${svgIcon('mug-hot')}</span>
                                         <div class="min-w-0">
-                                            <span class="mono-kicker">CAFFEINE &amp; SLEEP CUTOFF</span>
+                                            <span class="mono-kicker">Caffeine</span>
                                             <div class="water-readout num"><b id="caffeine-total-display">0</b> <span class="muted">/ <span id="caffeine-limit-display">400</span> mg</span></div>
                                         </div>
                                     </div>
@@ -558,7 +559,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <div class="habit-row">
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-2">
-                                            <span class="mono-kicker">FASTING</span>
+                                            <span class="mono-kicker">Fasting</span>
                                             <span class="badge" id="today-fasting-badge">Eating window</span>
                                         </div>
                                         <span class="habit-val num" id="today-fasting-time">00h 00m</span>
@@ -573,7 +574,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <section class="inspector-band habit-band" id="exercise-section">
                                 <div class="habit-row">
                                     <div class="flex items-center gap-2">
-                                        <span class="mono-kicker">ACTIVITY</span>
+                                        <span class="mono-kicker">Exercise</span>
                                         <span class="tiny num muted" id="exercise-kcal"></span>
                                     </div>
                                     <button type="button" class="meal-plus" onclick="openExerciseModal()" aria-label="Log exercise">${svgIcon('plus')}</button>
@@ -590,7 +591,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
                             <section class="inspector-band day-notes-card" id="day-notes-card" aria-label="Daily check-in journal">
                                 <div class="day-notes-head">
-                                    <span class="mono-kicker">${svgIcon('note-sticky')}<span>DAILY CHECK-IN</span></span>
+                                    <span class="mono-kicker">${svgIcon('note-sticky')}<span>Daily notes</span></span>
                                     <span class="tiny faint" id="day-notes-status"></span>
                                 </div>
                                 <div id="day-feeling-tags" class="feeling-tags-row" role="group" aria-label="Daily feeling tags"></div>
@@ -3214,7 +3215,7 @@ function installInteractiveChartTooltips(): void {
 // ============================================================================
 
 const MORE_TOOLS_STORAGE_KEY: string = 'mf_more_tools_open';
-const SIMPLE_SEARCH_PLACEHOLDER: string = 'Search food or type "2 eggs"';
+const SIMPLE_SEARCH_PLACEHOLDER: string = 'Search food';
 
 function isCompactPhoneViewport(): boolean {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;

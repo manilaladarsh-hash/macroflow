@@ -519,9 +519,13 @@ function renderAll(): void {
             if (foods.length > 0) {
                 const fibSnippet: string =
                     mealFib >= 0.5 ? ` · ${Math.round(mealFib)}Fib` : '';
-                kcalEl.innerText = `${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F${fibSnippet} · ${Math.round(mealCal).toLocaleString('en-US')} kcal`;
+                const macroPrefix: string = `${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F${fibSnippet} · `;
+                const calLabel: string = `${Math.round(mealCal).toLocaleString('en-US')} kcal`;
+                kcalEl.innerText = `${macroPrefix}${calLabel}`;
+                kcalEl.innerHTML = `<span class="meal-kcal-macros">${macroPrefix}</span><span class="meal-kcal-total">${calLabel}</span>`;
             } else {
                 kcalEl.innerText = '';
+                kcalEl.innerHTML = '';
             }
         }
         const protEl: any = domEl(`badge-${meal}-protein`);
@@ -1134,7 +1138,7 @@ function renderQuickLog(): void {
             card.innerHTML = `<span class="fi sm fi-meal" aria-hidden="true">${svgIcon('bookmark')}</span>
                 <div class="ql-info">
                     <p class="ql-name">${escapeHTML(item.meal.name)}</p>
-                    <p class="ql-kcal">${perServingKcal.toLocaleString('en-US')} kcal${proBit}${escapeHTML(yieldBit)}</p>
+                    <p class="ql-kcal">${perServingKcal.toLocaleString('en-US')} kcal<span class="ql-extra">${proBit}${escapeHTML(yieldBit)}</span></p>
                 </div>
                 <button type="button" class="ql-add" aria-label="Log ${escapeHTML(item.meal.name)}">${svgIcon('plus')}</button>`;
             const addBtn: any = card.querySelector('.ql-add');
@@ -1165,7 +1169,7 @@ function renderQuickLog(): void {
             card.innerHTML = `${leadHtml}
                 <div class="ql-info">
                     <p class="ql-name">${escapeHTML(food.name)}</p>
-                    <p class="ql-kcal">${Number(food.calories || 0).toLocaleString('en-US')} kcal${proBit} · ${escapeHTML(portionBit)}${countBit}</p>
+                    <p class="ql-kcal">${Number(food.calories || 0).toLocaleString('en-US')} kcal<span class="ql-extra">${proBit} · ${escapeHTML(portionBit)}${countBit}</span></p>
                 </div>
                 <button type="button" class="ql-add" aria-label="Log ${escapeHTML(food.name)} again">${svgIcon('plus')}</button>`;
             const addBtn: any = card.querySelector('.ql-add');
