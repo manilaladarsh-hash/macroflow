@@ -2277,6 +2277,26 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <button type="button" id="open-planner-inline" class="copy-day" onclick="openMealPlannerModal()">${svgIcon('calendar-check')}<span>Templates</span></button>
                             </div>
                         </div>
+
+                        <!-- SIMPLE MOBILE MODE: everything advanced lives behind one tap -->
+                        <section class="more-tools" id="more-tools" aria-label="More tools">
+                            <button type="button" id="more-tools-btn" class="more-tools-btn" onclick="toggleMoreTools()" aria-expanded="false" aria-controls="more-tools-panel">
+                                <span class="more-tools-ico" aria-hidden="true">${svgIcon('sliders')}</span>
+                                <span class="more-tools-text"><b id="more-tools-label">More tools</b><small>Training days, caffeine, fasting, coaching &amp; more</small></span>
+                                <span class="more-tools-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                            </button>
+                            <div id="more-tools-panel" class="more-tools-panel hidden">
+                                <div id="more-tools-daytype-slot" class="more-tools-daytype-slot"></div>
+                                <div class="more-tools-grid">
+                                    <button type="button" id="more-voice-btn" onclick="toggleVoiceMealLogging('quick')">${svgIcon('microphone')}<span>Voice log</span></button>
+                                    <button type="button" id="more-recipes-btn" onclick="openRecipeBuilderModal()">${svgIcon('pot-food')}<span>Recipes</span></button>
+                                    <button type="button" id="more-routine-btn" onclick="openRecurringModal()">${svgIcon('repeat')}<span>Routine</span></button>
+                                    <button type="button" id="more-plan-btn" onclick="openMealPlannerModal()">${svgIcon('calendar-check')}<span>Meal plan</span></button>
+                                    <button type="button" id="more-groceries-btn" onclick="openGroceryListModal()">${svgIcon('cart-shopping')}<span>Groceries</span></button>
+                                    <button type="button" id="more-health-btn" onclick="openHealthSync('guide')">${svgIcon('heart-pulse')}<span>Health</span></button>
+                                </div>
+                            </div>
+                        </section>
                     </div>
 
                     <!-- PRECISION NUTRITION DASHBOARD & TELEMETRY COLUMN -->
@@ -5161,7 +5181,107 @@ function installInteractiveChartTooltips() {
         window.addEventListener('resize', hideTip, { passive: true });
     }
 }
+// ============================================================================
+// Simple Mobile Mode — clean phone Today screen, advanced tools behind "More tools"
+// ============================================================================
+const MORE_TOOLS_STORAGE_KEY = 'mf_more_tools_open';
+const SIMPLE_SEARCH_PLACEHOLDER = 'Search food or type "2 eggs"';
+function isCompactPhoneViewport() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
+        return false;
+    try {
+        return window.matchMedia('(max-width: 767px)').matches;
+    }
+    catch {
+        return false;
+    }
+}
+function applyMoreToolsState(open) {
+    if (typeof document === 'undefined')
+        return;
+    const body = document.body || null;
+    if (body && body.classList)
+        body.classList.toggle('mf-more-open', open);
+    const panel = document.getElementById('more-tools-panel');
+    if (panel && panel.classList)
+        panel.classList.toggle('hidden', !open);
+    const btn = document.getElementById('more-tools-btn');
+    if (btn && typeof btn.setAttribute === 'function')
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const label = document.getElementById('more-tools-label');
+    if (label)
+        label.textContent = open ? 'Fewer tools' : 'More tools';
+}
+function placeDayTypeBarForViewport() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function')
+        return;
+    const bar = document.getElementById('day-type-bar');
+    const slot = document.getElementById('more-tools-daytype-slot');
+    const home = document.querySelector('.topbar-strip');
+    if (!bar || !slot || !home)
+        return;
+    const target = isCompactPhoneViewport() ? slot : home;
+    if (bar.parentElement !== target && typeof target.appendChild === 'function')
+        target.appendChild(bar);
+}
+function syncSimpleSearchPlaceholder() {
+    if (typeof document === 'undefined')
+        return;
+    const input = document.getElementById('nlp-quick-input');
+    if (!input || typeof input.getAttribute !== 'function')
+        return;
+    const ds = input.dataset;
+    if (ds && !ds.fullPlaceholder)
+        ds.fullPlaceholder = input.getAttribute('placeholder') || '';
+    const full = (ds && ds.fullPlaceholder) || input.getAttribute('placeholder') || '';
+    input.setAttribute('placeholder', isCompactPhoneViewport() ? SIMPLE_SEARCH_PLACEHOLDER : full);
+}
+function toggleMoreTools() {
+    if (typeof document === 'undefined')
+        return;
+    const body = document.body || null;
+    const open = !(body && body.classList && body.classList.contains('mf-more-open'));
+    try {
+        localStorage.setItem(MORE_TOOLS_STORAGE_KEY, open ? '1' : '0');
+    }
+    catch {
+        /* storage unavailable — keep in-memory state only */
+    }
+    applyMoreToolsState(open);
+    placeDayTypeBarForViewport();
+}
+function initSimpleMobileMode() {
+    if (typeof document === 'undefined')
+        return;
+    let open = false;
+    try {
+        open = localStorage.getItem(MORE_TOOLS_STORAGE_KEY) === '1';
+    }
+    catch {
+        open = false;
+    }
+    applyMoreToolsState(open);
+    placeDayTypeBarForViewport();
+    syncSimpleSearchPlaceholder();
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        try {
+            const mq = window.matchMedia('(max-width: 767px)');
+            const onChange = () => {
+                placeDayTypeBarForViewport();
+                syncSimpleSearchPlaceholder();
+            };
+            if (typeof mq.addEventListener === 'function')
+                mq.addEventListener('change', onChange);
+            else if (typeof mq.addListener === 'function')
+                mq.addListener(onChange);
+        }
+        catch {
+            /* matchMedia unsupported */
+        }
+    }
+}
 mountAppShell();
+initSimpleMobileMode();
 ensureOverlayFocusTrapInstalled();
 installCspEventFallbackIfNeeded();
 installInteractiveChartTooltips();
