@@ -11106,14 +11106,16 @@ html.is-android-native body {
 }
 
 /* ==========================================================================
-   v3.5 TRUE MOBILE PHONE VIEWPORT ON LARGER SCREENS (>= 460px)
-   On phones (< 460px), the app fills 100% edge-to-edge.
-   On laptops/desktops/preview panes, it renders at exact iPhone dimensions
-   (390 x 844, fitting shorter windows cleanly) with internal scroll,
-   pinned bottom tab bar, and sheets trapped inside the phone screen.
+   v3.5 TRUE MOBILE PHONE VIEWPORT ON LARGER WEB SCREENS (>= 460px)
+   On phones (< 460px) and native Android apps (html.is-native-app), the app
+   fills the device screen cleanly edge-to-edge.
+   On desktop/laptop web browsers & preview panes, it renders at exact iPhone
+   dimensions (390 x 844, fitting shorter windows cleanly) with internal
+   scroll, pinned bottom tab bar, and sheets trapped inside the phone screen.
    ========================================================================== */
 @media (min-width: 460px) {
-    html, body {
+    html:not(.is-native-app),
+    html:not(.is-native-app) body {
         margin: 0 !important;
         width: 100% !important;
         height: 100% !important;
@@ -11123,22 +11125,22 @@ html.is-android-native body {
         background: #e5e7ec !important;
     }
     @media (prefers-color-scheme: dark) {
-        html:not([data-theme="light"]),
-        html:not([data-theme="light"]) body {
+        html:not(.is-native-app):not([data-theme="light"]),
+        html:not(.is-native-app):not([data-theme="light"]) body {
             background: #0b0b0d !important;
         }
     }
-    html[data-theme="dark"],
-    html[data-theme="dark"] body {
+    html:not(.is-native-app)[data-theme="dark"],
+    html:not(.is-native-app)[data-theme="dark"] body {
         background: #0b0b0d !important;
     }
-    body {
+    html:not(.is-native-app) body {
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
         padding: 16px !important;
     }
-    #mf-root {
+    html:not(.is-native-app) #mf-root {
         display: block !important;
         position: relative !important;
         width: 390px !important;
@@ -11152,10 +11154,10 @@ html.is-android-native body {
         transform: translateZ(0) !important;
         isolation: isolate;
     }
-    html[data-theme="dark"] #mf-root {
+    html:not(.is-native-app)[data-theme="dark"] #mf-root {
         box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
     }
-    .app-workspace {
+    html:not(.is-native-app) .app-workspace {
         width: 100% !important;
         height: 100% !important;
         min-height: 0 !important;
@@ -11164,17 +11166,17 @@ html.is-android-native body {
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
     }
-    .app-workspace::-webkit-scrollbar {
+    html:not(.is-native-app) .app-workspace::-webkit-scrollbar {
         display: none;
     }
-    body.has-overlay .app-workspace {
+    html:not(.is-native-app) body.has-overlay .app-workspace {
         overflow: hidden !important;
     }
-    .app-shell {
+    html:not(.is-native-app) .app-shell {
         max-width: 100% !important;
         width: 100% !important;
     }
-    .bottom-nav {
+    html:not(.is-native-app) .bottom-nav {
         left: 0 !important;
         right: 0 !important;
         bottom: 0 !important;
@@ -11182,23 +11184,34 @@ html.is-android-native body {
         max-width: none !important;
         transform: none !important;
     }
-    .overlay,
-    .screen:not(.is-inline),
-    .scanner {
+    html:not(.is-native-app) .overlay,
+    html:not(.is-native-app) .screen:not(.is-inline),
+    html:not(.is-native-app) .scanner {
         inset: 0 !important;
         width: 100% !important;
         max-width: none !important;
         transform: none !important;
     }
-    .overlay .sheet,
-    .overlay .sheet.sheet-wide {
+    html:not(.is-native-app) .overlay .sheet,
+    html:not(.is-native-app) .overlay .sheet.sheet-wide {
         max-width: 100% !important;
     }
-    #toast-container {
+    html:not(.is-native-app) #toast-container {
         left: 12px !important;
         right: 12px !important;
         width: auto !important;
         max-width: none !important;
         transform: none !important;
     }
+
+    /* Native Android tablets & foldables: clean full-bleed edge-to-edge with comfortable reading column */
+    html.is-native-app .app-shell {
+        max-width: 560px !important;
+        margin: 0 auto !important;
+    }
+    html.is-native-app .topbar {
+        margin: 0 !important;
+        border-radius: 0 0 18px 18px !important;
+    }
 }
+

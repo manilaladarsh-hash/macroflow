@@ -278,41 +278,49 @@ SEED_SCRIPT = """
     }
   }
   appState.lastHealthSync = { at: new Date().toISOString(), from: d(-13), to: today, counts: { steps: 14, calories: 14, weight: 8, bodyFat: 14, water: 14 }, origin: 'health-connect' };
+  localStorage.removeItem('mf_more_tools_open');
   saveStateToLocalStorage();
+  if (typeof applyMoreToolsState === 'function') applyMoreToolsState(false);
   applyInitialUI();
   renderAndroidHealthConnectUI();
+  const tc = document.getElementById('toast-container');
+  if (tc) tc.innerHTML = '';
 }
 """
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    chrome_path = "/usr/bin/google-chrome"
+    launch_kwargs = {"args": ["--no-sandbox", "--disable-gpu"]}
+    if os.path.exists(chrome_path):
+        launch_kwargs["executable_path"] = chrome_path
+    browser = p.chromium.launch(**launch_kwargs)
 
-    # Phone screenshots (360x640 @ 3x DPR = 1080x1920 Play Store 9:16 portrait!)
-    ctx_phone = browser.new_context(viewport={"width": 360, "height": 640}, device_scale_factor=3)
+    # Phone screenshots (390x694 @ 3x DPR = 1170x2082 Play Store 9:16 high-res portrait!)
+    ctx_phone = browser.new_context(viewport={"width": 390, "height": 694}, device_scale_factor=3)
     ctx_phone.add_init_script(MOCK_ANDROID_INIT)
     page = ctx_phone.new_page()
     page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="load", timeout=15000)
     page.evaluate(SEED_SCRIPT)
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(300)
     page.screenshot(path=os.path.join(SHOTS, "phone-1-today-light.png"))
 
     page.evaluate("setThemePreference('dark')")
-    page.wait_for_timeout(150)
+    page.wait_for_timeout(200)
     page.screenshot(path=os.path.join(SHOTS, "phone-2-today-dark.png"))
 
     page.evaluate("setThemePreference('light'); switchTab('dashboard');")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(250)
     page.screenshot(path=os.path.join(SHOTS, "phone-3-nutrition.png"))
 
     page.evaluate("switchTab('progress');")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(250)
     page.screenshot(path=os.path.join(SHOTS, "phone-4-progress.png"))
 
     page.evaluate("openHealthSync('guide');")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(250)
     page.screenshot(path=os.path.join(SHOTS, "phone-5-health-connect.png"))
     ctx_phone.close()
-    print("[play:assets] Captured 5 Phone (1080x1920) screenshots", flush=True)
+    print("[play:assets] Captured 5 Phone (1170x2082) screenshots", flush=True)
 
     # 7-inch Android Tablet portrait (600x960 @ 2x DPR = 1200x1920)
     ctx_tab7 = browser.new_context(viewport={"width": 600, "height": 960}, device_scale_factor=2)
