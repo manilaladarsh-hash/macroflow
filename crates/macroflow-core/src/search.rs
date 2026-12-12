@@ -1,22 +1,116 @@
 use crate::json::Value;
-use crate::staples::{EXTENDED_STAPLE_FOODS, INITIAL_STAPLE_FOODS};
+use crate::staples::{all_staple_specs, CANONICAL_REGIONS};
 use crate::types::SmartSearchQuery;
 use std::cell::OnceCell;
 use std::collections::HashSet;
 
+#[inline]
+fn str_char_len(s: &str) -> usize {
+    if s.is_ascii() {
+        s.len()
+    } else {
+        s.chars().count()
+    }
+}
+
+#[inline]
+pub(crate) fn has_at_least_two_chars(s: &str) -> bool {
+    let mut it = s.chars();
+    it.next().is_some() && it.next().is_some()
+}
+
 pub(crate) fn fold_diacritics(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    if s.bytes().all(|b| {
+        (b < 0x80 && !b.is_ascii_uppercase())
+            || (0x80..=0xBF).contains(&b)
+            || b == 0xE0
+            || (0xE4..=0xE9).contains(&b)
+            || b == 0xEB
+            || b == 0xEC
+    }) {
+        return s.to_string();
+    }
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
+        // Handle Turkish capital dotted I before to_lowercase() (which otherwise emits 'i' + '\u{0307}')
+        if ch == 'İ' {
+            out.push('i');
+            continue;
+        }
+        // Skip NFD combining diacritical marks (macOS/iOS keyboards & decomposed Unicode)
+        if matches!(ch, '\u{0300}'..='\u{036F}' | '\u{1DC0}'..='\u{1DFF}') {
+            continue;
+        }
         for low in ch.to_lowercase() {
+            if matches!(low, '\u{0300}'..='\u{036F}' | '\u{1DC0}'..='\u{1DFF}') {
+                continue;
+            }
+            match low {
+                'ß' => {
+                    out.push_str("ss");
+                    continue;
+                }
+                'æ' => {
+                    out.push_str("ae");
+                    continue;
+                }
+                'œ' => {
+                    out.push_str("oe");
+                    continue;
+                }
+                _ => {}
+            }
             let mapped = match low {
-                'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
-                'ç' => 'c',
-                'è' | 'é' | 'ê' | 'ë' => 'e',
-                'ì' | 'í' | 'î' | 'ï' => 'i',
-                'ñ' => 'n',
-                'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' => 'o',
-                'ù' | 'ú' | 'û' | 'ü' => 'u',
-                'ý' | 'ÿ' => 'y',
+                // a: Latin-1, Vietnamese (plain/ă/â + 5 tones), Polish ą, Indic/Japanese macron ā, Pinyin ǎ
+                'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' | 'ǎ'
+                | 'ạ' | 'ả' | 'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ'
+                | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => 'a',
+                // c: Latin-1 ç, Polish ć, Czech/Slavic č, Latin Ext-A ĉ/ċ
+                'ç' | 'ć' | 'č' | 'ĉ' | 'ċ' => 'c',
+                // d: Vietnamese đ, Icelandic ð, Czech ď, IAST ḍ
+                'đ' | 'ð' | 'ď' | 'ḍ' => 'd',
+                // e: Latin-1, Vietnamese (plain/ê + 5 tones), Polish ę, Czech ě, macron ē, Latin Ext-A ĕ/ė
+                'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ę' | 'ě' | 'ĕ' | 'ė'
+                | 'ẹ' | 'ẻ' | 'ẽ' | 'ế' | 'ề' | 'ể' | 'ễ' | 'ệ' => 'e',
+                // g: Turkish ğ, Latin Ext-A ĝ/ġ/ģ
+                'ğ' | 'ĝ' | 'ġ' | 'ģ' => 'g',
+                // h: IAST ḥ, Latin Ext-A ĥ
+                'ḥ' | 'ĥ' => 'h',
+                // i: Latin-1, Vietnamese (ỉ, ĩ, ị), Turkish dotless ı, macron ī, Pinyin ǐ, Latin Ext-A ĭ/į
+                'ì' | 'í' | 'î' | 'ï' | 'ī' | 'ĩ' | 'ı' | 'ỉ' | 'ị' | 'ǐ' | 'ĭ' | 'į' => 'i',
+                // j: Latin Ext-A ĵ
+                'ĵ' => 'j',
+                // k: Latin Ext-A ķ, dot-below ḳ
+                'ķ' | 'ḳ' => 'k',
+                // l: Polish ł, Slovak ĺ/ľ, IAST ḷ/ḹ, Latin Ext-A ļ
+                'ł' | 'ĺ' | 'ľ' | 'ḷ' | 'ḹ' | 'ļ' => 'l',
+                // m: IAST ṁ/ṃ
+                'ṁ' | 'ṃ' => 'm',
+                // n: Spanish/IAST ñ, Polish ń, Czech ň, IAST ṇ/ṅ, Latin Ext-A ņ
+                'ñ' | 'ń' | 'ň' | 'ṇ' | 'ṅ' | 'ņ' => 'n',
+                // o: Latin-1, Vietnamese (plain/ô/ơ + 5 tones), macron ō, Hungarian ő, Pinyin ǒ, Latin Ext-A ŏ
+                'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ő' | 'ơ' | 'ǒ' | 'ŏ'
+                | 'ọ' | 'ỏ' | 'ố' | 'ồ' | 'ổ' | 'ỗ' | 'ộ'
+                | 'ớ' | 'ờ' | 'ở' | 'ỡ' | 'ợ' => 'o',
+                // r: Czech ř, Slovak ŕ, IAST ṛ/ṝ, Latin Ext-A ŗ
+                'ř' | 'ŕ' | 'ṛ' | 'ṝ' | 'ŗ' => 'r',
+                // s: Turkish ş, Polish/IAST ś, Czech š, Romanian ș, IAST ṣ, Latin Ext-A ŝ
+                'ś' | 'ş' | 'š' | 'ș' | 'ṣ' | 'ŝ' => 's',
+                // t: Czech ť, Romanian ț/ţ, IAST ṭ
+                'ť' | 'ţ' | 'ț' | 'ṭ' => 't',
+                // u: Latin-1, Vietnamese (plain/ư + 5 tones), Czech ů, macron ū, Hungarian ű, Pinyin ǔ/ǖ/ǘ/ǚ/ǜ, Latin Ext-A ŭ/ų
+                'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' | 'ũ' | 'ư'
+                | 'ǔ' | 'ǖ' | 'ǘ' | 'ǚ' | 'ǜ' | 'ŭ' | 'ų'
+                | 'ụ' | 'ủ' | 'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' => 'u',
+                // w: Latin Ext-A ŵ
+                'ŵ' => 'w',
+                // y: Latin-1, Vietnamese (ỳ, ỷ, ỹ, ỵ), Latin Ext-A ŷ
+                'ý' | 'ÿ' | 'ỳ' | 'ỷ' | 'ỹ' | 'ỵ' | 'ŷ' => 'y',
+                // z: Polish ź/ż, Czech/Slavic ž
+                'ź' | 'ż' | 'ž' => 'z',
                 other => other,
             };
             out.push(mapped);
@@ -25,10 +119,9 @@ pub(crate) fn fold_diacritics(s: &str) -> String {
     out
 }
 
-fn replace_phrase_ci(input: &str, phrase: &str, replacement: &str) -> String {
+#[inline(never)]
+fn replace_phrase_ci(input: &str, lower: &str, phrase_lower: &str, replacement: &str) -> String {
     let mut out = String::with_capacity(input.len());
-    let lower = input.to_ascii_lowercase();
-    let phrase_lower = phrase.to_ascii_lowercase();
     let plen = phrase_lower.len();
     let is_word_char = |c: char| c.is_alphanumeric() || c == '_';
     let is_pc_rule = phrase_lower == "pc";
@@ -68,52 +161,117 @@ fn replace_phrase_ci(input: &str, phrase: &str, replacement: &str) -> String {
     out
 }
 
+const SMART_REPLACEMENTS: &[(&str, &str)] = &[
+    ("popcoen", "popcorn"),
+    ("popcron", "popcorn"),
+    ("pop corn", "popcorn"),
+    ("microwav", "microwave"),
+    ("presidents choice", "President's Choice"),
+    ("pc", "President's Choice"),
+    ("no name", "No Name"),
+    ("noname", "No Name"),
+    ("greatvalue", "Great Value"),
+    ("kirkland", "Kirkland Signature"),
+    ("compliment", "Compliments"),
+    ("yoghurt", "yogurt"),
+    ("protien", "protein"),
+    ("choclate", "chocolate"),
+];
+
+const REP_LEAD_MASK: u32 = (1 << (b'p' - b'a'))
+    | (1 << (b'm' - b'a'))
+    | (1 << (b'n' - b'a'))
+    | (1 << (b'g' - b'a'))
+    | (1 << (b'k' - b'a'))
+    | (1 << (b'c' - b'a'))
+    | (1 << (b'y' - b'a'));
+
+#[inline(never)]
+pub(crate) fn normalize_query_text(q_init: &str) -> (String, u32) {
+    let mut alpha_mask = 0u32;
+    let mut has_upper = false;
+    let mut needs_ws = false;
+    let mut prev_space = false;
+    for &b in q_init.as_bytes() {
+        if b.is_ascii_lowercase() {
+            alpha_mask |= 1u32 << (b - b'a');
+            prev_space = false;
+        } else if b.is_ascii_uppercase() {
+            alpha_mask |= 1u32 << (b - b'A');
+            has_upper = true;
+            prev_space = false;
+        } else if b == b' ' {
+            if prev_space {
+                needs_ws = true;
+            }
+            prev_space = true;
+        } else {
+            if b < 0x20 || matches!(b, 0xC2 | 0xE1 | 0xE2 | 0xE3) {
+                needs_ws = true;
+            }
+            prev_space = false;
+        }
+    }
+
+    if (alpha_mask & REP_LEAD_MASK) == 0 {
+        let normalized = if !needs_ws {
+            q_init.to_string()
+        } else {
+            q_init.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        return (normalized, alpha_mask);
+    }
+
+    let mut q = q_init.to_string();
+    let mut lower_buf: Option<String> = has_upper.then(|| q.to_ascii_lowercase());
+    for &(pat, rep) in SMART_REPLACEMENTS {
+        let lead_bit = 1u32 << (pat.as_bytes()[0] - b'a');
+        if (alpha_mask & lead_bit) == 0 {
+            continue;
+        }
+        let lower_ref = lower_buf.as_deref().unwrap_or(q.as_str());
+        if lower_ref.contains(pat) {
+            let next = replace_phrase_ci(&q, lower_ref, pat, rep);
+            if next != q {
+                q = next;
+                alpha_mask = u32::MAX;
+                lower_buf = Some(q.to_ascii_lowercase());
+            }
+        }
+    }
+
+    let normalized = if !needs_ws && !q.contains("  ") {
+        q
+    } else {
+        q.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    (normalized, alpha_mask)
+}
+
 pub fn normalize_smart_search_query(raw_query: &str) -> SmartSearchQuery {
     let q_init = raw_query.trim();
     let original = q_init.to_string();
-    let mut q = q_init.to_string();
+    let (normalized, alpha_mask) = normalize_query_text(q_init);
 
-    let replacements: &[(&str, &str)] = &[
-        ("popcoen", "popcorn"),
-        ("popcron", "popcorn"),
-        ("pop corn", "popcorn"),
-        ("microwav", "microwave"),
-        ("presidents choice", "President's Choice"),
-        ("pc", "President's Choice"),
-        ("no name", "No Name"),
-        ("noname", "No Name"),
-        ("greatvalue", "Great Value"),
-        ("kirkland", "Kirkland Signature"),
-        ("compliment", "Compliments"),
-        ("yoghurt", "yogurt"),
-        ("protien", "protein"),
-        ("choclate", "chocolate"),
-    ];
-
-    for &(pat, rep) in replacements {
-        q = replace_phrase_ci(&q, pat, rep);
-    }
-
-    let normalized = q.split_whitespace().collect::<Vec<_>>().join(" ");
-    let ql = normalized.to_ascii_lowercase();
-
-    let inferred_store = if ql.contains("president")
-        || ql.contains("loblaws")
-        || ql.contains("superstore")
-    {
-        "loblaws"
-    } else if ql.contains("no name") || ql.contains("nofrills") {
-        "nofrills"
-    } else if ql.contains("compliments") || ql.contains("sobeys") || ql.contains("freshco") {
-        "sobeys"
-    } else if ql.contains("great value") || ql.contains("walmart") {
-        "walmart"
-    } else if ql.contains("kirkland") || ql.contains("costco") {
-        "costco"
-    } else if ql.contains("selection") || ql.contains("metro") {
-        "metro"
-    } else {
+    let inferred_store = if alpha_mask == 0 {
         "all"
+    } else {
+        let ql = normalized.to_ascii_lowercase();
+        if ql.contains("president") || ql.contains("loblaws") || ql.contains("superstore") {
+            "loblaws"
+        } else if ql.contains("no name") || ql.contains("nofrills") {
+            "nofrills"
+        } else if ql.contains("compliments") || ql.contains("sobeys") || ql.contains("freshco") {
+            "sobeys"
+        } else if ql.contains("great value") || ql.contains("walmart") {
+            "walmart"
+        } else if ql.contains("kirkland") || ql.contains("costco") {
+            "costco"
+        } else if ql.contains("selection") || ql.contains("metro") {
+            "metro"
+        } else {
+            "all"
+        }
     };
 
     SmartSearchQuery {
@@ -130,41 +288,138 @@ pub(crate) fn tokenize_words(s: &str) -> Vec<String> {
         .collect()
 }
 
-fn char_bigrams(s: &str) -> Vec<(char, char)> {
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() < 2 {
-        return Vec::new();
+pub(crate) fn dedup_query_words(folded: &str) -> Vec<String> {
+    let mut words: Vec<String> = Vec::new();
+    let mut prev_c = '\0';
+    let mut prev_sep = true;
+    for w in folded
+        .split(|c: char| {
+            if c.is_ascii() {
+                !c.is_ascii_alphanumeric()
+            } else if c == prev_c {
+                prev_sep
+            } else {
+                prev_c = c;
+                prev_sep = !c.is_alphanumeric();
+                prev_sep
+            }
+        })
+        .filter(|w| !w.is_empty())
+    {
+        if has_at_least_two_chars(w) && !words.iter().any(|existing| existing == w) {
+            words.push(w.to_string());
+            if words.len() >= 24 {
+                break;
+            }
+        }
     }
-    chars.windows(2).map(|w| (w[0], w[1])).collect()
+    words
 }
 
 pub fn dice_similarity(a: &str, b: &str) -> f64 {
     if a == b {
         return if a.is_empty() { 0.0 } else { 1.0 };
     }
-    let bg_a = char_bigrams(a);
-    let bg_b = char_bigrams(b);
-    if bg_a.is_empty() || bg_b.is_empty() {
-        return 0.0;
-    }
-    let mut used = vec![false; bg_b.len()];
-    let mut inter = 0usize;
-    for pair in &bg_a {
-        if let Some(pos) = bg_b
-            .iter()
-            .enumerate()
-            .position(|(j, p)| !used[j] && p == pair)
-        {
-            used[pos] = true;
-            inter += 1;
+    // Zero-alloc ASCII fast path (covers >99.9% of folded words)
+    if a.is_ascii() && b.is_ascii() {
+        let ab = a.as_bytes();
+        let bb = b.as_bytes();
+        if ab.len() < 2 || bb.len() < 2 {
+            return 0.0;
         }
+        let na = ab.len() - 1;
+        let nb = bb.len() - 1;
+        let mut inter = 0usize;
+        if nb <= 64 {
+            let mut used_mask: u64 = 0;
+            for i in 0..na {
+                let a0 = ab[i];
+                let a1 = ab[i + 1];
+                for j in 0..nb {
+                    let bit = 1u64 << j;
+                    if (used_mask & bit) == 0 && bb[j] == a0 && bb[j + 1] == a1 {
+                        used_mask |= bit;
+                        inter += 1;
+                        break;
+                    }
+                }
+            }
+        } else {
+            let mut used = vec![false; nb];
+            for i in 0..na {
+                let a0 = ab[i];
+                let a1 = ab[i + 1];
+                for j in 0..nb {
+                    if !used[j] && bb[j] == a0 && bb[j + 1] == a1 {
+                        used[j] = true;
+                        inter += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        return (2.0 * inter as f64) / ((na + nb) as f64);
     }
-    (2.0 * inter as f64) / ((bg_a.len() + bg_b.len()) as f64)
-}
 
-pub fn bounded_levenshtein(a: &str, b: &str, max_dist: usize) -> Option<usize> {
+    // Unicode fallback (stack buffer when <= 64 bytes)
+    let mut a_buf = ['\0'; 64];
+    let mut b_buf = ['\0'; 64];
+    if a.len() <= 64 && b.len() <= 64 {
+        let mut alen = 0;
+        for c in a.chars() {
+            a_buf[alen] = c;
+            alen += 1;
+        }
+        let mut blen = 0;
+        for c in b.chars() {
+            b_buf[blen] = c;
+            blen += 1;
+        }
+        if alen < 2 || blen < 2 {
+            return 0.0;
+        }
+        let na = alen - 1;
+        let nb = blen - 1;
+        let mut used_mask: u64 = 0;
+        let mut inter = 0usize;
+        for i in 0..na {
+            let a0 = a_buf[i];
+            let a1 = a_buf[i + 1];
+            for j in 0..nb {
+                let bit = 1u64 << j;
+                if (used_mask & bit) == 0 && b_buf[j] == a0 && b_buf[j + 1] == a1 {
+                    used_mask |= bit;
+                    inter += 1;
+                    break;
+                }
+            }
+        }
+        return (2.0 * inter as f64) / ((na + nb) as f64);
+    }
+
     let ac: Vec<char> = a.chars().collect();
     let bc: Vec<char> = b.chars().collect();
+    if ac.len() < 2 || bc.len() < 2 {
+        return 0.0;
+    }
+    let na = ac.len() - 1;
+    let nb = bc.len() - 1;
+    let mut used = vec![false; nb];
+    let mut inter = 0usize;
+    for i in 0..na {
+        for j in 0..nb {
+            if !used[j] && bc[j] == ac[i] && bc[j + 1] == ac[i + 1] {
+                used[j] = true;
+                inter += 1;
+                break;
+            }
+        }
+    }
+    (2.0 * inter as f64) / ((na + nb) as f64)
+}
+
+#[inline]
+fn bounded_levenshtein_slices<T: PartialEq>(ac: &[T], bc: &[T], max_dist: usize) -> Option<usize> {
     let m = ac.len();
     let n = bc.len();
     if m.abs_diff(n) > max_dist {
@@ -176,18 +431,56 @@ pub fn bounded_levenshtein(a: &str, b: &str, max_dist: usize) -> Option<usize> {
     if n == 0 {
         return (m <= max_dist).then_some(m);
     }
+    // Ultra-fast O(min(m, n)) exact path for max_dist == 1 (all 4..6 char queries)
+    if max_dist == 1 {
+        let min_len = m.min(n);
+        let mut i = 0;
+        while i < min_len && ac[i] == bc[i] {
+            i += 1;
+        }
+        if i == min_len {
+            return Some(m.abs_diff(n));
+        }
+        let ok = if m == n {
+            ac[i + 1..] == bc[i + 1..]
+        } else if m > n {
+            ac[i + 1..] == bc[i..]
+        } else {
+            ac[i..] == bc[i + 1..]
+        };
+        return ok.then_some(1);
+    }
 
-    let mut prev: Vec<usize> = (0..=n).collect();
-    let mut curr: Vec<usize> = vec![0; n + 1];
-
+    // Banded O(m * max_dist) DP: zero-alloc stack buffer when n < 64, heap slice when n >= 64
+    let mut prev_stack = [0usize; 64];
+    let mut curr_stack = [0usize; 64];
+    let mut prev_heap = Vec::new();
+    let mut curr_heap = Vec::new();
+    let (mut prev, mut curr): (&mut [usize], &mut [usize]) = if n < 64 {
+        (&mut prev_stack[..=n], &mut curr_stack[..=n])
+    } else {
+        prev_heap.resize(n + 1, 0);
+        curr_heap.resize(n + 1, 0);
+        (&mut prev_heap, &mut curr_heap)
+    };
+    for j in 0..=n {
+        prev[j] = j;
+    }
+    let sentinel = max_dist + 1;
     for i in 1..=m {
-        curr[0] = i;
-        let mut row_min = curr[0];
-        for j in 1..=n {
+        let lo = i.saturating_sub(max_dist).max(1);
+        let hi = (i + max_dist).min(n);
+        curr[lo - 1] = if lo == 1 { i } else { sentinel };
+        if hi > (i - 1) + max_dist {
+            prev[hi] = sentinel;
+        }
+        let mut row_min = curr[lo - 1];
+        for j in lo..=hi {
             let cost = usize::from(ac[i - 1] != bc[j - 1]);
-            curr[j] = (prev[j] + 1).min(curr[j - 1] + 1).min(prev[j - 1] + cost);
-            if curr[j] < row_min {
-                row_min = curr[j];
+            let v = (prev[j] + 1).min(curr[j - 1] + 1).min(prev[j - 1] + cost);
+            curr[j] = v;
+            if v < row_min {
+                row_min = v;
             }
         }
         if row_min > max_dist {
@@ -195,15 +488,131 @@ pub fn bounded_levenshtein(a: &str, b: &str, max_dist: usize) -> Option<usize> {
         }
         std::mem::swap(&mut prev, &mut curr);
     }
-
     let dist = prev[n];
     (dist <= max_dist).then_some(dist)
+}
+
+pub fn bounded_levenshtein(a: &str, b: &str, max_dist: usize) -> Option<usize> {
+    if a.is_ascii() && b.is_ascii() {
+        return bounded_levenshtein_slices(a.as_bytes(), b.as_bytes(), max_dist);
+    }
+    if a.len() <= 64 && b.len() <= 64 {
+        let mut a_buf = ['\0'; 64];
+        let mut b_buf = ['\0'; 64];
+        let mut alen = 0;
+        for c in a.chars() {
+            a_buf[alen] = c;
+            alen += 1;
+        }
+        let mut blen = 0;
+        for c in b.chars() {
+            b_buf[blen] = c;
+            blen += 1;
+        }
+        return bounded_levenshtein_slices(&a_buf[..alen], &b_buf[..blen], max_dist);
+    }
+    let ac: Vec<char> = a.chars().collect();
+    let bc: Vec<char> = b.chars().collect();
+    bounded_levenshtein_slices(&ac, &bc, max_dist)
+}
+
+const NON_ASCII_BIT: u32 = 1 << 27;
+const LETTER_S_BIT: u32 = 1 << (b's' - b'a');
+
+#[inline]
+fn byte_ascii_bit(b: u8) -> u32 {
+    if b.is_ascii_lowercase() {
+        1u32 << (b - b'a')
+    } else if b.is_ascii_digit() {
+        1u32 << 26
+    } else {
+        NON_ASCII_BIT
+    }
+}
+
+#[inline]
+fn first_char_bit(s: &str) -> u32 {
+    match s.as_bytes().first() {
+        Some(&b) => byte_ascii_bit(b),
+        None => 0,
+    }
+}
+
+#[inline]
+fn word_ascii_mask(s: &str) -> u32 {
+    let mut mask = 0u32;
+    for b in s.bytes() {
+        if b.is_ascii_lowercase() {
+            mask |= 1u32 << (b - b'a');
+        } else if b.is_ascii_digit() {
+            mask |= 1u32 << 26;
+        } else {
+            return NON_ASCII_BIT;
+        }
+    }
+    mask
+}
+
+#[inline]
+fn alnum_ascii_mask(s: &str) -> u32 {
+    let mut mask = 0u32;
+    for b in s.bytes() {
+        if b.is_ascii_lowercase() {
+            mask |= 1u32 << (b - b'a');
+        } else if b.is_ascii_digit() {
+            mask |= 1u32 << 26;
+        } else if b >= 0x80 {
+            return NON_ASCII_BIT;
+        }
+    }
+    mask
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct WordMeta {
+    mask: u32,
+    char_len: u16,
+    first_byte: u8, // ASCII byte (< 0x80), or 0xFF if non-ASCII
+    is_stop: bool,
+}
+
+impl WordMeta {
+    fn from_word(w: &str) -> Self {
+        let first_byte = match w.as_bytes().first() {
+            Some(&b) if b < 0x80 => b,
+            _ => 0xFF,
+        };
+        Self {
+            mask: word_ascii_mask(w),
+            char_len: str_char_len(w).min(u16::MAX as usize) as u16,
+            first_byte,
+            is_stop: is_fuzzy_stop_word(w),
+        }
+    }
+}
+
+fn push_unique(vec: &mut Vec<String>, s: String) {
+    if !s.is_empty() && !vec.iter().any(|existing| existing == &s) {
+        vec.push(s);
+    }
 }
 
 pub(crate) struct CandidateFields {
     pub(crate) name_folded: String,
     pub(crate) name_words: Vec<String>,
-    pub(crate) meta_folded: String,
+    name_word_meta: Vec<WordMeta>,
+    name_first_mask: u32,
+    name_all_mask: u32,
+    pub(crate) aliases_folded: Vec<String>,
+    max_alias_byte_len: usize,
+    pub(crate) alias_words: Vec<String>,
+    alias_word_meta: Vec<WordMeta>,
+    alias_first_mask: u32,
+    alias_all_mask: u32,
+    pub(crate) meta_words: Vec<String>,
+    meta_first_mask: u32,
+    pub(crate) cuisine_folded: String,
+    pub(crate) region_folded: String,
     pub(crate) name_char_len: usize,
 }
 
@@ -213,123 +622,610 @@ impl CandidateFields {
         let brand = food.get("brand").and_then(|v| v.as_str()).unwrap_or("");
         let store = food.get("store").and_then(|v| v.as_str()).unwrap_or("");
         let food_type = food.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        let cuisine = food.get("cuisine").and_then(|v| v.as_str()).unwrap_or("");
+        let region = food.get("region").and_then(|v| v.as_str()).unwrap_or("");
 
         let name_folded = fold_diacritics(name.trim());
-        let name_words = tokenize_words(&name_folded);
-        let meta_folded = fold_diacritics(&format!("{} {} {}", brand, store, food_type));
-        let name_char_len = name.chars().count();
+        let mut name_words = Vec::new();
+        for w in tokenize_words(&name_folded) {
+            push_unique(&mut name_words, w);
+        }
+        let mut name_word_meta = Vec::with_capacity(name_words.len());
+        let mut name_first_mask = 0u32;
+        let mut name_all_mask = alnum_ascii_mask(&name_folded);
+        for w in &name_words {
+            let wm = WordMeta::from_word(w);
+            name_first_mask |= first_char_bit(w);
+            name_all_mask |= wm.mask;
+            name_word_meta.push(wm);
+        }
+        let cuisine_folded = fold_diacritics(cuisine.trim());
+        let region_folded = fold_diacritics(region.trim());
+
+        let mut aliases_folded = Vec::new();
+        let mut alias_words = Vec::new();
+        // Exclude alias words already present in name_words: name_words always scores strictly
+        // higher than alias_words across exact (55>52), prefix (50>45), Levenshtein (42>38),
+        // and Dice (34>30), preserving 100% mathematically identical scores while avoiding redundant scans.
+        match food.get("aliases") {
+            Some(Value::Array(arr)) => {
+                for item in arr {
+                    if let Some(raw) = item.as_str() {
+                        let folded = fold_diacritics(raw.trim());
+                        if !folded.is_empty() {
+                            for w in tokenize_words(&folded) {
+                                if !name_words.iter().any(|nw| nw == &w) {
+                                    push_unique(&mut alias_words, w);
+                                }
+                            }
+                            push_unique(&mut aliases_folded, folded);
+                        }
+                    }
+                }
+            }
+            Some(Value::String(raw_csv)) => {
+                for part in raw_csv.split(',') {
+                    let folded = fold_diacritics(part.trim());
+                    if !folded.is_empty() {
+                        for w in tokenize_words(&folded) {
+                            if !name_words.iter().any(|nw| nw == &w) {
+                                push_unique(&mut alias_words, w);
+                            }
+                        }
+                        push_unique(&mut aliases_folded, folded);
+                    }
+                }
+            }
+            _ => {}
+        }
+        let mut alias_word_meta = Vec::with_capacity(alias_words.len());
+        let mut alias_first_mask = 0u32;
+        let mut alias_all_mask = 0u32;
+        for w in &alias_words {
+            let wm = WordMeta::from_word(w);
+            alias_first_mask |= first_char_bit(w);
+            alias_all_mask |= wm.mask;
+            alias_word_meta.push(wm);
+        }
+
+        let mut meta_words = Vec::new();
+        let mut meta_first_mask = 0u32;
+        for src in [brand, store, food_type, cuisine, region] {
+            if !src.trim().is_empty() {
+                let folded = fold_diacritics(src.trim());
+                for w in tokenize_words(&folded) {
+                    meta_first_mask |= first_char_bit(&w);
+                    push_unique(&mut meta_words, w);
+                }
+            }
+        }
+
+        let max_alias_byte_len = aliases_folded.iter().map(String::len).max().unwrap_or(0);
+        let name_char_len = str_char_len(name);
 
         Self {
             name_folded,
             name_words,
-            meta_folded,
+            name_word_meta,
+            name_first_mask,
+            name_all_mask,
+            aliases_folded,
+            max_alias_byte_len,
+            alias_words,
+            alias_word_meta,
+            alias_first_mask,
+            alias_all_mask,
+            meta_words,
+            meta_first_mask,
+            cuisine_folded,
+            region_folded,
             name_char_len,
         }
     }
 }
 
-pub(crate) fn score_candidate(q_folded: &str, q_words: &[String], cand: &CandidateFields) -> i32 {
+#[inline]
+fn is_fuzzy_stop_word(w: &str) -> bool {
+    matches!(
+        w,
+        "and" | "with" | "for" | "the" | "per" | "raw" | "from" | "into" | "style" | "low" | "non"
+    )
+}
+
+#[inline]
+fn starts_at_word_boundary(haystack: &str, needle: &str) -> bool {
+    match haystack.strip_prefix(needle) {
+        Some(rest) => match rest.chars().next() {
+            None => true,
+            Some(c) => !c.is_alphanumeric(),
+        },
+        None => false,
+    }
+}
+
+pub(crate) struct PreparedWord<'a> {
+    text: &'a str,
+    char_len: usize,
+    first_bit: u32,
+    mask: u32,
+    pure_ascii: bool,
+    first_byte: u8,
+    first_char: Option<char>,
+    is_stop: bool,
+}
+
+pub(crate) struct PreparedQuery<'a> {
+    q_folded: &'a str,
+    q_folded_len: usize,
+    q_folded_has_space: bool,
+    q_folded_first_bit: u32,
+    q_folded_alnum_mask: u32,
+    q_folded_alnum_ascii: bool,
+    q_folded_first_byte: Option<u8>,
+    q_folded_first_char: Option<char>,
+    words: Vec<PreparedWord<'a>>,
+    has_long_qword: bool,
+}
+
+impl<'a> PreparedQuery<'a> {
+    pub(crate) fn new(q_folded: &'a str, q_words: &'a [String]) -> Self {
+        let q_folded_has_space = q_folded.as_bytes().contains(&b' ');
+        let q_folded_alnum_mask = alnum_ascii_mask(q_folded);
+        let q_folded_alnum_ascii = (q_folded_alnum_mask & NON_ASCII_BIT) == 0;
+        let q_folded_len = if q_folded_alnum_ascii {
+            q_folded.len()
+        } else if q_folded.len() > 512 {
+            129
+        } else {
+            q_folded.chars().count()
+        };
+        let q_folded_first_byte = q_folded.as_bytes().first().copied();
+        let q_folded_first_bit = q_folded_first_byte.map_or(0, byte_ascii_bit);
+        let q_folded_first_char = q_folded.chars().next();
+
+        let mut words = Vec::with_capacity(q_words.len());
+        let mut has_long_qword = false;
+        for qw in q_words {
+            let text = qw.as_str();
+            let mask = word_ascii_mask(text);
+            let pure_ascii = (mask & NON_ASCII_BIT) == 0;
+            let char_len = if pure_ascii {
+                text.len()
+            } else {
+                text.as_bytes().iter().filter(|&&b| (b & 0xC0) != 0x80).count()
+            };
+            if char_len == 0 {
+                continue;
+            }
+            if char_len >= 3 {
+                has_long_qword = true;
+            }
+            let first_byte = match text.as_bytes().first() {
+                Some(&b) if b < 0x80 => b,
+                _ => 0xFF,
+            };
+            let first_bit = first_char_bit(text);
+            let first_char = if first_byte < 0x80 {
+                None
+            } else {
+                text.chars().next()
+            };
+            words.push(PreparedWord {
+                text,
+                char_len,
+                first_bit,
+                mask,
+                pure_ascii,
+                first_byte,
+                first_char,
+                is_stop: is_fuzzy_stop_word(text),
+            });
+        }
+
+        Self {
+            q_folded,
+            q_folded_len,
+            q_folded_has_space,
+            q_folded_first_bit,
+            q_folded_alnum_mask,
+            q_folded_alnum_ascii,
+            q_folded_first_byte,
+            q_folded_first_char,
+            words,
+            has_long_qword,
+        }
+    }
+}
+
+pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateFields) -> i32 {
+    let q_folded = pq.q_folded;
     if q_folded.is_empty() || cand.name_folded.is_empty() {
         return 0;
     }
 
+    let q_folded_len = pq.q_folded_len;
+    let q_folded_has_space = pq.q_folded_has_space;
+    let q_folded_first_bit = pq.q_folded_first_bit;
+    let q_folded_alnum_mask = pq.q_folded_alnum_mask;
+    let q_folded_alnum_ascii = pq.q_folded_alnum_ascii;
+    let cand_name_alnum_ascii = (cand.name_all_mask & NON_ASCII_BIT) == 0;
+
     let mut score: i32 = 0;
+    let mut whole_query_hit = false;
 
-    // Whole-query relevance boosts
-    if cand.name_folded == q_folded {
-        score += 120;
-    }
-    if cand.name_folded.starts_with(q_folded) {
-        score += 80;
-    } else if cand.name_words.iter().any(|w| w.starts_with(q_folded)) {
-        score += 50;
-    } else if cand.name_folded.contains(q_folded) {
-        score += 30;
-    }
-
-    let mut matched_words = 0usize;
-    for qw in q_words {
-        let qlen = qw.chars().count();
-        if qlen == 0 {
-            continue;
+    // 1. Whole-query boosts: max(name_whole, alias_whole) so exact alias ranks directly below exact name
+    let mut name_whole = 0i32;
+    let name_first_matches_q =
+        pq.q_folded_first_byte == cand.name_folded.as_bytes().first().copied();
+    if q_folded.len() <= cand.name_folded.len() {
+        if name_first_matches_q {
+            if cand.name_folded == q_folded {
+                name_whole = 200;
+            } else if starts_at_word_boundary(&cand.name_folded, q_folded) {
+                name_whole = 80;
+            }
         }
-        let mut word_score = 0;
+        if name_whole == 0 {
+            let mut word_exact = false;
+            let mut word_prefix = false;
+            if !q_folded_has_space && (cand.name_first_mask & q_folded_first_bit) != 0 {
+                for w in &cand.name_words {
+                    if w == q_folded {
+                        word_exact = true;
+                        break;
+                    }
+                    if !word_prefix && w.starts_with(q_folded) {
+                        word_prefix = true;
+                    }
+                }
+            }
+            if word_exact {
+                name_whole = 65;
+            } else if name_first_matches_q && cand.name_folded.starts_with(q_folded) {
+                name_whole = 60;
+            } else if word_prefix {
+                name_whole = 50;
+            } else if (q_folded_has_space || q_folded_len >= 4)
+                && (!q_folded_alnum_ascii
+                    || !cand_name_alnum_ascii
+                    || (q_folded_alnum_mask & !cand.name_all_mask) == 0)
+                && cand.name_folded.contains(q_folded)
+                && (q_folded_has_space
+                    || q_folded_len >= 6
+                    || (q_folded_len >= 4 && cand.name_words.iter().any(|w| w.ends_with(q_folded))))
+            {
+                name_whole = 30;
+            }
+        }
+    }
 
-        if cand.name_words.iter().any(|nw| nw == qw) {
-            word_score = 55;
-        } else if cand.name_words.iter().any(|nw| nw.starts_with(qw.as_str())) {
-            word_score = 50;
-        } else if qlen >= 2 && cand.name_folded.contains(qw.as_str()) {
-            word_score = 30;
-        } else if qlen >= 2 && cand.meta_folded.contains(qw.as_str()) {
-            word_score = 20;
-        } else {
-            // Typo-tolerant matching: bounded Levenshtein + character-bigram Dice
-            let max_edits = if qlen >= 7 {
-                2
-            } else if qlen >= 4 {
-                1
+    let mut alias_whole = 0i32;
+    if !cand.aliases_folded.is_empty() && q_folded.len() <= cand.max_alias_byte_len {
+        let mut exact_a = false;
+        let mut wb_prefix_a = false;
+        let mut mid_prefix_a = false;
+        let mut contains_a = false;
+        for a in &cand.aliases_folded {
+            if q_folded.len() > a.len() {
+                continue;
+            }
+            if a == q_folded {
+                exact_a = true;
+                break;
+            }
+            if !wb_prefix_a && starts_at_word_boundary(a, q_folded) {
+                wb_prefix_a = true;
+            } else if !mid_prefix_a && a.starts_with(q_folded) {
+                mid_prefix_a = true;
+            } else if q_folded_has_space && !contains_a && a.contains(q_folded) {
+                contains_a = true;
+            }
+        }
+        if exact_a {
+            alias_whole = 115;
+        } else if wb_prefix_a {
+            alias_whole = 75;
+        } else if mid_prefix_a {
+            alias_whole = 45;
+        } else if contains_a {
+            alias_whole = 32;
+        }
+    }
+
+    let best_whole = name_whole.max(alias_whole);
+    if best_whole > 0 {
+        score += best_whole;
+        whole_query_hit = true;
+    }
+
+    // 2. Per-word scoring cascade
+    let mut matched_words = 0usize;
+    let mut matched_long_words = 0usize;
+
+    for pw in &pq.words {
+        let qw = pw.text;
+        let qlen = pw.char_len;
+        let qw_first_bit = pw.first_bit;
+        let qw_mask = pw.mask;
+        let qw_pure_ascii = pw.pure_ascii;
+        let qw_first_byte = pw.first_byte;
+
+        let mut word_score = 0i32;
+        let mut name_prefix = false;
+        let mut alias_prefix = false;
+
+        if (cand.name_first_mask & qw_first_bit) != 0 {
+            for nw in &cand.name_words {
+                if nw == qw {
+                    word_score = 55;
+                    break;
+                }
+                if !name_prefix && nw.starts_with(qw) {
+                    name_prefix = true;
+                }
+            }
+        }
+        if word_score == 0 && (cand.alias_first_mask & qw_first_bit) != 0 {
+            for aw in &cand.alias_words {
+                if aw == qw {
+                    word_score = 52;
+                    break;
+                }
+                if !name_prefix && !alias_prefix && aw.starts_with(qw) {
+                    alias_prefix = true;
+                }
+            }
+        }
+        if word_score == 0 {
+            if name_prefix {
+                word_score = 50;
+            } else if alias_prefix {
+                word_score = 45;
+            } else if qlen >= 5
+                && qw.len() <= cand.name_folded.len()
+                && (!qw_pure_ascii
+                    || !cand_name_alnum_ascii
+                    || (qw_mask & !cand.name_all_mask) == 0)
+                && ((qlen >= 6 && cand.name_folded.contains(qw))
+                    || cand.name_words.iter().any(|nw| nw.ends_with(qw)))
+            {
+                word_score = 30;
+            } else if (cand.meta_first_mask & qw_first_bit) != 0 {
+                let mut meta_prefix = false;
+                for mw in &cand.meta_words {
+                    if mw == qw {
+                        word_score = 24;
+                        break;
+                    }
+                    if qlen >= 3 && !meta_prefix && mw.starts_with(qw) {
+                        meta_prefix = true;
+                    }
+                }
+                if word_score == 0 && meta_prefix {
+                    word_score = 18;
+                }
+            }
+        }
+
+        if word_score == 0 && qlen >= 4 {
+            // Typo fallback: bounded Levenshtein + guarded Dice with exact candidate & word ASCII bitmask prefilters
+            let max_edits = if qlen >= 7 { 2 } else { 1 };
+            let require_same_first = qlen <= 5;
+            let qw_first_char = pw.first_char;
+
+            let name_cand_can_match = if require_same_first {
+                (cand.name_first_mask & qw_first_bit) != 0
             } else {
-                0
+                !qw_pure_ascii
+                    || !cand_name_alnum_ascii
+                    || (qw_mask & !cand.name_all_mask).count_ones() <= max_edits as u32
             };
 
-            if max_edits > 0 {
-                let mut best_edit: Option<usize> = None;
-                for nw in &cand.name_words {
-                    if nw.chars().count() < 3 {
+            if name_cand_can_match {
+                let mut best_name_edit: Option<usize> = None;
+                for (nw, wm) in cand.name_words.iter().zip(cand.name_word_meta.iter()) {
+                    let nlen = wm.char_len as usize;
+                    if nlen < 3 || nlen.abs_diff(qlen) > max_edits + 1 {
                         continue;
                     }
-                    if let Some(d) = bounded_levenshtein(qw, nw, max_edits) {
-                        best_edit = Some(best_edit.map_or(d, |cur| cur.min(d)));
-                        if d == 1 {
-                            break;
+                    if require_same_first {
+                        if qw_first_byte < 0x80 {
+                            if wm.first_byte != qw_first_byte {
+                                continue;
+                            }
+                        } else if nw.chars().next() != qw_first_char {
+                            continue;
                         }
                     }
-                    // Singular/plural stem tolerance (e.g. "oatmel" vs "oatmeals")
+                    let w_mask = wm.mask;
+                    let both_pure_ascii = qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0;
+                    if both_pure_ascii && (qw_mask & !w_mask).count_ones() > max_edits as u32 {
+                        continue;
+                    }
+                    if nlen.abs_diff(qlen) <= max_edits
+                        && (!both_pure_ascii
+                            || (w_mask & !qw_mask).count_ones() <= max_edits as u32)
+                    {
+                        if let Some(d) = bounded_levenshtein(qw, nw, max_edits) {
+                            best_name_edit = Some(best_name_edit.map_or(d, |cur| cur.min(d)));
+                            if d == 1 {
+                                break;
+                            }
+                        }
+                    }
                     if let Some(stem) = nw.strip_suffix('s') {
-                        if stem.chars().count() >= 4 {
+                        let slen = nlen - 1;
+                        if slen >= 4
+                            && slen.abs_diff(qlen) <= max_edits
+                            && (!both_pure_ascii
+                                || ((w_mask & !qw_mask) & !LETTER_S_BIT).count_ones()
+                                    <= max_edits as u32)
+                        {
                             if let Some(d) = bounded_levenshtein(qw, stem, max_edits) {
-                                best_edit = Some(best_edit.map_or(d, |cur| cur.min(d)));
+                                best_name_edit = Some(best_name_edit.map_or(d, |cur| cur.min(d)));
                             }
                         }
                     }
                 }
-                if let Some(d) = best_edit {
+                if let Some(d) = best_name_edit {
                     word_score = word_score.max(42 - (d as i32 * 8));
                 }
             }
 
-            if word_score == 0 && qlen >= 3 {
-                let mut best_dice = 0.0_f64;
-                for nw in &cand.name_words {
-                    if nw.chars().count() < 3 {
-                        continue;
+            if word_score < 34 && !cand.alias_words.is_empty() {
+                let alias_cand_can_match = if require_same_first {
+                    (cand.alias_first_mask & qw_first_bit) != 0
+                } else {
+                    !qw_pure_ascii
+                        || (cand.alias_all_mask & NON_ASCII_BIT) != 0
+                        || (qw_mask & !cand.alias_all_mask).count_ones() <= max_edits as u32
+                };
+
+                if alias_cand_can_match {
+                    let mut best_alias_edit: Option<usize> = None;
+                    for (aw, wm) in cand.alias_words.iter().zip(cand.alias_word_meta.iter()) {
+                        let alen = wm.char_len as usize;
+                        if alen < 3 || alen.abs_diff(qlen) > max_edits + 1 {
+                            continue;
+                        }
+                        if require_same_first {
+                            if qw_first_byte < 0x80 {
+                                if wm.first_byte != qw_first_byte {
+                                    continue;
+                                }
+                            } else if aw.chars().next() != qw_first_char {
+                                continue;
+                            }
+                        }
+                        let w_mask = wm.mask;
+                        let both_pure_ascii = qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0;
+                        if both_pure_ascii && (qw_mask & !w_mask).count_ones() > max_edits as u32 {
+                            continue;
+                        }
+                        if alen.abs_diff(qlen) <= max_edits
+                            && (!both_pure_ascii
+                                || (w_mask & !qw_mask).count_ones() <= max_edits as u32)
+                        {
+                            if let Some(d) = bounded_levenshtein(qw, aw, max_edits) {
+                                best_alias_edit =
+                                    Some(best_alias_edit.map_or(d, |cur| cur.min(d)));
+                                if d == 1 {
+                                    break;
+                                }
+                            }
+                        }
+                        if let Some(stem) = aw.strip_suffix('s') {
+                            let slen = alen - 1;
+                            if slen >= 4
+                                && slen.abs_diff(qlen) <= max_edits
+                                && (!both_pure_ascii
+                                    || ((w_mask & !qw_mask) & !LETTER_S_BIT).count_ones()
+                                        <= max_edits as u32)
+                            {
+                                if let Some(d) = bounded_levenshtein(qw, stem, max_edits) {
+                                    best_alias_edit =
+                                        Some(best_alias_edit.map_or(d, |cur| cur.min(d)));
+                                }
+                            }
+                        }
                     }
-                    let sim = dice_similarity(qw, nw);
-                    if sim > best_dice {
-                        best_dice = sim;
+                    if let Some(d) = best_alias_edit {
+                        word_score = word_score.max(38 - (d as i32 * 8));
                     }
                 }
-                if best_dice >= 0.55 {
-                    word_score = (best_dice * 34.0).round() as i32;
+            }
+
+            if word_score == 0 && qlen <= 64 && !pw.is_stop {
+                let mut best_name_dice = 0.0_f64;
+                if (cand.name_first_mask & qw_first_bit) != 0 {
+                    for (nw, wm) in cand.name_words.iter().zip(cand.name_word_meta.iter()) {
+                        let nlen = wm.char_len as usize;
+                        if nlen < 4
+                            || wm.is_stop
+                            || qlen.min(nlen) * 3 < qlen.max(nlen) * 2
+                        {
+                            continue;
+                        }
+                        if qw_first_byte < 0x80 {
+                            if wm.first_byte != qw_first_byte {
+                                continue;
+                            }
+                        } else if nw.chars().next() != qw_first_char {
+                            continue;
+                        }
+                        let w_mask = wm.mask;
+                        if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 && (qw_mask & w_mask) == 0 {
+                            continue;
+                        }
+                        let sim = dice_similarity(qw, nw);
+                        if sim > best_name_dice {
+                            best_name_dice = sim;
+                        }
+                    }
+                }
+                if best_name_dice >= 0.62 {
+                    word_score = (best_name_dice * 34.0).round() as i32;
+                } else if !cand.alias_words.is_empty() && (cand.alias_first_mask & qw_first_bit) != 0 {
+                    let mut best_alias_dice = 0.0_f64;
+                    for (aw, wm) in cand.alias_words.iter().zip(cand.alias_word_meta.iter()) {
+                        let alen = wm.char_len as usize;
+                        if alen < 4
+                            || wm.is_stop
+                            || qlen.min(alen) * 3 < qlen.max(alen) * 2
+                        {
+                            continue;
+                        }
+                        if qw_first_byte < 0x80 {
+                            if wm.first_byte != qw_first_byte {
+                                continue;
+                            }
+                        } else if aw.chars().next() != qw_first_char {
+                            continue;
+                        }
+                        let w_mask = wm.mask;
+                        if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 && (qw_mask & w_mask) == 0 {
+                            continue;
+                        }
+                        let sim = dice_similarity(qw, aw);
+                        if sim > best_alias_dice {
+                            best_alias_dice = sim;
+                        }
+                    }
+                    if best_alias_dice >= 0.62 {
+                        word_score = (best_alias_dice * 30.0).round() as i32;
+                    }
                 }
             }
         }
 
         if word_score > 0 {
             matched_words += 1;
+            if qlen >= 3 {
+                matched_long_words += 1;
+            }
             score += word_score;
         }
     }
 
-    if score == 0 && q_folded.chars().count() >= 4 {
-        let full_dice = dice_similarity(q_folded, &cand.name_folded);
-        if full_dice >= 0.55 {
-            score += (full_dice * 32.0).round() as i32;
+    // 3. Multi-word short-token guard ("pho bo" ↛ "Bok Choy", "banh mi" ↛ "Miso"/"Milk")
+    if pq.words.len() >= 2 && pq.has_long_qword && matched_long_words == 0 && !whole_query_hit {
+        return 0;
+    }
+
+    // 4. Whole-string Dice fallback (e.g. "naanbread" -> "naan bread"), length-ratio & first-char guarded
+    if score == 0 && q_folded_len >= 5 && q_folded_len <= 128 && name_first_matches_q {
+        let nlen = cand.name_char_len;
+        if q_folded_len.min(nlen) * 3 >= q_folded_len.max(nlen) * 2
+            && pq.q_folded_first_char == cand.name_folded.chars().next()
+        {
+            let full_dice = dice_similarity(q_folded, &cand.name_folded);
+            if full_dice >= 0.65 {
+                score += (full_dice * 32.0).round() as i32;
+            }
         }
     }
 
-    if q_words.len() > 1 && matched_words == q_words.len() {
+    if pq.words.len() > 1 && matched_words == pq.words.len() {
         score += 25;
     }
 
@@ -338,16 +1234,13 @@ pub(crate) fn score_candidate(q_folded: &str, q_words: &[String], cand: &Candida
 
 fn prepare_query(query: &str) -> Option<(String, Vec<String>)> {
     let trimmed = query.trim();
-    if trimmed.chars().count() < 2 {
+    if !has_at_least_two_chars(trimmed) {
         return None;
     }
-    let smart = normalize_smart_search_query(trimmed);
-    let q_folded = fold_diacritics(&smart.normalized);
-    let words: Vec<String> = tokenize_words(&q_folded)
-        .into_iter()
-        .filter(|w| w.chars().count() >= 2)
-        .collect();
-    if q_folded.is_empty() {
+    let (normalized, _) = normalize_query_text(trimmed);
+    let q_folded = fold_diacritics(&normalized);
+    let words = dedup_query_words(&q_folded);
+    if q_folded.is_empty() || words.is_empty() {
         None
     } else {
         Some((q_folded, words))
@@ -358,14 +1251,12 @@ pub fn local_fuzzy_matches(query: &str, database: &[Value]) -> Vec<Value> {
     let Some((q_folded, q_words)) = prepare_query(query) else {
         return Vec::new();
     };
-    if q_words.is_empty() && q_folded.chars().count() < 2 {
-        return Vec::new();
-    }
+    let pq = PreparedQuery::new(&q_folded, &q_words);
 
     let mut scored: Vec<(i32, usize, usize, &Value)> = Vec::new();
     for (idx, food) in database.iter().enumerate() {
         let cand = CandidateFields::from_value(food);
-        let sc = score_candidate(&q_folded, &q_words, &cand);
+        let sc = score_candidate_prepared(&pq, &cand);
         if sc > 0 {
             scored.push((sc, cand.name_char_len, idx, food));
         }
@@ -386,7 +1277,9 @@ pub fn local_fuzzy_matches(query: &str, database: &[Value]) -> Vec<Value> {
 
 pub(crate) struct IndexedStaple {
     pub(crate) value: Value,
+    pub(crate) json_str: String,
     pub(crate) fields: CandidateFields,
+    pub(crate) region: &'static str,
 }
 
 thread_local! {
@@ -396,18 +1289,117 @@ thread_local! {
 pub(crate) fn with_staple_index<R>(f: impl FnOnce(&[IndexedStaple]) -> R) -> R {
     STAPLE_INDEX.with(|cell| {
         let index = cell.get_or_init(|| {
-            INITIAL_STAPLE_FOODS
-                .iter()
-                .chain(EXTENDED_STAPLE_FOODS.iter())
+            all_staple_specs()
                 .map(|spec| {
                     let value = spec.to_enriched_value();
+                    let json_str = crate::json::to_string_value(&value);
                     let fields = CandidateFields::from_value(&value);
-                    IndexedStaple { value, fields }
+                    IndexedStaple {
+                        value,
+                        json_str,
+                        fields,
+                        region: spec.region,
+                    }
                 })
                 .collect()
         });
         f(index)
     })
+}
+
+fn rank_staple_indices(
+    index: &[IndexedStaple],
+    q_folded: &str,
+    q_words: &[String],
+    cap: usize,
+) -> Vec<usize> {
+    let pq = PreparedQuery::new(q_folded, q_words);
+    let mut scored: Vec<(i32, usize, usize)> = Vec::new();
+    for (idx, entry) in index.iter().enumerate() {
+        let sc = score_candidate_prepared(&pq, &entry.fields);
+        if sc > 0 {
+            scored.push((sc, entry.fields.name_char_len, idx));
+        }
+    }
+    scored.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+    });
+    scored.into_iter().take(cap).map(|(_, _, idx)| idx).collect()
+}
+
+fn rank_staple_indices_by_cuisine(
+    index: &[IndexedStaple],
+    query: &str,
+    cuisine_or_region: &str,
+    limit: usize,
+) -> Vec<usize> {
+    let cap = if limit == 0 { 60 } else { limit.min(500) };
+    let filter_folded = fold_diacritics(cuisine_or_region.trim());
+    let filter_all = filter_folded.is_empty() || filter_folded == "all";
+    let trimmed_q = query.trim();
+
+    let matches_filter = |entry: &IndexedStaple| -> bool {
+        filter_all
+            || entry.fields.region_folded == filter_folded
+            || entry.fields.cuisine_folded == filter_folded
+    };
+
+    // Short/empty query (< 2 chars): catalog order when cuisine/region filter active, else empty
+    if !has_at_least_two_chars(trimmed_q) {
+        if filter_all {
+            return Vec::new();
+        }
+        return index
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| matches_filter(entry))
+            .take(cap)
+            .map(|(idx, _)| idx)
+            .collect();
+    }
+
+    let Some((q_folded, q_words)) = prepare_query(trimmed_q) else {
+        return Vec::new();
+    };
+    let pq = PreparedQuery::new(&q_folded, &q_words);
+
+    let mut scored: Vec<(i32, usize, usize)> = Vec::new();
+    for (idx, entry) in index.iter().enumerate() {
+        if !matches_filter(entry) {
+            continue;
+        }
+        let sc = score_candidate_prepared(&pq, &entry.fields);
+        if sc > 0 {
+            scored.push((sc, entry.fields.name_char_len, idx));
+        }
+    }
+    scored.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+    });
+    scored.into_iter().take(cap).map(|(_, _, idx)| idx).collect()
+}
+
+fn join_indexed_json(index: &[IndexedStaple], indices: &[usize]) -> String {
+    if indices.is_empty() {
+        return "[]".to_string();
+    }
+    let total_len: usize = 2
+        + indices.len().saturating_sub(1)
+        + indices.iter().map(|&idx| index[idx].json_str.len()).sum::<usize>();
+    let mut out = String::with_capacity(total_len);
+    out.push('[');
+    for (i, &idx) in indices.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&index[idx].json_str);
+    }
+    out.push(']');
+    out
 }
 
 pub fn search_staples(query: &str, limit: usize) -> Vec<Value> {
@@ -417,23 +1409,70 @@ pub fn search_staples(query: &str, limit: usize) -> Vec<Value> {
     let cap = if limit == 0 { 25 } else { limit.min(100) };
 
     with_staple_index(|index| {
-        let mut scored: Vec<(i32, usize, usize)> = Vec::new();
-        for (idx, entry) in index.iter().enumerate() {
-            let sc = score_candidate(&q_folded, &q_words, &entry.fields);
-            if sc > 0 {
-                scored.push((sc, entry.fields.name_char_len, idx));
+        rank_staple_indices(index, &q_folded, &q_words, cap)
+            .into_iter()
+            .map(|idx| index[idx].value.clone())
+            .collect()
+    })
+}
+
+pub fn search_staples_json(query: &str, limit: usize) -> String {
+    let Some((q_folded, q_words)) = prepare_query(query) else {
+        return "[]".to_string();
+    };
+    let cap = if limit == 0 { 25 } else { limit.min(100) };
+
+    with_staple_index(|index| {
+        let indices = rank_staple_indices(index, &q_folded, &q_words, cap);
+        join_indexed_json(index, &indices)
+    })
+}
+
+pub fn search_staples_by_cuisine(query: &str, cuisine_or_region: &str, limit: usize) -> Value {
+    with_staple_index(|index| {
+        let indices = rank_staple_indices_by_cuisine(index, query, cuisine_or_region, limit);
+        Value::Array(
+            indices
+                .into_iter()
+                .map(|idx| index[idx].value.clone())
+                .collect(),
+        )
+    })
+}
+
+pub fn search_staples_by_cuisine_json(
+    query: &str,
+    cuisine_or_region: &str,
+    limit: usize,
+) -> String {
+    with_staple_index(|index| {
+        let indices = rank_staple_indices_by_cuisine(index, query, cuisine_or_region, limit);
+        join_indexed_json(index, &indices)
+    })
+}
+
+pub fn list_cuisines() -> Value {
+    with_staple_index(|index| {
+        let mut counts = [0usize; CANONICAL_REGIONS.len()];
+        for entry in index {
+            if let Some(pos) = CANONICAL_REGIONS
+                .iter()
+                .position(|(id, _)| id.eq_ignore_ascii_case(entry.region))
+            {
+                counts[pos] += 1;
             }
         }
-        scored.sort_by(|a, b| {
-            b.0.cmp(&a.0)
-                .then_with(|| a.1.cmp(&b.1))
-                .then_with(|| a.2.cmp(&b.2))
-        });
-        scored
-            .into_iter()
-            .take(cap)
-            .map(|(_, _, idx)| index[idx].value.clone())
-            .collect()
+        let mut out = Vec::with_capacity(CANONICAL_REGIONS.len());
+        for (i, &(id, label)) in CANONICAL_REGIONS.iter().enumerate() {
+            if counts[i] > 0 {
+                out.push(json!({
+                    "id": id,
+                    "label": label,
+                    "count": counts[i]
+                }));
+            }
+        }
+        Value::Array(out)
     })
 }
 
@@ -488,6 +1527,37 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_unicode_and_control_whitespace_identically() {
+        let nbsp_store = normalize_smart_search_query("no\u{00A0}name");
+        assert_eq!(nbsp_store.normalized, "no name");
+        assert_eq!(nbsp_store.inferred_store, "nofrills");
+
+        for (raw, expected) in [
+            ("chicken\u{00A0}tikka", "chicken tikka"),
+            ("chicken\u{202F}tikka", "chicken tikka"),
+            ("chicken\u{2003}tikka", "chicken tikka"),
+            ("chicken\u{3000}tikka", "chicken tikka"),
+            ("dal\x0btadka", "dal tadka"),
+            ("dal\x0ctadka", "dal tadka"),
+            ("  dal\u{00A0}\u{00A0}tadka  ", "dal tadka"),
+        ] {
+            let norm = normalize_smart_search_query(raw);
+            assert_eq!(norm.normalized, expected, "whitespace normalization failed for {:?}", raw);
+        }
+
+        assert_eq!(
+            search_staples("chicken\u{00A0}tikka", 5)
+                .first()
+                .and_then(|v| v.get("name"))
+                .and_then(|v| v.as_str()),
+            search_staples("chicken tikka", 5)
+                .first()
+                .and_then(|v| v.get("name"))
+                .and_then(|v| v.as_str())
+        );
+    }
+
+    #[test]
     fn fuzzy_search_handles_typos_and_ranks_exact_shorter_matches_first() {
         for (typo, expected_substr) in [
             ("chiken", "chicken"),
@@ -530,5 +1600,218 @@ mod tests {
             ranked[2].get("name").and_then(|v| v.as_str()),
             Some("Pineapple")
         );
+    }
+
+    #[test]
+    fn folds_multi_script_diacritics_including_vietnamese_turkish_slavic_indic_and_nfd() {
+        assert_eq!(fold_diacritics("Phở Bò"), "pho bo");
+        assert_eq!(fold_diacritics("Bánh Mì"), "banh mi");
+        assert_eq!(fold_diacritics("İstanbul Döner Şiş Ğı"), "istanbul doner sis gi");
+        assert_eq!(fold_diacritics("Pączki Łóźćńę Čšžřěůďťň"), "paczki lozcne cszreudtn");
+        assert_eq!(fold_diacritics("Dāl Rājmā Ṭīkkā Ḍosā Śāhi Ṣāg Ṁ Ḥ"), "dal rajma tikka dosa sahi sag m h");
+        assert_eq!(fold_diacritics("Gyōza Rāmen Matchā"), "gyoza ramen matcha");
+        assert_eq!(fold_diacritics("Smørrebrød Weißwurst Crème Fraîche"), "smorrebrod weisswurst creme fraiche");
+        assert_eq!(fold_diacritics("cafe\u{0301}"), "cafe");
+        assert_eq!(fold_diacritics("pho\u{031b}\u{0309}"), "pho");
+        // Chinese Pinyin vowels & Latin Extended-A coverage
+        assert_eq!(fold_diacritics("Jiǎozi Mǐfàn Chǎofàn Gōngbǎo Lǜdòu Nǚ Ǖ Ǘ Ǚ Ǜ"), "jiaozi mifan chaofan gongbao ludou nu u u u u");
+        assert_eq!(fold_diacritics("ĉċĕėĝġģĥĭįĵķḳļņŏŗŝŭųŵŷ"), "cceeggghiijkklnorsuuwy");
+    }
+
+    #[test]
+    fn eliminates_false_positives_while_preserving_typo_and_alias_recall() {
+        let names_for = |q: &str| -> Vec<String> {
+            search_staples(q, 25)
+                .into_iter()
+                .filter_map(|v| v.get("name").and_then(|s| s.as_str()).map(|s| s.to_string()))
+                .collect()
+        };
+
+        let indian_hits = names_for("indian");
+        assert!(indian_hits.len() >= 4, "expected Indian staples, got {:?}", indian_hits);
+        assert!(!indian_hits.iter().any(|n| n.contains("Fish and Chips")));
+
+        let ramen_hits = names_for("ramen");
+        assert!(!ramen_hits.iter().any(|n| n.contains("Multivitamin")));
+
+        let taco_hits = names_for("taco");
+        assert!(!taco_hits.iter().any(|n| n.contains("Bacon")));
+
+        let dimsum_hits = search_staples("dim sum", 25);
+        assert!(
+            !dimsum_hits.iter().any(|v| v.get("type").and_then(|s| s.as_str()) == Some("Condiment")),
+            "dim sum should not match Condiment: {:?}",
+            dimsum_hits
+        );
+
+        let phobo_hits = names_for("pho bo");
+        assert!(!phobo_hits.iter().any(|n| n.contains("Bok Choy") || n.contains("Boiled")));
+
+        let banhmi_hits = names_for("banh mi");
+        assert!(!banhmi_hits.iter().any(|n| n.contains("Miso") || n.contains("Milk") || n.contains("Mince")));
+
+        let chole_hits = names_for("chole");
+        assert!(!chole_hits.iter().any(|n| n.contains("Whole Almonds") || n.contains("Whole Large Egg")));
+
+        let lassi_hits = names_for("lassi");
+        assert!(!lassi_hits.iter().any(|n| n.contains("Hummus") || n.contains("Avocado")));
+
+        let pita_hits = names_for("pita");
+        assert!(!pita_hits.iter().any(|n| n.contains("Pepitas")));
+
+        assert!(search_staples(", ", 10).is_empty());
+
+        // Positive typo & alias recall
+        assert!(names_for("yogart").iter().any(|n| n.contains("Yogurt")));
+        assert!(names_for("chiken breast").iter().any(|n| n.contains("Chicken Breast")));
+        assert_eq!(names_for("daal").first().map(String::as_str), Some("Dal (Cooked Yellow Lentils)"));
+        assert_eq!(names_for("dhal").first().map(String::as_str), Some("Dal (Cooked Yellow Lentils)"));
+        assert!(names_for("costco mens hommes multivitamin").iter().any(|n| n.contains("Men's (Hommes) Multivitamin")));
+    }
+
+    #[test]
+    fn search_staples_by_cuisine_and_list_cuisines_enforce_contract() {
+        let cuisines = list_cuisines();
+        let arr = cuisines.as_array().unwrap();
+        assert!(!arr.is_empty());
+        assert_eq!(arr[0].get("id").and_then(|v| v.as_str()), Some("Indian"));
+        assert!(arr[0].get("count").and_then(|v| v.as_i64()).unwrap() >= 4);
+        for c in arr {
+            assert!(c.get("count").and_then(|v| v.as_i64()).unwrap() > 0);
+        }
+
+        let indian_all = search_staples_by_cuisine("", "Indian", 60);
+        let indian_arr = indian_all.as_array().unwrap();
+        assert!(indian_arr.len() >= 4);
+        assert!(indian_arr.iter().all(|v| v.get("region").and_then(|s| s.as_str()) == Some("Indian")));
+
+        let paneer = search_staples_by_cuisine("paneer", "indian", 10);
+        assert_eq!(
+            paneer.as_array().unwrap()[0].get("name").and_then(|v| v.as_str()),
+            Some("Paneer (Indian Cheese)")
+        );
+
+        assert!(search_staples_by_cuisine("", "all", 60).as_array().unwrap().is_empty());
+        assert!(!search_staples_by_cuisine("chiken", "all", 10).as_array().unwrap().is_empty());
+
+        let japanese = search_staples_by_cuisine("", "Japanese", 60);
+        let jp_arr = japanese.as_array().unwrap();
+        assert!(!jp_arr.is_empty());
+        assert!(jp_arr.iter().all(|v| v.get("cuisine").and_then(|s| s.as_str()) == Some("Japanese")));
+    }
+
+    #[test]
+    fn cached_json_search_is_byte_identical_to_value_serialization() {
+        for (q, lim) in [
+            ("chiken breast", 25),
+            ("avacado", 10),
+            ("indian", 25),
+            ("paneer", 10),
+            ("daal", 25),
+            ("ramen", 10),
+            ("", 10),
+            ("a", 10),
+        ] {
+            let expected = crate::json::to_string_value(&Value::Array(search_staples(q, lim)));
+            let actual = search_staples_json(q, lim);
+            assert_eq!(actual, expected, "search_staples_json mismatch for '{}'", q);
+        }
+
+        for (q, c, lim) in [
+            ("", "Indian", 60),
+            ("paneer", "Indian", 10),
+            ("", "all", 60),
+            ("chiken", "all", 10),
+            ("", "North Indian", 60),
+            ("nonexistentxyz", "Indian", 10),
+        ] {
+            let expected = crate::json::to_string_value(&search_staples_by_cuisine(q, c, lim));
+            let actual = search_staples_by_cuisine_json(q, c, lim);
+            assert_eq!(
+                actual, expected,
+                "search_staples_by_cuisine_json mismatch for ('{}', '{}')",
+                q, c
+            );
+        }
+    }
+
+    #[test]
+    fn whole_word_ranking_prefers_exact_words_over_midword_prefixes_and_dedups_tokens() {
+        let names_for = |q: &str, lim: usize| -> Vec<String> {
+            search_staples(q, lim)
+                .into_iter()
+                .filter_map(|v| v.get("name").and_then(|s| s.as_str()).map(|s| s.to_string()))
+                .collect()
+        };
+
+        // "curry" ranks Egg Curry in top 5 and above Bratwurst (currywurst alias)
+        let curry_top5 = names_for("curry", 5);
+        assert!(
+            curry_top5.iter().any(|n| n.starts_with("Egg Curry")),
+            "expected Egg Curry in top-5 for 'curry', got {:?}",
+            curry_top5
+        );
+        assert!(
+            !curry_top5.iter().any(|n| n.starts_with("Bratwurst")),
+            "Bratwurst should not be in top-5 for 'curry', got {:?}",
+            curry_top5
+        );
+
+        // "pie" ranks Australian Meat Pie & Shepherd's Pie above Pierogi
+        let pie_hits = names_for("pie", 10);
+        let pos_aus = pie_hits
+            .iter()
+            .position(|n| n.starts_with("Australian Meat Pie"))
+            .unwrap_or_else(|| panic!("Australian Meat Pie missing: {:?}", pie_hits));
+        let pos_shep = pie_hits
+            .iter()
+            .position(|n| n.starts_with("Shepherd's Pie"))
+            .unwrap_or_else(|| panic!("Shepherd's Pie missing: {:?}", pie_hits));
+        let pos_pierogi = pie_hits
+            .iter()
+            .position(|n| n.starts_with("Pierogi"))
+            .unwrap_or_else(|| panic!("Pierogi missing: {:?}", pie_hits));
+        assert!(pos_aus < pos_pierogi && pos_shep < pos_pierogi, "pie ranking: {:?}", pie_hits);
+
+        // "roll" ranks sushi/kathi/spring rolls above Rolled Oats (Dry)
+        let roll_hits = names_for("roll", 10);
+        let pos_sushi = roll_hits
+            .iter()
+            .position(|n| n.starts_with("California Sushi Roll"))
+            .unwrap_or_else(|| panic!("California Sushi Roll missing: {:?}", roll_hits));
+        let pos_kathi = roll_hits
+            .iter()
+            .position(|n| n.starts_with("Chicken Kathi Roll"))
+            .unwrap_or_else(|| panic!("Chicken Kathi Roll missing: {:?}", roll_hits));
+        let pos_oats = roll_hits
+            .iter()
+            .position(|n| n == "Rolled Oats (Dry)")
+            .unwrap_or_else(|| panic!("Rolled Oats missing: {:?}", roll_hits));
+        assert!(pos_sushi < pos_oats && pos_kathi < pos_oats, "roll ranking: {:?}", roll_hits);
+
+        // "cheese" ranks Gouda Cheese & Paneer (Indian Cheese) above Classic Beef Cheeseburger
+        let cheese_hits = names_for("cheese", 20);
+        let pos_gouda = cheese_hits
+            .iter()
+            .position(|n| n.starts_with("Gouda Cheese"))
+            .unwrap_or_else(|| panic!("Gouda Cheese missing: {:?}", cheese_hits));
+        let pos_paneer = cheese_hits
+            .iter()
+            .position(|n| n == "Paneer (Indian Cheese)")
+            .unwrap_or_else(|| panic!("Paneer missing: {:?}", cheese_hits));
+        let pos_burger = cheese_hits
+            .iter()
+            .position(|n| n.starts_with("Classic Beef Cheeseburger"))
+            .unwrap_or_else(|| panic!("Cheeseburger missing: {:?}", cheese_hits));
+        assert!(pos_gouda < pos_burger && pos_paneer < pos_burger, "cheese ranking: {:?}", cheese_hits);
+
+        // Repeat-token deduplication & 24-token cap
+        let (_, dedup_words) = prepare_query(&"chicken ".repeat(200)).unwrap();
+        assert_eq!(dedup_words, vec!["chicken".to_string()]);
+        let many_distinct = (0..40).map(|i| format!("tok{:02}", i)).collect::<Vec<_>>().join(" ");
+        let (_, capped_words) = prepare_query(&many_distinct).unwrap();
+        assert_eq!(capped_words.len(), 24);
+        assert_eq!(capped_words[0], "tok00");
+        assert_eq!(capped_words[23], "tok23");
     }
 }

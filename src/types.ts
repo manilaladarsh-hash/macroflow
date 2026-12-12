@@ -178,6 +178,9 @@ interface FoodItem {
     servingLabel?: string;
     store?: string;
     type?: string;
+    cuisine?: string;
+    region?: string;
+    aliases?: string[];
     source?: string;
     sourceUrl?: string;
     barcode?: string;
@@ -490,6 +493,19 @@ interface SmartSearchQuery {
     original: string;
     normalized: string;
     inferredStore: string;
+}
+
+interface CuisineSummary {
+    id: string;
+    label: string;
+    count: number;
+}
+
+interface LocalSearchOptions {
+    includeStaples?: boolean;
+    includeCustom?: boolean;
+    cuisine?: string;
+    limit?: number;
 }
 
 interface LabelReadingInput {
@@ -1020,4 +1036,83 @@ interface MicronutrientGapAdviceInput {
 interface MicronutrientGapAdviceOutput {
     completenessScore: number;
     gaps: MicronutrientGapItem[];
+}
+
+interface RustWasmApi {
+    raw: MacroFlowWasmExports | null;
+    runSelfTests(): boolean;
+    gtinCheckDigit(body: string): number;
+    isValidGtin(code: string): boolean;
+    expandUpcE(code: string): string | null;
+    cleanBarcode(rawCode: string): string;
+    isAcceptableBarcode(rawCode: string, format?: string): boolean;
+    barcodeCandidates(rawCode: string): string[];
+    formatBarcode(code: string): string;
+    usdaGtinSpellings(rawCode: string): string[];
+    titleCaseIfShouting(text: string): string;
+    pickIosCloseUpCameraIndex(labels: string[]): number;
+    escapeHtml(value: unknown): string;
+    formatAmount(value: number): string;
+    scaleFoodPortion(food: FoodItem, amount: number): FoodItem;
+    buildPortionOptions(food: FoodItem): PortionOption[];
+    defaultPortionFood(food: FoodItem): FoodItem;
+    portionDescription(food: FoodItem): string;
+    normalizeNutritionObject(sourceObj: Record<string, unknown>, fallbackId: string): FoodItem;
+    normalizeUsdaNutrients(fdcFood: Record<string, unknown>, fallbackId: string): FoodItem;
+    foodFromUsdaBranded(item: Record<string, unknown>, code: string, fallbackId: string): FoodItem;
+    offNumber(nutriments: Record<string, unknown> | null | undefined, key: string): number | null;
+    offMicrosPer100(nutriments: Record<string, unknown> | null | undefined): MicronutrientMap;
+    foodFromOpenFoodFactsProduct(product: Record<string, unknown> | null | undefined, scannedCode?: string): FoodItem;
+    checkLabelReading(reading: LabelReadingInput | null | undefined): LabelReadingResult;
+    computeTargets(input: TargetCalculationInput): TargetCalculationOutput;
+    computeAdaptiveExpenditure(input: AdaptiveExpenditureInput): AdaptiveExpenditureOutput;
+    parseNaturalMeal(text: string, extraFoods?: FoodItem[]): NaturalMealParseOutput;
+    suggestMacroFillers(input: MacroFillerInput): MacroFillerOutput;
+    computeBodyComposition(input: BodyCompositionInput): BodyCompositionOutput;
+    computeCycledTargets(input: CycledTargetsInput): CycledTargetsOutput;
+    computeGoalSimulation(input: GoalSimulationInput): GoalSimulationOutput;
+    micronutrientGapAdvice(input: MicronutrientGapAdviceInput): MicronutrientGapAdviceOutput;
+    estimateBmr(sex: string, age: number, heightFt: number, heightIn: number, weightKg: number): number;
+    estimateExerciseKcal(type: string, minutes: number, weightKg: number): number;
+    isAiFood(food: FoodItem | null | undefined): boolean;
+    sourceBadge(food: FoodItem | null | undefined): string;
+    foodIcon(food: FoodItem | null | undefined): [string, string];
+    foodIconHtml(food: FoodItem | null | undefined, size?: string): string;
+    normalizeSmartSearchQuery(rawQuery: string): SmartSearchQuery;
+    localFuzzyMatches(query: string, db: FoodItem[]): FoodItem[];
+    searchStaples(query: string, limit?: number): FoodItem[];
+    searchStaplesByCuisine(query: string, cuisineOrRegion: string, limit?: number): FoodItem[];
+    listCuisines(): CuisineSummary[];
+    dedupeFoods(list: FoodItem[]): FoodItem[];
+    weightTrend(points: { date: string; value: number }[], alpha?: number): number[];
+    macroSegments(day: { kcal: number; protein: number; carbs: number; fats: number }): ChartSegment[];
+    svgNum(n: number): number;
+    niceCeil(v: number): number;
+    shortNum(n: number): string;
+    goalLineSvg(opts: { width: number; padL: number; padR: number; y: number; label: string }): string;
+    topRoundedBar(x: number, y: number, w: number, h: number, r: number, fill: string): string;
+    barChartSvg(cfg: Record<string, unknown>): string;
+    pairBarChartSvg(cfg: Record<string, unknown>): string;
+    lineChartSvg(cfg: LineChartOptions): string;
+    donutSvg(parts: DonutPart[], size?: number, stroke?: number): string;
+    weeklyReportFromRows(rows: Record<string, unknown>[], todayKey: string): WeeklyReportSummary;
+    parseCsv(text: string): string[][];
+    parseHealthDateStr(rawDate: string): string | null;
+    healthNumber(value: unknown): number | null;
+    classifyHealthField(name: string, fileName?: string): HealthFieldClassification | null;
+    pickDateField(names: string[]): string | undefined;
+    parseShortcutValue(rawVal: string, metric: string): ShortcutValueParsed | null;
+    parseShortcutLine(line: string): ShortcutLineParsed | null;
+    parseShortcutPayload(text: string, requireHeader?: boolean): ShortcutPayloadSummary | null;
+    shortcutReport(text: string, opts?: ShortcutReportOptions): ShortcutReport;
+    parseHealthFile(fileName: string, text: string): HealthFileParseResult;
+    mergeHealthResults(results: HealthFileParseResult[], fallbackUnit?: string): MergedHealthSummary;
+    micronutrientDefinitions(): MicronutrientDefinition[];
+    upperLimits(): Record<string, number>;
+    rdaProfiles(): Record<string, Record<string, number>>;
+    initialStapleFoods(): FoodItem[];
+    fullStapleFoods(): FoodItem[];
+    ringStrokeMetrics(name: string, fraction: number): RingStrokeMetrics;
+    calculateStreakMetrics(logDates: string[], todayKey: string): StreakMetrics;
+    mountAppShell(): void;
 }

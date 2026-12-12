@@ -169,6 +169,7 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
         return Err("Enter an amount of at least 0.01.".to_string());
     }
 
+    const MAX_SCALED_VAL: f64 = 1e12;
     let factor = amount / base_size;
     let mut scaled = obj.clone();
     scaled.insert("servingSize".to_string(), json!(amount));
@@ -194,7 +195,7 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
         } else {
             round1(value)
         };
-        if !rounded.is_finite() {
+        if !rounded.is_finite() || rounded.abs() > MAX_SCALED_VAL {
             return Err("Amount is too large.".to_string());
         }
         if key == "calories" {
@@ -215,7 +216,7 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
     if let Some(Value::Object(base_micros)) = base_val.get("micros") {
         for (k, v) in base_micros {
             let num = val_to_f64(Some(v)).unwrap_or(0.0) * factor;
-            if !num.is_finite() {
+            if !num.is_finite() || num.abs() > MAX_SCALED_VAL {
                 return Err("Amount is too large.".to_string());
             }
             scaled_micros.insert(k.clone(), json!(num));
@@ -515,6 +516,24 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
     let barcode = val_to_str(source.get("barcode"));
     if !barcode.is_empty() {
         result.insert("barcode".to_string(), json!(barcode));
+    }
+    let cuisine = val_to_str(source.get("cuisine")).trim().to_string();
+    if !cuisine.is_empty() {
+        result.insert("cuisine".to_string(), json!(cuisine));
+    }
+    let region = val_to_str(source.get("region")).trim().to_string();
+    if !region.is_empty() {
+        result.insert("region".to_string(), json!(region));
+    }
+    if let Some(Value::Array(arr)) = source.get("aliases") {
+        let cleaned: Vec<Value> = arr
+            .iter()
+            .filter_map(|v| v.as_str().map(|s| s.trim()).filter(|s| !s.is_empty()))
+            .map(|s| Value::String(s.to_string()))
+            .collect();
+        if !cleaned.is_empty() {
+            result.insert("aliases".to_string(), Value::Array(cleaned));
+        }
     }
     result.insert("micros".to_string(), Value::Object(micros));
     Value::Object(result)
@@ -1258,6 +1277,11 @@ pub fn food_icon(food: &Value) -> [String; 2] {
     if t.to_ascii_lowercase().contains("quick") {
         return ["fa-bolt".to_string(), "quick".to_string()];
     }
+
+    let name_lower = val_to_str(food.get("name")).to_ascii_lowercase();
+    let words = words_in_text(&name_lower);
+    let has_any = |list: &[&str]| words.iter().any(|w| list.contains(w));
+
     let type_hit = match t.as_str() {
         "Fruit" => Some(("fa-apple-whole", "fruit")),
         "Vegetable" => Some(("fa-carrot", "veg")),
@@ -1270,6 +1294,42 @@ pub fn food_icon(food: &Value) -> [String; 2] {
         "Fats/Oils" => Some(("fa-bottle-droplet", "fat")),
         "Condiment" => Some(("fa-jar", "fat")),
         "Snack" => Some(("fa-cookie", "sweet")),
+        "Sweet" => Some(("fa-cookie", "sweet")),
+        "Mixed Dish" => Some(("fa-bowl-food", "meal")),
+        "Beverage" => {
+            let is_cold = has_any(&[
+                "lassi",
+                "chaas",
+                "buttermilk",
+                "shikanji",
+                "nimbu",
+                "jaljeera",
+                "sugarcane",
+                "horchata",
+                "agua",
+                "boba",
+                "bubble",
+                "iced",
+                "cold",
+                "juice",
+                "smoothie",
+                "soda",
+                "cola",
+                "lemonade",
+                "water",
+                "milkshake",
+                "thandai",
+                "panna",
+                "falooda",
+                "kokum",
+                "solkadhi",
+            ]);
+            if is_cold {
+                Some(("fa-glass-water", "drink"))
+            } else {
+                Some(("fa-mug-hot", "drink"))
+            }
+        }
         "Supplement" => Some(("fa-capsules", "pack")),
         _ => None,
     };
@@ -1277,12 +1337,32 @@ pub fn food_icon(food: &Value) -> [String; 2] {
         return [icon.to_string(), tone.to_string()];
     }
 
-    let name_lower = val_to_str(food.get("name")).to_ascii_lowercase();
-    let words = words_in_text(&name_lower);
-    let has_any = |list: &[&str]| words.iter().any(|w| list.contains(w));
-
-    if has_any(&["coffee", "latte", "espresso", "cappuccino", "tea"]) {
+    if has_any(&[
+        "coffee",
+        "latte",
+        "espresso",
+        "cappuccino",
+        "tea",
+        "chai",
+        "matcha",
+        "mate",
+        "kahwa",
+        "cocoa",
+    ]) {
         return ["fa-mug-hot".to_string(), "drink".to_string()];
+    }
+    if has_any(&[
+        "lassi",
+        "chaas",
+        "buttermilk",
+        "shikanji",
+        "jaljeera",
+        "horchata",
+        "boba",
+        "thandai",
+        "falooda",
+    ]) {
+        return ["fa-glass-water".to_string(), "drink".to_string()];
     }
     if has_any(&[
         "juice",
@@ -1298,18 +1378,20 @@ pub fn food_icon(food: &Value) -> [String; 2] {
     ]) {
         return ["fa-bottle-water".to_string(), "drink".to_string()];
     }
-    if has_any(&["egg", "eggs"]) || name_lower.contains("omelet") {
+    if has_any(&["egg", "eggs", "shakshuka", "tamagoyaki"]) || name_lower.contains("omelet") {
         return ["fa-egg".to_string(), "egg".to_string()];
     }
     if has_any(&[
-        "chicken", "beef", "pork", "turkey", "lamb", "steak", "bacon", "ham", "sausage", "meat",
-        "mince", "jerky",
+        "chicken", "beef", "pork", "turkey", "lamb", "mutton", "goat", "duck", "steak", "bacon",
+        "ham", "sausage", "meat", "mince", "jerky", "kebab", "kabab", "shawarma", "gyro", "gyros",
+        "bulgogi", "tonkatsu", "carnitas", "biltong", "suya", "brisket",
     ]) {
         return ["fa-drumstick-bite".to_string(), "meat".to_string()];
     }
     if has_any(&[
         "salmon", "tuna", "fish", "cod", "shrimp", "prawn", "prawns", "sardine", "sardines",
-        "trout", "tilapia", "mackerel", "sushi",
+        "trout", "tilapia", "mackerel", "sushi", "sashimi", "nigiri", "ceviche", "poke", "mussel",
+        "mussels", "crab", "lobster", "squid", "calamari", "anchovy", "hilsa", "rohu", "pomfret",
     ]) {
         return ["fa-fish".to_string(), "fish".to_string()];
     }
@@ -1318,6 +1400,59 @@ pub fn food_icon(food: &Value) -> [String; 2] {
     }
     if has_any(&["burger", "hamburger", "cheeseburger"]) {
         return ["fa-burger".to_string(), "meat".to_string()];
+    }
+    if has_any(&[
+        "biryani",
+        "biriyani",
+        "pulao",
+        "pulav",
+        "khichdi",
+        "khichuri",
+        "curry",
+        "masala",
+        "korma",
+        "vindaloo",
+        "sambar",
+        "sambhar",
+        "rasam",
+        "kadhi",
+        "sabzi",
+        "subzi",
+        "ramen",
+        "pho",
+        "laksa",
+        "bibimbap",
+        "paella",
+        "tagine",
+        "jollof",
+        "feijoada",
+        "gumbo",
+        "chili",
+        "soup",
+        "stew",
+        "bowl",
+        "taco",
+        "tacos",
+        "burrito",
+        "enchilada",
+        "quesadilla",
+        "momo",
+        "momos",
+        "dumpling",
+        "dumplings",
+        "gyoza",
+        "pierogi",
+        "samosa",
+        "empanada",
+        "falafel",
+        "thali",
+        "poutine",
+        "avial",
+        "undhiyu",
+        "chole",
+        "rajma",
+    ]) {
+        return ["fa-bowl-food".to_string(), "meal".to_string()];
     }
     if has_any(&[
         "bread",
@@ -1329,6 +1464,34 @@ pub fn food_icon(food: &Value) -> [String; 2] {
         "pita",
         "croissant",
         "sandwich",
+        "roti",
+        "rotis",
+        "chapati",
+        "chapatti",
+        "phulka",
+        "naan",
+        "paratha",
+        "parotta",
+        "kulcha",
+        "poori",
+        "puri",
+        "bhatura",
+        "thepla",
+        "bhakri",
+        "dosa",
+        "dosai",
+        "appam",
+        "uttapam",
+        "lavash",
+        "focaccia",
+        "ciabatta",
+        "baguette",
+        "pretzel",
+        "arepa",
+        "pupusa",
+        "injera",
+        "crumpet",
+        "scone",
     ]) {
         return ["fa-bread-slice".to_string(), "grain".to_string()];
     }
@@ -1347,6 +1510,27 @@ pub fn food_icon(food: &Value) -> [String; 2] {
         "couscous",
         "cheerios",
         "spaghetti",
+        "idli",
+        "idly",
+        "poha",
+        "upma",
+        "pongal",
+        "puttu",
+        "ragi",
+        "jowar",
+        "bajra",
+        "millet",
+        "atta",
+        "sooji",
+        "rava",
+        "semolina",
+        "soba",
+        "udon",
+        "gnocchi",
+        "risotto",
+        "polenta",
+        "fufu",
+        "ugali",
     ]) {
         return ["fa-wheat-awn".to_string(), "grain".to_string()];
     }
@@ -1370,6 +1554,34 @@ pub fn food_icon(food: &Value) -> [String; 2] {
         "muffins",
         "bar",
         "bars",
+        "gulab",
+        "jamun",
+        "jalebi",
+        "rasgulla",
+        "rasmalai",
+        "kheer",
+        "payasam",
+        "halwa",
+        "ladoo",
+        "laddu",
+        "barfi",
+        "burfi",
+        "katli",
+        "peda",
+        "sandesh",
+        "modak",
+        "kulfi",
+        "baklava",
+        "kunafa",
+        "churro",
+        "churros",
+        "tiramisu",
+        "gelato",
+        "mochi",
+        "pavlova",
+        "flan",
+        "mithai",
+        "pastry",
     ]) || name_lower.contains("ice cream")
     {
         return ["fa-cookie".to_string(), "sweet".to_string()];
@@ -1407,6 +1619,18 @@ pub fn food_icon(food: &Value) -> [String; 2] {
         "skyr",
         "cottage",
         "whey",
+        "paneer",
+        "dahi",
+        "curd",
+        "raita",
+        "labneh",
+        "halloumi",
+        "burrata",
+        "ricotta",
+        "gouda",
+        "parmesan",
+        "khoya",
+        "mawa",
     ]) {
         return ["fa-cheese".to_string(), "dairy".to_string()];
     }
@@ -1467,11 +1691,36 @@ pub fn food_icon(food: &Value) -> [String; 2] {
         "cauliflower",
         "mushroom",
         "mushrooms",
+        "dal",
+        "daal",
+        "dhal",
+        "moong",
+        "toor",
+        "masoor",
+        "urad",
+        "bhindi",
+        "okra",
+        "baingan",
+        "eggplant",
+        "palak",
+        "gobi",
+        "gobhi",
+        "aloo",
+        "lauki",
+        "karela",
+        "plantain",
+        "cassava",
+        "yuca",
+        "taro",
+        "kimchi",
+        "chana",
     ]) || words.iter().any(|w| w.starts_with("veg"))
     {
         return ["fa-carrot".to_string(), "veg".to_string()];
     }
-    if has_any(&["oil", "olive", "ghee", "butter", "mayo", "dressing"]) {
+    if has_any(&[
+        "oil", "olive", "ghee", "butter", "mayo", "dressing", "tahini", "lard",
+    ]) {
         return ["fa-bottle-droplet".to_string(), "fat".to_string()];
     }
 
@@ -1714,5 +1963,32 @@ mod tests {
         assert!(keto.carbs <= 35);
         assert_eq!(keto.diet_style, "keto");
         assert!(4 * keto.protein + 9 * keto.fats <= keto.calories);
+    }
+
+    #[test]
+    fn food_icon_preserves_legacy_tuples_and_maps_global_categories_and_dishes() {
+        // Exact 8 tuples from tests/redesign.test.cjs
+        assert_eq!(food_icon(&json!({ "name": "Rolled Oats (Dry)", "type": "Grain" })), ["fa-wheat-awn", "grain"]);
+        assert_eq!(food_icon(&json!({ "name": "Greek yogurt, plain" })), ["fa-cheese", "dairy"]);
+        assert_eq!(food_icon(&json!({ "name": "Peanut butter, creamy" })), ["fa-seedling", "nuts"]);
+        assert_eq!(food_icon(&json!({ "name": "Nutella", "type": "Open Food Facts" })), ["fa-cookie", "sweet"]);
+        assert_eq!(food_icon(&json!({ "name": "Chicken salad" })), ["fa-drumstick-bite", "meat"]);
+        assert_eq!(food_icon(&json!({ "name": "Grilled salmon 150 g, rice", "type": "AI estimate" })), ["fa-wand-magic-sparkles", "ai"]);
+        assert_eq!(food_icon(&json!({ "name": "Quick add", "type": "Quick Add" })), ["fa-bolt", "quick"]);
+        assert_eq!(food_icon(&json!({ "name": "Mystery product", "type": "Open Food Facts" })), ["fa-basket-shopping", "pack"]);
+
+        // New types & hot/cold beverages
+        assert_eq!(food_icon(&json!({ "name": "Chicken Biryani", "type": "Mixed Dish" })), ["fa-bowl-food", "meal"]);
+        assert_eq!(food_icon(&json!({ "name": "Gulab Jamun", "type": "Sweet" })), ["fa-cookie", "sweet"]);
+        assert_eq!(food_icon(&json!({ "name": "Masala Chai", "type": "Beverage" })), ["fa-mug-hot", "drink"]);
+        assert_eq!(food_icon(&json!({ "name": "Mango Lassi", "type": "Beverage" })), ["fa-glass-water", "drink"]);
+
+        // Untyped Indian/world dish keywords + paneer collision safety
+        assert_eq!(food_icon(&json!({ "name": "Roti" })), ["fa-bread-slice", "grain"]);
+        assert_eq!(food_icon(&json!({ "name": "Paneer Tikka" })), ["fa-cheese", "dairy"]);
+        assert_eq!(food_icon(&json!({ "name": "Paneer Bhurji" })), ["fa-cheese", "dairy"]);
+        assert_eq!(food_icon(&json!({ "name": "Dal Tadka" })), ["fa-carrot", "veg"]);
+        assert_eq!(food_icon(&json!({ "name": "Gulab Jamun" })), ["fa-cookie", "sweet"]);
+        assert_eq!(food_icon(&json!({ "name": "Pho Bo" })), ["fa-bowl-food", "meal"]);
     }
 }

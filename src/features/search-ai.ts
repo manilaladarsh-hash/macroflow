@@ -365,13 +365,171 @@ function requireGemini(): boolean {
 // Unified Search Screen, Multi-Add & Food Results
 // ============================================================================
 
+const SEARCH_PAGE_SIZE = 30;
+const SEARCH_CUISINE_REGIONS: readonly string[] = [
+    'all',
+    'Indian',
+    'East Asian',
+    'Southeast Asian',
+    'South Asian',
+    'Middle Eastern',
+    'European',
+    'African',
+    'Latin American & Caribbean',
+    'North American & Oceanian',
+    'Global Staple'
+];
+
 let currentSearchMealSlot: MealSlot = 'breakfast';
 let searchRequestId = 0;
+let lastSearchQueryText: string = '';
+let lastSearchSourceKey: string = '';
 let lastSearchResults: FoodItem[] = [];
 let lastMatchedMeals: SavedMeal[] = [];
 let selectedSearchFoods: FoodItem[] = [];
+let activeSearchCuisineFilter: string = 'all';
+let visibleSearchResultLimit: number = SEARCH_PAGE_SIZE;
+let lastRenderedFoods: FoodItem[] = [];
+let lastRenderedPending: boolean = false;
+let lastRenderedMatchedMeals: SavedMeal[] = [];
+
+function currentSearchSourceKey(): string {
+    const c = (id: string): string => (domEl(id)?.checked ?? true ? '1' : '0');
+    return [
+        c('source-toggle-staples'),
+        c('source-toggle-custom'),
+        c('source-toggle-off'),
+        c('source-toggle-usda'),
+        c('source-toggle-ai')
+    ].join('');
+}
+
+function searchFoodIdentityKey(food: FoodItem | null | undefined): string {
+    if (!food) return '';
+    if (food.id) return `id:${String(food.id)}`;
+    return [
+        String(food.name || '').trim().toLowerCase(),
+        Math.round((Number(food.calories) || 0) * 10),
+        Math.round((Number(food.servingSize) || 0) * 10),
+        String(food.servingUnit || '').trim().toLowerCase(),
+        String(food.store || '').trim().toLowerCase()
+    ].join('|');
+}
+
+function normalizeCuisineRegionFilter(rawRegion: unknown): string {
+    if (typeof rawRegion !== 'string') return 'all';
+    const cleaned: string = rawRegion
+        .replace(/&amp;/gi, '&')
+        .trim();
+    if (!cleaned || cleaned.toLowerCase() === 'all') return 'all';
+    const lower: string = cleaned.toLowerCase();
+    for (let i = 0; i < SEARCH_CUISINE_REGIONS.length; i++) {
+        if (SEARCH_CUISINE_REGIONS[i].toLowerCase() === lower) {
+            return SEARCH_CUISINE_REGIONS[i];
+        }
+    }
+    return 'all';
+}
+
+function syncDensityChipsUI(): void {
+    const chipsWrap: any = domEl('search-filter-chips');
+    if (chipsWrap && typeof chipsWrap.querySelectorAll === 'function') {
+        chipsWrap.querySelectorAll('button[data-filter]').forEach((b: any): void => {
+            const rawFilter: string = String(
+                b.dataset?.filter ??
+                    (typeof b.getAttribute === 'function' ? b.getAttribute('data-filter') : '') ??
+                    ''
+            ).trim();
+            const on: boolean = rawFilter === activeSearchDensityFilter;
+            b.classList?.toggle?.('is-active', on);
+            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', String(on));
+        });
+    }
+}
+
+function syncCuisineChipsUI(): void {
+    const chipsWrap: any = domEl('search-cuisine-chips');
+    if (chipsWrap && typeof chipsWrap.querySelectorAll === 'function') {
+        chipsWrap.querySelectorAll('button[data-cuisine]').forEach((b: any): void => {
+            const rawAttr: unknown =
+                b.dataset?.cuisine ??
+                (typeof b.getAttribute === 'function' ? b.getAttribute('data-cuisine') : '');
+            const chipRegion: string = normalizeCuisineRegionFilter(rawAttr);
+            const on: boolean = chipRegion === activeSearchCuisineFilter;
+            b.classList?.toggle?.('is-active', on);
+            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', String(on));
+        });
+    }
+}
+
+function fastDedupeFoodList(list: FoodItem[]): FoodItem[] {
+    const seen: Set<string> = new Set<string>();
+    const out: FoodItem[] = [];
+    for (let i = 0; i < list.length; i++) {
+        const f: FoodItem | undefined = list[i];
+        if (!f) continue;
+        const nameCompact: string = String(f.name || '').toLowerCase().replace(/\s+/g, '');
+        const calStr: string =
+            f.calories !== undefined && f.calories !== null ? String(f.calories) : 'undefined';
+        const key: string = `${nameCompact}|${calStr}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            out.push(f);
+        }
+    }
+    return out;
+}
+
+function getDisplayCuisineLabel(food: FoodItem | null | undefined): string {
+    if (!food) return '';
+    const cuisine: string = String(food.cuisine || '').trim();
+    if (cuisine && !/^(global\s*staple|generic|none|all)$/i.test(cuisine)) {
+        return cuisine;
+    }
+    const region: string = String(food.region || '').trim();
+    if (region && !/^(global\s*staple|generic|none|all)$/i.test(region)) {
+        return region;
+    }
+    return '';
+}
+
+function cuisineBadge(food: FoodItem | null | undefined): string {
+    const label: string = getDisplayCuisineLabel(food);
+    if (!label) return '';
+    return `<span class="badge cuisine">${escapeHTML(label)}</span>`;
+}
+
+function refreshActiveSearchModalAfterMutation(): void {
+    if (!isOverlayOpen('modal-food-search')) return;
+    const q: string = String(domEl('food-search-input')?.value || '').trim();
+    if (q || activeSearchCuisineFilter !== 'all' || activeSearchDensityFilter !== 'all') {
+        void triggerMainSearch();
+    } else {
+        renderOftenLoggedSection();
+    }
+}
+
+function onSearchSourceToggleChange(): void {
+    refreshActiveSearchModalAfterMutation();
+}
+
+function refreshEmptyQueryCuisineResultsAfterFavoriteToggle(): void {
+    if (
+        isOverlayOpen('modal-food-search') &&
+        !lastSearchQueryText &&
+        activeSearchDensityFilter === 'all' &&
+        activeSearchCuisineFilter !== 'all' &&
+        lastRenderedFoods.length > 0
+    ) {
+        renderSearchResults(lastRenderedFoods, {
+            pending: lastRenderedPending,
+            matchedMeals: lastRenderedMatchedMeals
+        });
+    }
+}
 
 function openFoodSearchModal(meal?: MealSlot): void {
+    searchRequestId++;
     currentSearchMealSlot = meal && MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
     showOverlay('modal-food-search');
     const searchInput: any = domEl('food-search-input');
@@ -383,17 +541,18 @@ function openFoodSearchModal(meal?: MealSlot): void {
     domEl('smart-search-debug')?.classList?.add('hidden');
     domEl('often-logged-panel')?.classList?.remove('hidden');
     selectedSearchFoods = [];
+    lastSearchQueryText = '';
+    lastSearchSourceKey = '';
     lastSearchResults = [];
     lastMatchedMeals = [];
+    lastRenderedFoods = [];
+    lastRenderedPending = false;
+    lastRenderedMatchedMeals = [];
     activeSearchDensityFilter = 'all';
-    const chipsWrap: any = domEl('search-filter-chips');
-    if (chipsWrap && typeof chipsWrap.querySelectorAll === 'function') {
-        chipsWrap.querySelectorAll('button[data-filter]').forEach((b: any): void => {
-            const on: boolean = b.dataset?.filter === 'all';
-            b.classList.toggle('is-active', on);
-            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', String(on));
-        });
-    }
+    activeSearchCuisineFilter = 'all';
+    visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+    syncDensityChipsUI();
+    syncCuisineChipsUI();
     updateMultiAddBar();
     setSearchMeal(currentSearchMealSlot);
     if (prefersPointer()) searchInput?.focus?.();
@@ -402,7 +561,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
 function setSearchMeal(meal: MealSlot): void {
     currentSearchMealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
     setSegActive('search-meal-seg', currentSearchMealSlot);
-    renderOftenLoggedSection(currentSearchMealSlot);
+    renderOftenLoggedSection(currentSearchMealSlot, { syncCuisineResults: false });
 }
 
 function closeFoodSearchModal(): void {
@@ -426,6 +585,13 @@ function findCustomPackForFood(food: FoodItem): FoodItem | undefined {
         );
         if (byIdMatch) return byIdMatch;
     }
+    if (typeof BUILTIN_STAPLE_REF_NAMES !== 'undefined' && BUILTIN_STAPLE_REF_NAMES.has(food)) {
+        return undefined;
+    }
+    const foodType: string = String(food.type || '').trim();
+    if (foodType && !/^custom\b/i.test(foodType)) {
+        return undefined;
+    }
     const targetName: string = String(food.name || '').trim().toLowerCase();
     if (!targetName) return undefined;
     const targetBrand: string = String(food.brand || '').trim().toLowerCase();
@@ -447,7 +613,10 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
     row.className = 'result';
     if (typeof row.setAttribute === 'function') row.setAttribute('role', 'button');
     row.tabIndex = 0;
-    const selected: boolean = selectedSearchFoods.includes(food);
+    const foodKey: string = searchFoodIdentityKey(food);
+    const selected: boolean = Boolean(
+        foodKey && selectedSearchFoods.some((f: FoodItem): boolean => searchFoodIdentityKey(f) === foodKey)
+    );
     row.classList.toggle('is-selected', selected);
 
     const matchedCustom: FoodItem | undefined = findCustomPackForFood(food);
@@ -469,9 +638,9 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
         ${foodIconHtml(food, 'sm')}
         <div class="result-main">
             <p class="result-name">${escapeHTML(food.name)}</p>
-            <p class="result-meta">${sourceBadge(food)}<span>${escapeHTML(portionDescription(food))}</span>${countTag}</p>
+            <p class="result-meta">${sourceBadge(food)}${cuisineBadge(food)}<span>${escapeHTML(portionDescription(food))}</span>${countTag}</p>
         </div>
-        <div class="result-kcal"><b>${shown.calories}</b><span>kcal · ${shown.protein}g P</span></div>
+        <div class="result-kcal"><b>${Math.round(Number(shown.calories) || 0)}</b><span>kcal · ${Math.round((Number(shown.protein) || 0) * 10) / 10}g P</span></div>
         ${favBtnHtml}
         ${editBtnHtml}
         <button type="button" class="result-add" aria-label="${appState.multiAddEnabled ? 'Select' : 'Quick add'} ${escapeHTML(food.name)}">${svgIcon(actionIcon)}</button>
@@ -498,6 +667,8 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
             e.stopPropagation();
             if (typeof toggleFavoriteFood === 'function') {
                 toggleFavoriteFood(food);
+            } else {
+                refreshEmptyQueryCuisineResultsAfterFavoriteToggle();
             }
         };
     }
@@ -532,7 +703,13 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
     container.appendChild(row);
 }
 
-function renderOftenLoggedSection(meal: MealSlot = currentSearchMealSlot): void {
+function renderOftenLoggedSection(
+    meal: MealSlot = currentSearchMealSlot,
+    { syncCuisineResults = true }: { syncCuisineResults?: boolean } = {}
+): void {
+    if (syncCuisineResults) {
+        refreshEmptyQueryCuisineResultsAfterFavoriteToggle();
+    }
     const list: any = domEl('often-logged-list');
     const header: any = domEl('often-logged-header');
     if (!list || !header) return;
@@ -585,7 +762,7 @@ function renderOftenLoggedSection(meal: MealSlot = currentSearchMealSlot): void 
             list.appendChild(label);
         }
         customs.forEach((food: FoodItem): void =>
-            renderFoodResultRow({ ...food, type: food.type || 'Custom Import' }, list)
+            renderFoodResultRow(food.type ? food : { ...food, type: 'Custom Import' }, list)
         );
     }
 }
@@ -597,25 +774,48 @@ function renderSearchResults(
         matchedMeals = []
     }: { pending?: boolean; matchedMeals?: SavedMeal[] } = {}
 ): void {
+    const safeFoods: FoodItem[] = Array.isArray(foods) ? foods : [];
+    const safeMeals: SavedMeal[] = Array.isArray(matchedMeals) ? matchedMeals : [];
+    lastRenderedFoods = safeFoods;
+    lastRenderedPending = Boolean(pending);
+    lastRenderedMatchedMeals = safeMeals;
+
     const container: any = domEl('search-results-container');
     if (!container) return;
     container.innerHTML = '';
 
-    if (matchedMeals.length > 0) {
+    if (safeMeals.length > 0) {
         const mealHeader: any = document.createElement('p');
         mealHeader.className = 'list-label mb-2';
-        mealHeader.innerText = `My meals & recipes (${matchedMeals.length})`;
+        mealHeader.innerText = `My meals & recipes (${safeMeals.length})`;
         container.appendChild(mealHeader);
-        matchedMeals.forEach((m: SavedMeal): void => renderSavedMealRow(m, container));
+        safeMeals.forEach((m: SavedMeal): void => renderSavedMealRow(m, container));
     }
 
-    if (foods.length) {
+    if (safeFoods.length > 0) {
         const label: any = document.createElement('p');
         label.className = 'list-label mb-2';
-        if (matchedMeals.length > 0) label.style.marginTop = '12px';
-        label.innerText = `Results (${foods.length})`;
+        if (safeMeals.length > 0) label.style.marginTop = '12px';
+        label.innerText = `Results (${safeFoods.length})`;
         container.appendChild(label);
-        foods.forEach((food: FoodItem): void => renderFoodResultRow(food, container));
+
+        const visible: FoodItem[] = safeFoods.slice(0, visibleSearchResultLimit);
+        visible.forEach((food: FoodItem): void => renderFoodResultRow(food, container));
+
+        const remaining: number = safeFoods.length - visible.length;
+        if (remaining > 0) {
+            const moreText: string = `Show more (${remaining} remaining)`;
+            const moreBtn: any = document.createElement('button');
+            moreBtn.type = 'button';
+            moreBtn.className = 'btn btn-soft show-more-btn';
+            moreBtn.innerText = moreText;
+            moreBtn.textContent = moreText;
+            moreBtn.innerHTML = escapeHTML(moreText);
+            moreBtn.onclick = (): void => {
+                loadMoreSearchResults();
+            };
+            container.appendChild(moreBtn);
+        }
     }
 
     if (pending) {
@@ -628,9 +828,20 @@ function renderSearchResults(
             <div class="mf-skel-row"><span class="mf-skel mf-skel-ico"></span><div class="mf-skel-body"><span class="mf-skel mf-skel-title short"></span><span class="mf-skel mf-skel-sub"></span></div><span class="mf-skel mf-skel-kcal"></span></div>
         `;
         container.appendChild(wrap);
-    } else if (!foods.length && !matchedMeals.length) {
+    } else if (!safeFoods.length && !safeMeals.length) {
         container.innerHTML = `<div class="state-msg">${svgIcon('magnifying-glass')}<span>No matches. Try a simpler name, scan the barcode, or create the food.</span></div>`;
     }
+}
+
+function loadMoreSearchResults(): void {
+    if (!Array.isArray(lastRenderedFoods) || lastRenderedFoods.length <= visibleSearchResultLimit) {
+        return;
+    }
+    visibleSearchResultLimit += SEARCH_PAGE_SIZE;
+    renderSearchResults(lastRenderedFoods, {
+        pending: lastRenderedPending,
+        matchedMeals: lastRenderedMatchedMeals
+    });
 }
 
 type SearchDensityFilter = 'all' | 'usuals' | 'high_protein' | 'high_fiber' | 'low_carb' | 'custom';
@@ -691,50 +902,115 @@ function applyDensityFilterAndSort(foods: FoodItem[]): FoodItem[] {
     return list;
 }
 
+function refreshEmptyQuerySearchResults(): void {
+    searchRequestId++;
+    lastSearchQueryText = '';
+    lastSearchSourceKey = '';
+    const aiBox: any = domEl('search-ai-results');
+    if (aiBox) aiBox.innerHTML = '';
+    domEl('smart-search-debug')?.classList?.add('hidden');
+
+    if (activeSearchCuisineFilter === 'all' && activeSearchDensityFilter === 'all') {
+        lastSearchResults = [];
+        lastMatchedMeals = [];
+        lastRenderedFoods = [];
+        lastRenderedPending = false;
+        lastRenderedMatchedMeals = [];
+        visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+        domEl('often-logged-panel')?.classList?.remove('hidden');
+        const resBox: any = domEl('search-results-container');
+        if (resBox) resBox.innerHTML = '';
+        return;
+    }
+
+    domEl('often-logged-panel')?.classList?.add('hidden');
+    lastMatchedMeals = [];
+
+    const hasCuisine: boolean = activeSearchCuisineFilter !== 'all';
+    const cuisineLower: string = hasCuisine ? activeSearchCuisineFilter.toLowerCase() : '';
+
+    if (activeSearchDensityFilter === 'usuals') {
+        const usuals: FoodItem[] =
+            typeof getMostUsualFoods === 'function'
+                ? getMostUsualFoods(200, currentSearchMealSlot).map((u: UsualFoodEntry): FoodItem => u.food)
+                : getRecentFoods(200);
+        lastSearchResults = hasCuisine
+            ? usuals.filter((f: FoodItem): boolean => matchesFoodCuisineFilter(f, cuisineLower))
+            : usuals;
+        renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+        return;
+    }
+
+    if (activeSearchDensityFilter === 'custom') {
+        const customs: FoodItem[] = (appState.customPacks || []).slice().reverse();
+        lastSearchResults = hasCuisine
+            ? customs.filter((f: FoodItem): boolean => matchesFoodCuisineFilter(f, cuisineLower))
+            : customs;
+        renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+        return;
+    }
+
+    const wantCustom: boolean = Boolean(domEl('source-toggle-custom')?.checked ?? true);
+    const wantStaples: boolean = Boolean(domEl('source-toggle-staples')?.checked ?? true);
+    const customList: FoodItem[] = wantCustom
+        ? (appState.customPacks || [])
+              .slice()
+              .reverse()
+              .filter((f: FoodItem): boolean => !hasCuisine || matchesFoodCuisineFilter(f, cuisineLower))
+        : [];
+    let staplesList: FoodItem[] = [];
+    if (wantStaples) {
+        if (hasCuisine) {
+            staplesList =
+                localFoodDatabase.length > 44
+                    ? localFoodDatabase.filter((f: FoodItem): boolean =>
+                          matchesFoodCuisineFilter(f, cuisineLower)
+                      )
+                    : rustWasm.searchStaplesByCuisine('', activeSearchCuisineFilter, 500);
+        } else {
+            staplesList = localFoodDatabase;
+        }
+    }
+
+    const pool: FoodItem[] = fastDedupeFoodList([...customList, ...staplesList]);
+    lastSearchResults =
+        activeSearchDensityFilter === 'all' ? pool : applyDensityFilterAndSort(pool);
+    renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+}
+
+function setSearchCuisineFilter(regionId: string): void {
+    activeSearchCuisineFilter = normalizeCuisineRegionFilter(regionId);
+    visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+    syncCuisineChipsUI();
+
+    const q: string = String(domEl('food-search-input')?.value || '').trim();
+    if (!q) {
+        refreshEmptyQuerySearchResults();
+    } else {
+        void triggerMainSearch();
+    }
+}
+
 function setSearchDensityFilter(rawMode: string): void {
     const valid: SearchDensityFilter[] = ['all', 'usuals', 'high_protein', 'high_fiber', 'low_carb', 'custom'];
     activeSearchDensityFilter = valid.includes(rawMode as SearchDensityFilter)
         ? (rawMode as SearchDensityFilter)
         : 'all';
-
-    const wrap: any = domEl('search-filter-chips');
-    if (wrap && typeof wrap.querySelectorAll === 'function') {
-        wrap.querySelectorAll('button[data-filter]').forEach((b: any): void => {
-            const on: boolean = b.dataset?.filter === activeSearchDensityFilter;
-            b.classList.toggle('is-active', on);
-            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', String(on));
-        });
-    }
+    visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+    syncDensityChipsUI();
 
     const q: string = String(domEl('food-search-input')?.value || '').trim();
     if (!q) {
-        if (activeSearchDensityFilter === 'all') {
-            domEl('often-logged-panel')?.classList?.remove('hidden');
-            const resBox: any = domEl('search-results-container');
-            if (resBox) resBox.innerHTML = '';
-            return;
-        }
-        domEl('often-logged-panel')?.classList?.add('hidden');
-        if (activeSearchDensityFilter === 'usuals') {
-            lastSearchResults =
-                typeof getMostUsualFoods === 'function'
-                    ? getMostUsualFoods(24, currentSearchMealSlot).map((u: UsualFoodEntry): FoodItem => u.food)
-                    : getRecentFoods(24);
-            lastMatchedMeals = [];
-            renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
-            return;
-        }
-        const pool: FoodItem[] =
-            activeSearchDensityFilter === 'custom'
-                ? (appState.customPacks || []).slice().reverse()
-                : dedupeFoods([...(appState.customPacks || []), ...localFoodDatabase]);
-        lastSearchResults = applyDensityFilterAndSort(pool).slice(0, 24);
-        lastMatchedMeals = [];
-        renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+        refreshEmptyQuerySearchResults();
+    } else if (q !== lastSearchQueryText || currentSearchSourceKey() !== lastSearchSourceKey) {
+        void triggerMainSearch();
     } else {
         renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
-            pending: false,
-            matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+            pending: lastRenderedPending,
+            matchedMeals:
+                activeSearchDensityFilter === 'all' && activeSearchCuisineFilter === 'all'
+                    ? lastMatchedMeals
+                    : []
         });
     }
 }
@@ -743,18 +1019,12 @@ async function triggerMainSearch(): Promise<void> {
     const input: any = domEl('food-search-input');
     const q: string = String(input?.value || '').trim();
     const reqId: number = ++searchRequestId;
+    visibleSearchResultLimit = SEARCH_PAGE_SIZE;
     const aiBox: any = domEl('search-ai-results');
     if (aiBox) aiBox.innerHTML = '';
 
     if (!q) {
-        if (activeSearchDensityFilter !== 'all') {
-            setSearchDensityFilter(activeSearchDensityFilter);
-            return;
-        }
-        domEl('often-logged-panel')?.classList?.remove('hidden');
-        const resBox: any = domEl('search-results-container');
-        if (resBox) resBox.innerHTML = '';
-        domEl('smart-search-debug')?.classList?.add('hidden');
+        refreshEmptyQuerySearchResults();
         return;
     }
 
@@ -778,23 +1048,30 @@ async function triggerMainSearch(): Promise<void> {
     const usdaToggleChecked: boolean = Boolean(domEl('source-toggle-usda')?.checked ?? true);
     const wantUsda: boolean = usdaToggleChecked && Boolean(getUsdaKey());
     const wantAi: boolean = Boolean(domEl('source-toggle-ai')?.checked ?? true);
+    const hasCuisine: boolean = activeSearchCuisineFilter !== 'all';
+    const isOnline: boolean = typeof navigator === 'undefined' || navigator.onLine !== false;
 
     const unified = searchLocalUnified(q, {
         includeStaples: wantStaples,
-        includeCustom: wantCustom
+        includeCustom: wantCustom,
+        cuisine: hasCuisine ? activeSearchCuisineFilter : undefined,
+        limit: hasCuisine ? 500 : 100
     });
-    lastMatchedMeals = unified.meals;
+    lastSearchQueryText = q;
+    lastSearchSourceKey = currentSearchSourceKey();
+    lastMatchedMeals = hasCuisine ? [] : unified.meals;
     lastSearchResults = unified.foods;
+    const runOnline: boolean = isOnline && !hasCuisine && (wantOff || wantUsda);
     renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
-        pending: wantOff || wantUsda,
-        matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+        pending: runOnline,
+        matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
     });
 
-    if (wantAi && getGeminiKey()) {
+    if (isOnline && !hasCuisine && wantAi && getGeminiKey()) {
         void runAiSearch(info.normalized, reqId);
     }
 
-    if (!wantOff && !wantUsda) return;
+    if (!runOnline) return;
 
     const promises: Promise<FoodItem[]>[] = [];
     let usdaStandIn = false;
@@ -832,7 +1109,7 @@ async function triggerMainSearch(): Promise<void> {
 
     lastSearchResults = dedupeFoods([...unified.foods, ...online]);
     renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
-        matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+        matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
     });
 
     const noteText: string = failures.length
@@ -869,17 +1146,28 @@ function toggleMultiAddMode(checked: boolean): void {
     appState.multiAddEnabled = Boolean(checked);
     selectedSearchFoods = [];
     updateMultiAddBar();
-    if (lastSearchResults.length || lastMatchedMeals.length) {
+    if (lastRenderedFoods.length || lastRenderedMatchedMeals.length) {
+        renderSearchResults(lastRenderedFoods, {
+            pending: lastRenderedPending,
+            matchedMeals: lastRenderedMatchedMeals
+        });
+    } else if (lastSearchResults.length || lastMatchedMeals.length) {
         renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
-            matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+            matchedMeals:
+                activeSearchDensityFilter === 'all' && activeSearchCuisineFilter === 'all'
+                    ? lastMatchedMeals
+                    : []
         });
     }
-    renderOftenLoggedSection();
+    renderOftenLoggedSection(currentSearchMealSlot, { syncCuisineResults: false });
 }
 
 function toggleSearchFoodSelection(food: FoodItem, element: any): void {
     if (!appState.multiAddEnabled) return;
-    const idx: number = selectedSearchFoods.indexOf(food);
+    const foodKey: string = searchFoodIdentityKey(food);
+    const idx: number = foodKey
+        ? selectedSearchFoods.findIndex((f: FoodItem): boolean => searchFoodIdentityKey(f) === foodKey)
+        : selectedSearchFoods.indexOf(food);
     const selected: boolean = idx === -1;
     if (selected) selectedSearchFoods.push(food);
     else selectedSearchFoods.splice(idx, 1);
@@ -975,12 +1263,7 @@ function openFoodReview(
 
     const nameEl: any = domEl('review-name');
     if (nameEl) nameEl.innerText = food.name;
-    const brand: string =
-        food.brand ||
-        (food.store &&
-        !/^(Generic|Generic Staple|Open Food Facts|AI.*|Manual Entry|Custom)$/i.test(food.store)
-            ? food.store
-            : '');
+    const brand: string = getDisplayBrand(food);
     const brandEl: any = domEl('review-brand');
     if (brandEl) {
         brandEl.innerText = [brand, food.barcode ? `Barcode ${food.barcode}` : '']
@@ -988,7 +1271,7 @@ function openFoodReview(
             .join(' · ');
     }
     const badgesEl: any = domEl('review-badges');
-    if (badgesEl) badgesEl.innerHTML = sourceBadge(food);
+    if (badgesEl) badgesEl.innerHTML = `${sourceBadge(food)}${cuisineBadge(food)}`;
 
     const img: any = domEl('review-image');
     if (img) {
@@ -1166,8 +1449,8 @@ function rememberBarcodeFood(food: FoodItem): void {
     if (keys.length > 150) {
         keys.sort(
             (a: string, b: string): number =>
-                (appState.barcodeCache![a].cachedAt || 0) -
-                (appState.barcodeCache![b].cachedAt || 0)
+                (appState.barcodeCache![a]?.cachedAt || 0) -
+                (appState.barcodeCache![b]?.cachedAt || 0)
         )
             .slice(0, keys.length - 150)
             .forEach((k: string): void => {
@@ -1308,10 +1591,14 @@ function logAiResults(): void {
 }
 
 let describeParsedOfflineItems: FoodItem[] = [];
+let describeParsedMealOverride: MealSlot | null = null;
+let describeMealManuallySet: boolean = false;
 
 function openDescribeModal(meal?: MealSlot): void {
+    describeParsedMealOverride = null;
+    describeMealManuallySet = false;
     if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
-    setDescribeMeal(currentSearchMealSlot);
+    setSegActive('describe-meal-seg', currentSearchMealSlot);
     const textarea: any = domEl('describe-meal-textarea');
     if (textarea) {
         updateCharCount(textarea);
@@ -1323,6 +1610,7 @@ function openDescribeModal(meal?: MealSlot): void {
 
 function setDescribeMeal(meal: MealSlot): void {
     if (!MEAL_KEYS.includes(meal)) return;
+    describeMealManuallySet = true;
     currentSearchMealSlot = meal;
     setSegActive('describe-meal-seg', meal);
 }
@@ -1359,6 +1647,7 @@ function renderDescribeOfflinePreview(rawText: string): void {
     const logBtn: any = domEl('describe-offline-btn');
     const txt: string = String(rawText || '').trim();
     describeParsedOfflineItems = [];
+    describeParsedMealOverride = null;
 
     if (!previewEl) return;
     if (!txt) {
@@ -1369,6 +1658,13 @@ function renderDescribeOfflinePreview(rawText: string): void {
     }
 
     const parsed: NaturalMealParseOutput = parseNaturalMeal(txt);
+    describeParsedMealOverride =
+        parsed.mealOverride && MEAL_KEYS.includes(parsed.mealOverride) ? parsed.mealOverride : null;
+    if (describeParsedMealOverride && !describeMealManuallySet) {
+        currentSearchMealSlot = describeParsedMealOverride;
+        setSegActive('describe-meal-seg', describeParsedMealOverride);
+    }
+
     const matched: FoodItem[] = (parsed.items || [])
         .filter((it: NaturalMealParsedItem): boolean => Boolean(it.matched && it.food))
         .map((it: NaturalMealParsedItem): FoodItem => it.food as FoodItem);
@@ -1436,12 +1732,16 @@ function logDescribeOfflineMeal(): void {
         showToast('No built-in staples matched. Try e.g. "200g chicken breast, 150g rice" or tap Gemini AI.', 'warn');
         return;
     }
+    const targetMeal: MealSlot =
+        !describeMealManuallySet && describeParsedMealOverride
+            ? describeParsedMealOverride
+            : currentSearchMealSlot;
     const items: FoodItem[] = describeParsedOfflineItems.slice();
     const totalKcal: number = Math.round(
         items.reduce((s: number, f: FoodItem): number => s + (Number(f.calories) || 0), 0)
     );
     items.forEach((food: FoodItem): void => {
-        logFood(food, currentSearchMealSlot, { silent: true });
+        logFood(food, targetMeal, { silent: true });
     });
     if (textarea) {
         textarea.value = '';
@@ -1450,7 +1750,7 @@ function logDescribeOfflineMeal(): void {
     closeDescribeModal();
     if (isOverlayOpen('modal-food-search')) closeFoodSearchModal();
     showToast(
-        `Logged ${items.length} item${items.length === 1 ? '' : 's'} (${totalKcal.toLocaleString('en-US')} kcal) to ${MEAL_LABELS[currentSearchMealSlot].toLowerCase()}.`
+        `Logged ${items.length} item${items.length === 1 ? '' : 's'} (${totalKcal.toLocaleString('en-US')} kcal) to ${MEAL_LABELS[targetMeal].toLowerCase()}.`
     );
 }
 
@@ -1514,14 +1814,20 @@ function saveQuickLog(): void {
         showToast('Enter the calories.', true);
         return;
     }
-    const carbs: number = parseFloat(domEl('quick-log-carbs')?.value) || 0;
-    const fiber: number = Math.max(0, parseFloat(domEl('quick-log-fiber')?.value) || 0);
+    const readNonNeg = (id: string): number => {
+        const v: number = parseFloat(String(domEl(id)?.value ?? ''));
+        return Number.isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : 0;
+    };
+    const protein: number = readNonNeg('quick-log-protein');
+    const carbs: number = readNonNeg('quick-log-carbs');
+    const fats: number = readNonNeg('quick-log-fats');
+    const fiber: number = readNonNeg('quick-log-fiber');
     const food: FoodItem = {
         name,
         calories: Math.round(cal),
-        protein: parseFloat(domEl('quick-log-protein')?.value) || 0,
+        protein,
         carbs,
-        fats: parseFloat(domEl('quick-log-fats')?.value) || 0,
+        fats,
         fiber,
         netCarbs: Math.round(Math.max(0, carbs - fiber) * 10) / 10,
         servingSize: 1,
@@ -1869,11 +2175,11 @@ function saveCustomFood(): void {
         showToast('Enter a name for the food.', true);
         return;
     }
-    if (!(size > 0)) {
+    if (!Number.isFinite(size) || !(size > 0)) {
         showToast('Serving size must be greater than zero.', true);
         return;
     }
-    if (!(calories >= 0)) {
+    if (!Number.isFinite(calories) || !(calories >= 0)) {
         showToast('Enter the calories per serving.', true);
         return;
     }
@@ -1897,7 +2203,7 @@ function saveCustomFood(): void {
     const micros: MicronutrientMap = {};
     allCustomMicroIds().forEach((mId: string): void => {
         const val: number = parseFloat(String(domEl(`custom-micro-${mId}`)?.value ?? ''));
-        micros[mId] = !Number.isNaN(val) && val >= 0 ? val : 0;
+        micros[mId] = Number.isFinite(val) && val >= 0 ? val : 0;
     });
 
     const editId: string =
@@ -1960,11 +2266,7 @@ function saveCustomFood(): void {
         } else {
             showToast(`Updated "${name}".`);
         }
-        if (isOverlayOpen('modal-food-search')) {
-            const q: string = String(domEl('food-search-input')?.value || '').trim();
-            if (q) void triggerMainSearch();
-            else renderOftenLoggedSection();
-        }
+        refreshActiveSearchModalAfterMutation();
         return;
     }
 
@@ -1981,7 +2283,7 @@ function saveCustomFood(): void {
     closeCustomFoodModal();
     if (wantDaily && typeof addRecurringItem === 'function') {
         addRecurringItem(foodItem, meal, 'daily');
-        if (isOverlayOpen('modal-food-search')) renderOftenLoggedSection();
+        refreshActiveSearchModalAfterMutation();
         return;
     }
     showToast(`Saved "${name}" to My foods.`);
@@ -1990,7 +2292,7 @@ function saveCustomFood(): void {
     } else {
         openFoodReview(foodItem, { meal, closeSearchOnAdd: true });
     }
-    if (isOverlayOpen('modal-food-search')) renderOftenLoggedSection();
+    refreshActiveSearchModalAfterMutation();
 }
 
 function deleteCustomFood(): void {
@@ -2009,11 +2311,7 @@ function deleteCustomFood(): void {
     saveStateToLocalStorage();
     closeCustomFoodModal();
 
-    if (isOverlayOpen('modal-food-search')) {
-        const q: string = String(domEl('food-search-input')?.value || '').trim();
-        if (q) void triggerMainSearch();
-        else renderOftenLoggedSection();
-    }
+    refreshActiveSearchModalAfterMutation();
 
     showToast(`Deleted "${removed.name}".`, false, {
         label: 'Undo',
@@ -2025,11 +2323,7 @@ function deleteCustomFood(): void {
                 removed
             );
             saveStateToLocalStorage();
-            if (isOverlayOpen('modal-food-search')) {
-                const q: string = String(domEl('food-search-input')?.value || '').trim();
-                if (q) void triggerMainSearch();
-                else renderOftenLoggedSection();
-            }
+            refreshActiveSearchModalAfterMutation();
         }
     });
 }
@@ -2158,11 +2452,7 @@ function confirmSaveMeal(): void {
         closeSaveMealModal();
         saveStateToLocalStorage();
         renderQuickLog();
-        if (isOverlayOpen('modal-food-search')) {
-            const q: string = String(domEl('food-search-input')?.value || '').trim();
-            if (q) void triggerMainSearch();
-            else renderOftenLoggedSection();
-        }
+        refreshActiveSearchModalAfterMutation();
         showToast(`Updated "${name}" (${formatAmount(servings)} serving${servings === 1 ? '' : 's'}).`);
         return;
     }
@@ -2209,16 +2499,23 @@ function logSavedMeal(
     if (!saved || !Array.isArray(saved.items) || !saved.items.length) return [];
 
     const targetMeal: MealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
-    const yieldServings: number = Number(saved.servings) > 0 ? Number(saved.servings) : 1;
-    const requested: number = Number(scaleServings) > 0 ? Number(scaleServings) : 1;
+    const rawYield = Number(saved.servings);
+    const yieldServings: number = Number.isFinite(rawYield) && rawYield > 0 ? rawYield : 1;
+    const rawReq = Number(scaleServings);
+    const requested: number = Number.isFinite(rawReq) && rawReq > 0 ? rawReq : 1;
     const factor: number = requested / yieldServings;
 
     const loggedEntries: FoodItem[] = saved.items.map((item: FoodItem): FoodItem => {
-        const baseAmount: number = Number(item.servingSize) > 0 ? Number(item.servingSize) : 1;
-        const scaled: FoodItem =
-            Math.abs(factor - 1) < 1e-9
-                ? item
-                : scaleFoodPortion(item, Math.max(0.01, baseAmount * factor));
+        const rawBase = Number(item.servingSize);
+        const baseAmount: number = Number.isFinite(rawBase) && rawBase > 0 ? rawBase : 1;
+        let scaled: FoodItem = item;
+        if (Math.abs(factor - 1) >= 1e-9) {
+            try {
+                scaled = scaleFoodPortion(item, Math.max(0.01, baseAmount * factor));
+            } catch {
+                scaled = item;
+            }
+        }
         return logFood(scaled, targetMeal, { silent: true });
     });
 
@@ -2268,11 +2565,7 @@ function deleteSavedMeal(mealId: string): void {
     appState.savedMeals.splice(index, 1);
     saveStateToLocalStorage();
     renderQuickLog();
-    if (isOverlayOpen('modal-food-search')) {
-        const q: string = String(domEl('food-search-input')?.value || '').trim();
-        if (q) void triggerMainSearch();
-        else renderOftenLoggedSection();
-    }
+    refreshActiveSearchModalAfterMutation();
 
     showToast(`Deleted "${removed.name}".`, false, {
         label: 'Undo',
@@ -2285,11 +2578,7 @@ function deleteSavedMeal(mealId: string): void {
             );
             saveStateToLocalStorage();
             renderQuickLog();
-            if (isOverlayOpen('modal-food-search')) {
-                const q: string = String(domEl('food-search-input')?.value || '').trim();
-                if (q) void triggerMainSearch();
-                else renderOftenLoggedSection();
-            }
+            refreshActiveSearchModalAfterMutation();
         }
     });
 }

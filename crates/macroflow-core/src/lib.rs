@@ -405,12 +405,12 @@ pub unsafe extern "C" fn wasm_compute_adaptive_expenditure(ptr: *const u8, len: 
     set_value_result(&out)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn wasm_parse_natural_meal(
+unsafe fn run_parse_natural_meal(
     text_ptr: *const u8,
     text_len: usize,
     extra_foods_ptr: *const u8,
     extra_foods_len: usize,
+    packed: bool,
 ) -> usize {
     let text = unsafe { str_from_raw(text_ptr, text_len) };
     let extra_str = unsafe { str_from_raw(extra_foods_ptr, extra_foods_len) };
@@ -418,8 +418,32 @@ pub unsafe extern "C" fn wasm_parse_natural_meal(
         .ok()
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default();
-    let out = parser::parse_natural_meal(text, &extra_foods);
+    let out = if packed {
+        parser::parse_natural_meal_packed(text, &extra_foods)
+    } else {
+        parser::parse_natural_meal(text, &extra_foods)
+    };
     set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_natural_meal(
+    text_ptr: *const u8,
+    text_len: usize,
+    extra_foods_ptr: *const u8,
+    extra_foods_len: usize,
+) -> usize {
+    unsafe { run_parse_natural_meal(text_ptr, text_len, extra_foods_ptr, extra_foods_len, false) }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_parse_natural_meal_packed(
+    text_ptr: *const u8,
+    text_len: usize,
+    extra_foods_ptr: *const u8,
+    extra_foods_len: usize,
+) -> usize {
+    unsafe { run_parse_natural_meal(text_ptr, text_len, extra_foods_ptr, extra_foods_len, true) }
 }
 
 #[no_mangle]
@@ -510,7 +534,30 @@ pub unsafe extern "C" fn wasm_search_staples(
     limit: u32,
 ) -> usize {
     let q = unsafe { str_from_raw(q_ptr, q_len) };
-    set_json_result(search::search_staples(q, limit as usize))
+    set_result(search::search_staples_json(q, limit as usize))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_search_staples_by_cuisine(
+    q_ptr: *const u8,
+    q_len: usize,
+    cuisine_ptr: *const u8,
+    cuisine_len: usize,
+    limit: u32,
+) -> usize {
+    let q = unsafe { str_from_raw(q_ptr, q_len) };
+    let cuisine = unsafe { str_from_raw(cuisine_ptr, cuisine_len) };
+    set_result(search::search_staples_by_cuisine_json(
+        q,
+        cuisine,
+        limit as usize,
+    ))
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_list_cuisines() -> usize {
+    let out = search::list_cuisines();
+    set_value_result(&out)
 }
 
 #[no_mangle]
@@ -970,6 +1017,45 @@ pub extern "C" fn wasm_run_self_tests() -> u32 {
     assert!(!search::search_staples("avacado", 5).is_empty());
     assert!(!search::search_staples("brocoli", 5).is_empty());
     assert!(!search::search_staples("oatmel", 5).is_empty());
+    assert!(
+        !search::search_staples("indian", 25)
+            .iter()
+            .any(|v| v.get("name").and_then(|s| s.as_str()).unwrap_or("").contains("Fish and Chips"))
+    );
+    assert!(
+        !search::search_staples("ramen", 25)
+            .iter()
+            .any(|v| v.get("name").and_then(|s| s.as_str()).unwrap_or("").contains("Multivitamin"))
+    );
+    assert!(
+        !search::search_staples("dim sum", 25)
+            .iter()
+            .any(|v| v.get("type").and_then(|s| s.as_str()) == Some("Condiment"))
+    );
+    assert!(
+        !search::search_staples("taco", 25)
+            .iter()
+            .any(|v| v.get("name").and_then(|s| s.as_str()).unwrap_or("").contains("Bacon"))
+    );
+    let cuisines = search::list_cuisines();
+    let cuisines_arr = cuisines.as_array().unwrap();
+    assert!(!cuisines_arr.is_empty());
+    assert_eq!(cuisines_arr[0].get("id").and_then(|v| v.as_str()), Some("Indian"));
+    assert!(cuisines_arr[0].get("count").and_then(|v| v.as_i64()).unwrap() >= 4);
+    assert!(cuisines_arr.iter().all(|c| c.get("count").and_then(|v| v.as_i64()).unwrap_or(0) > 0));
+    let ind_browse = search::search_staples_by_cuisine("", "Indian", 60);
+    let ind_arr = ind_browse.as_array().unwrap();
+    assert!(ind_arr.len() >= 4);
+    assert!(ind_arr.iter().all(|v| v.get("region").and_then(|s| s.as_str()) == Some("Indian")));
+    let ind_paneer = search::search_staples_by_cuisine("paneer", "Indian", 10);
+    assert!(
+        ind_paneer
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.get("name").and_then(|s| s.as_str()) == Some("Paneer (Indian Cheese)"))
+    );
+    assert!(!search::search_staples_by_cuisine("chiken", "all", 10).as_array().unwrap().is_empty());
 
     // 6. Analytics & line_chart_svg tests
     let trend = analytics::weight_trend(
@@ -1178,6 +1264,26 @@ mod lib_tests {
         let res_str = unsafe { str_from_raw(wasm_result_ptr(), len) };
         let parsed = json::from_str(res_str).unwrap();
         assert!(!parsed.as_array().unwrap().is_empty());
+
+        let c_len = wasm_list_cuisines();
+        let c_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), c_len) }).unwrap();
+        let c_arr = c_json.as_array().unwrap();
+        assert_eq!(c_arr[0].get("id").and_then(|v| v.as_str()), Some("Indian"));
+        assert!(c_arr[0].get("count").and_then(|v| v.as_i64()).unwrap() >= 4);
+
+        let ind = "Indian";
+        let ib_len = unsafe { wasm_search_staples_by_cuisine(std::ptr::null(), 0, ind.as_ptr(), ind.len(), 60) };
+        let ib_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), ib_len) }).unwrap();
+        let ib_arr = ib_json.as_array().unwrap();
+        assert!(ib_arr.len() >= 4);
+        assert!(ib_arr.iter().all(|v| v.get("region").and_then(|s| s.as_str()) == Some("Indian")));
+
+        let dal_q = "dal";
+        let id_len = unsafe { wasm_search_staples_by_cuisine(dal_q.as_ptr(), dal_q.len(), ind.as_ptr(), ind.len(), 10) };
+        let id_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), id_len) }).unwrap();
+        let id_arr = id_json.as_array().unwrap();
+        assert!(!id_arr.is_empty());
+        assert!(id_arr.iter().all(|v| v.get("region").and_then(|s| s.as_str()) == Some("Indian")));
 
         let cfg = r#"{"width":320,"points":[{"key":"a","label":"Oct 1","raw":80,"trend":80}]}"#;
         let svg_len = unsafe { wasm_line_chart_svg(cfg.as_ptr(), cfg.len()) };

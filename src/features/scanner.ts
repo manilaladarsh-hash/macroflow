@@ -860,11 +860,7 @@ function resumeScanning(): void {
 function showBatchCard(food: FoodItem, code: string, fromCache: boolean = false): void {
     batchPending = { food, code };
     const portion: FoodItem = defaultPortionFood(food);
-    const brand: string =
-        food.brand ||
-        (food.store && !/^(Generic|Custom|USDA|Open Food Facts)$/i.test(food.store)
-            ? food.store
-            : '');
+    const brand: string = getDisplayBrand(food);
     setScannerStatus(fromCache ? 'Found (saved copy)' : 'Found', 'idle', '');
     setScannerResult(`
         <div class="batch-card">

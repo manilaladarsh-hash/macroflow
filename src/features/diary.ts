@@ -76,6 +76,28 @@ const EXERCISE_TYPES: readonly [string, number][] = [
     ['Other', 5.0]
 ];
 
+const HIDDEN_GENERIC_OR_NDB_STORE_RE: RegExp =
+    /^(?:Generic(?:\s+Staple)?|Open\s+Food\s+Facts|Manual\s+Entry|Custom|Quick\s+Log|AI(?:\s+(?:photo\s+)?estimate|\s+label)?|(?:IFCT|IFCDB|USDA|MEXT|CFCD|K-FCT|ASEAN|FAO|TBCA|CIQUAL|CREA|CoFID|NEVO|NUTTAB|AFCD|CNF|BLS|BEDCA|INFOODS|FSANZ)(?:\s*\([^)]*\)|\s+(?:FDC|Branded|SR|Foundation|NDB|\d{4}))?|TACO\s*\([^)]*\)|[A-Za-z][A-Za-z\s-]{1,24}\s+NDB)$/i;
+
+function isHiddenGenericOrNdbStore(store: string | null | undefined): boolean {
+    const s: string = String(store || '').trim();
+    if (!s) return true;
+    return HIDDEN_GENERIC_OR_NDB_STORE_RE.test(s);
+}
+
+function getDisplayBrand(food: FoodItem | null | undefined): string {
+    if (!food) return '';
+    const explicitBrand: string = String(food.brand || '').trim();
+    if (explicitBrand && !isHiddenGenericOrNdbStore(explicitBrand)) {
+        return explicitBrand;
+    }
+    const store: string = String(food.store || '').trim();
+    if (store && !isHiddenGenericOrNdbStore(store)) {
+        return store;
+    }
+    return '';
+}
+
 // ============================================================================
 // Day Log Accessors, Secondary Macro Totals & Energy Equations
 // ============================================================================
@@ -431,11 +453,7 @@ function renderAll(): void {
             if (!listContainer) return;
             const item: any = document.createElement('div');
             item.className = 'entry';
-            const storePart: string =
-                food.store &&
-                !/^(Generic|Generic Staple|Manual Entry|Custom|AI.*)$/i.test(food.store)
-                    ? food.store
-                    : '';
+            const storePart: string = getDisplayBrand(food);
             const timePart: string = food.loggedAt || food.timestamp || '';
             const metaParts: string[] = [
                 `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim(),
@@ -1401,6 +1419,10 @@ function logFood(
     normalized.netCarbs = round1(
         Math.max(0, (Number(normalized.carbs) || 0) - normalized.fiber)
     );
+    const trimmedBrand: string = String(food.brand || '').trim();
+    if (trimmedBrand && !normalized.brand) {
+        normalized.brand = trimmedBrand;
+    }
 
     normalized.id = createDiaryEntryId();
     normalized.timestamp = new Date().toLocaleTimeString('en-US', {
@@ -1485,14 +1507,24 @@ function updateFoodMemory(food: FoodItem, meal: MealSlot): void {
     const hash: string = (food.name || '').toLowerCase().trim();
     if (!hash) return;
     if (!appState.foodFrequency) appState.foodFrequency = {};
-    if (!appState.foodFrequency[hash]) {
-        appState.foodFrequency[hash] = { food, count: 0, meals: [] };
+    if (
+        !Object.prototype.hasOwnProperty.call(appState.foodFrequency, hash) ||
+        !appState.foodFrequency[hash] ||
+        typeof appState.foodFrequency[hash] !== 'object'
+    ) {
+        Object.defineProperty(appState.foodFrequency, hash, {
+            value: { food, count: 0, meals: [] },
+            writable: true,
+            enumerable: true,
+            configurable: true
+        });
     }
     const entry: FoodFrequencyEntry = appState.foodFrequency[hash];
     entry.food = food;
     entry.count++;
     entry.lastUsed = appState.currentDate;
     entry.lastUsedAt = Date.now();
+    if (!Array.isArray(entry.meals)) entry.meals = [];
     if (!entry.meals.includes(meal)) {
         entry.meals.push(meal);
     }
@@ -1566,7 +1598,7 @@ function renderSmartSuggestionSlot(meal: MealSlot): void {
         };
         card.innerHTML = `${svgIcon('star')}
             <span class="min-w-0 truncate">Your usual: <b>${escapeHTML(favorite.name)}</b></span>
-            <span class="plus">+ ${favorite.calories} kcal</span>`;
+            <span class="plus">+ ${Math.round(Number(favorite.calories) || 0)} kcal</span>`;
         container.appendChild(card);
     }
 
@@ -1900,11 +1932,12 @@ function saveExercise(): void {
     const type: string = domEl('exercise-type')?.value || 'Other';
     const rawCustomName: string = String(domEl('exercise-name')?.value || '').trim();
     const name: string = type === 'Other' ? rawCustomName || 'Exercise' : type;
-    const minutes: number | null = Number(domEl('exercise-minutes')?.value) || null;
+    const rawMin = Number(domEl('exercise-minutes')?.value);
+    const minutes: number | null = Number.isFinite(rawMin) && rawMin > 0 ? rawMin : null;
     const rawCal: string = String(domEl('exercise-calories')?.value ?? '');
     const calories: number = Math.round(Number(rawCal));
 
-    if (!(calories >= 0) || rawCal === '') {
+    if (!Number.isFinite(calories) || !(calories >= 0) || rawCal === '') {
         showToast('Enter the calories burned.', true);
         return;
     }
@@ -2371,10 +2404,7 @@ function renderNutritionLabel(food: FoodItem): void {
     const nameEl: any = domEl('label-food-name');
     if (nameEl) nameEl.innerText = food.name;
 
-    const brand: string =
-        food.store && !/^(Generic|Generic Staple|Manual Entry|Custom)$/i.test(food.store)
-            ? food.store
-            : '';
+    const brand: string = getDisplayBrand(food);
     const brandEl: any = domEl('label-food-brand');
     if (brandEl) {
         brandEl.innerText = [brand, food.barcode ? `Barcode ${food.barcode}` : '']

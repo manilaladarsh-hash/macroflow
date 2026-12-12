@@ -155,15 +155,40 @@ function stepLoggedEntryPortion(
 let activeNlpMealOverride: MealSlot | null = null;
 let omniboxSelectedIndex = 0;
 let omniboxCurrentFoods: FoodItem[] = [];
+let omniboxMatchedMeals: SavedMeal[] = [];
 let omniboxLastParsed: NaturalMealParseOutput | null = null;
 
+const NATURAL_MEAL_UNIT_PATTERN: string =
+    '(?:g|gms?|grams?|kg|kgs?|kilograms?|oz|ounces?|lbs?|pounds?|ml|mls?|millilit(?:er|re)s?|l|lit(?:er|re)s?|fl\\.?\\s*oz|fluid\\s+ounces?|tbsp|tbsps?|tbs|tablespoons?|tsp|tsps?|teaspoons?|cups?|scoops?|slices?|servings?|pcs?|pieces?|cans?|tins?|cloves?|katoris?|vatis?|bowls?|bowlfuls?|plates?|thalis?|glass(?:es)?|mugs?|ladles?|karchh?is?|skewers?|rolls?|patt(?:y|ies)|rotis?|chapat(?:i|is|ti|tis)|phulkas?|parathas?|parottas?|naans?|kulchas?|pooris?|puris?|bhatur(?:a|as|e)|theplas?|bhakris?|luchis?|appams?|idl(?:i|is|y|ys)|dosas?|dosais?|vadas?|uttapams?|samosas?|kachoris?|pakoras?|dhoklas?|tikkis?|chillas?|papads?|ladoos?|laddus?|jalebis?|gulab\\s+jamuns?|jamuns?|rasgullas?|momos?|dumplings?|gyozas?|baos?|buns?|onigiris?|sushis?|wontons?|tacos?|burritos?|quesadillas?|tamales?|empanadas?|arepas?|pupusas?|enchiladas?|churros?|croissants?|pretzels?|pierogis?|pancakes?|crepes?|bagels?|muffins?|scones?|crumpets?|falafels?|pitas?|tortillas?|wraps?|kebabs?|kabobs?|kababs?|plantains?|eggs?)';
+
+const NATURAL_MEAL_QTY_UNIT_RE: RegExp = new RegExp(
+    `(?:^|[\\s(])(?:(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+[½¼¾⅓⅔⅛⅜⅝⅞]|\\d+(?:\\.\\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞])\\s*|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|couple|half|quarter)\\s+)${NATURAL_MEAL_UNIT_PATTERN}\\b`,
+    'i'
+);
+
+const NATURAL_MEAL_VESSEL_OF_RE: RegExp =
+    /^(?:cups?|scoops?|slices?|servings?|tbsp|tsp|tablespoons?|teaspoons?|katoris?|vatis?|bowls?|plates?|thalis?|glass(?:es)?|mugs?|ladles?|karchh?is?)\s+of\s+\S/i;
+
+const NATURAL_MEAL_COMPOUND_DISH_RE: RegExp =
+    /\b(?:hot\s+and\s+sour(?:\s+soup)?|(?:jamaican\s+)?rice\s+and\s+peas|bangers\s+and\s+mash|(?:british\s+)?sausages\s+and\s+mash|beef\s+and\s+broccoli(?:\s+stir[\s-]?fry)?|(?:thai\s+)?green\s+curry\s+with\s+chicken|chicken\s+satay\s+with\s+peanut\s+sauce|steak\s+and\s+ale(?:\s+pie)?|fish\s+and\s+chips|mac(?:aroni)?\s+and\s+cheese|sweet\s+and\s+sour|peanut\s+butter\s+and\s+jelly|cookies\s+and\s+cream)\b/gi;
+
 function shouldTreatAsNaturalMeal(raw: string): boolean {
-    const s: string = raw.trim();
-    if (!s) return false;
-    // Multi-item separators or leading/inline quantities ("3 eggs", "150g chicken", "1/2 avocado", "a banana")
-    if (/[,;+\n]|\b(and|with|for\s+(breakfast|lunch|dinner|snacks))\b/i.test(s)) return true;
-    if (/^(\d+(\.\d+)?|\d+\/\d+|[½¼¾]|one|two|three|four|half|a|an)\s+/i.test(s)) return true;
-    if (/\b\d+(\.\d+)?\s*(g|grams?|oz|ml|tbsp|tsp|cups?|scoops?|slices?|servings?)\b/i.test(s)) return true;
+    const s: string = String(raw || '').trim();
+    if (!s || !/\p{L}/u.test(s)) return false;
+    // Mask known single-dish compound "and"/"with" names before conjunction check
+    const masked: string = s.replace(NATURAL_MEAL_COMPOUND_DISH_RE, 'dish');
+    // Multi-item separators, explicit conjunctions, or meal-slot phrases with food context
+    if (/[,;+\n]|\S\s+(?:and|with)\s+\S|\S\s+for\s+(?:breakfast|lunch|dinner|snacks?)\b|\bfor\s+(?:breakfast|lunch|dinner|snacks?)[\s:,-]+\S/i.test(masked)) {
+        return true;
+    }
+    // Leading numeric, fraction, Unicode fraction, or word quantity ("2 rotis", "1/2 avocado", "1½ bowls dal", "a banana")
+    if (/^(?:\d+(?:\.\d+)?|\d+\/\d+|\d+\s+\d+\/\d+|\d+[½¼¾⅓⅔⅛⅜⅝⅞]|[½¼¾⅓⅔⅛⅜⅝⅞]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|couple|half|quarter|a|an)\s+\S/i.test(s)) {
+        return true;
+    }
+    // Leading, attached, or mid-string quantified unit / countable Indian & global food noun ("dal 1 katori", "1katori dal", "had 2 rotis", "paneer 100g")
+    if (NATURAL_MEAL_QTY_UNIT_RE.test(s)) return true;
+    // Implicit single vessel ("katori of dal", "bowl of ramen", "plate of biryani")
+    if (NATURAL_MEAL_VESSEL_OF_RE.test(s)) return true;
     return false;
 }
 
@@ -441,6 +466,7 @@ function submitNaturalQuickLog(): void {
 function openOmniboxModal(): void {
     activeNlpMealOverride = null;
     omniboxSelectedIndex = 0;
+    omniboxMatchedMeals = [];
     showOverlay('modal-omnibox');
     const inputEl: any = domEl('omnibox-input');
     if (inputEl) {
@@ -453,6 +479,7 @@ function openOmniboxModal(): void {
 function closeOmniboxModal(): void {
     hideOverlay('modal-omnibox');
     omniboxLastParsed = null;
+    omniboxMatchedMeals = [];
 }
 
 function submitOmniboxNaturalMeal(): void {
@@ -472,6 +499,7 @@ function onOmniboxInput(rawValue: string): void {
 
     if (!text) {
         omniboxLastParsed = null;
+        omniboxMatchedMeals = [];
         if (nlpBox) {
             nlpBox.innerHTML = '';
             nlpBox.classList.add('hidden');
@@ -504,8 +532,9 @@ function onOmniboxInput(rawValue: string): void {
 
     const unified = searchLocalUnified(text);
     omniboxCurrentFoods = unified.foods.slice(0, 8);
+    omniboxMatchedMeals = unified.meals;
     omniboxSelectedIndex = 0;
-    renderOmniboxResultsList(text, unified.meals);
+    renderOmniboxResultsList(text, omniboxMatchedMeals);
 }
 
 function renderOmniboxResultsList(query: string, matchedMeals: SavedMeal[] = []): void {
@@ -606,14 +635,14 @@ function onOmniboxKeydown(event: KeyboardEvent): void {
         event.preventDefault();
         if (omniboxCurrentFoods.length > 0) {
             omniboxSelectedIndex = (omniboxSelectedIndex + 1) % omniboxCurrentFoods.length;
-            renderOmniboxResultsList(String(domEl('omnibox-input')?.value || '').trim());
+            renderOmniboxResultsList(String(domEl('omnibox-input')?.value || '').trim(), omniboxMatchedMeals);
         }
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
         if (omniboxCurrentFoods.length > 0) {
             omniboxSelectedIndex =
                 (omniboxSelectedIndex - 1 + omniboxCurrentFoods.length) % omniboxCurrentFoods.length;
-            renderOmniboxResultsList(String(domEl('omnibox-input')?.value || '').trim());
+            renderOmniboxResultsList(String(domEl('omnibox-input')?.value || '').trim(), omniboxMatchedMeals);
         }
     } else if (event.key === 'Enter') {
         event.preventDefault();
@@ -906,15 +935,16 @@ function renderSavedRecipesInStudio(): void {
             const logGramsBtn: any = card.querySelector('.recipe-log-grams-btn');
             if (gramsInput && gramsKcal) {
                 gramsInput.oninput = (): void => {
-                    const g: number = Number(gramsInput.value) || 0;
-                    const est: number = g > 0 ? Math.round((totals.kcal * g) / cookedG) : 0;
-                    gramsKcal.innerText = `${est} kcal`;
+                    const g: number = Number(gramsInput.value);
+                    const est: number =
+                        Number.isFinite(g) && g > 0 ? Math.round((totals.kcal * g) / cookedG) : 0;
+                    gramsKcal.innerText = `${Number.isFinite(est) ? est : 0} kcal`;
                 };
             }
             if (logGramsBtn && gramsInput) {
                 logGramsBtn.onclick = (): void => {
-                    const g: number = Number(gramsInput.value) || 0;
-                    if (!(g > 0)) {
+                    const g: number = Number(gramsInput.value);
+                    if (!Number.isFinite(g) || !(g > 0)) {
                         showToast('Enter weighed grams greater than 0.', true);
                         return;
                     }
@@ -1071,10 +1101,10 @@ function renderRecipeBuilder(): void {
                 row.innerHTML = `
                     <div class="min-w-0 flex-1">
                         <p class="small font-semibold truncate">${escapeHTML(it.name)}</p>
-                        <p class="tiny muted num">${Math.round(it.calories)} kcal · ${Math.round(it.protein)}P · ${Math.round(it.carbs)}C · ${Math.round(it.fats)}F</p>
+                        <p class="tiny muted num">${Math.round(Number(it.calories) || 0)} kcal · ${Math.round(Number(it.protein) || 0)}P · ${Math.round(Number(it.carbs) || 0)}C · ${Math.round(Number(it.fats) || 0)}F</p>
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <input type="number" step="any" min="0.1" value="${it.servingSize}" class="input" style="width:76px;min-height:32px;padding:4px 8px;font-size:13px" aria-label="Amount for ${escapeHTML(it.name)}">
+                        <input type="number" step="any" min="0.1" value="${Number.isFinite(Number(it.servingSize)) ? Number(it.servingSize) : 0}" class="input" style="width:76px;min-height:32px;padding:4px 8px;font-size:13px" aria-label="Amount for ${escapeHTML(it.name)}">
                         <span class="tiny muted" style="min-width:24px">${escapeHTML(it.servingUnit || 'g')}</span>
                         <button type="button" class="icon-btn" aria-label="Remove ${escapeHTML(it.name)}">${svgIcon('xmark')}</button>
                     </div>
@@ -1098,8 +1128,10 @@ function updateRecipeMacroSummary(): void {
     const summaryEl: any = domEl('recipe-macro-summary');
     if (!summaryEl) return;
 
-    const servings: number = Math.max(0.25, Number(domEl('recipe-servings')?.value) || 1);
-    const cookedG: number = Number(domEl('recipe-cooked-weight')?.value) || 0;
+    const rawServ: number = Number(domEl('recipe-servings')?.value);
+    const servings: number = Number.isFinite(rawServ) && rawServ > 0 ? Math.max(0.25, rawServ) : 1;
+    const rawCooked: number = Number(domEl('recipe-cooked-weight')?.value);
+    const cookedG: number = Number.isFinite(rawCooked) && rawCooked > 0 ? rawCooked : 0;
 
     const batch = recipeDraftItems.reduce(
         (acc, it: FoodItem) => {
@@ -1146,9 +1178,10 @@ function saveRecipeBuilder(): void {
     }
 
     const editId: string = String(domEl('recipe-edit-id')?.value || '').trim();
-    const servings: number = Math.max(0.25, Number(domEl('recipe-servings')?.value) || 1);
-    const rawCooked: number = Number(domEl('recipe-cooked-weight')?.value) || 0;
-    const cookedWeightG: number | undefined = rawCooked > 0 ? Math.round(rawCooked) : undefined;
+    const rawServ = Number(domEl('recipe-servings')?.value);
+    const servings: number = Number.isFinite(rawServ) && rawServ > 0 ? Math.max(0.25, rawServ) : 1;
+    const rawCooked = Number(domEl('recipe-cooked-weight')?.value);
+    const cookedWeightG: number | undefined = Number.isFinite(rawCooked) && rawCooked > 0 ? Math.round(rawCooked) : undefined;
 
     if (!Array.isArray(appState.savedMeals)) appState.savedMeals = [];
 
@@ -1196,8 +1229,10 @@ function logSavedMealByCookedGrams(mealId: string, cookedGrams: number, meal: Me
     const saved: SavedMeal | undefined = (appState.savedMeals || []).find(
         (m: SavedMeal): boolean => m.id === mealId
     );
-    if (!saved || !saved.cookedWeightG || !(cookedGrams > 0)) return;
-    const servingsEquivalent: number = (cookedGrams / saved.cookedWeightG) * (saved.servings || 1);
+    const cw = Number(saved?.cookedWeightG);
+    if (!saved || !Number.isFinite(cw) || !(cw > 0) || !Number.isFinite(cookedGrams) || !(cookedGrams > 0)) return;
+    const sv = Number(saved.servings);
+    const servingsEquivalent: number = (cookedGrams / cw) * (Number.isFinite(sv) && sv > 0 ? sv : 1);
     logSavedMeal(mealId, meal, servingsEquivalent);
 }
 
@@ -2286,67 +2321,140 @@ const GROCERY_CATEGORY_LABELS: Readonly<Record<GroceryCategory, string>> = {
     other: 'Other'
 };
 
-function categorizeGroceryFood(food: { name?: string; type?: string }): GroceryCategory {
-    const typeStr: string = String(food.type || '').toLowerCase();
-    const nameStr: string = String(food.name || '').toLowerCase();
+function foldGroceryText(raw: unknown): string {
+    return String(raw || '')
+        .replace(/[\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+/g, '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]+/g, '')
+        .replace(/[đð]/gi, 'd')
+        .replace(/ł/gi, 'l')
+        .replace(/ø/gi, 'o')
+        .toLowerCase();
+}
 
+function categorizeGroceryFood(food: { name?: string; type?: string } | null | undefined): GroceryCategory {
+    if (!food || typeof food !== 'object') return 'other';
+    const typeStr: string = foldGroceryText(food.type);
+    const nameStr: string = foldGroceryText(food.name);
+    if (!typeStr.trim() && !nameStr.trim()) return 'other';
+
+    // 0a. Specific soup/yogurt-dip overrides before generic tofu/condiment rules
+    if (/\bmiso\s+soup\b/.test(nameStr)) return 'pantry';
+    if (/\b(raita|tzatziki|labneh)\b/.test(nameStr)) return 'dairy';
+
+    // 0. Dedicated plant-protein staples (consistent 'protein' even when DB type is 'Legume')
+    if (/\b(tofu|tempeh|seitan|soya\s+chunks?|soy\s+chunks?|tvp)\b/.test(nameStr)) {
+        return 'protein';
+    }
+
+    // 1. Explicit taxonomy rules from food.type
     if (/fruit|veg|produce/.test(typeStr)) return 'produce';
     if (/meat|seafood|poultry|fish/.test(typeStr)) return 'protein';
     if (/dairy|egg/.test(typeStr)) return 'dairy';
     if (/grain|bread|bakery|cereal/.test(typeStr)) return 'grains';
-    if (/supplement|vitamin|nut|fat|oil|legume|pantry|beverage|drink/.test(typeStr)) return 'pantry';
+    if (/supplement|vitamin|nut|fat|oil|legume|pantry|beverage|drink|condiment/.test(typeStr)) return 'pantry';
 
-    if (/\b(apple|banana|berr|blueberr|strawberr|raspberr|spinach|broccoli|avocado|potato|sweet potato|carrot|tomato|lettuce|kale|salad|onion|garlic|pepper|cucumber|zucchini|mushroom|lemon|lime|orange|grape|mango|peach|pear|celery|asparagus|green bean|cauliflower|cabbage|arugula|herb)\b/.test(nameStr)) {
-        return 'produce';
-    }
-    if (/\b(chicken|turkey|beef|steak|pork|salmon|tuna|shrimp|cod|tilapia|trout|sardine|lamb|tofu|tempeh|seitan|ham|bacon|sausage|ground meat|bison|duck)\b/.test(nameStr)) {
+    // 2a. Meat, seafood & plant-protein anchors first (e.g. "Butter Chicken", "Chicken Biryani", "Macher Jhol", "Ceviche", "Biltong")
+    if (/\b(chicken|murgh|turkey|beef|steak|sirloin|ribeye|picanha|churrasco|pork|ham|jamon|bacon|sausages?|bangers?|chorizo|choripan|salami|cutlet|milanesa|lamb|mutton|gosht|mangsho|goat|keema|kebab|kabob|kabab|shawarma|bulgogi|meatballs?|kottbullar|biltong|bison|duck|venison|kangaroo|ground meat|minced meat|fish(?!\s+(?:sauce|oil))|macher|meen|salmon|tuna|shrimp|prawns?|cod(?!\s+liver\s+oil)|tilapia|trout|sardines?|mackerel|herring|anchov(?:y|ies)|snapper|halibut|barramundi|hilsa|rohu|pomfret|ceviche|crab|lobster|clams?|mussels?|oysters?(?!\s+sauce)|squid|calamari|octopus|seafood|tofu|tempeh|seitan|soya chunks?|soy chunks?|tvp)\b/.test(nameStr)) {
         return 'protein';
     }
-    if (/\b(milk|yogurt|greek yogurt|cheese|cheddar|mozzarella|parmesan|cottage|ricotta|egg|butter|cream|kefir|whey|casein|skyr)\b/.test(nameStr)) {
+
+    // 2a-bis. Indian milk-solid sweets & curd dishes (before Stage 2b 'dumplings?' and Stage 2c 'syrup')
+    if (/\b(gulab\s+jamuns?|rasgullas?|rasmalai|dahi\s+vada|dahi\s+bhalla)\b/.test(nameStr)) {
         return 'dairy';
     }
-    if (/\b(oat|oatmeal|rice|quinoa|bread|sourdough|toast|pasta|noodle|tortilla|wrap|bagel|bun|flour|cereal|granola|barley|couscous|farro|cracker|pita|english muffin)\b/.test(nameStr)) {
-        return 'grains';
-    }
-    if (/\b(oil|olive|peanut|almond|walnut|cashew|pistachio|chia|flax|hemp|seed|honey|maple|syrup|bean|black bean|chickpea|lentil|hummus|sauce|salsa|vinegar|coffee|tea|vitamin|multivitamin|creatine|omega|magnesium|electrolyte|protein powder|spice|salt)\b/.test(nameStr)) {
+
+    // 2a-ter. Legume-flour snacks & Rajasthani sabzi before Stage 2b ('cake'/'pastry'/'dumpling') and Stage 2d/2e
+    if (/\b(khaman\s+dhokla|dhokla|khandvi|samosa|pakora)\b/.test(nameStr)) {
         return 'pantry';
     }
+    if (/\bgatte\s+ki\s+sabzi\b/.test(nameStr)) {
+        return 'produce';
+    }
+
+    // 2b. Grains, flatbreads, rice dishes, noodles & baked staples (before dairy & produce so "Butter Naan", "Ghee Roti", "Aloo Paratha", "Kanda Poha", "Masala Dosa", "Egg Noodles" -> grains)
+    const isPlantMilk: boolean = /\b(oat|rice|almond|soy|coconut)\s+milk\b/.test(nameStr);
+    const isLegumeFlour: boolean = /\b(besan|sattu|gram\s+flour|chickpea\s+flour|lentil\s+flour|soy\s+flour)\b/.test(nameStr);
+    if (!isPlantMilk) {
+        if (
+            /\b(oats?|oatmeal|porridge|rice|basmati|sona masoori|poha|aval|murmura|pulao|pilau|biryani|khichdi|khichuri|pongal|congee|jook|quinoa|bread|sourdough|baguette|focaccia|ciabatta|brioche|toast|pasta|spaghetti|macaroni|noodles?|udon|ramen|soba|chow mein|lo mein|pancit|pho|pad thai|vermicelli|tortillas?|wraps?|bagels?|buns?|pav|pao de queijo|atta|maida|sooji|rava|semolina|dalia|ragi|jowar|bajra|millet|sorghum|maize|buckwheat|kasha|farro|barley|couscous|bulgur|polenta|grits|cornbread|cornmeal|masa|cereal|granola|crackers?|pitas?|english muffin|crumpets?|rotis?|chapat(?:i|is|ti|tis)|phulkas?|parathas?|parottas?|naans?|kulchas?|bhatur(?:a|as|e)|pooris?|puris?|luchis?|theplas?|bhakris?|thalipeeth|khakhras?|appams?|puttu|idiyappam|idl(?:i|is)|dosas?|uttapams?|upma|injera|ugali|posho|nshima|fufu|arepas?|pupusas?|tacos?|burritos?|quesadillas?|tamales?|empanadas?|tapioca|sabudana|croissants?|pretzels?|pancakes?|crepes?|waffles?|stroopwafels?|pizza|lavash|sangak|manakish|lahmacun|pide|simit|banh mi|sushi|maki|onigiri|gyoza|momos?|dumplings?|wontons?|bao|pierogi|spring rolls?|churros?|baklava|pastry|tart|cake|muffins?)\b/.test(nameStr) ||
+            (!isLegumeFlour && /\bflour\b/.test(nameStr))
+        ) {
+            return 'grains';
+        }
+    }
+
+    // 2c. Explicit pantry condiments, cooking fats/ghee, nut butters, beverages & supplements (before dairy & produce)
+    if (/\b(ghee|clarified butter|peanut butter|almond butter|cashew butter|nut butter|olive oil|sesame oil|coconut oil|vegetable oil|canola oil|avocado oil|mustard oil|chili oil|miso|tahini|gochujang|sambal|chutney|achaar|achar|pickle|tamarind|garam masala|jaggery|gur|harissa|chimichurri|pesto|vegemite|vinegar|soy sauce|tamari|fish sauce|oyster sauce|hot sauce|salsa|honey|maple syrup|syrup|chai|coffee|ca phe|cafe latte|espresso|matcha|boba|tea|yerba mate|horchata|shikanji|nimbu pani|lassi|chaas|ayran|kombucha|vitamin|multivitamin|creatine|omega|magnesium|electrolyte|protein powder|spice|salt)\b/.test(nameStr)) {
+        return 'pantry';
+    }
+
+    // 2c-bis. Fresh salads containing cheese (Greek / Caprese) belong in produce rather than dairy
+    if (/\b(greek\s+salad|caprese\s+salad)\b/.test(nameStr)) {
+        return 'produce';
+    }
+
+    // 2d. Dairy & Eggs (before produce so "Palak Paneer", "Paneer Butter Masala", "Kadai Paneer", "Egg Bhurji" -> dairy)
+    if (/\b(milk|yogurt|yoghurt|greek yogurt|dahi|curd|raita|tzatziki|labneh|cheese|paneer|chhena|brie|cheddar|mozzarella|parmesan|feta|gouda|cottage|ricotta|mascarpone|halloumi|queso|eggs?|omelette|omelet|frittata|shakshuka|butter|cream|kefir|whey|casein|skyr|kulfi|rasmalai|rasgulla|gulab jamun)\b/.test(nameStr)) {
+        return 'dairy';
+    }
+
+    // 2e. Produce (fruits, vegetables, tubers, fermented veggies & Indian/global vegetable dishes)
+    if (/\b(apples?|bananas?|berr(?:y|ies)|blueberr(?:y|ies)|strawberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|cherr(?:y|ies)|acai|spinach|palak|saag|sarson|methi|fenugreek|broccoli|avocados?|guacamole|potato(?:es)?|sweet potato(?:es)?|aloo|poutine|carrots?|gajar|tomato(?:es)?|lettuce|kale|salad|onions?|kanda|garlic|peppers?|bell pepper|jalapeno|cucumbers?|zucchini|mushrooms?|lemons?|limes?|oranges?|grapefruit|grapes?|mangos?|mangoes|peach(?:es)?|pears?|pineapples?|watermelons?|kiwis?|dates?|celery|asparagus|green beans?|cauliflower|gobi|gobhi|cabbage|arugula|herbs?|okra|bhindi|eggplant|aubergine|brinjal|baingan|begun|avial|sabzi|undhiyu|shukto|ratatouille|gazpacho|plantains?|tostones|mofongo|taro|poi|cassava|yuca|yams?|kimchi|sauerkraut|gundruk|bok choy|sukuma wiki|collard|greens|peas|matar|corn|elote|beets?|beetroot|radish(?:es)?|daikon|turnip|brussels?\s+sprouts?|squash|pumpkin|gourd|karela|lauki|jackfruit|vegetable|vegetables|veg|veggie|olives?)\b/.test(nameStr)) {
+        return 'produce';
+    }
+
+    // 2f. Pantry: dals, legumes, legume flours, soups, nuts, seeds, oils, snacks & sweets
+    if (/\b(dal|daal|dhal|toor|arhar|moong|mung|masoor|chana|chole|rajma|urad|kadala|sambar|rasam|dalma|besan|sattu|lentils?|beans?|black beans?|kidney beans?|chickpeas?|garbanzo|edamame|hummus|falafel|natto|moi moi|erwtensoep|pea\s+soup|hot\s+and\s+sour\s+soup|papad|vada|dhokla|khandvi|pakora|bhujia|sev|namkeen|murukku|chakli|chaat|samosa|kachori|makhana|ladoo|laddu|barfi|jalebi|halva|halwa|mysore pak|chocolate|oil|olive|peanuts?|almonds?|walnuts?|cashews?|pistachios?|chia|flax|hemp|seeds?|pepitas?|sesame|coconut|sauce|sugar|cocoa)\b/.test(nameStr)) {
+        return 'pantry';
+    }
+
     return 'other';
+}
+
+function fnv1aBase36(str: string): string {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36);
 }
 
 function aggregateFoodsToGroceries(foods: FoodItem[]): GroceryItem[] {
     interface Bucket {
         displayName: string;
         category: GroceryCategory;
-        unitTotals: Record<string, number>;
+        unitTotals: Map<string, number>;
         occurrences: number;
     }
-    const buckets: Record<string, Bucket> = {};
+    const buckets: Map<string, Bucket> = new Map<string, Bucket>();
 
     for (const f of foods || []) {
         if (!f || !f.name) continue;
         const cleanName: string = String(f.name).trim();
         if (!cleanName) continue;
         const key: string = cleanName.toLowerCase();
-        if (!buckets[key]) {
-            buckets[key] = {
+        let b: Bucket | undefined = buckets.get(key);
+        if (!b) {
+            b = {
                 displayName: cleanName,
                 category: categorizeGroceryFood(f),
-                unitTotals: {},
+                unitTotals: new Map<string, number>(),
                 occurrences: 0
             };
+            buckets.set(key, b);
         }
-        const b = buckets[key];
         b.occurrences++;
         const qty: number = Number(f.servingSize);
         const unit: string = String(f.servingUnit || 'serving').trim().toLowerCase() || 'serving';
         if (Number.isFinite(qty) && qty > 0) {
-            b.unitTotals[unit] = (b.unitTotals[unit] || 0) + qty;
+            b.unitTotals.set(unit, (b.unitTotals.get(unit) || 0) + qty);
         }
     }
 
-    const items: GroceryItem[] = Object.entries(buckets).map(([key, b]): GroceryItem => {
-        const parts: string[] = Object.entries(b.unitTotals).map(([unit, total]): string => {
+    const items: GroceryItem[] = Array.from(buckets.entries()).map(([key, b]): GroceryItem => {
+        const parts: string[] = Array.from(b.unitTotals.entries()).map(([unit, total]): string => {
             if (unit === 'g' && total >= 1000) {
                 return `${Math.round((total / 1000) * 100) / 100} kg`;
             }
@@ -2357,8 +2465,9 @@ function aggregateFoodsToGroceries(foods: FoodItem[]): GroceryItem[] {
         });
         const amountText: string =
             parts.length > 0 ? parts.join(' + ') : `×${b.occurrences}`;
+        const slug: string = key.replace(/[^a-z0-9]/g, '').slice(0, 14) || 'item';
         return {
-            id: `groc_${key.replace(/[^a-z0-9]/g, '').slice(0, 14)}_${b.occurrences}`,
+            id: `groc_${slug}_${fnv1aBase36(key)}_${b.occurrences}`,
             name: b.displayName,
             amountText,
             category: b.category,

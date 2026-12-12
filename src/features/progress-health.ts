@@ -2402,7 +2402,7 @@ function previewPastedHealthData(): void {
             '<div style="color:var(--warn);font-weight:600">No valid health lines recognized yet.</div>'
         );
     }
-    if (report.problems.length) {
+    if (Array.isArray(report.problems) && report.problems.length) {
         const items: string = report.problems
             .slice(0, 3)
             .map(
@@ -2475,7 +2475,7 @@ function syncPastedHealthData(): ShortcutPayloadSummary | null {
     if (!report.summary) {
         previewPastedHealthData();
         const hint: string =
-            report.problems[0]?.reason ||
+            (Array.isArray(report.problems) ? report.problems[0]?.reason : undefined) ||
             'Paste lines like steps;2026-11-08;8432, Health Auto Export JSON, or tap Load sample.';
         showToast(`No steps, calories or weight found. ${hint}`, true);
         return null;

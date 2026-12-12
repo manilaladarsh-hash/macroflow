@@ -106,8 +106,11 @@ pub fn macro_segments(day: &MacroDayInput) -> Vec<ChartSegment> {
 
 #[inline]
 pub fn svg_num(n: f64) -> String {
+    if !n.is_finite() {
+        return "0".to_string();
+    }
     let r = js_round(n * 10.0) / 10.0;
-    if r == 0.0 {
+    if !r.is_finite() || r == 0.0 {
         "0".to_string()
     } else {
         format!("{}", r)
@@ -1067,5 +1070,15 @@ mod tests {
         assert!(svg.contains(">Oct 7<"));
         assert!(svg.contains(">Oct 14<"));
         assert!(svg.contains("onclick=\"onWeightPointTap('2026-10-01')\""));
+    }
+
+    #[test]
+    fn svg_num_sanitizes_non_finite_and_negative_zero() {
+        assert_eq!(svg_num(f64::NAN), "0");
+        assert_eq!(svg_num(f64::INFINITY), "0");
+        assert_eq!(svg_num(f64::NEG_INFINITY), "0");
+        assert_eq!(svg_num(1e308), "0");
+        assert_eq!(svg_num(-0.0), "0");
+        assert_eq!(svg_num(12.34), "12.3");
     }
 }

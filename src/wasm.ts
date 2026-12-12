@@ -42,6 +42,7 @@ interface MacroFlowWasmExports {
     wasm_compute_goal_simulation(ptr: number, len: number): number;
     wasm_micronutrient_gap_advice(ptr: number, len: number): number;
     wasm_parse_natural_meal(textPtr: number, textLen: number, extraPtr: number, extraLen: number): number;
+    wasm_parse_natural_meal_packed(textPtr: number, textLen: number, extraPtr: number, extraLen: number): number;
     wasm_estimate_bmr(sexPtr: number, sexLen: number, age: number, heightFt: number, heightIn: number, weightKg: number): number;
     wasm_estimate_exercise_kcal(typePtr: number, typeLen: number, minutes: number, weightKg: number): bigint | number;
     wasm_is_ai_food(ptr: number, len: number): number;
@@ -53,6 +54,14 @@ interface MacroFlowWasmExports {
     wasm_normalize_smart_search_query(ptr: number, len: number): number;
     wasm_local_fuzzy_matches(qPtr: number, qLen: number, dbPtr: number, dbLen: number): number;
     wasm_search_staples(qPtr: number, qLen: number, limit: number): number;
+    wasm_search_staples_by_cuisine(
+        qPtr: number,
+        qLen: number,
+        cuisinePtr: number,
+        cuisineLen: number,
+        limit: number
+    ): number;
+    wasm_list_cuisines(): number;
     wasm_dedupe_foods(ptr: number, len: number): number;
 
     // Analytics, Weight Trend EMA & SVG Chart Builders
@@ -127,7 +136,7 @@ function decodeBase64ToBytes(b64: string): Uint8Array {
 }
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
-const utf8Decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8') : null;
+const utf8Decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { ignoreBOM: true }) : null;
 
 function encodeUtf8(str: string): Uint8Array {
     if (utf8Encoder) return utf8Encoder.encode(str);
@@ -175,7 +184,7 @@ function decodeUtf8(bytes: Uint8Array): string {
     return out;
 }
 
-const rustWasm = (() => {
+const rustWasm: RustWasmApi = ((): RustWasmApi => {
     let raw: MacroFlowWasmExports;
     try {
         const wasmBytes = decodeBase64ToBytes(MACROFLOW_WASM_BASE64);
@@ -343,9 +352,17 @@ const rustWasm = (() => {
         },
         parseNaturalMeal(text: string, extraFoods: FoodItem[] = []): NaturalMealParseOutput {
             withTwoStrs(String(text ?? ''), JSON.stringify(extraFoods || []), (p1, l1, p2, l2) =>
-                raw.wasm_parse_natural_meal(p1, l1, p2, l2)
+                raw.wasm_parse_natural_meal_packed(p1, l1, p2, l2)
             );
-            return readResultJson<NaturalMealParseOutput>();
+            const pk = readResultJson<{ mealOverride: MealSlot | null; foods: FoodItem[]; items: [string, number, string, number][]; totals: NaturalMealParseOutput['totals'] }>();
+            const foods = pk.foods || [], ri = pk.items || [], used = new Uint8Array(foods.length), items: NaturalMealParsedItem[] = new Array(ri.length);
+            for (let i = 0; i < ri.length; i++) {
+                const [clause, amount, unitLabel, fi] = ri[i];
+                items[i] = fi >= 0
+                    ? { clause, matched: true, amount, unitLabel, food: used[fi] ? { ...foods[fi] } : ((used[fi] = 1), foods[fi]) }
+                    : { clause, matched: false, amount: 0, unitLabel: '', food: null };
+            }
+            return { mealOverride: pk.mealOverride, items, totals: pk.totals };
         },
         suggestMacroFillers(input: MacroFillerInput): MacroFillerOutput {
             withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_suggest_macro_fillers(p, l));
@@ -408,8 +425,20 @@ const rustWasm = (() => {
             return readResultJson<FoodItem[]>();
         },
         searchStaples(query: string, limit = 25): FoodItem[] {
-            withStr(String(query ?? ''), (p, l) => raw.wasm_search_staples(p, l, Math.max(1, Number(limit) || 25) >>> 0));
+            const cap = Math.max(1, Math.min(100, Math.floor(Number(limit) || 25))) >>> 0;
+            withStr(String(query ?? ''), (p, l) => raw.wasm_search_staples(p, l, cap));
             return readResultJson<FoodItem[]>() || [];
+        },
+        searchStaplesByCuisine(query: string, cuisineOrRegion: string, limit = 60): FoodItem[] {
+            const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || 60))) >>> 0;
+            withTwoStrs(String(query ?? ''), String(cuisineOrRegion ?? ''), (p1, l1, p2, l2) =>
+                raw.wasm_search_staples_by_cuisine(p1, l1, p2, l2, cap)
+            );
+            return readResultJson<FoodItem[]>() || [];
+        },
+        listCuisines(): CuisineSummary[] {
+            raw.wasm_list_cuisines();
+            return readResultJson<CuisineSummary[]>() || [];
         },
         dedupeFoods(list: FoodItem[]): FoodItem[] {
             withStr(JSON.stringify(list || []), (p, l) => raw.wasm_dedupe_foods(p, l));
@@ -437,8 +466,9 @@ const rustWasm = (() => {
             return readResultString();
         },
         goalLineSvg(opts: { width: number; padL: number; padR: number; y: number; label: string }): string {
-            withStr(String(opts.label ?? ''), (p, l) =>
-                raw.wasm_goal_line_svg(Number(opts.width), Number(opts.padL), Number(opts.padR), Number(opts.y), p, l)
+            const o = opts && typeof opts === 'object' ? opts : ({} as any);
+            withStr(String(o.label ?? ''), (p, l) =>
+                raw.wasm_goal_line_svg(Number(o.width), Number(o.padL), Number(o.padR), Number(o.y), p, l)
             );
             return readResultString();
         },
@@ -449,15 +479,15 @@ const rustWasm = (() => {
             return readResultString();
         },
         barChartSvg(cfg: Record<string, unknown>): string {
-            withStr(JSON.stringify(cfg), (p, l) => raw.wasm_bar_chart_svg(p, l));
+            withStr(JSON.stringify(cfg ?? {}), (p, l) => raw.wasm_bar_chart_svg(p, l));
             return readResultString();
         },
         pairBarChartSvg(cfg: Record<string, unknown>): string {
-            withStr(JSON.stringify(cfg), (p, l) => raw.wasm_pair_bar_chart_svg(p, l));
+            withStr(JSON.stringify(cfg ?? {}), (p, l) => raw.wasm_pair_bar_chart_svg(p, l));
             return readResultString();
         },
         lineChartSvg(cfg: LineChartOptions): string {
-            withStr(JSON.stringify(cfg), (p, l) => raw.wasm_line_chart_svg(p, l));
+            withStr(JSON.stringify(cfg ?? {}), (p, l) => raw.wasm_line_chart_svg(p, l));
             return readResultString();
         },
         donutSvg(parts: DonutPart[], size = 112, stroke = 16): string {
@@ -525,10 +555,12 @@ const rustWasm = (() => {
             return parsed;
         },
         mergeHealthResults(results: HealthFileParseResult[], fallbackUnit = 'lbs'): MergedHealthSummary {
-            const serializable = (results || []).map(r => ({
-                ...r,
-                metrics: r.metrics instanceof Set ? [...r.metrics] : (r.metrics || [])
-            }));
+            const serializable = (Array.isArray(results) ? results : [])
+                .filter((r): r is HealthFileParseResult => Boolean(r && typeof r === 'object'))
+                .map(r => ({
+                    ...r,
+                    metrics: r.metrics instanceof Set ? [...r.metrics] : (r.metrics || [])
+                }));
             withTwoStrs(JSON.stringify(serializable), String(fallbackUnit || 'lbs'), (p1, l1, p2, l2) =>
                 raw.wasm_merge_health_results(p1, l1, p2, l2)
             );
@@ -550,11 +582,11 @@ const rustWasm = (() => {
         },
         initialStapleFoods(): FoodItem[] {
             raw.wasm_initial_staple_foods();
-            return readResultJson<FoodItem[]>();
+            return tagBuiltinStapleRefs(readResultJson<FoodItem[]>());
         },
         fullStapleFoods(): FoodItem[] {
             raw.wasm_full_staple_foods();
-            return readResultJson<FoodItem[]>();
+            return tagBuiltinStapleRefs(readResultJson<FoodItem[]>());
         },
         ringStrokeMetrics(name: string, fraction: number): RingStrokeMetrics {
             withStr(String(name ?? ''), (p, l) => raw.wasm_ring_stroke_metrics(p, l, Number(fraction)));

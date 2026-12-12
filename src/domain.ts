@@ -107,11 +107,20 @@ function triggerConfetti(): void {
 let builtinStapleNamesCache: Set<string> | null = null;
 
 function getExtraMutatedStapleEntries(): FoodItem[] {
-    if (!Array.isArray(localFoodDatabase) || localFoodDatabase.length === 0) return [];
-    const hasCustomCandidate: boolean = localFoodDatabase.some(
-        (f: FoodItem): boolean => f.store !== 'Generic Staple' && f.store !== 'Generic'
-    );
-    if (!hasCustomCandidate && (localFoodDatabase.length === 44 || localFoodDatabase.length >= 130)) {
+    if (!Array.isArray(localFoodDatabase) || localFoodDatabase.length === 0) {
+        return [];
+    }
+    let unrecognized: FoodItem[] | null = null;
+    for (let i = 0; i < localFoodDatabase.length; i++) {
+        const f: FoodItem | undefined = localFoodDatabase[i];
+        if (!f || typeof f !== 'object') continue;
+        if (BUILTIN_STAPLE_REF_NAMES.get(f) !== f.name) {
+            if (!unrecognized) unrecognized = [];
+            unrecognized.push(f);
+        }
+    }
+    // Untouched built-in staple snapshot: ~3 µs scan, zero allocations, zero fullStapleFoods() FFI calls
+    if (!unrecognized) {
         return [];
     }
     if (!builtinStapleNamesCache) {
@@ -119,7 +128,7 @@ function getExtraMutatedStapleEntries(): FoodItem[] {
             rustWasm.fullStapleFoods().map((f: FoodItem): string => f.name)
         );
     }
-    return localFoodDatabase.filter(
+    return unrecognized.filter(
         (f: FoodItem): boolean => Boolean(f && f.name && !builtinStapleNamesCache!.has(f.name))
     );
 }
@@ -128,17 +137,40 @@ function normalizeSmartSearchQuery(rawQuery: string): SmartSearchQuery {
     return rustWasm.normalizeSmartSearchQuery(rawQuery);
 }
 
-function localFuzzyMatches(query: string): FoodItem[] {
+function listCuisines(): CuisineSummary[] {
+    return rustWasm.listCuisines();
+}
+
+function searchStaplesByCuisine(
+    query: string,
+    cuisineOrRegion: string,
+    limit: number = 60
+): FoodItem[] {
+    return rustWasm.searchStaplesByCuisine(query, cuisineOrRegion, limit);
+}
+
+function matchesFoodCuisineFilter(food: FoodItem | null | undefined, filterLower: string): boolean {
+    if (!food) return false;
+    const r: string = String(food.region || '').trim().toLowerCase();
+    const c: string = String(food.cuisine || '').trim().toLowerCase();
+    return r === filterLower || c === filterLower;
+}
+
+function localFuzzyMatches(query: string, limit: number = 25): FoodItem[] {
+    const cap: number = Math.max(1, Math.min(500, Math.floor(Number(limit) || 25)));
     if (Array.isArray(localFoodDatabase) && localFoodDatabase.length >= 44) {
-        const indexedHits: FoodItem[] = rustWasm.searchStaples(query, 25);
+        const indexedHits: FoodItem[] =
+            cap > 100
+                ? rustWasm.searchStaplesByCuisine(query, 'all', cap)
+                : rustWasm.searchStaples(query, cap);
         const extras: FoodItem[] = getExtraMutatedStapleEntries();
         if (extras.length > 0) {
             const extraHits: FoodItem[] = rustWasm.localFuzzyMatches(query, extras);
-            return extraHits.length > 0 ? dedupeFoods([...extraHits, ...indexedHits]) : indexedHits;
+            return extraHits.length > 0 ? dedupeFoods([...extraHits, ...indexedHits]).slice(0, cap) : indexedHits;
         }
         return indexedHits;
     }
-    return rustWasm.localFuzzyMatches(query, localFoodDatabase || []);
+    return rustWasm.localFuzzyMatches(query, localFoodDatabase || []).slice(0, cap);
 }
 
 function dedupeFoods(list: FoodItem[]): FoodItem[] {
@@ -147,15 +179,54 @@ function dedupeFoods(list: FoodItem[]): FoodItem[] {
 
 function searchLocalUnified(
     query: string,
-    opts?: { includeStaples?: boolean; includeCustom?: boolean }
+    opts?: LocalSearchOptions
 ): { meals: SavedMeal[]; foods: FoodItem[] } {
     const rawTrimmed: string = String(query || '').trim();
-    if (!rawTrimmed) {
-        return { meals: [], foods: [] };
-    }
-
+    const rawCuisine: string = String(opts?.cuisine || '').trim();
+    const cuisineLower: string = rawCuisine.toLowerCase();
+    const hasCuisineFilter: boolean = Boolean(cuisineLower && cuisineLower !== 'all');
     const includeStaples: boolean = opts?.includeStaples !== false;
     const includeCustom: boolean = opts?.includeCustom !== false;
+    const explicitLimit: number | undefined =
+        typeof opts?.limit === 'number' && Number.isFinite(opts.limit) && opts.limit > 0
+            ? Math.max(1, Math.min(500, Math.floor(opts.limit)))
+            : undefined;
+
+    // Empty query: preserve exact [] behavior when no cuisine filter; browse cuisine staples when cuisine is set
+    if (!rawTrimmed) {
+        if (!hasCuisineFilter) {
+            return { meals: [], foods: [] };
+        }
+        const browseFoods: FoodItem[] = [];
+        if (includeCustom && Array.isArray(appState?.customPacks)) {
+            appState.customPacks.forEach((f: FoodItem): void => {
+                if (matchesFoodCuisineFilter(f, cuisineLower)) {
+                    browseFoods.push({ ...f, type: f.type || 'Custom Import' });
+                }
+            });
+        }
+        let indexed: FoodItem[] = [];
+        if (includeStaples) {
+            const extras: FoodItem[] = getExtraMutatedStapleEntries().filter((f: FoodItem): boolean =>
+                matchesFoodCuisineFilter(f, cuisineLower)
+            );
+            browseFoods.push(...extras);
+            indexed = rustWasm.searchStaplesByCuisine('', rawCuisine, explicitLimit ?? 60);
+        }
+        if (browseFoods.length === 0) {
+            return {
+                meals: [],
+                foods: explicitLimit ? indexed.slice(0, explicitLimit) : indexed
+            };
+        }
+        browseFoods.push(...indexed);
+        const dedupedBrowse: FoodItem[] = dedupeFoods(browseFoods);
+        return {
+            meals: [],
+            foods: explicitLimit ? dedupedBrowse.slice(0, explicitLimit) : dedupedBrowse
+        };
+    }
+
     const smart: SmartSearchQuery = normalizeSmartSearchQuery(rawTrimmed);
     const normQuery: string = smart.normalized || rawTrimmed;
     const rawLower: string = rawTrimmed.toLowerCase();
@@ -164,8 +235,9 @@ function searchLocalUnified(
     const normWords: string[] = normLower.split(/\s+/).filter(Boolean);
     const digitsOnly: string = rawTrimmed.replace(/\D/g, '');
 
-    // 1. Saved Meals / Recipes (matched by meal name or ingredient names)
-    const savedMeals: SavedMeal[] = Array.isArray(appState?.savedMeals) ? appState.savedMeals : [];
+    // 1. Saved Meals / Recipes (skipped when narrowing to a specific cuisine)
+    const savedMeals: SavedMeal[] =
+        !hasCuisineFilter && Array.isArray(appState?.savedMeals) ? appState.savedMeals : [];
     const matchedMeals: SavedMeal[] = savedMeals
         .filter((meal: SavedMeal): boolean => {
             if (!meal || !meal.name) return false;
@@ -188,64 +260,82 @@ function searchLocalUnified(
         });
 
     const prioritizedFoods: FoodItem[] = [];
+    const acceptCuisine = (f: FoodItem): boolean =>
+        !hasCuisineFilter || matchesFoodCuisineFilter(f, cuisineLower);
 
     // 2. Custom Foods (`appState.customPacks`)
     if (includeCustom && Array.isArray(appState?.customPacks) && appState.customPacks.length > 0) {
-        const taggedCustoms: FoodItem[] = appState.customPacks.map(
-            (f: FoodItem): FoodItem => ({
-                ...f,
-                type: f.type || 'Custom Import'
-            })
-        );
-        const fuzzyCustoms: FoodItem[] = rustWasm.localFuzzyMatches(normQuery, taggedCustoms);
-        const wordOrBarcodeCustoms: FoodItem[] = taggedCustoms.filter((f: FoodItem): boolean => {
-            if (digitsOnly.length >= 6 && f.barcode && f.barcode.includes(digitsOnly)) return true;
-            const hay: string = `${f.name || ''} ${f.brand || ''} ${f.store || ''} ${f.barcode || ''}`.toLowerCase();
-            return (
-                (normWords.length > 0 && normWords.every((w: string): boolean => hay.includes(w))) ||
-                (rawWords.length > 0 && rawWords.every((w: string): boolean => hay.includes(w)))
-            );
-        });
-        prioritizedFoods.push(...fuzzyCustoms, ...wordOrBarcodeCustoms);
+        const taggedCustoms: FoodItem[] = appState.customPacks
+            .map((f: FoodItem): FoodItem => ({ ...f, type: f.type || 'Custom Import' }))
+            .filter(acceptCuisine);
+        if (taggedCustoms.length > 0) {
+            const fuzzyCustoms: FoodItem[] = rustWasm.localFuzzyMatches(normQuery, taggedCustoms);
+            const wordOrBarcodeCustoms: FoodItem[] = taggedCustoms.filter((f: FoodItem): boolean => {
+                if (digitsOnly.length >= 6 && f.barcode && String(f.barcode).includes(digitsOnly)) return true;
+                const hay: string = `${f.name || ''} ${f.brand || ''} ${f.store || ''} ${f.barcode || ''}`.toLowerCase();
+                return (
+                    (normWords.length > 0 && normWords.every((w: string): boolean => hay.includes(w))) ||
+                    (rawWords.length > 0 && rawWords.every((w: string): boolean => hay.includes(w)))
+                );
+            });
+            prioritizedFoods.push(...fuzzyCustoms, ...wordOrBarcodeCustoms);
+        }
     }
 
     // 3. Previously Logged / Frequent Foods (`appState.foodFrequency`, including online & AI foods)
     const freqEntries: FoodFrequencyEntry[] = Object.values(appState?.foodFrequency || {})
-        .filter((entry: FoodFrequencyEntry): boolean => Boolean(entry && entry.food && entry.food.name))
+        .filter((entry: FoodFrequencyEntry): boolean =>
+            Boolean(entry && entry.food && entry.food.name && acceptCuisine(entry.food))
+        )
         .sort((a: FoodFrequencyEntry, b: FoodFrequencyEntry): number => {
             if ((b.count || 0) !== (a.count || 0)) return (b.count || 0) - (a.count || 0);
             return (b.lastUsedAt || 0) - (a.lastUsedAt || 0);
         });
     if (freqEntries.length > 0) {
         const freqFoods: FoodItem[] = freqEntries.map((entry: FoodFrequencyEntry): FoodItem => entry.food);
-        const fuzzyFreq: FoodItem[] = rustWasm.localFuzzyMatches(normQuery, freqFoods);
-        prioritizedFoods.push(...fuzzyFreq);
+        prioritizedFoods.push(...rustWasm.localFuzzyMatches(normQuery, freqFoods));
     }
 
     // 4. Barcode Cache (`appState.barcodeCache`)
     const cachedFoods: FoodItem[] = Object.values(appState?.barcodeCache || {}).filter(
-        (f: FoodItem): boolean => Boolean(f && f.name)
+        (f: FoodItem): boolean => Boolean(f && f.name && acceptCuisine(f))
     );
     if (cachedFoods.length > 0) {
         if (digitsOnly.length >= 6) {
             cachedFoods.forEach((f: FoodItem): void => {
-                if (f.barcode && f.barcode.includes(digitsOnly)) {
+                if (f.barcode && String(f.barcode).includes(digitsOnly)) {
                     prioritizedFoods.push(f);
                 }
             });
         }
-        const fuzzyCached: FoodItem[] = rustWasm.localFuzzyMatches(normQuery, cachedFoods);
-        prioritizedFoods.push(...fuzzyCached);
+        prioritizedFoods.push(...rustWasm.localFuzzyMatches(normQuery, cachedFoods));
     }
 
-    // 5. Built-in Staples (`localFuzzyMatches` -> `rustWasm.searchStaples`)
+    // 5. Built-in Staples
     if (includeStaples) {
-        prioritizedFoods.push(...localFuzzyMatches(normQuery));
+        if (hasCuisineFilter) {
+            const indexed: FoodItem[] = rustWasm.searchStaplesByCuisine(
+                normQuery,
+                rawCuisine,
+                explicitLimit ?? 60
+            );
+            const extras: FoodItem[] = getExtraMutatedStapleEntries().filter(acceptCuisine);
+            if (extras.length > 0) {
+                const extraHits: FoodItem[] =
+                    normQuery.length >= 2 ? rustWasm.localFuzzyMatches(normQuery, extras) : extras;
+                prioritizedFoods.push(...extraHits, ...indexed);
+            } else {
+                prioritizedFoods.push(...indexed);
+            }
+        } else {
+            prioritizedFoods.push(...localFuzzyMatches(normQuery, explicitLimit ?? 25));
+        }
     }
 
+    const deduped: FoodItem[] = dedupeFoods(prioritizedFoods);
     return {
         meals: matchedMeals,
-        foods: dedupeFoods(prioritizedFoods)
+        foods: explicitLimit ? deduped.slice(0, explicitLimit) : deduped
     };
 }
 
@@ -705,6 +795,7 @@ function parseNaturalMeal(text: string, extraFoods?: FoodItem[]): NaturalMealPar
     for (const sm of appState.savedMeals || []) {
         if (!sm || !Array.isArray(sm.items) || sm.items.length === 0) continue;
         const servs: number = sm.servings && sm.servings > 0 ? sm.servings : 1;
+        const sumMicros: MicronutrientMap = {};
         const sum = sm.items.reduce(
             (acc, f) => {
                 acc.calories += Number(f.calories) || 0;
@@ -713,11 +804,38 @@ function parseNaturalMeal(text: string, extraFoods?: FoodItem[]): NaturalMealPar
                 acc.fats += Number(f.fats) || 0;
                 acc.fiber += Number(f.fiber) || 0;
                 acc.sugar += Number(f.sugar) || 0;
+                acc.addedSugar += Number(f.addedSugar) || 0;
                 acc.saturatedFat += Number(f.saturatedFat) || 0;
+                if (f.micros && typeof f.micros === 'object') {
+                    for (const m of micronutrients) {
+                        const v: number = Number(f.micros[m.id]);
+                        if (Number.isFinite(v) && v > 0) {
+                            sumMicros[m.id] = (sumMicros[m.id] || 0) + v;
+                        }
+                    }
+                }
                 return acc;
             },
-            { calories: 0, protein: 0, carbs: 0, fats: 0, fiber: 0, sugar: 0, saturatedFat: 0 }
+            {
+                calories: 0,
+                protein: 0,
+                carbs: 0,
+                fats: 0,
+                fiber: 0,
+                sugar: 0,
+                addedSugar: 0,
+                saturatedFat: 0
+            }
         );
+        const perSrvMicros: MicronutrientMap = {};
+        for (const m of micronutrients) {
+            perSrvMicros[m.id] = sumMicros[m.id]
+                ? Math.round((sumMicros[m.id] / servs) * 100) / 100
+                : 0;
+        }
+        const cookedPerSrv: number = sm.cookedWeightG
+            ? Math.max(1, Math.round(sm.cookedWeightG / servs))
+            : 1;
         extras.push({
             id: sm.id,
             name: sm.name,
@@ -727,12 +845,15 @@ function parseNaturalMeal(text: string, extraFoods?: FoodItem[]): NaturalMealPar
             fats: Math.round((sum.fats / servs) * 10) / 10,
             fiber: Math.round((sum.fiber / servs) * 10) / 10,
             sugar: Math.round((sum.sugar / servs) * 10) / 10,
+            addedSugar: Math.round((sum.addedSugar / servs) * 10) / 10,
             saturatedFat: Math.round((sum.saturatedFat / servs) * 10) / 10,
-            servingSize: sm.cookedWeightG ? Math.round(sm.cookedWeightG / servs) : 1,
+            netCarbs: Math.round(Math.max(0, (sum.carbs - sum.fiber) / servs) * 10) / 10,
+            servingSize: cookedPerSrv,
             servingUnit: sm.cookedWeightG ? 'g' : 'serving',
-            servingQuantity: sm.cookedWeightG ? Math.round(sm.cookedWeightG / servs) : 1,
+            servingQuantity: cookedPerSrv,
             servingLabel: '1 serving',
-            type: 'Saved Recipe'
+            type: 'Saved Recipe',
+            micros: perSrvMicros
         });
     }
     return rustWasm.parseNaturalMeal(text, extras);

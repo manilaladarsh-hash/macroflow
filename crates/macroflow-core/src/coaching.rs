@@ -5,8 +5,7 @@ use crate::nutrition::{
     scale_food_portion, LB_PER_KG,
 };
 use crate::staples::{
-    rda_profiles_value, StapleFoodSpec, EXTENDED_STAPLE_FOODS, INITIAL_STAPLE_FOODS,
-    MICRONUTRIENT_DEFS,
+    all_staple_specs, rda_profiles_value, StapleFoodSpec, MICRONUTRIENT_DEFS,
 };
 use std::collections::{BTreeMap, HashSet};
 
@@ -336,9 +335,60 @@ pub fn compute_adaptive_expenditure(input: &Value) -> Value {
 // 2. Macro Gap Solver (`suggest_macro_fillers`)
 // ============================================================================
 
+#[derive(Clone, Copy)]
+struct CandidateScalars {
+    base_size: f64,
+    base_cal: f64,
+    base_p: f64,
+    base_c: f64,
+    base_f: f64,
+    base_fib: f64,
+}
+
+impl CandidateScalars {
+    fn from_food(food: &Value) -> Option<Self> {
+        let base = food
+            .get("portionBase")
+            .filter(|v| v.is_object())
+            .unwrap_or(food);
+        let base_size = v_opt_f64(base.get("servingSize")).unwrap_or(0.0);
+        if !base_size.is_finite() || base_size <= 0.0 {
+            return None;
+        }
+        Some(Self {
+            base_size,
+            base_cal: v_opt_f64(base.get("calories")).unwrap_or(0.0),
+            base_p: v_opt_f64(base.get("protein")).unwrap_or(0.0),
+            base_c: v_opt_f64(base.get("carbs")).unwrap_or(0.0),
+            base_f: v_opt_f64(base.get("fats")).unwrap_or(0.0),
+            base_fib: v_opt_f64(base.get("fiber")).unwrap_or(0.0),
+        })
+    }
+
+    #[inline]
+    fn scaled_at(&self, amount: f64) -> Option<(i64, f64, f64, f64, f64)> {
+        if !amount.is_finite() || amount < 0.01 {
+            return None;
+        }
+        let factor = amount / self.base_size;
+        let cal = js_round(self.base_cal * factor);
+        if !cal.is_finite() {
+            return None;
+        }
+        Some((
+            cal as i64,
+            round1(self.base_p * factor),
+            round1(self.base_c * factor),
+            round1(self.base_f * factor),
+            round1(self.base_fib * factor),
+        ))
+    }
+}
+
 #[derive(Clone)]
 struct FillerCandidate {
     food: Value,
+    scalars: CandidateScalars,
     short_title: String,
     family: String,
     min_amt: f64,
@@ -573,14 +623,20 @@ fn infer_extra_food_bounds(food: &Value) -> Option<(f64, f64, f64)> {
     let name_l = name.to_ascii_lowercase();
     let kind_l = v_str(food.get("type"), "").to_ascii_lowercase();
 
-    // Exclude condiments, spices, pure salt, vinegar, soy sauce, pure oils
+    // Exclude condiments, spices, pure salt, vinegar, soy sauce, pure oils, sweets, snacks, beverages, high added sugar
+    let added_sugar_raw = v_opt_f64(food.get("addedSugar")).unwrap_or(0.0);
     if kind_l.contains("condiment")
         || kind_l.contains("fats/oils")
+        || kind_l.contains("sweet")
+        || kind_l.contains("beverage")
+        || kind_l.contains("snack")
+        || added_sugar_raw > 15.0
         || name_l.contains("soy sauce")
         || name_l.contains("vinegar")
         || name_l.contains("salt")
         || name_l.contains("lemon juice")
         || name_l.contains("olive oil")
+        || name_l.contains("ghee")
         || name_l.contains("vegemite")
         || name_l.contains("miso")
     {
@@ -599,6 +655,9 @@ fn infer_extra_food_bounds(food: &Value) -> Option<(f64, f64, f64)> {
     }
 
     let per100 = 100.0 / base_size;
+    if added_sugar_raw * per100 > 15.0 {
+        return None;
+    }
     let p100 = v_opt_f64(food.get("protein")).unwrap_or(0.0) * per100;
     let f100 = v_opt_f64(food.get("fats")).unwrap_or(0.0) * per100;
     let na100 = food
@@ -619,20 +678,6 @@ fn infer_extra_food_bounds(food: &Value) -> Option<(f64, f64, f64)> {
     } else {
         Some((75.0, 240.0, 15.0))
     }
-}
-
-struct ScoredSuggestion {
-    rank_metric: f64,
-    match_score: i64,
-    title: String,
-    reason: String,
-    calories: i64,
-    protein: f64,
-    carbs: f64,
-    fats: f64,
-    fiber: f64,
-    families: Vec<String>,
-    items: Vec<Value>,
 }
 
 fn format_filler_reason(
@@ -680,40 +725,29 @@ fn format_filler_reason(
     }
 }
 
-fn evaluate_combo(
-    items: Vec<Value>,
-    title: String,
-    families: Vec<String>,
+#[inline]
+fn score_macro_totals(
+    cal: i64,
+    p_raw: f64,
+    c_raw: f64,
+    f_raw: f64,
+    fib_raw: f64,
     is_extra: bool,
     rem_cal: f64,
     rem_p: f64,
     rem_c: f64,
     rem_f: f64,
     rem_fib: f64,
-) -> Option<ScoredSuggestion> {
-    let mut cal: i64 = 0;
-    let mut p = 0.0;
-    let mut c = 0.0;
-    let mut f = 0.0;
-    let mut fib = 0.0;
-
-    for it in &items {
-        cal += it.get("calories").and_then(|v| v.as_i64()).unwrap_or(0);
-        p += v_opt_f64(it.get("protein")).unwrap_or(0.0);
-        c += v_opt_f64(it.get("carbs")).unwrap_or(0.0);
-        f += v_opt_f64(it.get("fats")).unwrap_or(0.0);
-        fib += v_opt_f64(it.get("fiber")).unwrap_or(0.0);
-    }
-
+) -> Option<(f64, i64, f64, f64, f64, f64)> {
     let cal_f = cal as f64;
     if cal_f > rem_cal * 1.12 || cal_f < (rem_cal * 0.22).clamp(35.0, 110.0) {
         return None;
     }
 
-    p = round1(p);
-    c = round1(c);
-    f = round1(f);
-    fib = round1(fib);
+    let p = round1(p_raw);
+    let c = round1(c_raw);
+    let f = round1(f_raw);
+    let fib = round1(fib_raw);
 
     let dp = (p - rem_p) * 4.0;
     let dc = (c - rem_c) * 4.0;
@@ -741,21 +775,25 @@ fn evaluate_combo(
 
     let raw_score = (0.72 * macro_closure + 0.28 * cal_closure) * 95.0 + fib_bonus + extra_bonus;
     let match_score = (js_round(raw_score) as i64).clamp(12, 99);
-    let reason = format_filler_reason(cal, p, c, f, fib, rem_cal, rem_p, rem_c, rem_f);
+    Some((raw_score, match_score, p, c, f, fib))
+}
 
-    Some(ScoredSuggestion {
-        rank_metric: raw_score,
-        match_score,
-        title,
-        reason,
-        calories: cal,
-        protein: p,
-        carbs: c,
-        fats: f,
-        fiber: fib,
-        families,
-        items,
-    })
+enum DeferredCombo {
+    Single { idx: usize, amt: f64 },
+    Pair { idx_a: usize, amt_a: f64, idx_b: usize, amt_b: f64 },
+}
+
+struct RankedCombo {
+    rank_metric: f64,
+    match_score: i64,
+    title: String,
+    calories: i64,
+    protein: f64,
+    carbs: f64,
+    fats: f64,
+    fiber: f64,
+    primary_family: String,
+    combo: DeferredCombo,
 }
 
 pub fn suggest_macro_fillers(input: &Value) -> Value {
@@ -769,10 +807,20 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
     let rem_f = v_opt_f64(input.get("remFats")).unwrap_or(0.0).max(0.0);
     let rem_fib = v_opt_f64(input.get("remFiber")).unwrap_or(0.0).max(0.0);
 
-    // Build lookup map of all 145 staples
+    // Only materialize Value for curated filler staples (O(43) with early exit)
+    // instead of converting the entire 500–700+ catalog on every solver invocation.
+    let wanted: HashSet<&'static str> = CURATED_FILLER_STAPLES
+        .iter()
+        .map(|&(name, _, _, _)| name)
+        .collect();
     let mut staple_by_name: BTreeMap<&'static str, Value> = BTreeMap::new();
-    for spec in INITIAL_STAPLE_FOODS.iter().chain(EXTENDED_STAPLE_FOODS.iter()) {
-        staple_by_name.insert(spec.name, spec.to_enriched_value());
+    for spec in all_staple_specs() {
+        if wanted.contains(spec.name) {
+            staple_by_name.insert(spec.name, spec.to_enriched_value());
+            if staple_by_name.len() == wanted.len() {
+                break;
+            }
+        }
     }
 
     let mut candidates: Vec<FillerCandidate> = Vec::new();
@@ -781,16 +829,19 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
     if let Some(arr) = input.get("extraFoods").and_then(|v| v.as_array()) {
         for ef in arr.iter().take(16) {
             if let Some((min_amt, max_amt, step_amt)) = infer_extra_food_bounds(ef) {
-                let name = v_str(ef.get("name"), "Custom Food");
-                candidates.push(FillerCandidate {
-                    food: ef.clone(),
-                    short_title: clean_display_title(&name),
-                    family: food_family_key(&name),
-                    min_amt,
-                    max_amt,
-                    step_amt,
-                    is_extra: true,
-                });
+                if let Some(scalars) = CandidateScalars::from_food(ef) {
+                    let name = v_str(ef.get("name"), "Custom Food");
+                    candidates.push(FillerCandidate {
+                        food: ef.clone(),
+                        scalars,
+                        short_title: clean_display_title(&name),
+                        family: food_family_key(&name),
+                        min_amt,
+                        max_amt,
+                        step_amt,
+                        is_extra: true,
+                    });
+                }
             }
         }
     }
@@ -799,56 +850,60 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
     let mut curated_map: BTreeMap<&'static str, usize> = BTreeMap::new();
     for &(st_name, min_amt, max_amt, step_amt) in CURATED_FILLER_STAPLES {
         if let Some(val) = staple_by_name.get(st_name) {
-            let idx = candidates.len();
-            candidates.push(FillerCandidate {
-                food: val.clone(),
-                short_title: clean_display_title(st_name),
-                family: food_family_key(st_name),
-                min_amt,
-                max_amt,
-                step_amt,
-                is_extra: false,
-            });
-            curated_map.insert(st_name, idx);
+            if let Some(scalars) = CandidateScalars::from_food(val) {
+                let idx = candidates.len();
+                candidates.push(FillerCandidate {
+                    food: val.clone(),
+                    scalars,
+                    short_title: clean_display_title(st_name),
+                    family: food_family_key(st_name),
+                    min_amt,
+                    max_amt,
+                    step_amt,
+                    is_extra: false,
+                });
+                curated_map.insert(st_name, idx);
+            }
         }
     }
 
-    let mut scored_pool: Vec<ScoredSuggestion> = Vec::new();
+    let mut scored_pool: Vec<RankedCombo> = Vec::with_capacity(candidates.len() + CURATED_PAIRINGS.len());
 
-    // A. Evaluate best single-food portion per candidate
-    for cand in &candidates {
-        let mut best_for_cand: Option<ScoredSuggestion> = None;
+    // A. Pure-f64 scalar grid search for best single-food portion per candidate (zero Value clones!)
+    for (idx, cand) in candidates.iter().enumerate() {
+        let mut best: Option<(f64, i64, i64, f64, f64, f64, f64, f64)> = None;
         let mut amt = cand.min_amt;
+        let step = cand.step_amt.max(0.5);
         while amt <= cand.max_amt + 1e-6 {
             let clean_amt = round1(amt);
-            if let Ok(scaled) = scale_food_portion(&cand.food, clean_amt) {
-                if let Some(sug) = evaluate_combo(
-                    vec![scaled],
-                    cand.short_title.clone(),
-                    vec![cand.family.clone()],
-                    cand.is_extra,
-                    rem_cal,
-                    rem_p,
-                    rem_c,
-                    rem_f,
-                    rem_fib,
+            if let Some((cal, p, c, f, fib)) = cand.scalars.scaled_at(clean_amt) {
+                if let Some((rank_metric, match_score, rp, rc, rf, rfib)) = score_macro_totals(
+                    cal, p, c, f, fib, cand.is_extra, rem_cal, rem_p, rem_c, rem_f, rem_fib,
                 ) {
-                    if best_for_cand
-                        .as_ref()
-                        .map_or(true, |b| sug.rank_metric > b.rank_metric)
-                    {
-                        best_for_cand = Some(sug);
+                    if best.map_or(true, |b| rank_metric > b.0) {
+                        best = Some((rank_metric, match_score, cal, rp, rc, rf, rfib, clean_amt));
                     }
                 }
             }
-            amt += cand.step_amt.max(0.5);
+            amt += step;
         }
-        if let Some(best) = best_for_cand {
-            scored_pool.push(best);
+        if let Some((rank_metric, match_score, calories, protein, carbs, fats, fiber, best_amt)) = best {
+            scored_pool.push(RankedCombo {
+                rank_metric,
+                match_score,
+                title: cand.short_title.clone(),
+                calories,
+                protein,
+                carbs,
+                fats,
+                fiber,
+                primary_family: cand.family.clone(),
+                combo: DeferredCombo::Single { idx, amt: best_amt },
+            });
         }
     }
 
-    // B. Evaluate curated 2-food complementary pairings (when remCalories >= 130)
+    // B. Pure-f64 scalar grid search for curated 2-food pairings (when remCalories >= 130; zero Value clones!)
     if rem_cal >= 130.0 {
         for &(name_a, name_b) in CURATED_PAIRINGS {
             let (Some(&idx_a), Some(&idx_b)) = (curated_map.get(name_a), curated_map.get(name_b))
@@ -858,7 +913,7 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
             let ca = &candidates[idx_a];
             let cb = &candidates[idx_b];
 
-            // Use coarse 10g/20g/5g grid (at most ~8 steps per item) for sub-millisecond evaluation
+            // Coarse 10g/20g/5g grid (~8 steps per item) in pure f64 arithmetic
             let step_a = ca.step_amt.max((ca.max_amt - ca.min_amt) / 7.0);
             let step_b = cb.step_amt.max((cb.max_amt - cb.min_amt) / 7.0);
             let round_grid = |x: f64, base_step: f64| -> f64 {
@@ -866,22 +921,22 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
                 (js_round(x / gran) * gran).clamp(5.0, 250.0)
             };
 
-            let mut best_pair: Option<ScoredSuggestion> = None;
+            let mut best_pair: Option<(f64, i64, i64, f64, f64, f64, f64, f64, f64)> = None;
             let mut amt_a = ca.min_amt;
             while amt_a <= ca.max_amt + 1e-6 {
                 let ga = round_grid(amt_a, ca.step_amt).clamp(ca.min_amt, ca.max_amt);
-                if let Ok(scaled_a) = scale_food_portion(&ca.food, ga) {
-                    let cal_a = scaled_a.get("calories").and_then(|v| v.as_i64()).unwrap_or(0) as f64;
-                    if cal_a <= rem_cal * 1.05 {
+                if let Some((cal_a, p_a, c_a, f_a, fib_a)) = ca.scalars.scaled_at(ga) {
+                    if (cal_a as f64) <= rem_cal * 1.05 {
                         let mut amt_b = cb.min_amt;
                         while amt_b <= cb.max_amt + 1e-6 {
                             let gb = round_grid(amt_b, cb.step_amt).clamp(cb.min_amt, cb.max_amt);
-                            if let Ok(scaled_b) = scale_food_portion(&cb.food, gb) {
-                                let title = format!("{} + {}", ca.short_title, cb.short_title);
-                                if let Some(sug) = evaluate_combo(
-                                    vec![scaled_a.clone(), scaled_b],
-                                    title,
-                                    vec![ca.family.clone(), cb.family.clone()],
+                            if let Some((cal_b, p_b, c_b, f_b, fib_b)) = cb.scalars.scaled_at(gb) {
+                                if let Some((rank_metric, match_score, rp, rc, rf, rfib)) = score_macro_totals(
+                                    cal_a + cal_b,
+                                    p_a + p_b,
+                                    c_a + c_b,
+                                    f_a + f_b,
+                                    fib_a + fib_b,
                                     false,
                                     rem_cal,
                                     rem_p,
@@ -889,11 +944,18 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
                                     rem_f,
                                     rem_fib,
                                 ) {
-                                    if best_pair
-                                        .as_ref()
-                                        .map_or(true, |b| sug.rank_metric > b.rank_metric)
-                                    {
-                                        best_pair = Some(sug);
+                                    if best_pair.map_or(true, |b| rank_metric > b.0) {
+                                        best_pair = Some((
+                                            rank_metric,
+                                            match_score,
+                                            cal_a + cal_b,
+                                            rp,
+                                            rc,
+                                            rf,
+                                            rfib,
+                                            ga,
+                                            gb,
+                                        ));
                                     }
                                 }
                             }
@@ -904,8 +966,24 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
                 amt_a += step_a;
             }
 
-            if let Some(bp) = best_pair {
-                scored_pool.push(bp);
+            if let Some((rank_metric, match_score, calories, protein, carbs, fats, fiber, ga, gb)) = best_pair {
+                scored_pool.push(RankedCombo {
+                    rank_metric,
+                    match_score,
+                    title: format!("{} + {}", ca.short_title, cb.short_title),
+                    calories,
+                    protein,
+                    carbs,
+                    fats,
+                    fiber,
+                    primary_family: ca.family.clone(),
+                    combo: DeferredCombo::Pair {
+                        idx_a,
+                        amt_a: ga,
+                        idx_b,
+                        amt_b: gb,
+                    },
+                });
             }
         }
     }
@@ -916,7 +994,7 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    // Enforce diversity: never repeat the same primary anchor family across the top 5!
+    // Enforce diversity and materialize `scale_food_portion` ONLY for the winning top 5 (<= 10 calls total!)
     let mut chosen: Vec<Value> = Vec::with_capacity(5);
     let mut used_primary_families: HashSet<String> = HashSet::new();
     let mut used_titles: HashSet<String> = HashSet::new();
@@ -929,22 +1007,50 @@ pub fn suggest_macro_fillers(input: &Value) -> Value {
             if used_titles.contains(&sug.title) {
                 continue;
             }
-            let primary_fam = sug.families.first().map(|s| s.as_str()).unwrap_or("");
-            if pass == 0 && used_primary_families.contains(primary_fam) {
+            if pass == 0 && used_primary_families.contains(&sug.primary_family) {
                 continue;
             }
-            used_primary_families.insert(primary_fam.to_string());
+            let items = match sug.combo {
+                DeferredCombo::Single { idx, amt } => match scale_food_portion(&candidates[idx].food, amt) {
+                    Ok(scaled) => vec![scaled],
+                    Err(_) => continue,
+                },
+                DeferredCombo::Pair {
+                    idx_a,
+                    amt_a,
+                    idx_b,
+                    amt_b,
+                } => match (
+                    scale_food_portion(&candidates[idx_a].food, amt_a),
+                    scale_food_portion(&candidates[idx_b].food, amt_b),
+                ) {
+                    (Ok(sa), Ok(sb)) => vec![sa, sb],
+                    _ => continue,
+                },
+            };
+            let reason = format_filler_reason(
+                sug.calories,
+                sug.protein,
+                sug.carbs,
+                sug.fats,
+                sug.fiber,
+                rem_cal,
+                rem_p,
+                rem_c,
+                rem_f,
+            );
+            used_primary_families.insert(sug.primary_family.clone());
             used_titles.insert(sug.title.clone());
             chosen.push(json!({
                 "title": sug.title.clone(),
-                "reason": sug.reason.clone(),
+                "reason": reason,
                 "matchScore": sug.match_score,
                 "calories": sug.calories,
                 "protein": sug.protein,
                 "carbs": sug.carbs,
                 "fats": sug.fats,
                 "fiber": sug.fiber,
-                "items": sug.items.clone()
+                "items": items
             }));
         }
         if chosen.len() >= 5 {
@@ -1443,23 +1549,39 @@ pub fn compute_goal_simulation(input: &Value) -> Value {
 // ============================================================================
 
 fn is_whole_advisor_staple(spec: &StapleFoodSpec) -> bool {
-    if matches!(spec.food_type, "Condiment" | "Fats/Oils" | "Mixed Dish" | "Supplement") {
+    // Explicit whole-food exception: 70% dark chocolate is rich in iron & magnesium
+    // despite type "Snack" and added_sugar = 23g/100g. Must precede Snack & added_sugar checks!
+    if spec.name == "Dark Chocolate (70% Cacao)" {
+        return true;
+    }
+    if matches!(
+        spec.food_type,
+        "Condiment" | "Fats/Oils" | "Mixed Dish" | "Supplement" | "Snack" | "Sweet" | "Beverage"
+    ) {
         return false;
     }
-    // Exclude sweets/snacks except 70% dark chocolate, and exclude raw aromatic garnishes / duplicate raw meats
+    if spec.added_sugar > 10.0 {
+        return false;
+    }
+    // Exclude raw aromatic garnishes, duplicate raw meats, and low-quality processed staples
     let n = spec.name;
     if matches!(
         n,
-        "Tim Tam (Chocolate)"
-            | "Stroopwafel"
-            | "Garlic (Raw)"
+        "Garlic (Raw)"
             | "Onion, Yellow (Raw)"
             | "Lemon Juice (Fresh)"
             | "Jalapeño Pepper (Raw)"
             | "Chicken Breast (Boneless, Raw)"
+            | "Chicken Thigh (Skinless, Raw)"
             | "Ribeye Steak (Raw, USDA Choice)"
+            | "Lean Ground Beef (90/10, Raw)"
+            | "Ground Turkey (Lean 93/7, Raw)"
+            | "Lamb Mince (Raw, UK)"
+            | "Kangaroo Steak (Raw)"
             | "Atlantic Salmon (Raw)"
             | "Whole Large Egg (Raw)"
+            | "Soya Chunks / Textured Soy Protein (Dry)"
+            | "Brown Rice (Dry)"
             | "White Bread (Generic sliced)"
             | "Bacon (Pork, Cooked)"
             | "Canadian Back Bacon (Peameal)"
@@ -1571,9 +1693,9 @@ pub fn micronutrient_gap_advice(input: &Value) -> Value {
             break;
         }
 
-        // Rank whole foods in `staples.rs` by nutrient amount per natural serving (with per-100g density tie-weight)
+        // Rank whole foods across all staples by nutrient amount per natural serving (with per-100g density tie-weight)
         let mut ranked_foods: Vec<(f64, f64, f64, &StapleFoodSpec)> = Vec::new();
-        for spec in INITIAL_STAPLE_FOODS.iter().chain(EXTENDED_STAPLE_FOODS.iter()) {
+        for spec in all_staple_specs() {
             if !is_whole_advisor_staple(spec) {
                 continue;
             }
@@ -1960,6 +2082,156 @@ mod tests {
         }));
         assert_eq!(clamped.get("dietDayCalories").and_then(|v| v.as_i64()), Some(1200));
         assert!(clamped.get("warning").and_then(|v| v.as_str()).is_some());
+    }
+
+    #[test]
+    fn advisor_safety_gate_excludes_sweets_beverages_and_high_added_sugar_while_keeping_dark_chocolate() {
+        let make_spec = |name: &'static str, food_type: &'static str, added_sugar: f64| StapleFoodSpec {
+            name,
+            calories: 200,
+            protein: 5.0,
+            carbs: 30.0,
+            fats: 5.0,
+            fiber: 2.0,
+            sugar: added_sugar,
+            added_sugar,
+            saturated_fat: 1.0,
+            serving_size: 100.0,
+            serving_unit: "g",
+            serving_quantity: 50.0,
+            serving_label: "1 serving",
+            food_type,
+            store: "Generic Staple",
+            cuisine: "",
+            region: "Global Staple",
+            aliases: "",
+            micros: &[("iron", 5.0)],
+        };
+
+        assert!(is_whole_advisor_staple(&make_spec("Dark Chocolate (70% Cacao)", "Snack", 23.0)));
+        assert!(is_whole_advisor_staple(&make_spec("Spinach (Raw)", "Vegetable", 0.0)));
+        assert!(is_whole_advisor_staple(&make_spec("Paneer (Indian Cheese)", "Dairy/Eggs", 0.0)));
+
+        for (nm, ft, asug) in [
+            ("Gulab Jamun", "Sweet", 35.0),
+            ("Rice Cakes (Plain, Brown Rice)", "Snack", 0.0),
+            ("Mango Lassi", "Beverage", 14.0),
+            ("Soy Sauce", "Condiment", 0.0),
+            ("Ghee", "Fats/Oils", 0.0),
+            ("Poutine", "Mixed Dish", 0.0),
+            ("Multivitamin", "Supplement", 0.0),
+            ("Sweetened Cereal", "Grain", 15.0),
+        ] {
+            assert!(!is_whole_advisor_staple(&make_spec(nm, ft, asug)), "expected {} ({}) to be excluded", nm, ft);
+        }
+
+        // Verify micronutrient_gap_advice never recommends excluded types/sugars across all 25 essential nutrients
+        let rda = rda_profiles_value();
+        let targets = rda.get("male_19_50").unwrap().clone();
+        for def in MICRONUTRIENT_DEFS.iter().filter(|d| !d.is_limit) {
+            let mut intakes = targets.clone();
+            if let Some(m) = intakes.as_object_mut() {
+                m.insert(def.id.to_string(), json!(0.0));
+            }
+            let advice = micronutrient_gap_advice(&json!({
+                "avgIntakes": intakes,
+                "targets": targets.clone()
+            }));
+            let gaps = advice.get("gaps").and_then(|v| v.as_array()).unwrap();
+            for g in gaps {
+                for tf in g.get("topFoods").and_then(|v| v.as_array()).unwrap() {
+                    let food = tf.get("food").unwrap();
+                    let fname = food.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                    let ftype = food.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                    let asug = food.get("addedSugar").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    if fname != "Dark Chocolate (70% Cacao)" {
+                        assert!(
+                            !matches!(ftype, "Condiment" | "Fats/Oils" | "Mixed Dish" | "Supplement" | "Snack" | "Sweet" | "Beverage"),
+                            "nutrient {} recommended excluded type {} ({})",
+                            def.id,
+                            ftype,
+                            fname
+                        );
+                        assert!(asug <= 10.0, "nutrient {} recommended high addedSugar {} ({})", def.id, asug, fname);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn macro_fillers_exclude_snacks_high_added_sugar_ghee_and_miso_from_extra_foods() {
+        let res = suggest_macro_fillers(&json!({
+            "remCalories": 560,
+            "remProtein": 12,
+            "remCarbs": 42,
+            "remFats": 38,
+            "extraFoods": [
+                { "name": "Bikaneri Bhujia Sev", "type": "Snack", "calories": 560, "protein": 12.0, "carbs": 42.0, "fats": 38.0, "servingSize": 100, "servingUnit": "g" },
+                { "name": "Gulab Jamun Special", "type": "Custom Import", "calories": 380, "protein": 5.0, "carbs": 55.0, "fats": 15.0, "addedSugar": 28.0, "servingSize": 100, "servingUnit": "g" },
+                { "name": "Homemade Ghee", "type": "Custom Import", "calories": 900, "protein": 0.0, "carbs": 0.0, "fats": 100.0, "servingSize": 100, "servingUnit": "g" },
+                { "name": "Miso Paste", "type": "Legume", "calories": 199, "protein": 12.0, "carbs": 26.0, "fats": 6.0, "servingSize": 100, "servingUnit": "g", "micros": { "sodium": 3728 } }
+            ]
+        }));
+        let sugs = res.get("suggestions").and_then(|v| v.as_array()).unwrap();
+        assert!(!sugs.is_empty());
+        for s in sugs {
+            let title = s.get("title").and_then(|v| v.as_str()).unwrap().to_lowercase();
+            assert!(!title.contains("bhujia"), "leaked Snack extraFood: {}", title);
+            assert!(!title.contains("gulab jamun"), "leaked high-addedSugar extraFood: {}", title);
+            assert!(!title.contains("ghee"), "leaked ghee extraFood: {}", title);
+            assert!(!title.contains("miso"), "leaked miso extraFood: {}", title);
+        }
+    }
+
+    #[test]
+    fn advisor_excludes_raw_meats_and_dry_staples_while_locking_dark_chocolate_ranks() {
+        let excluded = [
+            "Kangaroo Steak (Raw)",
+            "Lean Ground Beef (90/10, Raw)",
+            "Ground Turkey (Lean 93/7, Raw)",
+            "Chicken Thigh (Skinless, Raw)",
+            "Lamb Mince (Raw, UK)",
+            "Soya Chunks / Textured Soy Protein (Dry)",
+            "Brown Rice (Dry)",
+        ];
+        let rda = rda_profiles_value();
+        let profiles = ["male_19_50", "female_19_50", "male_51_plus", "female_51_plus"];
+        for profile in profiles {
+            let targets = rda.get(profile).unwrap().clone();
+            // Zero out all essential nutrients -> verify none of excluded appear anywhere & Dark Chocolate stays iron #2, copper #3
+            let mut iron_intakes = targets.clone();
+            iron_intakes.as_object_mut().unwrap().insert("iron".to_string(), json!(0.0));
+            let iron_adv = micronutrient_gap_advice(&json!({ "avgIntakes": iron_intakes, "targets": targets.clone() }));
+            let iron_gap = iron_adv.get("gaps").and_then(|v| v.as_array()).unwrap().iter().find(|g| g.get("id").and_then(|v| v.as_str()) == Some("iron")).unwrap();
+            let iron_top: Vec<&str> = iron_gap.get("topFoods").and_then(|v| v.as_array()).unwrap().iter().filter_map(|tf| tf.pointer("/food/name").and_then(|v| v.as_str())).collect();
+            assert_eq!(iron_top.get(1).copied(), Some("Dark Chocolate (70% Cacao)"), "profile {}: iron_top={:?}", profile, iron_top);
+
+            let mut copper_intakes = targets.clone();
+            copper_intakes.as_object_mut().unwrap().insert("copper".to_string(), json!(0.0));
+            let copper_adv = micronutrient_gap_advice(&json!({ "avgIntakes": copper_intakes, "targets": targets.clone() }));
+            let copper_gap = copper_adv.get("gaps").and_then(|v| v.as_array()).unwrap().iter().find(|g| g.get("id").and_then(|v| v.as_str()) == Some("copper")).unwrap();
+            let copper_top: Vec<&str> = copper_gap.get("topFoods").and_then(|v| v.as_array()).unwrap().iter().filter_map(|tf| tf.pointer("/food/name").and_then(|v| v.as_str())).collect();
+            assert_eq!(copper_top.get(2).copied(), Some("Dark Chocolate (70% Cacao)"), "profile {}: copper_top={:?}", profile, copper_top);
+        }
+
+        let targets = rda.get("male_19_50").unwrap().clone();
+        for def in MICRONUTRIENT_DEFS.iter().filter(|d| !d.is_limit) {
+            let mut intakes = targets.clone();
+            intakes.as_object_mut().unwrap().insert(def.id.to_string(), json!(0.0));
+            let adv = micronutrient_gap_advice(&json!({ "avgIntakes": intakes, "targets": targets.clone() }));
+            for g in adv.get("gaps").and_then(|v| v.as_array()).unwrap() {
+                for tf in g.get("topFoods").and_then(|v| v.as_array()).unwrap() {
+                    let fname = tf.pointer("/food/name").and_then(|v| v.as_str()).unwrap_or("");
+                    assert!(
+                        !excluded.contains(&fname),
+                        "nutrient {} recommended excluded raw/dry staple '{}'",
+                        def.id,
+                        fname
+                    );
+                }
+            }
+        }
     }
 }
 

@@ -176,6 +176,21 @@ console.log('[2/4] Generating src/wasm-bytes.ts from pkg/macroflow_core.wasm...'
 const wasmBuf = fs.readFileSync(wasmPath);
 const wasmBase64 = wasmBuf.toString('base64');
 
+function compactFallbackFood(food) {
+    if (!food || typeof food !== 'object') return food;
+    const copy = { ...food };
+    if (copy.micros && typeof copy.micros === 'object') {
+        const sparse = {};
+        for (const [k, v] of Object.entries(copy.micros)) {
+            if (typeof v === 'number' && Number.isFinite(v) && v !== 0) {
+                sparse[k] = v;
+            }
+        }
+        copy.micros = sparse;
+    }
+    return copy;
+}
+
 function extractStaticTablesFromWasm(buffer) {
     const mod = new WebAssembly.Module(buffer);
     const inst = new WebAssembly.Instance(mod, {});
@@ -188,12 +203,28 @@ function extractStaticTablesFromWasm(buffer) {
         if (!ptr || !len) return null;
         return JSON.parse(dec.decode(new Uint8Array(exp.memory.buffer, ptr, len)));
     };
+    const initialStaples = readJson(() => exp.wasm_initial_staple_foods()) || [];
+    const fullStaplesRaw = readJson(() => exp.wasm_full_staple_foods()) || [];
+    const initialCount = Array.isArray(initialStaples) ? initialStaples.length : 0;
+
+    // Build-time invariant lock: initialStaples MUST be exact prefix of fullStaples (length 44)
+    if (initialCount !== 44) {
+        throw new Error(`Build invariant violated: expected 44 initial staples, got ${initialCount}`);
+    }
+    for (let i = 0; i < initialCount; i++) {
+        if (fullStaplesRaw[i]?.name !== initialStaples[i]?.name) {
+            throw new Error(
+                `Build invariant violated: fullStaples[${i}] (${fullStaplesRaw[i]?.name}) !== initialStaples[${i}] (${initialStaples[i]?.name})`
+            );
+        }
+    }
+
     return {
         micronutrients: readJson(() => exp.wasm_micronutrient_definitions()),
         upperLimits: readJson(() => exp.wasm_upper_limits()),
         rdaProfiles: readJson(() => exp.wasm_rda_profiles()),
-        initialStaples: readJson(() => exp.wasm_initial_staple_foods()),
-        fullStaples: readJson(() => exp.wasm_full_staple_foods())
+        initialCount,
+        fullStaples: fullStaplesRaw.map(compactFallbackFood)
     };
 }
 
@@ -205,7 +236,7 @@ const MACROFLOW_FALLBACK_DATA: {
     micronutrients: MicronutrientDefinition[];
     upperLimits: Record<string, number>;
     rdaProfiles: Record<string, Record<string, number>>;
-    initialStaples: FoodItem[];
+    initialCount: number;
     fullStaples: FoodItem[];
 } = ${JSON.stringify(fallbackTables)};
 `;

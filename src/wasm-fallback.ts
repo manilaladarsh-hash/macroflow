@@ -3,10 +3,48 @@
 // (e.g. sandboxed preview iframes without 'wasm-unsafe-eval').
 // Normal web deployments and tests always run the compiled Rust WebAssembly module (`pkg/macroflow_core.wasm`).
 
-function createMacroFlowJsFallback(): any {
+const BUILTIN_STAPLE_REF_NAMES: WeakMap<FoodItem, string> = new WeakMap<FoodItem, string>();
+
+function tagBuiltinStapleRefs(list: FoodItem[]): FoodItem[] {
+    if (Array.isArray(list)) {
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i];
+            if (item && typeof item === 'object' && typeof item.name === 'string') {
+                BUILTIN_STAPLE_REF_NAMES.set(item, item.name);
+            }
+        }
+    }
+    return list;
+}
+
+function createMacroFlowJsFallback(): RustWasmApi {
     const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
     const round1 = (n: number): number => Math.round((Number(n) || 0) * 10) / 10;
     const round2 = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
+
+    const microIds: string[] = (MACROFLOW_FALLBACK_DATA.micronutrients || []).map(m => m.id);
+    const hydrateFood = (rawFood: FoodItem): FoodItem => {
+        const copy: FoodItem = clone(rawFood);
+        const fullMicros: MicronutrientMap = {};
+        for (const id of microIds) {
+            fullMicros[id] = 0;
+        }
+        if (rawFood.micros) {
+            for (const [k, v] of Object.entries(rawFood.micros)) {
+                fullMicros[k] = Number(v) || 0;
+            }
+        }
+        copy.micros = fullMicros;
+        return copy;
+    };
+
+    let cachedFullStaples: FoodItem[] | null = null;
+    const getHydratedStaples = (): FoodItem[] => {
+        if (!cachedFullStaples) {
+            cachedFullStaples = (MACROFLOW_FALLBACK_DATA.fullStaples || []).map(hydrateFood);
+        }
+        return cachedFullStaples;
+    };
 
     const escapeHtml = (value: unknown): string =>
         String(value ?? '')
@@ -24,8 +62,10 @@ function createMacroFlowJsFallback(): any {
     };
 
     const svgNum = (n: number): number => {
-        const r = Math.round((Number(n) || 0) * 10) / 10;
-        return r === 0 ? 0 : r;
+        const v = Number(n);
+        if (!Number.isFinite(v)) return 0;
+        const r = Math.round(v * 10) / 10;
+        return !Number.isFinite(r) || r === 0 ? 0 : r;
     };
 
     const niceCeil = (v: number): number => {
@@ -55,34 +95,81 @@ function createMacroFlowJsFallback(): any {
         return Math.abs(n) >= 1000 ? shortNum(n) : String(Math.round(n));
     };
 
+    const LB_PER_KG = 2.20462;
+    const asObj = <T extends Record<string, any> = Record<string, any>>(v: unknown): T =>
+        v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : ({} as T);
+
     const parseYmdDays = (ymd: string): number | null => {
         const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(ymd || '').trim());
         if (!m) return null;
-        const d = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-        return Number.isFinite(d) ? Math.floor(d / 86400000) : null;
+        const y = Number(m[1]), mo = Number(m[2]), day = Number(m[3]);
+        if (y < 1900 || y > 2200 || mo < 1 || mo > 12 || day < 1 || day > 31) return null;
+        const dt = new Date(Date.UTC(y, mo - 1, day));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== day) return null;
+        return Math.floor(dt.getTime() / 86400000);
+    };
+    const parseYmdStrict = (ymd: string): number | null =>
+        /^\d{4}-\d{2}-\d{2}$/.test(String(ymd || '').trim()) ? parseYmdDays(ymd) : null;
+
+    const ymdFromDays = (days: number): string => {
+        const dt = new Date(Math.trunc(days) * 86400000);
+        return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
     };
 
-    const cleanBarcode = (raw: string): string => String(raw ?? '').replace(/\D/g, '');
+    const cpLen = (s: string): number =>
+        /[\uD800-\uDFFF]/.test(s) ? s.length - (s.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0) : s.length;
+
+    const utf8ByteLen = (s: string): number => {
+        let n = 0;
+        for (let i = 0; i < s.length; i++) {
+            const c = s.charCodeAt(i);
+            if (c < 0x80) n += 1;
+            else if (c < 0x800) n += 2;
+            else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+                n += 4;
+                i++;
+            } else n += 3;
+        }
+        return n;
+    };
+
+    const WS_CLS = '\\t-\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
+    const RE_RUST_WS = new RegExp(`[${WS_CLS}]`);
+    const RE_RUST_WS_RUN = new RegExp(`[${WS_CLS}]+`);
+    const RE_RUST_TRIM = new RegExp(`^[${WS_CLS}]+|[${WS_CLS}]+$`, 'g');
+    const RE_CLEAN_BC = new RegExp(`[${WS_CLS}-]+`, 'g');
+    const cleanBarcode = (raw: string): string => String(raw ?? '').replace(RE_CLEAN_BC, '');
 
     const gtinCheckDigit = (body: string): number => {
-        const d = cleanBarcode(body);
+        const d = String(body ?? '');
         let sum = 0;
-        for (let i = 0; i < d.length; i++) {
-            const digit = Number(d[d.length - 1 - i]);
-            sum += digit * (i % 2 === 0 ? 3 : 1);
+        let bi = 0;
+        for (let i = d.length - 1; i >= 0; i--) {
+            const c = d.charCodeAt(i);
+            if (c < 0x80) {
+                if (c >= 48 && c <= 57) sum += (c - 48) * (bi % 2 === 0 ? 3 : 1);
+                bi += 1;
+            } else if (c < 0x800) {
+                bi += 2;
+            } else if (c >= 0xdc00 && c <= 0xdfff && i > 0 && (d.charCodeAt(i - 1) & 0xfc00) === 0xd800) {
+                i--;
+                bi += 4;
+            } else {
+                bi += 3;
+            }
         }
         return (10 - (sum % 10)) % 10;
     };
 
     const isValidGtin = (code: string): boolean => {
-        const d = cleanBarcode(code);
-        if (![8, 12, 13, 14].includes(d.length)) return false;
+        const d = String(code ?? '');
+        if (![8, 12, 13, 14].includes(d.length) || !/^\d+$/.test(d)) return false;
         return gtinCheckDigit(d.slice(0, -1)) === Number(d[d.length - 1]);
     };
 
     const expandUpcE = (code: string): string | null => {
-        const d = cleanBarcode(code);
-        if (d.length !== 8) return null;
+        const d = String(code ?? '');
+        if (d.length !== 8 || !/^[01]\d{7}$/.test(d)) return null;
         const ns = d[0];
         const x1 = d[1], x2 = d[2], x3 = d[3], x4 = d[4], x5 = d[5], x6 = d[6], chk = d[7];
         let body = '';
@@ -90,192 +177,1072 @@ function createMacroFlowJsFallback(): any {
         else if (x6 === '3') body = `${ns}${x1}${x2}${x3}00000${x4}${x5}`;
         else if (x6 === '4') body = `${ns}${x1}${x2}${x3}${x4}00000${x5}`;
         else body = `${ns}${x1}${x2}${x3}${x4}${x5}0000${x6}`;
-        return body + chk;
+        const upcA = body + chk;
+        return isValidGtin(upcA) ? upcA : null;
+    };
+
+    const isAcceptableBarcode = (raw: string, format = ''): boolean => {
+        const code = cleanBarcode(raw);
+        if (!code || !/^\d+$/.test(code)) return false;
+        if (String(format || '').toLowerCase().includes('upc_e') && code.length === 8) {
+            return expandUpcE(code) !== null;
+        }
+        if (isValidGtin(code)) return true;
+        return code.length === 8 && expandUpcE(code) !== null;
     };
 
     const barcodeCandidates = (raw: string): string[] => {
         const d = cleanBarcode(raw);
         if (!d) return [];
-        const set = new Set<string>([d]);
-        if (d.length === 12) set.add('0' + d);
-        if (d.length === 13 && d.startsWith('0')) set.add(d.slice(1));
-        if (d.length === 8) {
+        const out = new Set<string>();
+        const blen = utf8ByteLen(d);
+        if (blen === 8) {
+            if (isValidGtin(d)) out.add(d);
             const exp = expandUpcE(d);
-            if (exp) {
-                set.add(exp);
-                set.add('0' + exp);
+            if (exp) { out.add(exp); out.add('0' + exp); }
+            if (!out.size) out.add(d);
+        } else {
+            out.add(d);
+            if (blen === 12) out.add('0' + d);
+            else if (blen === 13 && d.startsWith('0')) out.add(d.slice(1));
+            else if (blen === 14) {
+                if (d.startsWith('0')) out.add(d.slice(1));
+                if (d.startsWith('00')) out.add(d.slice(2));
             }
         }
-        return Array.from(set);
+        return Array.from(out);
+    };
+
+    const formatBarcode = (code: string): string => {
+        const c = cleanBarcode(code);
+        if (!/^[\x00-\x7f]*$/.test(c)) return c;
+        if (c.length === 13) return `${c[0]} ${c.slice(1, 7)} ${c.slice(7)}`;
+        if (c.length === 12) return `${c[0]} ${c.slice(1, 6)} ${c.slice(6, 11)} ${c[11]}`;
+        return c;
+    };
+
+    const usdaGtinSpellings = (raw: string): string[] => {
+        const out = new Set<string>();
+        for (const c of barcodeCandidates(raw)) {
+            const bare = c.replace(/^0+/, '');
+            const minLen = Math.max(utf8ByteLen(bare), 11);
+            const chars = cpLen(bare);
+            for (let len = minLen; len <= 14; len++) {
+                out.add(chars < len ? '0'.repeat(len - chars) + bare : bare);
+            }
+        }
+        return Array.from(out);
+    };
+
+    const valToF64 = (v: unknown): number | null => {
+        if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+        if (typeof v === 'string') {
+            const trimmed = v.trim();
+            if (!trimmed || /^0[xXbBoO]/.test(trimmed)) return null;
+            const n = Number(trimmed);
+            return Number.isFinite(n) ? n : null;
+        }
+        return null;
     };
 
     const scaleFoodPortion = (food: FoodItem, amount: number): FoodItem => {
+        if (!food || typeof food !== 'object' || Array.isArray(food)) {
+            throw new Error('Enter an amount of at least 0.01.');
+        }
         const amt = Number(amount);
-        if (!Number.isFinite(amt) || amt <= 0) {
-            throw new Error('Portion amount must be a positive number.');
+        const existingBase =
+            food.portionBase && typeof food.portionBase === 'object' && !Array.isArray(food.portionBase)
+                ? food.portionBase
+                : null;
+        const baseObj: Record<string, unknown> = existingBase
+            ? clone(existingBase as unknown as Record<string, unknown>)
+            : {
+                  servingSize: food?.servingSize ?? null,
+                  calories: food?.calories ?? null,
+                  protein: food?.protein ?? null,
+                  carbs: food?.carbs ?? null,
+                  fats: food?.fats ?? null,
+                  fiber: food?.fiber ?? null,
+                  sugar: food?.sugar ?? null,
+                  addedSugar: food?.addedSugar ?? null,
+                  saturatedFat: food?.saturatedFat ?? null,
+                  micros:
+                      food?.micros && typeof food.micros === 'object' && !Array.isArray(food.micros)
+                          ? clone(food.micros)
+                          : {}
+              };
+        const baseSize = valToF64(baseObj.servingSize) ?? NaN;
+        if (!Number.isFinite(amt) || amt < 0.01 || !Number.isFinite(baseSize) || baseSize <= 0) {
+            throw new Error('Enter an amount of at least 0.01.');
         }
-        const base = Number(food.servingSize) || 100;
-        const ratio = amt / base;
+        const factor = amt / baseSize;
+        const scaleMacro = (raw: unknown, isCal: boolean): number => {
+            const baseNum = valToF64(raw) ?? 0;
+            const value = baseNum * factor;
+            if (!Number.isFinite(value)) throw new Error('Amount is too large.');
+            const rounded = isCal ? Math.round(value) : round1(value);
+            if (!Number.isFinite(rounded) || Math.abs(rounded) > 1e12) throw new Error('Amount is too large.');
+            return rounded;
+        };
         const next: FoodItem = clone(food);
-        next.servingSize = round2(amt);
-        next.calories = Math.round((Number(food.calories) || 0) * ratio);
-        next.protein = round1((Number(food.protein) || 0) * ratio);
-        next.carbs = round1((Number(food.carbs) || 0) * ratio);
-        next.fats = round1((Number(food.fats) || 0) * ratio);
-        if (food.fiber !== undefined) next.fiber = round1((Number(food.fiber) || 0) * ratio);
-        if (food.sugar !== undefined) next.sugar = round1((Number(food.sugar) || 0) * ratio);
-        if (food.addedSugar !== undefined) next.addedSugar = round1((Number(food.addedSugar) || 0) * ratio);
-        if (food.saturatedFat !== undefined) next.saturatedFat = round1((Number(food.saturatedFat) || 0) * ratio);
+        next.servingSize = amt;
+        next.portionBase = clone(baseObj) as unknown as FoodItem['portionBase'];
+        next.calories = scaleMacro(baseObj.calories, true);
+        next.protein = scaleMacro(baseObj.protein, false);
+        next.carbs = scaleMacro(baseObj.carbs, false);
+        next.fats = scaleMacro(baseObj.fats, false);
+        next.fiber = scaleMacro(baseObj.fiber, false);
+        next.sugar = scaleMacro(baseObj.sugar, false);
+        next.addedSugar = scaleMacro(baseObj.addedSugar, false);
+        next.saturatedFat = scaleMacro(baseObj.saturatedFat, false);
         next.netCarbs = round1(Math.max(0, (Number(next.carbs) || 0) - (Number(next.fiber) || 0)));
-        if (food.micros) {
-            const m: MicronutrientMap = {};
-            for (const [k, v] of Object.entries(food.micros)) {
-                m[k] = round2((Number(v) || 0) * ratio);
+        const scaledMicros: MicronutrientMap = {};
+        const baseMicros = baseObj.micros as Record<string, unknown> | undefined;
+        if (baseMicros && typeof baseMicros === 'object' && !Array.isArray(baseMicros)) {
+            for (const [k, v] of Object.entries(baseMicros)) {
+                const baseNum = valToF64(v) ?? 0;
+                const scaledVal = baseNum * factor;
+                if (!Number.isFinite(scaledVal) || Math.abs(scaledVal) > 1e12) throw new Error('Amount is too large.');
+                scaledMicros[k] = scaledVal;
             }
-            next.micros = m;
         }
+        next.micros = scaledMicros;
         return next;
     };
 
+    const valToStr = (v: unknown): string => {
+        if (typeof v === 'string') return v;
+        if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+        if (typeof v === 'boolean') return String(v);
+        return '';
+    };
+
+    const isPureMetricLabel = (s: string): boolean => {
+        const trimmed = s.trim();
+        if (!trimmed) return false;
+        const lower = trimmed.toLowerCase();
+        let numPart: string;
+        if (lower.endsWith('ml')) {
+            numPart = lower.slice(0, -2).trim();
+        } else if (lower.endsWith('g')) {
+            numPart = lower.slice(0, -1).trim();
+        } else {
+            return false;
+        }
+        return numPart.length > 0 && /^[0-9.,]+$/.test(numPart);
+    };
+
     const buildPortionOptions = (food: FoodItem): PortionOption[] => {
-        const unit = (food.servingUnit || 'g').trim() || 'g';
-        const base = Number(food.servingSize) || 100;
-        const opts: PortionOption[] = [];
-        const sq = Number(food.servingQuantity);
-        if (sq > 0 && (food.servingLabel || sq !== base)) {
-            opts.push({
+        const unitRaw = valToStr(food?.servingUnit);
+        const unit = unitRaw === '' ? 'g' : unitRaw;
+        const metric = unit === 'g' || unit === 'ml';
+        const options: PortionOption[] = [];
+        const servingQty = valToF64(food?.servingQuantity) ?? 0;
+        const servingSize = valToF64(food?.servingSize) ?? 0;
+        const servingLabel = valToStr(food?.servingLabel);
+
+        if (metric && servingQty > 0) {
+            const label =
+                servingLabel.length > 0 && !isPureMetricLabel(servingLabel)
+                    ? `serving \u00b7 ${servingLabel}`
+                    : `serving (${formatAmount(servingQty)} ${unit})`;
+            options.push({
                 id: 'serving',
-                label: food.servingLabel || `1 serving (${formatAmount(sq)} ${unit})`,
-                size: sq,
-                defaultAmount: 1,
-                step: 0.5
+                label,
+                size: servingQty,
+                step: 0.5,
+                defaultAmount: 1
+            });
+        } else if (metric && servingSize > 0 && Math.abs(servingSize - 100) > Number.EPSILON) {
+            options.push({
+                id: 'serving',
+                label: `serving (${formatAmount(servingSize)} ${unit})`,
+                size: servingSize,
+                step: 0.5,
+                defaultAmount: 1
             });
         }
-        opts.push({
-            id: 'unit',
-            label: unit,
-            size: 1,
-            defaultAmount: base,
-            step: unit === 'g' || unit === 'ml' ? (base >= 50 ? 10 : 5) : 0.5
-        });
-        if (unit.toLowerCase() === 'g') {
-            opts.push({ id: 'oz', label: 'oz (28.35g)', size: 28.3495, defaultAmount: round1(base / 28.3495) || 1, step: 0.5 });
-        } else if (unit.toLowerCase() === 'ml') {
-            opts.push({ id: 'fl_oz', label: 'fl oz (29.57ml)', size: 29.5735, defaultAmount: round1(base / 29.5735) || 1, step: 1 });
+
+        if (metric) {
+            options.push({
+                id: 'unit',
+                label: unit,
+                size: 1,
+                step: 10,
+                defaultAmount: servingSize > 0 ? servingSize : 100
+            });
+            if (unit === 'g') {
+                options.push({
+                    id: 'oz',
+                    label: 'oz (28 g)',
+                    size: 28.3495,
+                    step: 0.5,
+                    defaultAmount: 1
+                });
+            } else if (unit === 'ml') {
+                options.push({
+                    id: 'fl oz',
+                    label: 'fl oz (30 ml)',
+                    size: 29.5735,
+                    step: 0.5,
+                    defaultAmount: 1
+                });
+            }
+        } else {
+            options.push({
+                id: 'unit',
+                label: unit === 'serving' ? 'serving(s)' : unit,
+                size: 1,
+                step: 1,
+                defaultAmount: servingSize > 0 ? servingSize : 1
+            });
         }
-        return opts;
+
+        return options;
     };
 
     const defaultPortionFood = (food: FoodItem): FoodItem => {
-        const sq = Number(food.servingQuantity);
-        const base = Number(food.servingSize) || 100;
-        if (sq > 0 && Math.abs(sq - base) > 0.01) {
-            return scaleFoodPortion(food, sq);
+        if (!food || typeof food !== 'object' || Array.isArray(food)) {
+            return {} as FoodItem;
+        }
+        const options = buildPortionOptions(food);
+        const first = options[0];
+        if (first) {
+            try {
+                return scaleFoodPortion(food, first.defaultAmount * first.size);
+            } catch {
+                return clone(food);
+            }
         }
         return clone(food);
     };
 
     const portionDescription = (food: FoodItem): string => {
-        const f = defaultPortionFood(food);
-        return food.servingLabel ? `${food.servingLabel} (${formatAmount(f.servingSize)} ${f.servingUnit || 'g'})` : `${formatAmount(f.servingSize)} ${f.servingUnit || 'g'}`;
+        const options = buildPortionOptions(food);
+        const option = options[0];
+        if (option.id === 'serving') {
+            return `1 ${option.label}`;
+        }
+        return `${formatAmount(option.defaultAmount)} ${option.label}`;
+    };
+
+    const isAiFood = (food: FoodItem | null | undefined): boolean => {
+        const t = String(food?.type || '');
+        return t.split(/\s+/).some(w => w === 'AI' || w === 'Gemini');
     };
 
     const foodIcon = (food: FoodItem | null | undefined): [string, string] => {
-        const n = `${food?.name || ''} ${food?.type || ''} ${food?.store || ''}`.toLowerCase();
-        if (/vitamin|supplement|creatine|omega|magnesium|zinc|tablet|softgel|capsule/.test(n)) return ['fa-capsules', 'pack'];
-        if (/chicken|turkey|beef|steak|pork|ham|bacon|sausage/.test(n)) return ['fa-drumstick-bite', 'protein'];
-        if (/salmon|tuna|cod|shrimp|fish|sardine|tilapia/.test(n)) return ['fa-fish', 'protein'];
-        if (/egg/.test(n)) return ['fa-egg', 'protein'];
-        if (/milk|yogurt|cheese|cottage|kefir|whey|butter/.test(n)) return ['fa-cheese', 'dairy'];
-        if (/apple|banana|berry|blueberr|strawberr|orange|grape|mango|avocado|peach|pear/.test(n)) return ['fa-apple-whole', 'fruit'];
-        if (/broccoli|spinach|kale|carrot|salad|lettuce|pepper|tomato|cucumber|onion|zucchini|asparagus|vegetable/.test(n)) return ['fa-carrot', 'veg'];
-        if (/oat|rice|quinoa|pasta|noodle|barley|grain/.test(n)) return ['fa-wheat-awn', 'grain'];
-        if (/bread|toast|bagel|tortilla|bun|sourdough/.test(n)) return ['fa-bread-slice', 'grain'];
-        if (/almond|walnut|peanut|cashew|seed|chia|flax|bean|lentil|chickpea|tofu|edamame/.test(n)) return ['fa-seedling', 'veg'];
-        if (/coffee|tea|latte|espresso/.test(n)) return ['fa-mug-hot', 'drink'];
-        if (/oil|olive/.test(n)) return ['fa-bottle-droplet', 'fat'];
-        if (/chili|soup|bowl|curry|stew|recipe|meal/.test(n)) return ['fa-bowl-food', 'meal'];
-        if (/cookie|chocolate|cake|bar|snack|chip|pretzel/.test(n)) return ['fa-cookie', 'snack'];
-        return ['fa-utensils', 'pack'];
-    };
+        const t = String(food?.type || '');
+        if (isAiFood(food)) {
+            return ['fa-wand-magic-sparkles', 'ai'];
+        }
+        if (t.toLowerCase().includes('quick')) {
+            return ['fa-bolt', 'quick'];
+        }
 
-    const isAiFood = (food: FoodItem | null | undefined): boolean =>
-        Boolean(food && (/ai/i.test(String(food.type || '')) || /gemini/i.test(String(food.store || ''))));
+        const nameLower = String(food?.name || '').toLowerCase();
+        const words = nameLower.split(/[^a-z0-9_]+/).filter(Boolean);
+        const hasAny = (list: readonly string[]): boolean => words.some(w => list.includes(w));
+
+        switch (t) {
+            case 'Fruit':
+                return ['fa-apple-whole', 'fruit'];
+            case 'Vegetable':
+                return ['fa-carrot', 'veg'];
+            case 'Dairy/Eggs':
+                return ['fa-cheese', 'dairy'];
+            case 'Grain':
+                return ['fa-wheat-awn', 'grain'];
+            case 'Meat':
+                return ['fa-drumstick-bite', 'meat'];
+            case 'Seafood':
+                return ['fa-fish', 'fish'];
+            case 'Nuts/Seeds':
+                return ['fa-seedling', 'nuts'];
+            case 'Legume':
+                return ['fa-seedling', 'veg'];
+            case 'Fats/Oils':
+                return ['fa-bottle-droplet', 'fat'];
+            case 'Condiment':
+                return ['fa-jar', 'fat'];
+            case 'Snack':
+            case 'Sweet':
+                return ['fa-cookie', 'sweet'];
+            case 'Mixed Dish':
+                return ['fa-bowl-food', 'meal'];
+            case 'Beverage': {
+                const isCold = hasAny([
+                    'lassi', 'chaas', 'buttermilk', 'shikanji', 'nimbu', 'jaljeera', 'sugarcane',
+                    'horchata', 'agua', 'boba', 'bubble', 'iced', 'cold', 'juice', 'smoothie',
+                    'soda', 'cola', 'lemonade', 'water', 'milkshake', 'thandai', 'panna',
+                    'falooda', 'kokum', 'solkadhi'
+                ]);
+                return isCold ? ['fa-glass-water', 'drink'] : ['fa-mug-hot', 'drink'];
+            }
+            case 'Supplement':
+                return ['fa-capsules', 'pack'];
+            default:
+                break;
+        }
+
+        if (hasAny(['coffee', 'latte', 'espresso', 'cappuccino', 'tea', 'chai', 'matcha', 'mate', 'kahwa', 'cocoa'])) {
+            return ['fa-mug-hot', 'drink'];
+        }
+        if (hasAny(['lassi', 'chaas', 'buttermilk', 'shikanji', 'jaljeera', 'horchata', 'boba', 'thandai', 'falooda'])) {
+            return ['fa-glass-water', 'drink'];
+        }
+        if (hasAny(['juice', 'soda', 'cola', 'coke', 'smoothie', 'drink', 'beer', 'wine', 'milkshake', 'lemonade'])) {
+            return ['fa-bottle-water', 'drink'];
+        }
+        if (hasAny(['egg', 'eggs', 'shakshuka', 'tamagoyaki']) || nameLower.includes('omelet')) {
+            return ['fa-egg', 'egg'];
+        }
+        if (
+            hasAny([
+                'chicken', 'beef', 'pork', 'turkey', 'lamb', 'mutton', 'goat', 'duck', 'steak',
+                'bacon', 'ham', 'sausage', 'meat', 'mince', 'jerky', 'kebab', 'kabab', 'shawarma',
+                'gyro', 'gyros', 'bulgogi', 'tonkatsu', 'carnitas', 'biltong', 'suya', 'brisket'
+            ])
+        ) {
+            return ['fa-drumstick-bite', 'meat'];
+        }
+        if (
+            hasAny([
+                'salmon', 'tuna', 'fish', 'cod', 'shrimp', 'prawn', 'prawns', 'sardine', 'sardines',
+                'trout', 'tilapia', 'mackerel', 'sushi', 'sashimi', 'nigiri', 'ceviche', 'poke',
+                'mussel', 'mussels', 'crab', 'lobster', 'squid', 'calamari', 'anchovy', 'hilsa',
+                'rohu', 'pomfret'
+            ])
+        ) {
+            return ['fa-fish', 'fish'];
+        }
+        if (hasAny(['pizza'])) {
+            return ['fa-pizza-slice', 'grain'];
+        }
+        if (hasAny(['burger', 'hamburger', 'cheeseburger'])) {
+            return ['fa-burger', 'meat'];
+        }
+        if (
+            hasAny([
+                'biryani', 'biriyani', 'pulao', 'pulav', 'khichdi', 'khichuri', 'curry', 'masala',
+                'korma', 'vindaloo', 'sambar', 'sambhar', 'rasam', 'kadhi', 'sabzi', 'subzi',
+                'ramen', 'pho', 'laksa', 'bibimbap', 'paella', 'tagine', 'jollof', 'feijoada',
+                'gumbo', 'chili', 'soup', 'stew', 'bowl', 'taco', 'tacos', 'burrito', 'enchilada',
+                'quesadilla', 'momo', 'momos', 'dumpling', 'dumplings', 'gyoza', 'pierogi',
+                'samosa', 'empanada', 'falafel', 'thali', 'poutine', 'avial', 'undhiyu', 'chole',
+                'rajma'
+            ])
+        ) {
+            return ['fa-bowl-food', 'meal'];
+        }
+        if (
+            hasAny([
+                'bread', 'toast', 'bagel', 'bun', 'wrap', 'tortilla', 'pita', 'croissant', 'sandwich',
+                'roti', 'rotis', 'chapati', 'chapatti', 'phulka', 'naan', 'paratha', 'parotta',
+                'kulcha', 'poori', 'puri', 'bhatura', 'thepla', 'bhakri', 'dosa', 'dosai', 'appam',
+                'uttapam', 'lavash', 'focaccia', 'ciabatta', 'baguette', 'pretzel', 'arepa',
+                'pupusa', 'injera', 'crumpet', 'scone'
+            ])
+        ) {
+            return ['fa-bread-slice', 'grain'];
+        }
+        if (
+            hasAny([
+                'rice', 'pasta', 'oat', 'oats', 'oatmeal', 'porridge', 'cereal', 'granola', 'quinoa',
+                'noodle', 'noodles', 'couscous', 'cheerios', 'spaghetti', 'idli', 'idly', 'poha',
+                'upma', 'pongal', 'puttu', 'ragi', 'jowar', 'bajra', 'millet', 'atta', 'sooji',
+                'rava', 'semolina', 'soba', 'udon', 'gnocchi', 'risotto', 'polenta', 'fufu', 'ugali'
+            ])
+        ) {
+            return ['fa-wheat-awn', 'grain'];
+        }
+        if (
+            hasAny([
+                'chocolate', 'cookie', 'cookies', 'biscuit', 'biscuits', 'cake', 'candy', 'candies',
+                'sweet', 'sweets', 'donut', 'donuts', 'nutella', 'brownie', 'brownies', 'muffin',
+                'muffins', 'bar', 'bars', 'gulab', 'jamun', 'jalebi', 'rasgulla', 'rasmalai',
+                'kheer', 'payasam', 'halwa', 'ladoo', 'laddu', 'barfi', 'burfi', 'katli', 'peda',
+                'sandesh', 'modak', 'kulfi', 'baklava', 'kunafa', 'churro', 'churros', 'tiramisu',
+                'gelato', 'mochi', 'pavlova', 'flan', 'mithai', 'pastry'
+            ]) ||
+            nameLower.includes('ice cream')
+        ) {
+            return ['fa-cookie', 'sweet'];
+        }
+        if (
+            hasAny([
+                'nut', 'nuts', 'almond', 'almonds', 'peanut', 'peanuts', 'cashew', 'cashews',
+                'walnut', 'walnuts', 'pistachio', 'pistachios', 'seed', 'seeds', 'chia', 'flax'
+            ])
+        ) {
+            return ['fa-seedling', 'nuts'];
+        }
+        if (
+            hasAny([
+                'milk', 'yogurt', 'yoghurt', 'cheese', 'cheddar', 'mozzarella', 'feta', 'kefir',
+                'cream', 'skyr', 'cottage', 'whey', 'paneer', 'dahi', 'curd', 'raita', 'labneh',
+                'halloumi', 'burrata', 'ricotta', 'gouda', 'parmesan', 'khoya', 'mawa'
+            ])
+        ) {
+            return ['fa-cheese', 'dairy'];
+        }
+        if (
+            hasAny([
+                'apple', 'apples', 'banana', 'bananas', 'berry', 'berries', 'orange', 'oranges',
+                'grape', 'grapes', 'mango', 'melon', 'peach', 'pear', 'pears', 'kiwi', 'pineapple',
+                'cherry', 'cherries', 'fruit', 'lemon', 'avocado', 'date', 'dates'
+            ])
+        ) {
+            return ['fa-apple-whole', 'fruit'];
+        }
+        if (
+            hasAny([
+                'broccoli', 'spinach', 'salad', 'lettuce', 'kale', 'carrot', 'carrots', 'tomato',
+                'tomatoes', 'pepper', 'peppers', 'cucumber', 'onion', 'onions', 'bean', 'beans',
+                'peas', 'lentil', 'lentils', 'chickpea', 'chickpeas', 'potato', 'potatoes', 'corn',
+                'zucchini', 'cauliflower', 'mushroom', 'mushrooms', 'dal', 'daal', 'dhal', 'moong',
+                'toor', 'masoor', 'urad', 'bhindi', 'okra', 'baingan', 'eggplant', 'palak', 'gobi',
+                'gobhi', 'aloo', 'lauki', 'karela', 'plantain', 'cassava', 'yuca', 'taro', 'kimchi',
+                'chana'
+            ]) ||
+            words.some(w => w.startsWith('veg'))
+        ) {
+            return ['fa-carrot', 'veg'];
+        }
+        if (hasAny(['oil', 'olive', 'ghee', 'butter', 'mayo', 'dressing', 'tahini', 'lard'])) {
+            return ['fa-bottle-droplet', 'fat'];
+        }
+        if (t.toLowerCase().includes('custom')) {
+            return ['fa-star', 'mine'];
+        }
+        return ['fa-basket-shopping', 'pack'];
+    };
 
     const sourceBadge = (food: FoodItem | null | undefined): string => {
         if (!food) return '';
         const t = String(food.type || '').toLowerCase();
-        const s = String(food.store || '').toLowerCase();
-        if (t.includes('ai') || s.includes('gemini')) return '<span class="badge ai">AI</span>';
-        if (t.includes('custom')) return '<span class="badge">My food</span>';
-        if (t.includes('supplement') || s.includes('costco')) return '<span class="badge">Supplement</span>';
-        if (s.includes('usda')) return '<span class="badge">USDA</span>';
-        if (s.includes('open food')) return '<span class="badge">OFF</span>';
+        if (isAiFood(food)) return '<span class="badge ai"><i class="fa-solid fa-wand-magic-sparkles"></i>AI estimate</span>';
+        if (t.includes('custom')) return '<span class="badge brand"><i class="fa-solid fa-user"></i>My food</span>';
+        if (t.includes('open food facts')) return '<span class="badge">Open Food Facts</span>';
+        if (t.includes('usda')) return '<span class="badge">USDA</span>';
+        if (t.includes('quick')) return '<span class="badge">Quick add</span>';
         return '';
     };
 
-    const normalizeSmartSearchQuery = (rawQuery: string): SmartSearchQuery => {
-        const normalized = String(rawQuery || '').trim().toLowerCase().replace(/[^a-z0-9\s.'-]/g, ' ').replace(/\s+/g, ' ').trim();
-        let inferredStore = '';
-        if (/\bcostco|kirkland\b/i.test(normalized)) inferredStore = 'Costco';
-        else if (/\btrader\s*joe/i.test(normalized)) inferredStore = "Trader Joe's";
-        else if (/\bwhole\s*foods|365\b/i.test(normalized)) inferredStore = 'Whole Foods';
-        return { original: String(rawQuery || ''), normalized, inferredStore };
+    const hasAtLeastTwoChars = (s: string): boolean =>
+        s.length >= 3 || (s.length === 2 && (s.codePointAt(0) ?? 0) <= 0xffff);
+    const asciiLower = (s: string): string =>
+        !/[A-Z]/.test(s) ? s : !/[^\x00-\x7f]/.test(s) ? s.toLowerCase() : s.replace(/[A-Z]+/g, m => m.toLowerCase());
+    const startsWithAsciiCi = (s: string, pos: number, kw: string): boolean => {
+        if (pos + kw.length > s.length) return false;
+        for (let k = 0; k < kw.length; k++) {
+            let c = s.charCodeAt(pos + k);
+            if (c >= 65 && c <= 90) c += 32;
+            if (c !== kw.charCodeAt(k)) return false;
+        }
+        return true;
+    };
+    const isWsAt = (s: string, i: number): boolean => {
+        const c = s.charCodeAt(i);
+        return c === 32 || (c >= 9 && c <= 13) || (c >= 128 && RE_RUST_WS.test(s[i]));
     };
 
-    const scoreFoodMatch = (query: string, food: FoodItem): number => {
-        const q = query.trim().toLowerCase();
-        if (!q) return 0;
-        const name = String(food.name || '').toLowerCase();
-        const extra = `${food.brand || ''} ${food.store || ''} ${food.type || ''}`.toLowerCase();
-        const full = `${name} ${extra}`;
-        if (name === q) return 1000;
-        if (name.startsWith(q)) return 820 - Math.min(100, name.length);
-        if (name.includes(q)) return 640 - Math.min(100, name.length);
-        const tokens = q.split(/\s+/).filter(Boolean);
-        let hits = 0;
-        let bonus = 0;
-        for (const tok of tokens) {
-            if (name.includes(tok)) {
-                hits++;
-                bonus += name.startsWith(tok) ? 40 : 20;
-            } else if (full.includes(tok)) {
-                hits++;
-                bonus += 10;
-            } else if (tok.length >= 4) {
-                const sub = tok.slice(0, tok.length - 1);
-                if (full.includes(sub)) {
-                    hits += 0.6;
-                    bonus += 5;
+    const RE_NEEDS_FOLD = /[A-Z\u0080-\u058f\u1000-\u2fff\ua640-\uabff\ud800-\udfff\ufe20-\ufe2f\uff00-\uffff]/;
+    const FOLD_MAP: Record<string, string> = { đ: 'd', ð: 'd', ø: 'o', ł: 'l', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe' };
+    const foldDiacritics = (s: string): string => {
+        const str = String(s || '');
+        if (!RE_NEEDS_FOLD.test(str)) return str;
+        if (!/[^\x00-\x7f]/.test(str)) return str.toLowerCase();
+        return str
+            .replace(/İ/g, 'i')
+            .toLowerCase()
+            .replace(/[\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+/g, '')
+            .replace(/\p{Script=Latin}+/gu, seg =>
+                seg.normalize('NFD').replace(/[\u0300-\u036f\u1dc0-\u1dff]/g, '')
+            )
+            .replace(/[đðøłıßæœ]/g, ch => FOLD_MAP[ch]);
+    };
+
+    const RE_WORD_CHAR = /[\p{Alphabetic}\p{N}_]/u;
+    const isWordCharAt = (s: string, i: number, rev: boolean): boolean => {
+        const c = s.charCodeAt(i);
+        if (c < 128) return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95;
+        if (rev && c >= 0xdc00 && c <= 0xdfff && i > 0) return RE_WORD_CHAR.test(s.slice(i - 1, i + 1));
+        if (!rev && c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) return RE_WORD_CHAR.test(s.slice(i, i + 2));
+        return RE_WORD_CHAR.test(s[i]);
+    };
+    const replacePhraseCi = (input: string, lower: string, phraseLower: string, replacement: string): string => {
+        const plen = phraseLower.length;
+        const isPcRule = phraseLower === 'pc';
+        const parts: string[] = [];
+        let copyFrom = 0;
+        let pos = lower.indexOf(phraseLower, 0);
+        while (pos !== -1) {
+            const end = pos + plen;
+            const leftOk = pos === 0 || !isWordCharAt(input, pos - 1, true);
+            const rightOk = end >= input.length || !isWordCharAt(input, end, false);
+            let precededByNumber = false;
+            if (isPcRule && leftOk && rightOk) {
+                let k = pos - 1;
+                while (k >= 0 && isWsAt(input, k)) k--;
+                precededByNumber = k >= 0 && input.charCodeAt(k) >= 48 && input.charCodeAt(k) <= 57;
+            }
+            if (leftOk && rightOk && !precededByNumber) {
+                parts.push(input.slice(copyFrom, pos), replacement);
+                copyFrom = end;
+                pos = lower.indexOf(phraseLower, end);
+            } else {
+                pos = lower.indexOf(phraseLower, pos + 1);
+            }
+        }
+        if (copyFrom === 0) return input;
+        parts.push(input.slice(copyFrom));
+        return parts.join('');
+    };
+
+    const SMART_REPS: ReadonlyArray<readonly [string, string]> = [
+        ['popcoen', 'popcorn'], ['popcron', 'popcorn'], ['pop corn', 'popcorn'], ['microwav', 'microwave'],
+        ['presidents choice', "President's Choice"], ['pc', "President's Choice"],
+        ['no name', 'No Name'], ['noname', 'No Name'], ['greatvalue', 'Great Value'],
+        ['kirkland', 'Kirkland Signature'], ['compliment', 'Compliments'],
+        ['yoghurt', 'yogurt'], ['protien', 'protein'], ['choclate', 'chocolate']
+    ];
+    const RE_NON_SPACE_WS = new RegExp(`[${WS_CLS.replace(' ', '')}]`);
+    const normalizeQueryText = (original: string): string => {
+        let q = original;
+        if (/[pmngkcyPMNGKCY]/.test(q)) {
+            const pureAscii = !/[^\x00-\x7f]/.test(q);
+            const hasDigit = pureAscii && /\d/.test(q);
+            let lower = asciiLower(q);
+            for (const [pat, rep] of SMART_REPS) {
+                if (lower.includes(pat)) {
+                    const next = pureAscii && (pat !== 'pc' || !hasDigit)
+                        ? q.replace(new RegExp('\\b' + pat + '\\b', 'gi'), rep)
+                        : replacePhraseCi(q, lower, pat, rep);
+                    if (next !== q) { q = next; lower = asciiLower(q); }
                 }
             }
         }
-        if (hits === 0) return 0;
-        const ratio = hits / tokens.length;
-        return ratio >= 0.5 ? Math.round(ratio * 450 + bonus - Math.min(60, name.length * 0.5)) : 0;
+        return !q.includes('  ') && !RE_NON_SPACE_WS.test(q) ? q : q.split(RE_RUST_WS_RUN).filter(Boolean).join(' ');
+    };
+
+    const normalizeSmartSearchQuery = (rawQuery: string): SmartSearchQuery => {
+        const original = String(rawQuery ?? '').replace(RE_RUST_TRIM, '');
+        const normalized = normalizeQueryText(original);
+        let inferredStore = 'all';
+        if (/[A-Za-z]/.test(normalized)) {
+            const ql = normalized.toLowerCase();
+            if (ql.includes('president') || ql.includes('loblaws') || ql.includes('superstore')) inferredStore = 'loblaws';
+            else if (ql.includes('no name') || ql.includes('nofrills')) inferredStore = 'nofrills';
+            else if (ql.includes('compliments') || ql.includes('sobeys') || ql.includes('freshco')) inferredStore = 'sobeys';
+            else if (ql.includes('great value') || ql.includes('walmart')) inferredStore = 'walmart';
+            else if (ql.includes('kirkland') || ql.includes('costco')) inferredStore = 'costco';
+            else if (ql.includes('selection') || ql.includes('metro')) inferredStore = 'metro';
+        }
+        return { original, normalized, inferredStore };
+    };
+
+    const tokenizeWords = (folded: string): string[] =>
+        folded.split(!/[^\x00-\x7f]/.test(folded) ? /[^a-zA-Z0-9]+/ : /[^\p{Alphabetic}\p{N}]+/u).filter(Boolean);
+
+    const FUZZY_STOP_WORDS = new Set(['and', 'with', 'for', 'the', 'per', 'raw', 'from', 'into', 'style', 'low', 'non']);
+
+    const diceUsedBuf = new Uint8Array(64);
+    const diceSimilarity = (a: string, b: string): number => {
+        if (a === b) return a.length ? 1 : 0;
+        if (a.length < 2 || b.length < 2) return 0;
+        const na = a.length - 1, nb = b.length - 1;
+        let inter = 0;
+        if (nb <= 30) {
+            let usedMask = 0;
+            for (let i = 0; i < na; i++) {
+                const a0 = a.charCodeAt(i), a1 = a.charCodeAt(i + 1);
+                for (let j = 0; j < nb; j++) {
+                    const bit = 1 << j;
+                    if ((usedMask & bit) === 0 && b.charCodeAt(j) === a0 && b.charCodeAt(j + 1) === a1) {
+                        usedMask |= bit; inter++; break;
+                    }
+                }
+            }
+        } else {
+            const used = nb <= 64 ? (diceUsedBuf.fill(0, 0, nb), diceUsedBuf) : new Uint8Array(nb);
+            for (let i = 0; i < na; i++) {
+                const a0 = a.charCodeAt(i), a1 = a.charCodeAt(i + 1);
+                for (let j = 0; j < nb; j++) {
+                    if (!used[j] && b.charCodeAt(j) === a0 && b.charCodeAt(j + 1) === a1) {
+                        used[j] = 1; inter++; break;
+                    }
+                }
+            }
+        }
+        return (2 * inter) / (na + nb);
+    };
+
+    const levPrevBuf = new Int32Array(64);
+    const levCurrBuf = new Int32Array(64);
+    const boundedLevenshtein = (a: string, b: string, maxDist: number): number | null => {
+        const m = a.length, n = b.length, diff = m > n ? m - n : n - m;
+        if (diff > maxDist) return null;
+        if (m === 0) return n <= maxDist ? n : null;
+        if (n === 0) return m <= maxDist ? m : null;
+        if (maxDist === 1) {
+            const minLen = m < n ? m : n;
+            let i = 0;
+            while (i < minLen && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+            if (i === minLen) return diff;
+            if (m === n) return a.slice(i + 1) === b.slice(i + 1) ? 1 : null;
+            return (m > n ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1)) ? 1 : null;
+        }
+        let prev = n < 64 ? levPrevBuf : new Int32Array(n + 1);
+        let curr = n < 64 ? levCurrBuf : new Int32Array(n + 1);
+        const initHi = n < maxDist ? n : maxDist, sentinel = maxDist + 1;
+        for (let j = 0; j <= initHi; j++) prev[j] = j;
+        for (let i = 1; i <= m; i++) {
+            const lo = i - maxDist > 1 ? i - maxDist : 1, hi = i + maxDist < n ? i + maxDist : n;
+            curr[lo - 1] = lo === 1 ? i : sentinel;
+            if (hi > i - 1 + maxDist) prev[hi] = sentinel;
+            let rowMin = curr[lo - 1];
+            const ca = a.charCodeAt(i - 1);
+            for (let j = lo; j <= hi; j++) {
+                let v = prev[j] + 1;
+                const v2 = curr[j - 1] + 1, v3 = prev[j - 1] + (ca === b.charCodeAt(j - 1) ? 0 : 1);
+                if (v2 < v) v = v2;
+                if (v3 < v) v = v3;
+                curr[j] = v;
+                if (v < rowMin) rowMin = v;
+            }
+            if (rowMin > maxDist) return null;
+            const tmp = prev; prev = curr; curr = tmp;
+        }
+        return prev[n] <= maxDist ? prev[n] : null;
+    };
+
+    const NON_ASCII_BIT = 1 << 27;
+    const LETTER_S_BIT = 1 << (115 - 97);
+
+    const firstCharBit = (s: string): number => {
+        if (!s.length) return 0;
+        const c = s.charCodeAt(0);
+        return c >= 97 && c <= 122 ? 1 << (c - 97) : c >= 48 && c <= 57 ? 1 << 26 : NON_ASCII_BIT;
+    };
+    const wordAsciiMask = (s: string): number => {
+        let mask = 0;
+        for (let i = 0; i < s.length; i++) {
+            const c = s.charCodeAt(i);
+            if (c >= 97 && c <= 122) mask |= 1 << (c - 97);
+            else if (c >= 48 && c <= 57) mask |= 1 << 26;
+            else return NON_ASCII_BIT;
+        }
+        return mask;
+    };
+    const alnumAsciiMask = (s: string): number => {
+        let mask = 0;
+        for (let i = 0; i < s.length; i++) {
+            const c = s.charCodeAt(i);
+            if (c >= 97 && c <= 122) mask |= 1 << (c - 97);
+            else if (c >= 48 && c <= 57) mask |= 1 << 26;
+            else if (c >= 128) return NON_ASCII_BIT;
+        }
+        return mask;
+    };
+    const popLe = (v: number, m: number): boolean => {
+        const x = v & (v - 1);
+        return m === 1 ? x === 0 : (x & (x - 1)) === 0;
+    };
+
+    interface FallbackCandidateFields {
+        nameFolded: string; nameWords: string[]; nameWordMasks: number[]; maxNameWordLen: number;
+        nameFirstMask: number; nameAllMask: number; aliasesFolded: string[]; maxAliasLen: number;
+        aliasWords: string[]; aliasWordMasks: number[]; maxAliasWordLen: number;
+        aliasFirstMask: number; aliasAllMask: number; metaWords: string[]; metaFirstMask: number;
+        cuisineFolded: string; regionFolded: string; nameCharLen: number;
+    }
+
+    const buildWordMasks = (words: string[], initAll = 0): { masks: number[]; firstMask: number; allMask: number; maxLen: number } => {
+        const masks: number[] = [];
+        let firstMask = 0, allMask = initAll, maxLen = 0;
+        for (const w of words) {
+            const m = wordAsciiMask(w);
+            masks.push(m); firstMask |= firstCharBit(w); allMask |= m;
+            if (w.length > maxLen) maxLen = w.length;
+        }
+        return { masks, firstMask, allMask, maxLen };
+    };
+
+    const buildCandidateFields = (food: FoodItem): FallbackCandidateFields => {
+        const name = String(food?.name || ''), nameFolded = foldDiacritics(name.trim());
+        const nameWordSet = new Set<string>(tokenizeWords(nameFolded)), nameWords = Array.from(nameWordSet);
+        const nm = buildWordMasks(nameWords, alnumAsciiMask(nameFolded));
+        const aliasesFolded: string[] = [], aliasWordSet = new Set<string>();
+        let maxAliasLen = 0;
+        const pushAlias = (raw: string): void => {
+            const folded = foldDiacritics(raw.trim());
+            if (folded) {
+                for (const w of tokenizeWords(folded)) if (!nameWordSet.has(w)) aliasWordSet.add(w);
+                if (!aliasesFolded.includes(folded)) {
+                    aliasesFolded.push(folded);
+                    if (folded.length > maxAliasLen) maxAliasLen = folded.length;
+                }
+            }
+        };
+        if (Array.isArray(food?.aliases)) for (const a of food.aliases) pushAlias(String(a || ''));
+        else if (typeof food?.aliases === 'string') for (const part of String(food.aliases).split(',')) pushAlias(part);
+        const aliasWords = Array.from(aliasWordSet), am = buildWordMasks(aliasWords);
+        const metaWordSet = new Set<string>();
+        let metaFirstMask = 0;
+        for (const src of [food?.brand, food?.store, food?.type, food?.cuisine, food?.region]) {
+            const trimmed = String(src || '').trim();
+            if (trimmed) for (const w of tokenizeWords(foldDiacritics(trimmed))) { metaFirstMask |= firstCharBit(w); metaWordSet.add(w); }
+        }
+        return {
+            nameFolded, nameWords, nameWordMasks: nm.masks, maxNameWordLen: nm.maxLen,
+            nameFirstMask: nm.firstMask, nameAllMask: nm.allMask, aliasesFolded, maxAliasLen,
+            aliasWords, aliasWordMasks: am.masks, maxAliasWordLen: am.maxLen,
+            aliasFirstMask: am.firstMask, aliasAllMask: am.allMask, metaWords: Array.from(metaWordSet), metaFirstMask,
+            cuisineFolded: foldDiacritics(String(food?.cuisine || '').trim()),
+            regionFolded: foldDiacritics(String(food?.region || '').trim()), nameCharLen: cpLen(name)
+        };
+    };
+
+    interface FallbackIndexedStaple { food: FoodItem; fields: FallbackCandidateFields; }
+    let cachedStapleIndex: FallbackIndexedStaple[] | null = null;
+    const getStapleIndex = (): FallbackIndexedStaple[] => {
+        if (!cachedStapleIndex) cachedStapleIndex = getHydratedStaples().map(food => ({ food, fields: buildCandidateFields(food) }));
+        return cachedStapleIndex;
+    };
+
+    const RE_LEADING_ALNUM = /^[\p{L}\p{N}]/u;
+    const startsAtWordBoundary = (haystack: string, needle: string): boolean =>
+        haystack.startsWith(needle) && (haystack.length === needle.length || !RE_LEADING_ALNUM.test(haystack.slice(needle.length, needle.length + 2)));
+
+    interface FallbackPreparedWord {
+        word: string; len: number; firstCp: number; firstBit: number; mask: number; pureAscii: boolean; isStop: boolean;
+    }
+    interface FallbackPreparedQuery {
+        qFolded: string; qFoldedLen: number; qHasSpace: boolean; qFirstBit: number; qFirstCp: number;
+        qAlnumMask: number; qAlnumAscii: boolean; words: FallbackPreparedWord[]; hasLongQword: boolean;
+    }
+
+    const buildPreparedQuery = (qFolded: string, qWords: string[]): FallbackPreparedQuery => {
+        const qAlnumMask = qFolded.length <= 256 ? alnumAsciiMask(qFolded) : -1;
+        const qAlnumAscii = qAlnumMask >= 0 ? (qAlnumMask & NON_ASCII_BIT) === 0 : false;
+        const qFoldedLen = qFolded.length > 256 ? 129 : qAlnumAscii ? qFolded.length : cpLen(qFolded);
+        const words: FallbackPreparedWord[] = [];
+        let hasLongQword = false;
+        for (let i = 0; i < qWords.length; i++) {
+            const qw = qWords[i], mask = wordAsciiMask(qw), pureAscii = (mask & NON_ASCII_BIT) === 0;
+            const len = pureAscii ? qw.length : cpLen(qw);
+            if (!len) continue;
+            if (len >= 3) hasLongQword = true;
+            words.push({
+                word: qw, len, firstCp: pureAscii ? qw.charCodeAt(0) : (qw.codePointAt(0) ?? -1),
+                firstBit: firstCharBit(qw), mask, pureAscii, isStop: len <= 5 && FUZZY_STOP_WORDS.has(qw)
+            });
+        }
+        return {
+            qFolded, qFoldedLen, qHasSpace: qFolded.includes(' '),
+            qFirstBit: firstCharBit(qFolded), qFirstCp: qFolded.codePointAt(0) ?? -1,
+            qAlnumMask, qAlnumAscii, words, hasLongQword
+        };
+    };
+
+    const bestWordEdit = (words: string[], masks: number[], pw: FallbackPreparedWord, maxEdits: number, reqFirst: boolean): number | null => {
+        let best: number | null = null;
+        const ql = pw.len, qf = pw.firstCp, qa = pw.pureAscii, qm = pw.mask, qw = pw.word;
+        for (let i = 0; i < words.length; i++) {
+            const w = words[i], wl = w.length, dl = wl > ql ? wl - ql : ql - wl;
+            if (wl < 3 || dl > maxEdits + 1) continue;
+            if (reqFirst && (qa ? w.charCodeAt(0) !== qf : w.codePointAt(0) !== qf)) continue;
+            const wm = masks[i], ba = qa && (wm & NON_ASCII_BIT) === 0;
+            if (ba && !popLe(qm & ~wm, maxEdits)) continue;
+            if (dl <= maxEdits && (!ba || popLe(wm & ~qm, maxEdits))) {
+                const d = boundedLevenshtein(qw, w, maxEdits);
+                if (d !== null) { if (best === null || d < best) best = d; if (d === 1) break; }
+            }
+            if (w.charCodeAt(wl - 1) === 115) {
+                const sl = wl - 1, sd = sl > ql ? sl - ql : ql - sl;
+                if (sl >= 4 && sd <= maxEdits && (!ba || popLe((wm & ~qm) & ~LETTER_S_BIT, maxEdits))) {
+                    const ds = boundedLevenshtein(qw, w.slice(0, -1), maxEdits);
+                    if (ds !== null && (best === null || ds < best)) best = ds;
+                }
+            }
+        }
+        return best;
+    };
+
+    const bestWordDice = (words: string[], masks: number[], pw: FallbackPreparedWord): number => {
+        let best = 0;
+        const ql = pw.len, qf = pw.firstCp, qa = pw.pureAscii, qm = pw.mask, qw = pw.word;
+        for (let i = 0; i < words.length; i++) {
+            const w = words[i], wl = w.length;
+            if (wl < 4 || (ql < wl ? ql : wl) * 3 < (ql > wl ? ql : wl) * 2) continue;
+            if (qa ? w.charCodeAt(0) !== qf : w.codePointAt(0) !== qf) continue;
+            if (wl <= 5 && (w === 'with' || w === 'from' || w === 'into' || w === 'style')) continue;
+            const wm = masks[i];
+            if (qa && (wm & NON_ASCII_BIT) === 0 && (qm & wm) === 0) continue;
+            const sim = diceSimilarity(qw, w);
+            if (sim > best) best = sim;
+        }
+        return best;
+    };
+
+    const scoreCandidate = (prep: FallbackPreparedQuery, cand: FallbackCandidateFields): number => {
+        const q = prep.qFolded;
+        if (!q || !cand.nameFolded) return 0;
+        const qfl = prep.qFoldedLen, qsp = prep.qHasSpace, cna = (cand.nameAllMask & NON_ASCII_BIT) === 0;
+        let score = 0, wholeHit = false, nwScore = 0;
+
+        if (q.length <= cand.nameFolded.length) {
+            if (cand.nameFolded === q) nwScore = 200;
+            else if (startsAtWordBoundary(cand.nameFolded, q)) nwScore = 80;
+            else {
+                let wEx = false, wPre = false;
+                if (!qsp && (cand.nameFirstMask & prep.qFirstBit) !== 0) {
+                    const nw = cand.nameWords;
+                    for (let i = 0; i < nw.length; i++) {
+                        if (nw[i] === q) { wEx = true; break; }
+                        if (!wPre && nw[i].startsWith(q)) wPre = true;
+                    }
+                }
+                if (wEx) nwScore = 65;
+                else if (cand.nameFolded.startsWith(q)) nwScore = 60;
+                else if (wPre) nwScore = 50;
+                else if (qsp || qfl >= 4) {
+                    if (prep.qAlnumMask === -1) {
+                        prep.qAlnumMask = alnumAsciiMask(q);
+                        prep.qAlnumAscii = (prep.qAlnumMask & NON_ASCII_BIT) === 0;
+                    }
+                    if ((!prep.qAlnumAscii || !cna || (prep.qAlnumMask & ~cand.nameAllMask) === 0) && cand.nameFolded.includes(q)) {
+                        let ok = qsp || qfl >= 6;
+                        if (!ok) for (let i = 0; i < cand.nameWords.length; i++) if (cand.nameWords[i].endsWith(q)) { ok = true; break; }
+                        if (ok) nwScore = 30;
+                    }
+                }
+            }
+        }
+
+        let alScore = 0;
+        if (cand.aliasesFolded.length > 0 && q.length <= cand.maxAliasLen) {
+            let ex = false, wb = false, mid = false, cont = false;
+            const al = cand.aliasesFolded;
+            for (let i = 0; i < al.length; i++) {
+                const a = al[i];
+                if (q.length > a.length) continue;
+                if (a === q) { ex = true; break; }
+                if (!wb && startsAtWordBoundary(a, q)) wb = true;
+                else if (!mid && a.startsWith(q)) mid = true;
+                else if (qsp && !cont && a.includes(q)) cont = true;
+            }
+            alScore = ex ? 115 : wb ? 75 : mid ? 45 : cont ? 32 : 0;
+        }
+        const bestWhole = nwScore > alScore ? nwScore : alScore;
+        if (bestWhole > 0) { score += bestWhole; wholeHit = true; }
+
+        let matched = 0, matchedLong = 0;
+        const pws = prep.words;
+        for (let pi = 0; pi < pws.length; pi++) {
+            const pw = pws[pi], qw = pw.word, ql = pw.len, qfb = pw.firstBit, qm = pw.mask, qa = pw.pureAscii;
+            let ws = 0, nPre = false, aPre = false;
+            if ((cand.nameFirstMask & qfb) !== 0) {
+                const nw = cand.nameWords;
+                for (let i = 0; i < nw.length; i++) {
+                    if (nw[i] === qw) { ws = 55; break; }
+                    if (!nPre && nw[i].startsWith(qw)) nPre = true;
+                }
+            }
+            if (ws === 0 && (cand.aliasFirstMask & qfb) !== 0) {
+                const aw = cand.aliasWords;
+                for (let i = 0; i < aw.length; i++) {
+                    if (aw[i] === qw) { ws = 52; break; }
+                    if (!nPre && !aPre && aw[i].startsWith(qw)) aPre = true;
+                }
+            }
+            if (ws === 0) {
+                if (nPre) ws = 50;
+                else if (aPre) ws = 45;
+                else if (ql >= 5 && qw.length <= cand.nameFolded.length && (!qa || !cna || (qm & ~cand.nameAllMask) === 0)) {
+                    let ok = ql >= 6 && cand.nameFolded.includes(qw);
+                    if (!ok) for (let i = 0; i < cand.nameWords.length; i++) if (cand.nameWords[i].endsWith(qw)) { ok = true; break; }
+                    if (ok) ws = 30;
+                }
+                if (ws === 0 && (cand.metaFirstMask & qfb) !== 0) {
+                    let mPre = false;
+                    const mw = cand.metaWords;
+                    for (let i = 0; i < mw.length; i++) {
+                        if (mw[i] === qw) { ws = 24; break; }
+                        if (ql >= 3 && !mPre && mw[i].startsWith(qw)) mPre = true;
+                    }
+                    if (ws === 0 && mPre) ws = 18;
+                }
+            }
+            if (ws === 0 && ql >= 4) {
+                const maxE = ql >= 7 ? 2 : 1, reqF = ql <= 5;
+                if (ql <= cand.maxNameWordLen + maxE + 1 && (reqF ? (cand.nameFirstMask & qfb) !== 0 : !qa || !cna || popLe(qm & ~cand.nameAllMask, maxE))) {
+                    const e = bestWordEdit(cand.nameWords, cand.nameWordMasks, pw, maxE, reqF);
+                    if (e !== null && 42 - e * 8 > ws) ws = 42 - e * 8;
+                }
+                if (ws < 34 && cand.aliasWords.length > 0 && ql <= cand.maxAliasWordLen + maxE + 1 &&
+                    (reqF ? (cand.aliasFirstMask & qfb) !== 0 : !qa || (cand.aliasAllMask & NON_ASCII_BIT) !== 0 || popLe(qm & ~cand.aliasAllMask, maxE))) {
+                    const e = bestWordEdit(cand.aliasWords, cand.aliasWordMasks, pw, maxE, reqF);
+                    if (e !== null && 38 - e * 8 > ws) ws = 38 - e * 8;
+                }
+                if (ws === 0 && ql <= 64 && !pw.isStop) {
+                    const nd = ql * 2 <= cand.maxNameWordLen * 3 && (cand.nameFirstMask & qfb) !== 0 ? bestWordDice(cand.nameWords, cand.nameWordMasks, pw) : 0;
+                    if (nd >= 0.62) ws = Math.round(nd * 34);
+                    else if (cand.aliasWords.length > 0 && ql * 2 <= cand.maxAliasWordLen * 3 && (cand.aliasFirstMask & qfb) !== 0) {
+                        const ad = bestWordDice(cand.aliasWords, cand.aliasWordMasks, pw);
+                        if (ad >= 0.62) ws = Math.round(ad * 30);
+                    }
+                }
+            }
+            if (ws > 0) { matched++; if (ql >= 3) matchedLong++; score += ws; }
+        }
+
+        if (pws.length >= 2 && prep.hasLongQword && matchedLong === 0 && !wholeHit) return 0;
+        if (score === 0 && qfl >= 5 && qfl <= 128) {
+            const nl = cand.nameCharLen;
+            if (prep.qFirstCp === cand.nameFolded.codePointAt(0) && (qfl < nl ? qfl : nl) * 3 >= (qfl > nl ? qfl : nl) * 2) {
+                const fd = diceSimilarity(q, cand.nameFolded);
+                if (fd >= 0.65) score += Math.round(fd * 32);
+            }
+        }
+        if (pws.length > 1 && matched === pws.length) score += 25;
+        return score;
+    };
+
+    const dedupQueryWords = (folded: string): string[] => {
+        const out: string[] = [];
+        if (!/[^\x00-\x7f]/.test(folded)) {
+            const ms = folded.match(/[a-zA-Z0-9]{2,}/g);
+            if (!ms) return out;
+            for (let i = 0; i < ms.length; i++) {
+                const w = ms[i];
+                if (out.indexOf(w) === -1) {
+                    out.push(w);
+                    if (out.length >= 24) break;
+                }
+            }
+            return out;
+        }
+        const re = /[\p{Alphabetic}\p{N}]+/gu;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(folded)) !== null) {
+            const w = m[0];
+            if (hasAtLeastTwoChars(w) && out.indexOf(w) === -1) {
+                out.push(w);
+                if (out.length >= 24) break;
+            }
+        }
+        return out;
+    };
+
+    const prepareQuery = (query: string): FallbackPreparedQuery | null => {
+        const trimmed = String(query || '').replace(RE_RUST_TRIM, '');
+        if (!hasAtLeastTwoChars(trimmed)) return null;
+        const qFolded = foldDiacritics(normalizeQueryText(trimmed));
+        const qWords = dedupQueryWords(qFolded);
+        return qFolded && qWords.length > 0 ? buildPreparedQuery(qFolded, qWords) : null;
     };
 
     const localFuzzyMatches = (query: string, db: FoodItem[]): FoodItem[] => {
-        const q = String(query || '').trim();
-        if (!q || !Array.isArray(db)) return [];
-        return db
-            .map(food => ({ food, s: scoreFoodMatch(q, food) }))
-            .filter(x => x.s > 0)
-            .sort((a, b) => b.s - a.s)
-            .slice(0, 30)
-            .map(x => clone(x.food));
+        const prep = prepareQuery(query);
+        if (!prep || !Array.isArray(db)) return [];
+        const scored: { score: number; len: number; idx: number; food: FoodItem }[] = [];
+        for (let idx = 0; idx < db.length; idx++) {
+            const food = db[idx];
+            if (!food) continue;
+            const fields = buildCandidateFields(food);
+            const s = scoreCandidate(prep, fields);
+            if (s > 0) scored.push({ score: s, len: fields.nameCharLen, idx, food });
+        }
+        scored.sort((a, b) => b.score - a.score || a.len - b.len || a.idx - b.idx);
+        return scored.slice(0, 25).map(x => clone(x.food));
     };
 
+    const CANONICAL_REGIONS: ReadonlyArray<{ id: string; label: string }> = [
+        { id: 'Indian', label: 'Indian' },
+        { id: 'East Asian', label: 'East Asian' },
+        { id: 'Southeast Asian', label: 'Southeast Asian' },
+        { id: 'South Asian', label: 'South Asian' },
+        { id: 'Middle Eastern', label: 'Middle Eastern' },
+        { id: 'European', label: 'European' },
+        { id: 'African', label: 'African' },
+        { id: 'Latin American & Caribbean', label: 'Latin & Caribbean' },
+        { id: 'North American & Oceanian', label: 'N. America & Oceania' },
+        { id: 'Global Staple', label: 'Basics' }
+    ];
+
     const searchStaples = (query: string, limit = 25): FoodItem[] => {
-        const staples = MACROFLOW_FALLBACK_DATA.fullStaples || [];
-        return localFuzzyMatches(query, staples).slice(0, Math.max(1, limit));
+        const prep = prepareQuery(query);
+        if (!prep) return [];
+        const cap = Math.max(1, Math.min(100, Math.floor(Number(limit) || 25)));
+        const index = getStapleIndex();
+        const scored: { score: number; len: number; idx: number }[] = [];
+        for (let idx = 0; idx < index.length; idx++) {
+            const s = scoreCandidate(prep, index[idx].fields);
+            if (s > 0) scored.push({ score: s, len: index[idx].fields.nameCharLen, idx });
+        }
+        scored.sort((a, b) => b.score - a.score || a.len - b.len || a.idx - b.idx);
+        return scored.slice(0, cap).map(x => clone(index[x.idx].food));
+    };
+
+    const searchStaplesByCuisine = (query: string, cuisineOrRegion: string, limit = 60): FoodItem[] => {
+        const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || 60)));
+        const filterFolded = foldDiacritics(String(cuisineOrRegion || '').trim());
+        const isAll = !filterFolded || filterFolded === 'all';
+        const trimmedQ = String(query || '').trim();
+        const index = getStapleIndex();
+
+        const matchesFilter = (entry: FallbackIndexedStaple): boolean =>
+            isAll || entry.fields.regionFolded === filterFolded || entry.fields.cuisineFolded === filterFolded;
+
+        if (!hasAtLeastTwoChars(trimmedQ)) {
+            if (isAll) return [];
+            const out: FoodItem[] = [];
+            for (let i = 0; i < index.length && out.length < cap; i++) {
+                if (matchesFilter(index[i])) out.push(clone(index[i].food));
+            }
+            return out;
+        }
+
+        const prep = prepareQuery(trimmedQ);
+        if (!prep) return [];
+
+        const scored: { score: number; len: number; idx: number }[] = [];
+        for (let idx = 0; idx < index.length; idx++) {
+            if (!matchesFilter(index[idx])) continue;
+            const s = scoreCandidate(prep, index[idx].fields);
+            if (s > 0) scored.push({ score: s, len: index[idx].fields.nameCharLen, idx });
+        }
+        scored.sort((a, b) => b.score - a.score || a.len - b.len || a.idx - b.idx);
+        return scored.slice(0, cap).map(x => clone(index[x.idx].food));
+    };
+
+    const listCuisines = (): CuisineSummary[] => {
+        const counts = new Map<string, number>();
+        for (const f of getHydratedStaples()) {
+            const r = String(f.region || '').trim();
+            if (r) counts.set(r, (counts.get(r) || 0) + 1);
+        }
+        const out: CuisineSummary[] = [];
+        for (const { id, label } of CANONICAL_REGIONS) {
+            const count = counts.get(id) || 0;
+            if (count > 0) out.push({ id, label, count });
+        }
+        return out;
     };
 
     const dedupeFoods = (list: FoodItem[]): FoodItem[] => {
         const seen = new Set<string>();
         const out: FoodItem[] = [];
-        for (const f of list || []) {
-            const k = `${String(f.name || '').trim().toLowerCase()}|${Math.round(Number(f.calories) || 0)}`;
+        for (const f of Array.isArray(list) ? list : []) {
+            const obj = asObj(f);
+            const nameCompact = typeof obj.name === 'string' ? obj.name.toLowerCase().replace(/[\s\u0085]+/g, '') : '';
+            const calStr =
+                (typeof obj.calories === 'number' && Number.isFinite(obj.calories)) || typeof obj.calories === 'string'
+                    ? String(obj.calories)
+                    : 'undefined';
+            const k = `${nameCompact}|${calStr}`;
             if (!seen.has(k)) {
                 seen.add(k);
                 out.push(f);
@@ -284,87 +1251,1170 @@ function createMacroFlowJsFallback(): any {
         return out;
     };
 
-    const parseNaturalMeal = (text: string, extraFoods: FoodItem[] = []): NaturalMealParseOutput => {
-        let work = String(text || '').trim();
-        let mealOverride: MealSlot | null = null;
-        const mealMatch = /\b(?:for|at)\s+(breakfast|lunch|dinner|snacks?)\b/i.exec(work);
-        if (mealMatch) {
-            const m = mealMatch[1].toLowerCase();
-            mealOverride = (m.startsWith('snack') ? 'snacks' : m) as MealSlot;
-            work = work.replace(mealMatch[0], '').trim();
-        }
-        const rawClauses = work
-            .split(/\s*(?:,|;|\+|\band\b|\n)\s*/i)
-            .map(s => s.trim())
-            .filter(Boolean);
+    // Offline NLP Meal Parser (parity with Rust crates/macroflow-core/src/parser.rs)
+    const NLP_UNICODE_FRAC: Record<string, number> = {
+        '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875
+    };
+    const NLP_WORD_NUMS: Record<string, number> = {
+        a: 1, an: 1, one: 1, two: 2, couple: 2, three: 3, four: 4, five: 5, six: 6,
+        seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12,
+        half: 0.5, quarter: 0.25
+    };
+    const NLP_MULTI_WORD_NUMS: ReadonlyArray<[string, number]> = [
+        ['a half', 0.5],
+        ['one half', 0.5],
+        ['a quarter', 0.25],
+        ['a couple', 2],
+        ['a dozen', 12]
+    ];
+    const NLP_COUNTABLE_KWS = new Set([
+        'small', 'medium', 'large', 'fruit', 'piece', 'pieces', 'pc', 'pcs',
+        'slice', 'slices', 'breast', 'fillet', 'steak', 'wrap', 'wraps',
+        'tortilla', 'tortillas', 'date', 'dates', 'clove', 'cloves',
+        'spear', 'spears', 'patty', 'patties', 'cake', 'cakes',
+        'waffle', 'waffles', 'biscuit', 'biscuits', 'pepper', 'peppers',
+        'can', 'cans', 'tin', 'tins', 'scoop', 'scoops', 'whites',
+        'bowl', 'bowls', 'plate', 'plates',
+        'roti', 'rotis', 'chapati', 'chapatis', 'phulka', 'phulkas',
+        'paratha', 'parathas', 'parotta', 'parottas', 'naan', 'naans',
+        'kulcha', 'kulchas', 'bhatura', 'bhaturas', 'bhature',
+        'poori', 'pooris', 'puri', 'puris', 'thepla', 'theplas',
+        'bhakri', 'bhakris', 'luchi', 'luchis', 'appam', 'appams',
+        'idli', 'idlis', 'dosa', 'dosas', 'vada', 'vadas', 'uttapam', 'uttapams',
+        'samosa', 'samosas', 'kachori', 'kachoris', 'pakora', 'pakoras',
+        'ladoo', 'ladoos', 'laddu', 'laddus', 'barfi', 'jalebi', 'jalebis',
+        'jamun', 'jamuns', 'rasgulla', 'rasgullas', 'papad', 'papads',
+        'dhokla', 'dhoklas', 'tikki', 'tikkis', 'pav', 'litti', 'chilla', 'chillas',
+        'katori', 'katoris', 'vati', 'vatis', 'thali', 'ladle', 'karchhi',
+        'momo', 'momos', 'dumpling', 'dumplings', 'gyoza', 'bao', 'bun', 'buns',
+        'onigiri', 'roll', 'rolls', 'nigiri', 'sushi', 'wonton', 'wontons',
+        'taco', 'tacos', 'burrito', 'burritos', 'quesadilla', 'quesadillas',
+        'tamale', 'tamales', 'empanada', 'empanadas', 'arepa', 'arepas',
+        'pupusa', 'pupusas', 'enchilada', 'enchiladas', 'churro', 'churros',
+        'croissant', 'croissants', 'pretzel', 'pretzels', 'pierogi', 'pierogis',
+        'blini', 'pancake', 'pancakes', 'crepe', 'crepes', 'bagel', 'bagels',
+        'muffin', 'muffins', 'scone', 'scones', 'crumpet', 'crumpets',
+        'falafel', 'falafels', 'pita', 'pitas', 'dolma', 'kibbeh', 'baklava',
+        'skewer', 'skewers', 'kebab', 'kebabs', 'sausage', 'sausages',
+        'link', 'links', 'plantain', 'plantains', 'egg', 'eggs',
+        'glass', 'glasses', 'mug', 'mugs'
+    ]);
+    const NLP_MEASURE_UNITS = new Set([
+        'g', 'gm', 'gms', 'gram', 'grams', 'kg', 'ml', 'l', 'oz', 'fl', 'lb', 'lbs'
+    ]);
+    const NLP_PREP_ADJECTIVES = new Set([
+        'fresh', 'organic', 'steamed', 'roasted', 'baked', 'grilled', 'fried',
+        'scrambled', 'poached', 'sliced', 'chopped', 'diced', 'plain'
+    ]);
 
-        const pool: FoodItem[] = [...(extraFoods || []), ...(MACROFLOW_FALLBACK_DATA.fullStaples || [])];
-        const wordNums: Record<string, number> = {
-            a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, quarter: 0.25
+    const startsWithNegativeQtyAt = (input: string, pos: number): boolean => {
+        while (pos < input.length && isWsAt(input, pos)) pos++;
+        if (pos >= input.length || (input[pos] !== '-' && input[pos] !== '−')) return false;
+        pos++;
+        if (pos >= input.length) return false;
+        const ch = input[pos];
+        return (ch >= '0' && ch <= '9') || NLP_UNICODE_FRAC[ch] !== undefined || (ch === '.' && pos + 1 < input.length && input[pos + 1] >= '0' && input[pos + 1] <= '9');
+    };
+    const startsWithNegativeQtyJs = (input: string): boolean => startsWithNegativeQtyAt(input, 0);
+
+    const parseLeadingNumberJs = (input: string): { val: number; rem: string } | null => {
+        let si = 0;
+        while (si < input.length && isWsAt(input, si)) si++;
+        const s = si ? input.slice(si) : input;
+        if (!s) return null;
+        if (NLP_UNICODE_FRAC[s[0]] !== undefined) {
+            return { val: NLP_UNICODE_FRAC[s[0]], rem: s.slice(1) };
+        }
+        const mNum = /^(\d+(?:,\d{3}(?!\d))*)?(\.\d+)?([\s\S]*)$/.exec(s);
+        if (mNum && (mNum[1] || mNum[2])) {
+            const intPart = mNum[1] || '';
+            const decPart = mNum[2] || '';
+            const after = mNum[3];
+            if (intPart && !decPart && after[0] === '/') {
+                const mDen = /^\/(\d+)(?!\/)([\s\S]*)$/.exec(after);
+                if (mDen) {
+                    const den = Number(mDen[1]);
+                    return { val: den > 0 ? Number(intPart.replace(/,/g, '')) / den : 0, rem: mDen[2] };
+                }
+            }
+            if (after.startsWith('%')) return null;
+            const baseVal = parseFloat((intPart + decPart).replace(/,/g, ''));
+            if (!Number.isNaN(baseVal)) {
+                if (after.length > 0 && NLP_UNICODE_FRAC[after[0]] !== undefined) {
+                    return { val: baseVal + NLP_UNICODE_FRAC[after[0]], rem: after.slice(1) };
+                }
+                if (!decPart && after.length > 0 && isWsAt(after, 0)) {
+                    let wi = 0;
+                    while (wi < after.length && isWsAt(after, wi)) wi++;
+                    const aw = after.slice(wi);
+                    if (aw.length > 0 && NLP_UNICODE_FRAC[aw[0]] !== undefined) {
+                        return { val: baseVal + NLP_UNICODE_FRAC[aw[0]], rem: aw.slice(1) };
+                    }
+                    const mMix = /^(\d+)\/(\d+)([\s\S]*)$/.exec(aw);
+                    if (mMix) {
+                        const den = Number(mMix[2]);
+                        return { val: den > 0 ? baseVal + Number(mMix[1]) / den : 0, rem: mMix[3] };
+                    }
+                }
+                return { val: baseVal, rem: after };
+            }
+        }
+        const lowerHead = asciiLower(s.slice(0, 12));
+        for (const [phrase, val] of NLP_MULTI_WORD_NUMS) {
+            if (lowerHead.startsWith(phrase)) {
+                const rem = s.slice(phrase.length);
+                if (rem.length > 0 && !/[\p{Alphabetic}\p{N}]/u.test(rem[0])) {
+                    return { val, rem };
+                }
+            }
+        }
+        const mWord = /^([\p{Alphabetic}]+)([\s\S]*)$/u.exec(s);
+        if (mWord && mWord[2].length > 0 && isWsAt(mWord[2], 0)) {
+            const w = mWord[1].toLowerCase();
+            if (NLP_WORD_NUMS[w] !== undefined) {
+                return { val: NLP_WORD_NUMS[w], rem: mWord[2] };
+            }
+        }
+        return null;
+    };
+
+    const extractLabelUnitMultiplier = (servingLabel: string, unitKeywords: Set<string> | string[]): number | null => {
+        const lbl = String(servingLabel || '').trim();
+        if (!lbl) return null;
+        const kwSet = Array.isArray(unitKeywords) ? new Set(unitKeywords) : unitKeywords;
+        const segments = [lbl];
+        const o = lbl.indexOf('(');
+        const c = lbl.lastIndexOf(')');
+        if (o >= 0 && c > o + 1) segments.push(lbl.slice(o + 1, c).trim());
+
+        for (const seg of segments) {
+            const parsed = parseLeadingNumberJs(seg);
+            if (parsed && parsed.val > 0 && Number.isFinite(parsed.val)) {
+                const beforeParen = parsed.rem.trim().toLowerCase().split('(')[0] || '';
+                const words = beforeParen.split(/[^\p{Alphabetic}]+/u).filter(Boolean);
+                const firstW = words[0] || '';
+                if (kwSet.has(firstW)) return parsed.val;
+                if (firstW && !NLP_MEASURE_UNITS.has(firstW) && words[1] && kwSet.has(words[1])) {
+                    return parsed.val;
+                }
+            }
+        }
+        const lblWords = lbl.toLowerCase().split(/[^\p{Alphabetic}]+/u).filter(Boolean);
+        if (lblWords.some(w => kwSet.has(w))) return 1.0;
+        return null;
+    };
+
+    const resolveCoreAliasJs = (candidate: string, origCleaned: string): string | null => {
+        const c = origCleaned;
+        switch (candidate) {
+            case 'egg': case 'eggs': case 'whole egg': case 'whole eggs':
+            case 'large egg': case 'large eggs':
+            case 'scrambled egg': case 'scrambled eggs':
+            case 'poached egg': case 'poached eggs':
+            case 'fried egg': case 'fried eggs':
+                return c.includes('boiled') ? 'Whole Large Egg (Boiled)' : 'Whole Large Egg (Raw)';
+            case 'boiled egg': case 'boiled eggs': case 'hard boiled egg': case 'hard boiled eggs':
+                return 'Whole Large Egg (Boiled)';
+            case 'egg white': case 'egg whites': case 'liquid egg whites':
+                return 'Egg Whites (Liquid, Cartoned)';
+            case 'oats': case 'rolled oats': case 'dry oats': case 'old fashioned oats': case 'quick oats':
+                return 'Rolled Oats (Dry)';
+            case 'steel cut oats': case 'steel-cut oats':
+                return 'Steel-Cut Oats (Dry)';
+            case 'oatmeal': case 'cooked oats': case 'cooked oatmeal': case 'porridge':
+                return 'Oatmeal (Cooked, Plain)';
+            case 'chicken': case 'chicken breast': case 'chicken breasts':
+            case 'cooked chicken': case 'cooked chicken breast': case 'boneless chicken breast':
+                return c.includes('raw') ? 'Chicken Breast (Boneless, Raw)' : 'Chicken Breast (Grilled, Cooked)';
+            case 'raw chicken': case 'raw chicken breast':
+                return 'Chicken Breast (Boneless, Raw)';
+            case 'chicken thigh': case 'chicken thighs':
+                return 'Chicken Thigh (Skinless, Raw)';
+            case 'rice': case 'white rice': case 'cooked rice': case 'cooked white rice':
+                return c.includes('dry') || c.includes('uncooked')
+                    ? 'White Rice (Jasmine, Dry)'
+                    : 'White Rice (Cooked, Japanese Short Grain)';
+            case 'jasmine rice': case 'cooked jasmine rice':
+                return c.includes('dry') || c.includes('uncooked')
+                    ? 'White Rice (Jasmine, Dry)'
+                    : 'Jasmine Rice (Cooked, Chinese)';
+            case 'basmati rice': case 'cooked basmati rice':
+                return c.includes('dry') || c.includes('uncooked')
+                    ? 'Basmati Rice (White, Dry)'
+                    : 'Basmati Rice (Cooked)';
+            case 'brown rice': return 'Brown Rice (Dry)';
+            case 'milk': case 'whole milk': case 'cows milk': case 'dairy milk': return 'Whole Milk (3.25% Fat)';
+            case 'almond milk': case 'unsweetened almond milk': return 'Almond Milk (Unsweetened)';
+            case 'oat milk': return 'Oat Milk (Barista Edition)';
+            case 'whey': case 'whey protein': case 'whey isolate': case 'whey protein isolate':
+            case 'protein powder': case 'protein shake': case 'chocolate whey': case 'vanilla whey':
+                return 'Protein Powder (Whey Isolate)';
+            case 'olive oil': case 'extra virgin olive oil': case 'evoo': return 'Olive Oil (Extra Virgin)';
+            case 'peanut butter': case 'creamy peanut butter': case 'crunchy peanut butter':
+            case 'natural peanut butter': case 'pb': return 'Peanut Butter (Creamy)';
+            case 'banana': case 'bananas': return 'Banana (Raw)';
+            case 'apple': case 'apples': case 'gala apple': return 'Apple, Gala (Raw, with skin)';
+            case 'honeycrisp': case 'honeycrisp apple': return 'Apple, Honeycrisp (Raw, with skin)';
+            case 'avocado': case 'avocados': case 'hass avocado': return 'Avocado (Hass, Raw)';
+            case 'greek yogurt': case 'nonfat greek yogurt': case '0% greek yogurt': case 'yogurt':
+                return 'Plain Greek Yogurt (Nonfat)';
+            case 'skyr': case 'icelandic skyr': return 'Icelandic Skyr (Plain, Nonfat)';
+            case 'cottage cheese': return 'Cottage Cheese (2% Milkfat)';
+            case 'sourdough': case 'sourdough bread': case 'sourdough toast': return 'Sourdough Bread (Artisan Sliced)';
+            case 'bread': case 'toast': case 'whole wheat bread': case 'whole grain bread': case 'whole wheat toast':
+                return 'Whole Grain Bread (100% Sliced)';
+            case 'white bread': case 'white toast': return 'White Bread (Generic sliced)';
+            case 'tortilla': case 'tortillas': case 'wrap': case 'wraps':
+            case 'whole wheat tortilla': case 'whole wheat wrap': return 'Whole Wheat Tortilla / Wrap';
+            case 'corn tortilla': case 'corn tortillas': return 'Corn Tortilla';
+            case 'salmon': case 'atlantic salmon': case 'cooked salmon': case 'salmon fillet':
+                return c.includes('raw') ? 'Atlantic Salmon (Raw)' : 'Atlantic Salmon (Grilled, Cooked)';
+            case 'tuna': case 'canned tuna': return 'Canned Tuna (In water, drained)';
+            case 'cod': case 'atlantic cod': return 'Atlantic Cod (Baked, Cooked)';
+            case 'shrimp': case 'prawns': case 'cooked shrimp': return 'Shrimp (Cooked, Peeled)';
+            case 'steak': case 'sirloin': case 'sirloin steak': case 'top sirloin':
+                return 'Top Sirloin Steak (Lean, Grilled)';
+            case 'ribeye': case 'ribeye steak': return 'Ribeye Steak (Grilled, Cooked)';
+            case 'ground beef': case 'lean ground beef': case 'beef': return 'Lean Ground Beef (90/10, Raw)';
+            case 'ground turkey': return 'Ground Turkey (Lean 93/7, Raw)';
+            case 'turkey': case 'deli turkey': case 'turkey breast': return 'Turkey Breast (Deli sliced)';
+            case 'pork': case 'pork tenderloin': return 'Pork Tenderloin (Roasted, Lean)';
+            case 'bacon': return 'Bacon (Pork, Cooked)';
+            case 'broccoli': return 'Broccoli (Raw)';
+            case 'spinach': case 'baby spinach': return 'Spinach (Raw)';
+            case 'kale': return 'Kale (Raw)';
+            case 'sweet potato': case 'sweet potatoes': return 'Sweet Potato (Baked)';
+            case 'potato': case 'potatoes': case 'russet potato': return 'Potato, Russet (Baked)';
+            case 'boiled potato': case 'boiled potatoes': return 'White Potatoes (Boiled, without skin)';
+            case 'blueberries': case 'blueberry': case 'berries': return 'Blueberries (Raw)';
+            case 'strawberries': case 'strawberry': return 'Strawberries (Raw)';
+            case 'raspberries': case 'raspberry': return 'Raspberries (Raw)';
+            case 'blackberries': case 'blackberry': return 'Blackberries (Raw)';
+            case 'orange': case 'oranges': return 'Orange, Navel (Raw)';
+            case 'almonds': case 'almond': return 'Whole Almonds (Raw)';
+            case 'walnuts': case 'walnut': return 'Walnuts (English, Halves)';
+            case 'cashews': case 'cashew': return 'Cashews (Roasted, Dry)';
+            case 'peanuts': case 'peanut': return 'Peanuts (Roasted, Unsalted)';
+            case 'chia': case 'chia seeds': return 'Chia Seeds (Dry)';
+            case 'flax': case 'flax seeds': case 'ground flax': return 'Flax Seeds (Milled/Ground)';
+            case 'pumpkin seeds': case 'pepitas': return 'Pumpkin Seeds (Pepitas)';
+            case 'hemp hearts': case 'hemp seeds': return 'Hemp Hearts (Shelled Hemp Seeds)';
+            case 'tofu': case 'firm tofu': return 'Tofu, Extra Firm (Raw)';
+            case 'edamame': return 'Edamame (Boiled, Shelled)';
+            case 'lentils': case 'cooked lentils': return 'Lentils, Green/Brown (Cooked)';
+            case 'black beans': return 'Black Beans (Canned, Drained)';
+            case 'chickpeas': case 'garbanzo beans': return 'Garbanzo Beans / Chickpeas';
+            case 'quinoa': return 'Quinoa (Dry)';
+            case 'cheddar': case 'cheddar cheese': case 'cheese': return 'Cheddar Cheese (Full Fat)';
+            case 'mozzarella': return 'Mozzarella Cheese (Part Skim)';
+            case 'feta': case 'feta cheese': return 'Feta Cheese (Greek, Block)';
+            case 'butter': return 'Butter (Salted, Sweet Cream)';
+            case 'honey': return 'Honey (Pure Wildflower)';
+            case 'dark chocolate': return 'Dark Chocolate (70% Cacao)';
+            case 'rice cakes': case 'rice cake': return 'Rice Cakes (Plain, Brown Rice)';
+            case 'dates': case 'medjool dates': case 'date': return 'Medjool Dates (Pitted)';
+            case 'latte': case 'cafe latte': return 'Café Latte (Whole Milk, Unsweetened)';
+            default: return null;
+        }
+    };
+
+    const canonicalMealSlotJs = (word: string): MealSlot | null => {
+        switch (word.toLowerCase()) {
+            case 'breakfast': return 'breakfast';
+            case 'lunch': return 'lunch';
+            case 'dinner': return 'dinner';
+            case 'snacks':
+            case 'snack': return 'snacks';
+            default: return null;
+        }
+    };
+
+    const stripLeadingDecorSymbolsJs = (s: string): string => {
+        const str = String(s || '').replace(/^[\s\u{1F300}-\u{1FAFF}]+/u, '');
+        let pos = 0;
+        while (pos < str.length) {
+            while (pos < str.length && isWsAt(str, pos)) pos++;
+            if (pos >= str.length) break;
+            const c = str.charCodeAt(pos);
+            if (c < 128) {
+                if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 40 || c === 34 || c === 39 || c === 91 ||
+                    (c === 45 && startsWithNegativeQtyAt(str, pos)) || (c === 46 && pos + 1 < str.length && str.charCodeAt(pos + 1) >= 48 && str.charCodeAt(pos + 1) <= 57)) break;
+                pos++;
+                continue;
+            }
+            if (c === 0x2212 && startsWithNegativeQtyAt(str, pos)) break;
+            const step = c >= 0xd800 && c <= 0xdbff && pos + 1 < str.length ? 2 : 1;
+            const ch = step === 1 ? str[pos] : str.slice(pos, pos + 2);
+            if (RE_LEADING_ALNUM.test(ch) || NLP_UNICODE_FRAC[ch] !== undefined) break;
+            pos += step;
+        }
+        return pos === 0 ? str : str.slice(pos);
+    };
+
+    const startsWithQtyIndicatorJs = (s: string): boolean => {
+        const t = stripLeadingDecorSymbolsJs(s);
+        if (!t) return false;
+        const first = t[0];
+        if (/[0-9.]/.test(first) || NLP_UNICODE_FRAC[first] !== undefined) return true;
+        const m = /^([\p{Alphabetic}]+)/u.exec(t);
+        if (!m) return false;
+        return NLP_WORD_NUMS[m[1].toLowerCase()] !== undefined;
+    };
+
+    const trimMealOverrideSepJs = (rem: string): string => {
+        let cur = rem;
+        while (cur.length > 0) {
+            const next = cur.replace(/^[\s:,–—]+/, '');
+            if (next.length !== cur.length) {
+                cur = next;
+                continue;
+            }
+            if (cur.startsWith('-') && !startsWithNegativeQtyJs(cur)) {
+                cur = cur.slice(1);
+                continue;
+            }
+            break;
+        }
+        return cur.trim();
+    };
+
+    const trimEndRe = (s: string, re: RegExp): string => {
+        let e = s.length;
+        while (e > 0 && re.test(s[e - 1])) e--;
+        return e === s.length ? s : s.slice(0, e);
+    };
+
+    const extractMealOverrideJs = (raw: string): { mealOverride: MealSlot | null; stripped: string } => {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) return { mealOverride: null, stripped: '' };
+        const lower = asciiLower(trimmed);
+
+        // 1. Entire string is just a meal slot (e.g. "for dinner", "at lunch", "breakfast")
+        for (const prep of ['for ', 'at ', 'in ', '']) {
+            if (lower.startsWith(prep)) {
+                const cleanEnd = trimEndRe(lower.slice(prep.length), /[.!:\-]/).trim();
+                const slot = canonicalMealSlotJs(cleanEnd);
+                if (slot) return { mealOverride: slot, stripped: '' };
+            }
+        }
+
+        // 2a. Leading "for/at/in <meal>" followed by whitespace or punctuation
+        for (const prep of ['for ', 'at ', 'in ']) {
+            if (lower.startsWith(prep)) {
+                const afterPrep = trimmed.slice(prep.length);
+                const afterPrepL = lower.slice(prep.length);
+                for (const kw of ['breakfast', 'snacks', 'dinner', 'lunch', 'snack']) {
+                    if (afterPrepL.startsWith(kw)) {
+                        const rem = afterPrep.slice(kw.length);
+                        if (rem.length > 0 && /^[\s:,\-–—]/.test(rem[0])) {
+                            const cleaned = trimMealOverrideSepJs(rem);
+                            return { mealOverride: canonicalMealSlotJs(kw), stripped: cleaned };
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2b. Leading "<meal>" followed by punctuation OR whitespace + quantity indicator
+        for (const kw of ['breakfast', 'snacks', 'dinner', 'lunch', 'snack']) {
+            if (lower.startsWith(kw)) {
+                const rem = trimmed.slice(kw.length);
+                if (!rem.length) continue;
+                const hasPunctSep = /^[:\-–—]/.test(rem[0]);
+                const remTrimStart = rem.trimStart();
+                const hasWsThenQty =
+                    /\s/.test(rem[0]) &&
+                    (remTrimStart.startsWith(':') ||
+                        remTrimStart.startsWith('-') ||
+                        startsWithQtyIndicatorJs(rem) ||
+                        startsWithNegativeQtyJs(rem));
+                if (hasPunctSep || hasWsThenQty) {
+                    const cleaned = trimMealOverrideSepJs(rem);
+                    if (cleaned) return { mealOverride: canonicalMealSlotJs(kw), stripped: cleaned };
+                }
+            }
+        }
+
+        // 3a. Trailing " for/at/in <meal>"
+        const base = trimEndRe(trimmed, /[.!? ]/);
+        const baseLower = asciiLower(base);
+        for (const prep of [' for ', ' at ', ' in ']) {
+            for (const kw of ['breakfast', 'snacks', 'dinner', 'lunch', 'snack']) {
+                const suffix = prep + kw;
+                if (baseLower.endsWith(suffix)) {
+                    const before = trimEndRe(base.slice(0, base.length - suffix.length), /[,;\-–—\s]/).trim();
+                    if (before) return { mealOverride: canonicalMealSlotJs(kw), stripped: before };
+                }
+            }
+        }
+
+        // 3b. Bare trailing "<meal>"
+        for (const kw of ['breakfast', 'snacks', 'dinner', 'lunch']) {
+            if (baseLower.endsWith(kw) && base.length > kw.length) {
+                const cut = base.length - kw.length;
+                if (/[\s,\-:–—]/.test(base[cut - 1])) {
+                    const before = trimEndRe(base.slice(0, cut), /[,;:\-–—\s]/).trim();
+                    if (before) return { mealOverride: canonicalMealSlotJs(kw), stripped: before };
+                }
+            }
+        }
+
+        return { mealOverride: null, stripped: trimmed };
+    };
+
+    const cleanClauseEdgesJs = (s: string): string => {
+        let cur = s.trim();
+        while (cur.length > 0) {
+            if (cur[0] === '*' || cur[0] === '•') {
+                cur = cur.slice(1).trimStart();
+                continue;
+            }
+            // Only strip leading '-' as a bullet when followed by whitespace (never strip "-5 eggs" or "-100g rice")
+            if (cur[0] === '-' && cur.length > 1 && /\s/.test(cur[1])) {
+                cur = cur.slice(1).trimStart();
+                continue;
+            }
+            break;
+        }
+        return cur.trim();
+    };
+
+    const isThousandsCommaJs = (s: string, idx: number): boolean => {
+        if (idx <= 0 || s[idx] !== ',') return false;
+        if (!/[0-9]/.test(s[idx - 1])) return false;
+        const after = s.slice(idx + 1);
+        return /^\d{3}(?!\d)/.test(after);
+    };
+
+    const COMPOUND_AND_PAIRS = new Set([
+        'fish|chips', 'mac|cheese', 'macaroni|cheese', 'sweet|sour', 'hot|sour', 'rice|peas',
+        'bangers|mash', 'sausages|mash', 'beef|broccoli', 'steak|ale', 'salt|pepper', 'cookies|cream'
+    ]);
+    const COMPOUND_AND_RHS = new Set(['chips', 'cheese', 'sour', 'peas', 'mash', 'broccoli', 'ale', 'pepper', 'cream']);
+    const WITH_MODIFIERS = new Set(['skin', 'peel', 'bone', 'shell', 'fat']);
+    const RE_ALPHA = /\p{Alphabetic}/u;
+    const RE_ALNUM = /[\p{Alphabetic}\p{N}]/u;
+    const isHws = (ch: string): boolean => {
+        const c = ch.charCodeAt(0);
+        return c === 32 || c === 9 || c === 11 || c === 12 || (c >= 128 && /\s/.test(ch));
+    };
+
+    const lastAlphaWordLower = (s: string, minIdx: number, endIdx: number): string => {
+        let e = endIdx;
+        while (e > minIdx) {
+            const c = s.charCodeAt(e - 1);
+            const step = c >= 0xdc00 && c <= 0xdfff && e - 2 >= minIdx ? 2 : 1;
+            if (RE_ALPHA.test(step === 1 ? s[e - 1] : s.slice(e - 2, e))) break;
+            e -= step;
+        }
+        let st = e;
+        while (st > minIdx) {
+            const c = s.charCodeAt(st - 1);
+            const step = c >= 0xdc00 && c <= 0xdfff && st - 2 >= minIdx ? 2 : 1;
+            if (!RE_ALPHA.test(step === 1 ? s[st - 1] : s.slice(st - 2, st))) break;
+            st -= step;
+            if (e - st > 16) return '';
+        }
+        return asciiLower(s.slice(st, e));
+    };
+
+    const WORD_CONNS = ['and', 'with', 'on', 'w/'];
+    const matchWordConnectorJs = (s: string, clauseStart: number, idx: number): number => {
+        if (!isHws(s[idx])) return 0;
+        let ws1 = 1;
+        while (idx + ws1 < s.length && isHws(s[idx + ws1])) ws1++;
+        const kwPos = idx + ws1;
+        if (kwPos >= s.length) return 0;
+        const fc = s.charCodeAt(kwPos) | 32;
+        if (fc !== 97 && fc !== 119 && fc !== 111) return 0;
+        for (let ki = 0; ki < 4; ki++) {
+            const kw = WORD_CONNS[ki];
+            if (!startsWithAsciiCi(s, kwPos, kw)) continue;
+            const afterKwPos = kwPos + kw.length;
+            if (afterKwPos >= s.length || !isWsAt(s, afterKwPos)) continue;
+            let ws2 = 1;
+            while (afterKwPos + ws2 < s.length && isWsAt(s, afterKwPos + ws2)) ws2++;
+            const rhsPos = afterKwPos + ws2;
+            if (kw === 'and' || kw === 'with') {
+                let rhsFirst = '', needUni = rhsPos < s.length && s.charCodeAt(rhsPos) >= 128;
+                if (!needUni) {
+                    let re = rhsPos;
+                    const rLim = rhsPos + 17 < s.length ? rhsPos + 17 : s.length;
+                    while (re < rLim) {
+                        const c = s.charCodeAt(re);
+                        if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) re++; else break;
+                    }
+                    if (re < rLim && s.charCodeAt(re) >= 128) needUni = true;
+                    else if (re > rhsPos && re - rhsPos <= 16) rhsFirst = s.slice(rhsPos, re).toLowerCase();
+                }
+                if (needUni) {
+                    const mRhs = /^[\p{Alphabetic}]+/u.exec(asciiLower(s.slice(rhsPos, rhsPos + 17)));
+                    rhsFirst = mRhs && mRhs[0].length <= 16 ? mRhs[0] : '';
+                }
+                if (kw === 'and') {
+                    if (COMPOUND_AND_RHS.has(rhsFirst)) {
+                        const lhsLast = lastAlphaWordLower(s, clauseStart, idx);
+                        if (COMPOUND_AND_PAIRS.has(`${lhsLast}|${rhsFirst}`)) return 0;
+                    }
+                } else {
+                    if (WITH_MODIFIERS.has(rhsFirst)) return 0;
+                    if (rhsFirst === 'chicken' || startsWithAsciiCi(s, rhsPos, 'peanut sauce')) {
+                        const lhsLast = lastAlphaWordLower(s, clauseStart, idx);
+                        if ((lhsLast === 'curry' && rhsFirst === 'chicken') || (lhsLast === 'satay' && startsWithAsciiCi(s, rhsPos, 'peanut sauce'))) return 0;
+                    }
+                }
+            } else if (kw === 'on') {
+                if (startsWithAsciiCi(s, rhsPos, 'top') || startsWithAsciiCi(s, rhsPos, 'the side')) return 0;
+            }
+            return ws1 + kw.length + ws2;
+        }
+        return 0;
+    };
+
+    const splitMealClausesJs = (text: string): string[] => {
+        if (!/[;\n\r+&,]|\s(?:and|with|on|w\/)\s/i.test(text)) {
+            const p = cleanClauseEdgesJs(text);
+            return p ? [p] : [];
+        }
+        const clauses: string[] = [];
+        let start = 0, i = 0, parenDepth = 0;
+        const len = text.length;
+        while (i < len) {
+            const c = text.charCodeAt(i);
+            if (c === 40) { parenDepth++; i++; continue; }
+            if (c === 41) { if (parenDepth > 0) parenDepth--; i++; continue; }
+            if (parenDepth === 0) {
+                if (c === 59 || c === 10 || c === 13 || c === 43 || c === 38 || (c === 44 && !isThousandsCommaJs(text, i))) {
+                    const piece = cleanClauseEdgesJs(text.slice(start, i));
+                    if (piece) clauses.push(piece);
+                    start = ++i;
+                    continue;
+                }
+                if (c === 32 || c === 9 || c === 11 || c === 12 || (c >= 128 && isHws(text[i]))) {
+                    const connLen = matchWordConnectorJs(text, start, i);
+                    if (connLen > 0) {
+                        const piece = cleanClauseEdgesJs(text.slice(start, i));
+                        if (piece) clauses.push(piece);
+                        i += connLen; start = i;
+                        continue;
+                    }
+                    while (i < len && isHws(text[i])) i++;
+                    continue;
+                }
+            }
+            i++;
+        }
+        const tail = cleanClauseEdgesJs(text.slice(start));
+        if (tail) clauses.push(tail);
+        return clauses;
+    };
+
+    const parseNaturalMeal = (text: string, extraFoods: FoodItem[] = []): NaturalMealParseOutput => {
+        const { mealOverride, stripped } = extractMealOverrideJs(text);
+        const rawClauses = splitMealClausesJs(stripped);
+
+        type FallbackUnit =
+            | { kind: 'weight'; mult: number }
+            | { kind: 'volume'; mult: number }
+            | { kind: 'tbsp' | 'tsp' | 'cup' | 'scoop' | 'slice' | 'serving' | 'katori' | 'bowl' | 'plate' | 'glass' | 'ladle' }
+            | { kind: 'piece'; size: 'default' | 'small' | 'medium' | 'large' };
+
+        interface FallbackClauseParsed {
+            qty: number | null;
+            unit: FallbackUnit | null;
+            foodQuery: string;
+            invalidQty: boolean;
+        }
+
+        const classifyUnit = (u: string): FallbackUnit | null => {
+            switch (u) {
+                case 'g': case 'gm': case 'gms': case 'gram': case 'grams': return { kind: 'weight', mult: 1 };
+                case 'kg': case 'kgs': case 'kilogram': case 'kilograms': return { kind: 'weight', mult: 1000 };
+                case 'oz': case 'ounce': case 'ounces': return { kind: 'weight', mult: 28.3495 };
+                case 'lb': case 'lbs': case 'pound': case 'pounds': return { kind: 'weight', mult: 453.592 };
+                case 'ml': case 'mls': case 'milliliter': case 'milliliters': case 'millilitre': case 'millilitres':
+                    return { kind: 'volume', mult: 1 };
+                case 'l': case 'liter': case 'liters': case 'litre': case 'litres': return { kind: 'volume', mult: 1000 };
+                case 'floz': return { kind: 'volume', mult: 29.5735 };
+                case 'tbsp': case 'tbsps': case 'tbs': case 'tablespoon': case 'tablespoons': return { kind: 'tbsp' };
+                case 'tsp': case 'tsps': case 'teaspoon': case 'teaspoons': return { kind: 'tsp' };
+                case 'cup': case 'cups': return { kind: 'cup' };
+                case 'scoop': case 'scoops': return { kind: 'scoop' };
+                case 'slice': case 'slices': return { kind: 'slice' };
+                case 'serving': case 'servings': return { kind: 'serving' };
+                case 'katori': case 'katoris': case 'vati': case 'vatis': return { kind: 'katori' };
+                case 'bowl': case 'bowls': case 'bowlful': return { kind: 'bowl' };
+                case 'plate': case 'plates': case 'thali': case 'thalis': return { kind: 'plate' };
+                case 'glass': case 'glasses': case 'mug': case 'mugs': return { kind: 'glass' };
+                case 'ladle': case 'ladles': case 'karchhi': return { kind: 'ladle' };
+                case 'piece': case 'pieces': case 'pc': case 'pcs': case 'can': case 'cans':
+                case 'tin': case 'tins': case 'clove': case 'cloves': case 'skewer': case 'skewers':
+                case 'roll': case 'rolls': case 'dumpling': case 'dumplings':
+                    return { kind: 'piece', size: 'default' };
+                case 'small': case 'sm': return { kind: 'piece', size: 'small' };
+                case 'medium': case 'med': return { kind: 'piece', size: 'medium' };
+                case 'large': case 'lg': return { kind: 'piece', size: 'large' };
+                default: return null;
+            }
         };
-        const unitGrams: Record<string, number> = {
-            g: 1, gram: 1, grams: 1, ml: 1, oz: 28.35, ounce: 28.35, ounces: 28.35,
-            lb: 453.6, lbs: 453.6, cup: 240, cups: 240, tbsp: 15, tablespoon: 15, tablespoons: 15,
-            tsp: 5, teaspoon: 5, teaspoons: 5, scoop: 30, scoops: 30, slice: 35, slices: 35,
-            tablet: 1, tablets: 1, softgel: 1, capsule: 1
+
+        const parseLeadingUnitJs = (s: string): { unit: FallbackUnit; rem: string } | null => {
+            const t = s.trimStart();
+            const flMatch = /^(?:fluid\s+ounces?|fluid\s+oz|fl\.?\s*oz\.?)(?![\p{Alphabetic}])/iu.exec(t);
+            if (flMatch) {
+                return { unit: { kind: 'volume', mult: 29.5735 }, rem: t.slice(flMatch[0].length).replace(/^\.+/, '') };
+            }
+            const m = /^([\p{Alphabetic}]+)([\s\S]*)$/u.exec(t);
+            if (!m) return null;
+            const u = classifyUnit(m[1].toLowerCase());
+            return u ? { unit: u, rem: m[2].replace(/^\.+/, '') } : null;
+        };
+
+        const stripArticles = (s: string): string => {
+            let cur = s.trimStart();
+            for (const w of ['of', 'an', 'a']) {
+                if (
+                    cur.length > w.length &&
+                    startsWithAsciiCi(cur, 0, w) &&
+                    /\s/.test(cur[w.length])
+                ) {
+                    const next = cur.slice(w.length).trimStart();
+                    if (next) cur = next;
+                }
+            }
+            return cur;
+        };
+
+        const stripTrailingWordEnd = (s: string, end: number, word: string): number => {
+            const cut = end - word.length;
+            if (cut <= 0 || !startsWithAsciiCi(s, cut, word) || !isWsAt(s, cut - 1)) return -1;
+            let e = cut - 1;
+            while (e > 0 && isWsAt(s, e - 1)) e--;
+            return e;
+        };
+        const stripTrailingPlacementModifiersJs = (s: string): string => {
+            const t = s.trim();
+            let end = t.length;
+            while (end >= 5) {
+                let b = end;
+                while (b > 0 && (t[b - 1] === '.' || t[b - 1] === '!' || t[b - 1] === ',')) b--;
+                while (b > 0 && isWsAt(t, b - 1)) b--;
+                let next = stripTrailingWordEnd(t, b, 'top');
+                if (next > 0 && (next = stripTrailingWordEnd(t, next, 'on')) > 0) { end = next; continue; }
+                next = stripTrailingWordEnd(t, b, 'side');
+                if (next > 0 && (next = stripTrailingWordEnd(t, next, 'the')) > 0 && (next = stripTrailingWordEnd(t, next, 'on')) > 0) {
+                    end = next;
+                    continue;
+                }
+                break;
+            }
+            return end === t.length ? t : t.slice(0, end);
+        };
+
+        const parseTrailingQtyUnitJs = (clause: string): FallbackClauseParsed | null => {
+            const trimmed = clause.trim();
+            // Case A: parenthesized trailing quantity "(220g)" or "(2 tbsp)" (rejects "(0g)" / "(-100g)")
+            if (trimmed.endsWith(')')) {
+                const openIdx = trimmed.lastIndexOf('(');
+                if (openIdx >= 0) {
+                    const foodPart = trimmed.slice(0, openIdx).trim();
+                    const inside = trimmed.slice(openIdx + 1, trimmed.length - 1).trim();
+                    if (foodPart) {
+                        if (startsWithNegativeQtyJs(inside)) {
+                            const parsedAbs = parseLeadingNumberJs(inside.slice(1));
+                            if (parsedAbs) {
+                                const aqt = parsedAbs.rem.trim();
+                                const unitCheck = aqt ? parseLeadingUnitJs(aqt) : null;
+                                if (!aqt || (unitCheck && !unitCheck.rem.trim())) {
+                                    return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                                }
+                            }
+                        }
+                        const parsed = parseLeadingNumberJs(inside);
+                        if (parsed) {
+                            const aqt = parsed.rem.trim();
+                            if (!aqt) {
+                                if (!(parsed.val > 0) || !Number.isFinite(parsed.val)) {
+                                    return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                                }
+                                return { qty: parsed.val, unit: null, foodQuery: foodPart, invalidQty: false };
+                            }
+                            const unitRes = parseLeadingUnitJs(aqt);
+                            if (unitRes && !unitRes.rem.trim()) {
+                                if (!(parsed.val > 0) || !Number.isFinite(parsed.val)) {
+                                    return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                                }
+                                return { qty: parsed.val, unit: unitRes.unit, foodQuery: foodPart, invalidQty: false };
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Case B: trailing "x3" / "×3" / "220g" / "220 g" / "2 tbsp" / "6 fl oz"
+            const splitIndices: number[] = [];
+            for (let i = trimmed.length - 1; i >= 0 && splitIndices.length < 4; i--) {
+                if (isWsAt(trimmed, i)) {
+                    while (i > 0 && isWsAt(trimmed, i - 1)) i--;
+                    splitIndices.push(i);
+                } else if (trimmed[i] === '-') {
+                    const prevWs = i > 0 && isWsAt(trimmed, i - 1);
+                    if (!(prevWs && startsWithNegativeQtyAt(trimmed, i))) splitIndices.push(i);
+                }
+            }
+
+            for (const idx of splitIndices) {
+                const left = trimEndRe(trimmed.slice(0, idx), /[\s\-]/).trim();
+                const rightRaw = trimmed.slice(idx).trimStart().trim();
+                if (!left || !rightRaw) continue;
+                const right =
+                    rightRaw.startsWith('-') && !startsWithNegativeQtyJs(rightRaw)
+                        ? rightRaw.replace(/^[\s\-]+/, '').trim()
+                        : rightRaw;
+                if (!right) continue;
+
+                const mx = /^[xX×]\s*([+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|nan|inf(?:inity)?))$/i.exec(right);
+                if (mx) {
+                    const rawX = mx[1];
+                    if (/^[+-]?(?:nan|inf(?:inity)?)$/i.test(rawX)) {
+                        return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                    }
+                    const q = Number(rawX);
+                    if (Number.isFinite(q) && q > 0) {
+                        return { qty: q, unit: null, foodQuery: left, invalidQty: false };
+                    }
+                    return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                }
+                if (right.endsWith('%')) continue;
+                if (startsWithNegativeQtyJs(right)) {
+                    const parsedAbs = parseLeadingNumberJs(right.slice(1));
+                    if (parsedAbs) {
+                        const aq = parsedAbs.rem.trim();
+                        const unitRes = aq ? parseLeadingUnitJs(aq) : null;
+                        if ((!aq && parsedAbs.val <= 24) || (unitRes && !unitRes.rem.trim())) {
+                            return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                        }
+                    }
+                    continue;
+                }
+                if (/[0-9]/.test(right[0]) || NLP_UNICODE_FRAC[right[0]] !== undefined) {
+                    const parsed = parseLeadingNumberJs(right);
+                    if (parsed) {
+                        const aq = parsed.rem.trim();
+                        if (!aq) {
+                            if (!(parsed.val > 0) || !Number.isFinite(parsed.val)) {
+                                return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                            }
+                            if (parsed.val <= 24) return { qty: parsed.val, unit: null, foodQuery: left, invalidQty: false };
+                        }
+                        const unitRes = parseLeadingUnitJs(aq);
+                        if (unitRes && !unitRes.rem.trim()) {
+                            if (!(parsed.val > 0) || !Number.isFinite(parsed.val)) {
+                                return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                            }
+                            return { qty: parsed.val, unit: unitRes.unit, foodQuery: left, invalidQty: false };
+                        }
+                    }
+                }
+            }
+            return null;
+        };
+
+        const parseClauseJs = (clause: string): FallbackClauseParsed => {
+            const s = stripLeadingDecorSymbolsJs(stripTrailingPlacementModifiersJs(clause.trim()));
+            if (startsWithNegativeQtyJs(s)) {
+                return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+            }
+            const leadNum = parseLeadingNumberJs(s);
+            if (leadNum) {
+                if (!(leadNum.val > 0) || !Number.isFinite(leadNum.val)) {
+                    return { qty: null, unit: null, foodQuery: '', invalidQty: true };
+                }
+                const leadUnit = parseLeadingUnitJs(leadNum.rem);
+                if (leadUnit) {
+                    const foodQ = stripArticles(leadUnit.rem).trim();
+                    if (/[\p{Alphabetic}\p{N}]/u.test(foodQ)) return { qty: leadNum.val, unit: leadUnit.unit, foodQuery: foodQ, invalidQty: false };
+                }
+                const foodQ = stripArticles(leadNum.rem).trim();
+                if (foodQ) return { qty: leadNum.val, unit: null, foodQuery: foodQ, invalidQty: false };
+            }
+            const bareUnit = parseLeadingUnitJs(s);
+            if (bareUnit) {
+                const afterT = bareUnit.rem.trimStart();
+                const hasOf = /^of\s+\S/i.test(afterT);
+                const isSize = bareUnit.unit.kind === 'piece' && bareUnit.unit.size !== 'default';
+                if (isSize || hasOf) {
+                    const foodQ = stripArticles(afterT).trim();
+                    if (foodQ) return { qty: 1, unit: bareUnit.unit, foodQuery: foodQ, invalidQty: false };
+                }
+            }
+            const trailing = parseTrailingQtyUnitJs(s);
+            if (trailing) return trailing;
+            return { qty: null, unit: null, foodQuery: s, invalidQty: false };
+        };
+
+        const index = getStapleIndex();
+        const findStapleExact = (name: string): FoodItem | null => {
+            const nl = name.toLowerCase();
+            const hit = index.find(e => e.food.name.toLowerCase() === nl);
+            return hit ? clone(hit.food) : null;
+        };
+
+        const candMatchesAllWordsJs = (words: string[], cand: FallbackCandidateFields): boolean =>
+            words.length > 0 &&
+            words.every(
+                qw =>
+                    cand.nameWords.some(nw => nw === qw || nw.startsWith(qw) || qw.startsWith(nw)) ||
+                    cand.aliasWords.some(aw => aw === qw || aw.startsWith(qw) || qw.startsWith(aw))
+            );
+
+        const matchFoodJs = (rawQuery: string): FoodItem | null => {
+            const trimmed = rawQuery.replace(RE_RUST_TRIM, '');
+            if (!trimmed) return null;
+            const qFolded = foldDiacritics(normalizeQueryText(trimmed));
+            if (!hasAtLeastTwoChars(qFolded)) return null;
+            let qWords = dedupQueryWords(qFolded);
+            if (!qWords.length) qWords = [qFolded];
+
+            let cs = 0, ce = qFolded.length;
+            while (cs < ce) {
+                const step = (qFolded.codePointAt(cs) ?? 0) > 0xffff ? 2 : 1;
+                if (RE_ALNUM.test(step === 1 ? qFolded[cs] : qFolded.slice(cs, cs + 2))) break;
+                cs += step;
+            }
+            while (ce > cs) {
+                const c = qFolded.charCodeAt(ce - 1);
+                const step = c >= 0xdc00 && c <= 0xdfff && ce - 2 >= cs ? 2 : 1;
+                if (RE_ALNUM.test(step === 1 ? qFolded[ce - 1] : qFolded.slice(ce - 2, ce))) break;
+                ce -= step;
+            }
+            const cleaned = qFolded.slice(cs, ce).trim();
+            const qMatch = hasAtLeastTwoChars(cleaned) ? cleaned : qFolded;
+            const prepMatch = buildPreparedQuery(qMatch, qWords);
+
+            // Stage 1: extraFoods
+            let bestExtra: { score: number; len: number; allHit: boolean; food: FoodItem } | null = null;
+            if (extraFoods && extraFoods.length > 0) {
+                const prepFolded = qMatch !== qFolded ? buildPreparedQuery(qFolded, qWords) : null;
+                for (const ef of extraFoods) {
+                    if (!ef) continue;
+                    const cand = buildCandidateFields(ef);
+                    const sc = prepFolded
+                        ? Math.max(scoreCandidate(prepFolded, cand), scoreCandidate(prepMatch, cand))
+                        : scoreCandidate(prepMatch, cand);
+                    if (sc > 0) {
+                        const allHit = candMatchesAllWordsJs(qWords, cand);
+                        if (!bestExtra || sc > bestExtra.score || (sc === bestExtra.score && cand.nameCharLen < bestExtra.len)) {
+                            bestExtra = { score: sc, len: cand.nameCharLen, allHit, food: ef };
+                        }
+                    }
+                }
+            }
+            if (bestExtra) {
+                const efName = foldDiacritics(String(bestExtra.food.name || '').trim());
+                if (efName === qFolded || efName === qMatch) return clone(bestExtra.food);
+            }
+
+            // Stage 2: unstripped core alias
+            const unstrippedTarget = resolveCoreAliasJs(cleaned, cleaned);
+            const unstrippedStaple = unstrippedTarget ? findStapleExact(unstrippedTarget) : null;
+
+            let bestStapleScore = 0;
+            let bestStapleVal: FoodItem | null = null;
+
+            if (unstrippedStaple) {
+                bestStapleScore = 220;
+                bestStapleVal = unstrippedStaple;
+            } else {
+                // Stage 3: strong direct staple match BEFORE adjective stripping
+                let bestDirect: { score: number; len: number; idx: number } | null = null;
+                for (let idx = 0; idx < index.length; idx++) {
+                    const sc = scoreCandidate(prepMatch, index[idx].fields);
+                    if (sc > 0) {
+                        if (
+                            !bestDirect ||
+                            sc > bestDirect.score ||
+                            (sc === bestDirect.score && index[idx].fields.nameCharLen < bestDirect.len)
+                        ) {
+                            bestDirect = { score: sc, len: index[idx].fields.nameCharLen, idx };
+                        }
+                    }
+                }
+                const directAllWordsMatched = Boolean(
+                    bestDirect && candMatchesAllWordsJs(qWords, index[bestDirect.idx].fields)
+                );
+                const strongDirect =
+                    bestDirect &&
+                    (bestDirect.score >= 180 ||
+                        (bestDirect.score >= 90 &&
+                            (index[bestDirect.idx].fields.nameFolded.startsWith(qMatch) ||
+                                index[bestDirect.idx].fields.aliasesFolded.some(
+                                    a => a === qMatch || a.startsWith(qMatch)
+                                ))) ||
+                        (qMatch.includes(' ') &&
+                            bestDirect.score >= 150 &&
+                            (index[bestDirect.idx].fields.nameFolded.includes(qMatch) ||
+                                index[bestDirect.idx].fields.aliasesFolded.some(a => a.includes(qMatch)))));
+
+                if (strongDirect && bestDirect) {
+                    bestStapleScore = bestDirect.score;
+                    bestStapleVal = clone(index[bestDirect.idx].food);
+                } else {
+                    const extraStrongUnstripped = Boolean(bestExtra && bestExtra.allHit && bestExtra.score >= 90);
+                    const hasPrepAdj = qWords.length >= 24 || qWords.some(w => NLP_PREP_ADJECTIVES.has(w));
+                    const stripped = !extraStrongUnstripped && hasPrepAdj
+                        ? cleaned.split(/\s+/).filter(w => !NLP_PREP_ADJECTIVES.has(w)).join(' ')
+                        : cleaned;
+                    let strippedHit: { score: number; food: FoodItem } | null = null;
+                    if (!extraStrongUnstripped && stripped && stripped !== cleaned) {
+                        const strippedTarget = resolveCoreAliasJs(stripped, cleaned);
+                        const strippedCore = strippedTarget ? findStapleExact(strippedTarget) : null;
+                        if (strippedCore) {
+                            strippedHit = { score: 220, food: strippedCore };
+                        } else if (!directAllWordsMatched) {
+                            let strippedWords = dedupQueryWords(stripped);
+                            if (!strippedWords.length && hasAtLeastTwoChars(stripped)) strippedWords = [stripped];
+                            if (strippedWords.length > 0) {
+                                const prepStripped = buildPreparedQuery(stripped, strippedWords);
+                                let bestStripped: { score: number; len: number; idx: number } | null = null;
+                                for (let idx = 0; idx < index.length; idx++) {
+                                    const sc = scoreCandidate(prepStripped, index[idx].fields);
+                                    if (sc > 0) {
+                                        if (
+                                            !bestStripped ||
+                                            sc > bestStripped.score ||
+                                            (sc === bestStripped.score && index[idx].fields.nameCharLen < bestStripped.len)
+                                        ) {
+                                            bestStripped = { score: sc, len: index[idx].fields.nameCharLen, idx };
+                                        }
+                                    }
+                                }
+                                if (bestStripped && bestStripped.score >= 90) {
+                                    const f = index[bestStripped.idx].fields;
+                                    const ok =
+                                        f.nameFolded.startsWith(stripped) ||
+                                        f.aliasesFolded.some(a => a === stripped || a.startsWith(stripped)) ||
+                                        candMatchesAllWordsJs(strippedWords, f);
+                                    if (ok) {
+                                        strippedHit = {
+                                            score: bestStripped.score,
+                                            food: clone(index[bestStripped.idx].food)
+                                        };
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (strippedHit) {
+                        bestStapleScore = strippedHit.score;
+                        bestStapleVal = strippedHit.food;
+                    } else {
+                        // Stage 5: cooking-word-filtered fuzzy fallback (mirror Rust active_folded behavior)
+                        let bestFiltered: { score: number; len: number; idx: number } | null = null;
+                        if (!directAllWordsMatched) {
+                            const cookSkip = new Set(['cooked', 'fresh', 'organic', 'steamed', 'roasted', 'grilled', 'raw']);
+                            const filteredWords = qWords.filter(w => !cookSkip.has(w));
+                            if (filteredWords.length > 0 && filteredWords.length < qWords.length) {
+                                const activeFolded = filteredWords.join(' ');
+                                const prepFiltered = buildPreparedQuery(activeFolded, filteredWords);
+                                for (let idx = 0; idx < index.length; idx++) {
+                                    const sc = scoreCandidate(prepFiltered, index[idx].fields);
+                                    if (sc > 0) {
+                                        if (
+                                            !bestFiltered ||
+                                            sc > bestFiltered.score ||
+                                            (sc === bestFiltered.score && index[idx].fields.nameCharLen < bestFiltered.len)
+                                        ) {
+                                            bestFiltered = { score: sc, len: index[idx].fields.nameCharLen, idx };
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (bestDirect && (!bestFiltered || bestDirect.score >= bestFiltered.score)) {
+                            bestStapleScore = bestDirect.score;
+                            bestStapleVal = clone(index[bestDirect.idx].food);
+                        } else if (bestFiltered) {
+                            bestStapleScore = bestFiltered.score;
+                            bestStapleVal = clone(index[bestFiltered.idx].food);
+                        }
+                    }
+                }
+            }
+
+            if (
+                bestExtra &&
+                (!bestStapleVal ||
+                    (bestExtra.allHit && bestExtra.score + 20 >= bestStapleScore) ||
+                    bestExtra.score >= bestStapleScore)
+            ) {
+                return clone(bestExtra.food);
+            }
+            if (bestStapleScore >= 28) return bestStapleVal;
+            return bestExtra && bestExtra.score >= 28 ? clone(bestExtra.food) : null;
+        };
+
+        const smartCupGrams = (food: FoodItem): number => {
+            const name = String(food.name || '').toLowerCase();
+            const kind = String(food.type || '').toLowerCase();
+            const u = String(food.servingUnit || 'g').toLowerCase();
+            if (u === 'ml') return 240;
+            if ((name.includes('oat') || name.includes('granola') || name.includes('cereal')) && !name.includes('cooked') && !name.includes('milk')) return 80;
+            if (/spinach|kale|lettuce|arugula/.test(name)) return 30;
+            if (/berr|grape|cherr/.test(name)) return 150;
+            if (/rice|quinoa|lentil|bean|chickpea|pasta|noodle|poha|upma|pulao|biryani|khichdi|pongal/.test(name) && !name.includes('dry') && !name.includes('cake')) return 185;
+            if (/dal|sambar|rasam|rajma|chole|curry/.test(name)) return 210;
+            if (/rice|quinoa|lentil/.test(name)) return 180;
+            if (kind === 'vegetable' || /broccoli|cauliflower|carrot/.test(name)) return 100;
+            if (kind === 'nuts/seeds' || /almond|walnut|whey/.test(name)) return 120;
+            if (kind === 'meat' || kind === 'seafood' || /chicken|tofu/.test(name)) return 140;
+            return 240;
+        };
+
+        const smartPieceGrams = (food: FoodItem): number | null => {
+            const n = String(food.name || '').toLowerCase();
+            if (n.includes('egg white')) return 31;
+            if (n.includes('egg') && !n.includes('noodle') && !n.includes('plant')) return 50;
+            if (n.includes('banana')) return 118;
+            if (n.includes('apple') || n.split(/[^\p{Alphabetic}\p{N}]+/u).some(w => w === 'pear' || w === 'pears')) return 182;
+            if (n.includes('avocado')) return 136;
+            if (n.includes('orange') || n.includes('peach')) return 145;
+            if (n.includes('kiwi')) return 69;
+            if (n.includes('date')) return 24;
+            if (n.includes('chicken breast')) return 170;
+            if (n.includes('chicken thigh')) return 115;
+            if (n.includes('tortilla') || n.includes('wrap')) return 45;
+            if (n.includes('bread') || n.includes('toast')) return 38;
+            if (n.includes('almond') && !n.includes('milk') && !n.includes('butter')) return 1.2;
+            return null;
         };
 
         const items: NaturalMealParsedItem[] = [];
         const totals = { calories: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 };
+        const cc = new Map<string, { amount: number; unitLabel: string; food: FoodItem; cal: number; p: number; c: number; f: number; fib: number } | null>();
+        const mc = new Map<string, FoodItem | null>();
+        const sc = new Map<string, FoodItem | null>();
 
-        for (const clause of rawClauses) {
-            let qty = 1;
-            let unit = '';
-            let query = clause;
-            const m = /^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|half|quarter)\s*(g|grams?|ml|oz|ounces?|lbs?|cups?|tbsp|tablespoons?|tsp|teaspoons?|scoops?|slices?|tablets?|softgels?|capsules?|large|medium|small)?\s*(?:of\s+)?(.+)$/i.exec(clause);
-            if (m) {
-                const qTok = m[1].toLowerCase();
-                if (wordNums[qTok] !== undefined) {
-                    qty = wordNums[qTok];
-                } else if (qTok.includes('/')) {
-                    const parts = qTok.split(/\s+/);
-                    if (parts.length === 2) {
-                        const [n, d] = parts[1].split('/').map(Number);
-                        qty = Number(parts[0]) + (d ? n / d : 0);
-                    } else {
-                        const [n, d] = qTok.split('/').map(Number);
-                        qty = d ? n / d : 1;
-                    }
-                } else {
-                    qty = parseFloat(qTok) || 1;
+        for (let ci = 0; ci < rawClauses.length; ci++) {
+            const clause = rawClauses[ci];
+            if (cc.has(clause)) {
+                const h = cc.get(clause);
+                if (!h) items.push({ clause, matched: false, amount: 0, unitLabel: '', food: null });
+                else {
+                    totals.calories += h.cal; totals.protein += h.p; totals.carbs += h.c; totals.fats += h.f; totals.fiber += h.fib;
+                    items.push({ clause, matched: true, amount: h.amount, unitLabel: h.unitLabel, food: { ...h.food } });
                 }
-                unit = (m[2] || '').toLowerCase();
-                query = m[3].trim();
-            }
-
-            const matches = localFuzzyMatches(query, pool);
-            if (!matches.length) {
-                items.push({ clause, matched: false, amount: qty, unitLabel: unit, food: null });
                 continue;
             }
-            const best = matches[0];
-            let scaled: FoodItem;
-            const baseUnit = (best.servingUnit || 'g').toLowerCase();
-            if (unit && (unit === 'g' || unit === 'gram' || unit === 'grams' || unit === 'ml')) {
-                scaled = scaleFoodPortion(best, qty);
-            } else if (unit && unitGrams[unit] && (baseUnit === 'g' || baseUnit === 'ml')) {
-                scaled = scaleFoodPortion(best, qty * unitGrams[unit]);
-            } else {
-                const srv = Number(best.servingQuantity) || Number(best.servingSize) || 100;
-                scaled = scaleFoodPortion(best, qty * srv);
+            const parsed = parseClauseJs(clause);
+            let matchedFood: FoodItem | null = null;
+            if (!parsed.invalidQty) {
+                if (mc.has(parsed.foodQuery)) matchedFood = mc.get(parsed.foodQuery) ?? null;
+                else { matchedFood = matchFoodJs(parsed.foodQuery); mc.set(parsed.foodQuery, matchedFood); }
             }
-            totals.calories += Number(scaled.calories) || 0;
-            totals.protein += Number(scaled.protein) || 0;
-            totals.carbs += Number(scaled.carbs) || 0;
-            totals.fats += Number(scaled.fats) || 0;
-            totals.fiber += Number(scaled.fiber) || 0;
-            items.push({
-                clause,
-                matched: true,
-                amount: scaled.servingSize,
-                unitLabel: scaled.servingUnit || 'g',
-                food: scaled
-            });
+            if (!matchedFood) {
+                cc.set(clause, null);
+                items.push({ clause, matched: false, amount: 0, unitLabel: '', food: null });
+                continue;
+            }
+
+            const servingUnit = String(matchedFood.servingUnit || 'g').trim() || 'g';
+            const isMetric = servingUnit.toLowerCase() === 'g' || servingUnit.toLowerCase() === 'ml';
+            const servingSize = Number(matchedFood.servingSize) || 100;
+            const servingQty = Number(matchedFood.servingQuantity) || 0;
+            const servingLabel = String(matchedFood.servingLabel || '');
+            const defaultSrv = servingQty > 0 ? servingQty : servingSize > 0 ? servingSize : isMetric ? 100 : 1;
+
+            let amt: number;
+            let unitLabel: string;
+            if (!isMetric) {
+                const mult = Math.max(0.01, parsed.qty ?? 1);
+                amt = round1(mult * (servingSize > 0 ? servingSize : 1));
+                unitLabel =
+                    amt === 1 && servingUnit === 'serving'
+                        ? '1 serving'
+                        : servingUnit === 'serving'
+                          ? `${formatAmount(amt)} servings`
+                          : `${formatAmount(amt)} ${servingUnit}`;
+            } else if (parsed.qty === null) {
+                amt = round1(Math.max(1, defaultSrv));
+                unitLabel = `${formatAmount(amt)} ${servingUnit}`;
+            } else {
+                const qty = parsed.qty;
+                let grams: number;
+                const u = parsed.unit;
+                const fromLabel = (kws: string[] | Set<string>, fallback: number): number => {
+                    if (servingQty > 0) {
+                        const cnt = extractLabelUnitMultiplier(servingLabel, kws);
+                        if (cnt !== null && cnt > 0) return servingQty / cnt;
+                    }
+                    return fallback;
+                };
+                if (u && (u.kind === 'weight' || u.kind === 'volume')) {
+                    grams = qty * u.mult;
+                } else if (u && u.kind === 'tbsp') {
+                    grams = qty * fromLabel(['tbsp', 'tbs', 'tablespoon', 'tablespoons'], 15);
+                } else if (u && u.kind === 'tsp') {
+                    grams = qty * fromLabel(['tsp', 'teaspoon', 'teaspoons'], 5);
+                } else if (u && u.kind === 'cup') {
+                    grams = qty * fromLabel(['cup', 'cups'], smartCupGrams(matchedFood));
+                } else if (u && u.kind === 'scoop') {
+                    grams = qty * fromLabel(['scoop', 'scoops'], 31);
+                } else if (u && u.kind === 'slice') {
+                    grams = qty * fromLabel(['slice', 'slices'], 38);
+                } else if (u && u.kind === 'serving') {
+                    grams = qty * defaultSrv;
+                } else if (u && u.kind === 'katori') {
+                    grams = qty * fromLabel(['katori', 'katoris', 'vati', 'vatis'], 150);
+                } else if (u && u.kind === 'bowl') {
+                    grams = qty * fromLabel(['bowl', 'bowls', 'bowlful'], 250);
+                } else if (u && u.kind === 'plate') {
+                    grams = qty * fromLabel(['plate', 'plates', 'thali', 'thalis'], 300);
+                } else if (u && u.kind === 'glass') {
+                    grams = qty * fromLabel(['glass', 'glasses', 'mug', 'mugs'], 240);
+                } else if (u && u.kind === 'ladle') {
+                    grams = qty * fromLabel(['ladle', 'ladles', 'karchhi'], 100);
+                } else if (u && u.kind === 'piece') {
+                    const cnt = servingQty > 0 ? extractLabelUnitMultiplier(servingLabel, NLP_COUNTABLE_KWS) : null;
+                    const base = cnt && cnt > 0 ? servingQty / cnt : smartPieceGrams(matchedFood) ?? (servingQty > 0 ? servingQty : defaultSrv);
+                    const lblL = servingLabel.toLowerCase();
+                    const factor =
+                        u.size === 'small' && !lblL.includes('small')
+                            ? 0.85
+                            : u.size === 'large' && lblL.includes('medium')
+                              ? 1.15
+                              : 1.0;
+                    grams = qty * base * factor;
+                } else {
+                    const cnt = servingQty > 0 ? extractLabelUnitMultiplier(servingLabel, NLP_COUNTABLE_KWS) : null;
+                    const perUnit =
+                        cnt && cnt > 0
+                            ? servingQty / cnt
+                            : smartPieceGrams(matchedFood) ?? (servingQty > 0 ? servingQty : servingSize !== 100 && servingSize > 0 ? servingSize : 100);
+                    grams = qty * perUnit;
+                }
+                amt = round1(Math.max(0.1, grams));
+                unitLabel = `${formatAmount(amt)} ${servingUnit}`;
+            }
+
+            const sk = `${parsed.foodQuery}\0${amt}`;
+            let scaled: FoodItem | null, fromSc = false;
+            if (sc.has(sk)) { scaled = sc.get(sk) ?? null; fromSc = true; }
+            else {
+                try { scaled = scaleFoodPortion(matchedFood, amt); } catch { scaled = null; }
+                sc.set(sk, scaled);
+            }
+            if (!scaled) {
+                cc.set(clause, null);
+                items.push({ clause, matched: false, amount: 0, unitLabel: '', food: null });
+                continue;
+            }
+            const cal = Number(scaled.calories) || 0, p = Number(scaled.protein) || 0, c = Number(scaled.carbs) || 0,
+                f = Number(scaled.fats) || 0, fib = Number(scaled.fiber) || 0;
+            cc.set(clause, { amount: amt, unitLabel, food: scaled, cal, p, c, f, fib });
+            totals.calories += cal; totals.protein += p; totals.carbs += c; totals.fats += f; totals.fiber += fib;
+            items.push({ clause, matched: true, amount: amt, unitLabel, food: fromSc ? { ...scaled } : scaled });
         }
 
         return {
@@ -381,48 +2431,146 @@ function createMacroFlowJsFallback(): any {
     };
 
     const estimateBmr = (sex: string, age: number, heightFt: number, heightIn: number, weightKg: number): number => {
-        const cm = (heightFt * 12 + heightIn) * 2.54;
-        const base = 10 * weightKg + 6.25 * cm - 5 * age;
-        return Math.round(sex === 'female' ? base - 161 : base + 5);
+        const cm = (Number(heightFt) * 12 + Number(heightIn)) * 2.54;
+        return 10 * Number(weightKg) + 6.25 * cm - 5 * Number(age) + (String(sex ?? 'male') === 'male' ? 5 : -161);
     };
 
+    const EX_METS: Record<string, number> = {
+        Walking: 3.5, 'Brisk walking': 4.3, Running: 9.8, Cycling: 7.5,
+        'Strength training': 5, Swimming: 7, HIIT: 8, Yoga: 2.5, Hiking: 6, Sports: 7, Dancing: 5
+    };
     const estimateExerciseKcal = (type: string, minutes: number, weightKg: number): number => {
-        const mets: Record<string, number> = {
-            walking: 3.5, running: 9.8, cycling: 7.5, swimming: 7, weights: 5.5,
-            hiit: 8.5, yoga: 2.8, rowing: 7, sports: 6.5, other: 5
+        const t = String(type ?? '');
+        const met = Object.prototype.hasOwnProperty.call(EX_METS, t) ? EX_METS[t] : 5;
+        const v = met * Number(weightKg) * (Number(minutes) / 60);
+        return Number.isFinite(v) ? Math.round(v) : 0;
+    };
+
+    const normalizeDietStyleJs = (raw: unknown): string => {
+        switch (String(raw || '').trim().toLowerCase()) {
+            case 'high_protein': case 'high-protein': case 'high protein': return 'high_protein';
+            case 'low_carb': case 'low-carb': case 'low carb': return 'low_carb';
+            case 'keto': case 'ketogenic': return 'keto';
+            case 'plant_forward': case 'plant-forward': case 'plant forward': case 'plant_based': case 'vegan': case 'vegetarian': return 'plant_forward';
+            default: return 'balanced';
+        }
+    };
+
+    const goalCalorieMultiplierJs = (raw: unknown): number => {
+        switch (String(raw || '').trim().toLowerCase()) {
+            case 'aggressive': case 'aggressive_cut': return 0.75;
+            case 'moderate_loss': case 'cut': return 0.8;
+            case 'recomp': case 'mild_loss': return 0.85;
+            case 'lean_bulk': case 'bulk': return 1.1;
+            default: return 1.0;
+        }
+    };
+
+    const computeMacrosForCaloriesJs = (caloriesIn: number, weightLbsIn: number, heightCmIn: number, dietStyleRaw: unknown) => {
+        const calories = Math.max(0, Math.trunc(caloriesIn));
+        const calF = calories;
+        const wLbs = Math.max(0, weightLbsIn);
+        const style = normalizeDietStyleJs(dietStyleRaw);
+        const refLbs = heightCmIn > 0 ? Math.pow(heightCmIn / 100, 2) * 23.5 * LB_PER_KG : wLbs;
+        let protein = 0, fats = 0, carbs = 0;
+        if (style === 'balanced') {
+            protein = Math.round(wLbs * 1.0);
+            fats = Math.round(wLbs * 0.35);
+            if (4 * protein + 9 * fats > calF * 0.92) {
+                const eff = Math.min(wLbs, refLbs);
+                protein = Math.min(Math.round(eff * 1.0), Math.round((calF * 0.45) / 4));
+                fats = Math.max(25, Math.min(Math.round(eff * 0.35), Math.round((calF * 0.35) / 9)));
+            }
+            carbs = Math.max(0, Math.round((calF - protein * 4 - fats * 9) / 4));
+        } else if (style === 'high_protein') {
+            protein = Math.min(Math.round(wLbs * 1.15), Math.round((calF * 0.45) / 4));
+            fats = Math.round(wLbs * 0.3);
+            if (4 * protein + 9 * fats > calF * 0.92) {
+                const eff = Math.min(wLbs, refLbs);
+                protein = Math.min(Math.round(eff * 1.15), Math.round((calF * 0.45) / 4));
+                fats = Math.max(20, Math.min(Math.round(eff * 0.3), Math.round((calF * 0.35) / 9)));
+            }
+            carbs = Math.max(0, Math.round((calF - protein * 4 - fats * 9) / 4));
+        } else if (style === 'low_carb') {
+            protein = Math.min(Math.round(Math.min(wLbs, Math.max(refLbs, wLbs * 0.85)) * 1.0), Math.round((calF * 0.45) / 4));
+            carbs = Math.max(0, Math.round((calF * 0.22) / 4));
+            fats = Math.max(0, Math.round((calF - protein * 4 - carbs * 4) / 9));
+        } else if (style === 'keto') {
+            protein = Math.min(Math.round(Math.min(wLbs, Math.max(refLbs, wLbs * 0.85)) * 1.0), Math.round((calF * 0.4) / 4));
+            carbs = Math.max(0, Math.min(35, Math.round((calF * 0.08) / 4)));
+            fats = Math.max(0, Math.round((calF - protein * 4 - carbs * 4) / 9));
+        } else {
+            protein = Math.round(wLbs * 0.85);
+            fats = Math.round(wLbs * 0.32);
+            if (4 * protein + 9 * fats > calF * 0.9) {
+                const eff = Math.min(wLbs, refLbs);
+                protein = Math.min(Math.round(eff * 0.85), Math.round((calF * 0.35) / 4));
+                fats = Math.max(20, Math.min(Math.round(eff * 0.32), Math.round((calF * 0.35) / 9)));
+            }
+            carbs = Math.max(0, Math.round((calF - protein * 4 - fats * 9) / 4));
+        }
+        if (4 * protein + 9 * fats > calories) {
+            fats = Math.max(0, Math.floor(Math.max(0, calories - 4 * protein) / 9));
+            if (4 * protein + 9 * fats > calories) {
+                protein = Math.max(0, Math.floor(calories / 4));
+                fats = 0;
+            }
+            carbs = Math.floor(Math.max(0, calories - 4 * protein - 9 * fats) / 4);
+        }
+        const fiber = Math.round((calF / 1000) * 14);
+        return {
+            calories,
+            protein,
+            carbs,
+            fats,
+            fiber,
+            netCarbs: Math.max(0, carbs - fiber),
+            sugarMax: Math.round((calF * 0.1) / 4),
+            saturatedFatMax: Math.round((calF * 0.1) / 9),
+            dietStyle: style
         };
-        const met = mets[String(type || '').toLowerCase()] ?? 5;
-        return Math.max(0, Math.round((met * 3.5 * (weightKg || 75) * (minutes || 0)) / 200));
     };
 
     const computeTargets = (input: TargetCalculationInput): TargetCalculationOutput => {
-        const kg = (Number(input.weightLbs) || 165) / 2.2046226218;
-        const cm = Number(input.heightCm) || 175;
-        const age = Number(input.age) || 30;
-        const bmr = Math.round(10 * kg + 6.25 * cm - 5 * age + (input.sex === 'female' ? -161 : 5));
+        const inp = asObj(input);
+        const sex = typeof inp.sex === 'string' ? inp.sex : 'male';
+        const age = valToF64(inp.age) ?? 30;
+        const heightCm = valToF64(inp.heightCm) ?? 178;
+        const weightLbs = valToF64(inp.weightLbs) ?? 175;
+        const activity = typeof inp.activity === 'string' ? inp.activity : 'moderate';
+        const goal = typeof inp.goal === 'string' ? inp.goal : 'maintenance';
+        const dietStyle = typeof inp.dietStyle === 'string' ? inp.dietStyle : 'balanced';
+        const weightKg = weightLbs / LB_PER_KG;
+        const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161);
         const actMap: Record<string, number> = { sedentary: 1.2, light: 1.375, moderate: 1.55, very: 1.725, extreme: 1.9 };
-        const tdee = Math.round(bmr * (actMap[input.activity] ?? 1.55));
-        const goalMult: Record<string, number> = { aggressive: 0.75, moderate_loss: 0.8, recomp: 0.85, maintenance: 1, lean_bulk: 1.1 };
-        const calories = Math.max(1200, Math.round(tdee * (goalMult[input.goal] ?? 0.85)));
-        const diet = input.dietStyle || 'balanced';
-        const protein = Math.max(50, Math.round((Number(input.weightLbs) || 165) * (diet === 'high_protein' ? 1.1 : diet === 'plant_forward' ? 0.85 : 0.95)));
-        let fats = Math.max(35, Math.round((Number(input.weightLbs) || 165) * (diet === 'keto' ? 0.65 : diet === 'low_carb' ? 0.45 : 0.35)));
-        let carbs = Math.max(diet === 'keto' ? 25 : 50, Math.round((calories - protein * 4 - fats * 9) / 4));
-        if (diet === 'keto') {
-            carbs = Math.min(35, carbs);
-            fats = Math.max(40, Math.round((calories - protein * 4 - carbs * 4) / 9));
-        }
-        const fiber = Math.max(20, Math.round((calories / 1000) * 14));
-        const sugarMax = Math.round((calories * 0.1) / 4);
-        const saturatedFatMax = Math.round((calories * 0.1) / 9);
-        return { bmr, tdee, calories, protein, carbs, fats, fiber, sugarMax, saturatedFatMax };
+        const tdee = bmr * (actMap[activity] ?? 1.55);
+        const calories = Math.round(tdee * goalCalorieMultiplierJs(goal));
+        const m = computeMacrosForCaloriesJs(calories, weightLbs, heightCm, dietStyle);
+        return {
+            bmr: Math.round(bmr),
+            tdee: Math.round(tdee),
+            calories: m.calories,
+            protein: m.protein,
+            carbs: m.carbs,
+            fats: m.fats,
+            fiber: m.fiber,
+            netCarbs: m.netCarbs,
+            sugarMax: m.sugarMax,
+            saturatedFatMax: m.saturatedFatMax,
+            dietStyle: m.dietStyle
+        };
     };
 
     const weightTrend = (points: { date: string; value: number }[], alpha = 0.1): number[] => {
         const eff = Number.isFinite(alpha) && alpha > 0 ? Math.min(1, Math.max(0.001, alpha)) : 0.1;
-        const valid = (points || [])
-            .map((p, idx) => ({ days: parseYmdDays(p.date), idx, val: Number(p.value) }))
-            .filter((x): x is { days: number; idx: number; val: number } => x.days !== null && Number.isFinite(x.val))
+        const valid = (Array.isArray(points) ? points : [])
+            .map((p, idx) => {
+                const obj = asObj(p);
+                const days = typeof obj.date === 'string' ? parseYmdDays(obj.date) : null;
+                const val = valToF64(obj.value);
+                return { days, idx, val };
+            })
+            .filter((x): x is { days: number; idx: number; val: number } => x.days !== null && x.val !== null)
             .sort((a, b) => a.days - b.days || a.idx - b.idx);
         let trend: number | null = null;
         let prevDays: number | null = null;
@@ -440,213 +2588,604 @@ function createMacroFlowJsFallback(): any {
     };
 
     const computeAdaptiveExpenditure = (input: AdaptiveExpenditureInput): AdaptiveExpenditureOutput => {
-        const baseline = Number(input.baselineTdee) || 2400;
-        const rawIntakes: AdaptiveIntakePoint[] = Array.isArray(input.intakes)
-            ? input.intakes
-            : Array.isArray(input.intake)
-              ? input.intake
-              : Array.isArray(input.days)
-                ? input.days
-                : Array.isArray(input.dailyIntake)
-                  ? input.dailyIntake
-                  : input.dailyIntake && typeof input.dailyIntake === 'object'
-                    ? Object.entries(input.dailyIntake).map(([date, calories]) => ({ date, calories: Number(calories) || 0 }))
-                    : [];
-        const intakeKcal = (d: AdaptiveIntakePoint): number => Number(d.calories ?? d.kcal ?? d.intake ?? 0) || 0;
-        const completeDays = rawIntakes.filter(d => intakeKcal(d) >= 500);
-        const partialDaysSkipped = rawIntakes.filter(d => {
-            const k = intakeKcal(d);
-            return k > 0 && k < 500;
-        }).length;
-        const weights = (input.weights || [])
-            .map(w => ({
-                date: w.date,
-                kg: Number(w.kg ?? w.weightKg ?? w.value ?? NaN)
-            }))
-            .filter(w => Number.isFinite(w.kg) && w.kg > 0)
-            .sort((a, b) => a.date.localeCompare(b.date));
-        const trends = weightTrend(weights.map(w => ({ date: w.date, value: w.kg })), 0.1);
-        const spanDays =
-            weights.length >= 2
-                ? Math.max(0, (parseYmdDays(weights[weights.length - 1].date) ?? 0) - (parseYmdDays(weights[0].date) ?? 0))
-                : 0;
+        const inp = asObj(input);
+        const baseRaw = valToF64(inp.baselineTdee);
+        const baseline = Math.max(800, Math.min(10000, baseRaw !== null && baseRaw > 0 ? baseRaw : 2000));
+        const hRaw = valToF64(inp.heightCm);
+        const heightCm = hRaw !== null && hRaw > 0 ? hRaw : 178;
+        const goal = typeof inp.goal === 'string' ? inp.goal : 'maintenance';
+        const dietStyle = typeof inp.dietStyle === 'string' ? inp.dietStyle : 'balanced';
+        const todayKeyStr = typeof inp.todayKey === 'string' ? inp.todayKey : typeof inp.today === 'string' ? inp.today : '';
+        const lastCheckInStr =
+            typeof inp.lastCheckInDate === 'string'
+                ? inp.lastCheckInDate
+                : typeof inp.lastCheckIn === 'string'
+                  ? inp.lastCheckIn
+                  : '';
+
+        const rawIntakeSrc: Record<string, any>[] = Array.isArray(inp.intakeDays)
+            ? inp.intakeDays
+            : Array.isArray(inp.intakes)
+              ? inp.intakes
+              : Array.isArray(inp.intake)
+                ? inp.intake
+                : Array.isArray(inp.days)
+                  ? inp.days
+                  : Array.isArray(inp.dailyIntake)
+                    ? inp.dailyIntake
+                    : inp.dailyIntake && typeof inp.dailyIntake === 'object'
+                      ? Object.entries(inp.dailyIntake).map(([date, calories]) => ({ date, calories }))
+                      : [];
+        const rawIntakes: { day: number; kcal: number; logged: boolean }[] = [];
+        for (const item of rawIntakeSrc) {
+            const o = asObj(item);
+            if (typeof o.date !== 'string') continue;
+            const day = parseYmdStrict(o.date);
+            if (day === null) continue;
+            const kcal = valToF64(o.calories ?? o.kcal ?? o.intake) ?? 0;
+            const logged = typeof o.logged === 'boolean' ? o.logged : kcal > 0;
+            rawIntakes.push({ day, kcal, logged });
+        }
+
+        const rawWeightSrc: Record<string, any>[] = Array.isArray(inp.weightsKg)
+            ? inp.weightsKg
+            : Array.isArray(inp.weights)
+              ? inp.weights
+              : [];
+        const rawWeights: { day: number; val: number }[] = [];
+        for (const item of rawWeightSrc) {
+            const o = asObj(item);
+            if (typeof o.date !== 'string') continue;
+            const day = parseYmdStrict(o.date);
+            if (day === null) continue;
+            const val = valToF64(o.value ?? o.kg ?? o.weightKg);
+            if (val === null || !(val > 0)) continue;
+            rawWeights.push({ day, val });
+        }
+
+        const parsedToday = parseYmdStrict(todayKeyStr);
+        let maxDataDay: number | null = null;
+        for (const x of rawIntakes) if (maxDataDay === null || x.day > maxDataDay) maxDataDay = x.day;
+        for (const x of rawWeights) if (maxDataDay === null || x.day > maxDataDay) maxDataDay = x.day;
+        const todayDays = parsedToday !== null ? parsedToday : maxDataDay !== null ? maxDataDay + 1 : 20000;
+
+        const intakeDedup = new Map<number, { kcal: number; logged: boolean }>();
+        for (const r of rawIntakes) {
+            if (r.day < todayDays) intakeDedup.set(r.day, { kcal: r.kcal, logged: r.logged });
+        }
+        const validIntake = new Map<number, number>();
+        let partialDaysSkipped = 0;
+        for (const [day, { kcal, logged }] of intakeDedup) {
+            if (!logged) continue;
+            if (kcal > 0 && kcal < 500) partialDaysSkipped++;
+            else if (kcal >= 500) validIntake.set(day, kcal);
+        }
+
+        const weightsByDay = new Map<number, number>();
+        for (const r of rawWeights) {
+            if (r.day <= todayDays) weightsByDay.set(r.day, r.val);
+        }
+        const sortedWeightDays = Array.from(weightsByDay.keys()).sort((a, b) => a - b);
+        const trendByDay = new Map<number, number>();
+        let prevDay: number | null = null;
+        let prevTrend = 0;
+        for (const day of sortedWeightDays) {
+            const val = weightsByDay.get(day)!;
+            const nextT = prevDay === null ? val : prevTrend + (1 - Math.pow(0.9, Math.max(1, day - prevDay))) * (val - prevTrend);
+            prevDay = day;
+            prevTrend = nextT;
+            trendByDay.set(day, nextT);
+        }
+
+        const sortedIntakeDays = Array.from(validIntake.keys()).sort((a, b) => a - b);
+        const firstI = sortedIntakeDays.length ? sortedIntakeDays[0] : null;
+        const firstW = sortedWeightDays.length ? sortedWeightDays[0] : null;
+        const firstDataDay = firstI !== null && firstW !== null ? Math.min(firstI, firstW) : firstI ?? firstW;
+        const endDay = trendByDay.has(todayDays) ? todayDays : todayDays - 1;
+
+        const interpolateTrendAt = (d: number): number | null => {
+            if (trendByDay.has(d)) return round2(trendByDay.get(d)!);
+            let beforeD: number | null = null;
+            let afterD: number | null = null;
+            for (const wd of sortedWeightDays) {
+                if (wd < d) beforeD = wd;
+                else if (wd > d) {
+                    afterD = wd;
+                    break;
+                }
+            }
+            if (beforeD !== null && afterD !== null && afterD > beforeD) {
+                const t0 = trendByDay.get(beforeD)!;
+                const t1 = trendByDay.get(afterD)!;
+                return round2(t0 + (t1 - t0) * ((d - beforeD) / (afterD - beforeD)));
+            }
+            if (beforeD !== null) return round2(trendByDay.get(beforeD)!);
+            return null;
+        };
+
+        const minTdee = baseline * 0.55;
+        const maxTdee = baseline * 1.75;
+        let smoothedTdee: number | null = null;
+        let latestDailyDeltaKg = 0;
+        const series: any[] = [];
+
+        if (firstDataDay !== null) {
+            const simStart = Math.max(firstDataDay, endDay - 120);
+            const seriesStart = Math.max(firstDataDay, endDay - 89);
+            for (let d = simStart; d <= endDay; d++) {
+                const winStart = d - 20;
+                let intakeSum = 0;
+                let wLogged = 0;
+                for (const iday of sortedIntakeDays) {
+                    if (iday >= winStart && iday <= d) {
+                        intakeSum += validIntake.get(iday)!;
+                        wLogged++;
+                    }
+                }
+                const trendsWin: [number, number][] = [];
+                for (const wd of sortedWeightDays) {
+                    if (wd >= winStart && wd <= d) trendsWin.push([wd, trendByDay.get(wd)!]);
+                }
+                const wWeigh = trendsWin.length;
+                const wSpan = wWeigh >= 2 ? trendsWin[wWeigh - 1][0] - trendsWin[0][0] : 0;
+                if (wLogged >= 4 && wWeigh >= 2 && wSpan >= 4) {
+                    const meanIntake = intakeSum / wLogged;
+                    const dailyDeltaKg = (trendsWin[wWeigh - 1][1] - trendsWin[0][1]) / wSpan;
+                    latestDailyDeltaKg = dailyDeltaKg;
+                    const rawTdee = Math.max(minTdee, Math.min(maxTdee, meanIntake - dailyDeltaKg * 7700));
+                    const confW = Math.max(0, Math.min(1, Math.min(1, wLogged / 14) * Math.min(1, wWeigh / 4)));
+                    const blended = baseline * (1 - confW) + rawTdee * confW;
+                    smoothedTdee = smoothedTdee === null ? blended : smoothedTdee + 0.2 * (blended - smoothedTdee);
+                }
+                if (d >= seriesStart) {
+                    const dayIntake = validIntake.has(d) ? Math.round(validIntake.get(d)!) : null;
+                    series.push({
+                        date: ymdFromDays(d),
+                        tdee: Math.round(smoothedTdee ?? baseline),
+                        trendWeightKg: interpolateTrendAt(d),
+                        intake: dayIntake
+                    });
+                }
+            }
+        }
+
+        const intakeWinEnd = todayDays - 1;
+        const intakeWinStart = intakeWinEnd - 20;
+        let loggedDays = 0;
+        for (const iday of sortedIntakeDays) {
+            if (iday >= intakeWinStart && iday <= intakeWinEnd) loggedDays++;
+        }
+        const weightWinStart = endDay - 20;
+        const activeTrends: [number, number][] = [];
+        for (const wd of sortedWeightDays) {
+            if (wd >= weightWinStart && wd <= endDay) activeTrends.push([wd, trendByDay.get(wd)!]);
+        }
+        const weighInCount = activeTrends.length;
+        const spanDays = weighInCount >= 2 ? Math.max(0, activeTrends[weighInCount - 1][0] - activeTrends[0][0]) : 0;
         const weeklyRateKg =
-            weights.length >= 2 && spanDays >= 1
-                ? ((trends[trends.length - 1] - trends[0]) / spanDays) * 7
-                : 0;
-        const avgIntake = completeDays.length
-            ? completeDays.reduce((s, d) => s + intakeKcal(d), 0) / completeDays.length
-            : baseline;
-        const rawEst =
-            completeDays.length >= 4 && weights.length >= 2 && spanDays >= 4
-                ? Math.round(avgIntake - (weeklyRateKg * 7700) / 7)
-                : baseline;
-        const estimatedTdee = Math.max(1100, Math.min(5500, Math.round(baseline * 0.35 + rawEst * 0.65)));
-        const confidence: CoachingConfidence =
-            completeDays.length >= 12 && weights.length >= 6 && spanDays >= 12
-                ? 'high'
-                : completeDays.length >= 7 && weights.length >= 3 && spanDays >= 7
-                  ? 'medium'
-                  : completeDays.length >= 4 && weights.length >= 2 && spanDays >= 4
-                    ? 'low'
-                    : 'calibrating';
+            weighInCount >= 2 && spanDays >= 1
+                ? round2(((activeTrends[weighInCount - 1][1] - activeTrends[0][1]) / spanDays) * 7)
+                : smoothedTdee !== null
+                  ? round2(latestDailyDeltaKg * 7)
+                  : 0;
+
         const confidenceScore =
-            confidence === 'high' ? 0.92 : confidence === 'medium' ? 0.72 : confidence === 'low' ? 0.45 : 0.18;
-        const goalMult: Record<string, number> = { aggressive: 0.75, moderate_loss: 0.8, recomp: 0.85, maintenance: 1, lean_bulk: 1.1 };
-        const goalKey = input.goal || 'recomp';
-        const recCal = Math.max(1200, Math.round(estimatedTdee * (goalMult[goalKey] ?? 0.85)));
-        const lbs = Number(input.weightLbs) || (Number(input.weightKg) ? Number(input.weightKg) * 2.20462 : 165);
-        const recP = Math.max(50, Math.round(lbs * 0.95));
-        const recF = Math.max(35, Math.round(lbs * 0.35));
-        const recC = Math.max(40, Math.round((recCal - recP * 4 - recF * 9) / 4));
-        const lastWeightKg = trends.length ? trends[trends.length - 1] : Number(input.weightKg) || 75;
-        const series: AdaptiveSeriesPoint[] = rawIntakes.slice(-30).map((d, i, arr) => {
-            const frac = arr.length > 1 ? i / (arr.length - 1) : 1;
-            const tw = trends.length ? trends[Math.min(trends.length - 1, Math.floor(frac * (trends.length - 1)))] : lastWeightKg;
-            return {
-                date: d.date,
-                tdee: Math.round(baseline + (estimatedTdee - baseline) * frac),
-                trendWeightKg: round2(tw),
-                intake: Math.round(intakeKcal(d))
-            };
-        });
-        const checkInReady =
-            confidence !== 'calibrating' &&
-            Math.abs(recCal - (Number(input.currentCalories) || recCal)) >= 40;
+            loggedDays < 4 || weighInCount < 2 || spanDays < 4
+                ? Math.max(
+                      0,
+                      Math.min(
+                          32,
+                          Math.round(
+                              (Math.min(loggedDays, 4) / 4) * 14 +
+                                  (Math.min(weighInCount, 2) / 2) * 10 +
+                                  (Math.min(spanDays, 4) / 4) * 8
+                          )
+                      )
+                  )
+                : Math.max(
+                      35,
+                      Math.min(
+                          100,
+                          Math.round(
+                              10 +
+                                  Math.min(1, loggedDays / 16) * 40 +
+                                  Math.min(1, weighInCount / 6) * 25 +
+                                  Math.min(1, spanDays / 14) * 25
+                          )
+                      )
+                  );
+        const confidence: CoachingConfidence =
+            confidenceScore < 35 ? 'calibrating' : confidenceScore < 60 ? 'low' : confidenceScore < 80 ? 'medium' : 'high';
+        let checkInReady = false;
+        if (confidenceScore >= 50) {
+            if (!lastCheckInStr.trim()) checkInReady = true;
+            else {
+                const lastD = parseYmdStrict(lastCheckInStr);
+                checkInReady = lastD === null || todayDays - lastD >= 7;
+            }
+        }
+        const estimatedTdee = Math.round(smoothedTdee ?? baseline);
+        const baselineTdeeI = Math.round(baseline);
+        const wLbsIn = valToF64(inp.weightLbs);
+        const wKgIn = valToF64(inp.weightKg);
+        const lastTrendKg = sortedWeightDays.length ? trendByDay.get(sortedWeightDays[sortedWeightDays.length - 1])! : null;
+        const weightLbs =
+            wLbsIn !== null && wLbsIn > 0
+                ? wLbsIn
+                : lastTrendKg !== null
+                  ? lastTrendKg * LB_PER_KG
+                  : wKgIn !== null && wKgIn > 0
+                    ? wKgIn * LB_PER_KG
+                    : 175;
+        const recCal = Math.round(estimatedTdee * goalCalorieMultiplierJs(goal));
+        const recM = computeMacrosForCaloriesJs(recCal, weightLbs, heightCm, dietStyle);
         return {
             estimatedTdee,
-            baselineTdee: Math.round(baseline),
-            deltaFromBaseline: estimatedTdee - Math.round(baseline),
-            weeklyRateKg: round2(weeklyRateKg),
-            loggedDays: completeDays.length,
-            partialDaysSkipped,
-            weighInCount: weights.length,
-            spanDays,
+            baselineTdee: baselineTdeeI,
+            deltaFromBaseline: estimatedTdee - baselineTdeeI,
             confidence,
             confidenceScore,
+            loggedDays,
+            partialDaysSkipped,
+            weighInCount,
+            spanDays,
+            weeklyRateKg,
             checkInReady,
             recommended: {
-                calories: recCal,
-                protein: recP,
-                carbs: recC,
-                fats: recF,
-                fiber: Math.max(20, Math.round((recCal / 1000) * 14)),
-                sugarMax: Math.round((recCal * 0.1) / 4),
-                saturatedFatMax: Math.round((recCal * 0.1) / 9)
+                calories: recM.calories,
+                protein: recM.protein,
+                carbs: recM.carbs,
+                fats: recM.fats,
+                fiber: recM.fiber,
+                netCarbs: recM.netCarbs,
+                sugarMax: recM.sugarMax,
+                saturatedFatMax: recM.saturatedFatMax
             },
-            series
+            series: series as AdaptiveSeriesPoint[]
         };
+    };
+
+    const ADVISOR_EXCLUDED_TYPES = new Set([
+        'Condiment',
+        'Fats/Oils',
+        'Mixed Dish',
+        'Supplement',
+        'Snack',
+        'Sweet',
+        'Beverage'
+    ]);
+    const ADVISOR_EXCLUDED_NAMES = new Set([
+        'Garlic (Raw)',
+        'Onion, Yellow (Raw)',
+        'Lemon Juice (Fresh)',
+        'Jalapeño Pepper (Raw)',
+        'Chicken Breast (Boneless, Raw)',
+        'Chicken Thigh (Skinless, Raw)',
+        'Ribeye Steak (Raw, USDA Choice)',
+        'Lean Ground Beef (90/10, Raw)',
+        'Ground Turkey (Lean 93/7, Raw)',
+        'Lamb Mince (Raw, UK)',
+        'Kangaroo Steak (Raw)',
+        'Atlantic Salmon (Raw)',
+        'Whole Large Egg (Raw)',
+        'Soya Chunks / Textured Soy Protein (Dry)',
+        'Brown Rice (Dry)',
+        'White Bread (Generic sliced)',
+        'Bacon (Pork, Cooked)',
+        'Canadian Back Bacon (Peameal)',
+        'Fish and Chips (Battered Cod, per 100g)'
+    ]);
+    const isWholeAdvisorStaple = (food: FoodItem): boolean => {
+        if (!food || !food.name) return false;
+        // Explicit whitelist BEFORE Snack and addedSugar > 10 checks (Dark Chocolate has type="Snack", addedSugar=23g)
+        if (food.name === 'Dark Chocolate (70% Cacao)') return true;
+        if (ADVISOR_EXCLUDED_TYPES.has(String(food.type || ''))) return false;
+        if ((Number(food.addedSugar) || 0) > 10) return false;
+        if (ADVISOR_EXCLUDED_NAMES.has(food.name)) return false;
+        return true;
+    };
+
+    const FOOD_FAMILY_RULES: ReadonlyArray<[string, string]> = [
+        ['chicken', 'chicken'],
+        ['greek yogurt', 'yogurt'],
+        ['skyr', 'yogurt'],
+        ['yogurt', 'yogurt'],
+        ['cottage cheese', 'cottage_cheese'],
+        ['salmon', 'salmon'],
+        ['tuna', 'tuna'],
+        ['cod', 'cod'],
+        ['sardine', 'sardine'],
+        ['shrimp', 'shrimp'],
+        ['egg white', 'egg_white'],
+        ['egg', 'egg'],
+        ['whey', 'whey'],
+        ['protein powder', 'whey'],
+        ['sirloin', 'steak'],
+        ['ribeye', 'steak'],
+        ['steak', 'steak'],
+        ['turkey', 'turkey'],
+        ['pork', 'pork'],
+        ['tofu', 'tofu'],
+        ['tempeh', 'tempeh'],
+        ['edamame', 'edamame'],
+        ['lentil', 'lentil'],
+        ['dal', 'lentil'],
+        ['black bean', 'beans'],
+        ['chickpea', 'chickpea'],
+        ['garbanzo', 'chickpea'],
+        ['oat', 'oats'],
+        ['rice cake', 'rice_cake'],
+        ['rice', 'rice'],
+        ['quinoa', 'quinoa'],
+        ['sourdough', 'bread'],
+        ['bread', 'bread'],
+        ['tortilla', 'tortilla'],
+        ['sweet potato', 'sweet_potato'],
+        ['potato', 'potato'],
+        ['banana', 'banana'],
+        ['apple', 'apple'],
+        ['blueberr', 'berries'],
+        ['strawberr', 'berries'],
+        ['raspberr', 'berries'],
+        ['blackberr', 'berries'],
+        ['avocado', 'avocado'],
+        ['almond milk', 'milk'],
+        ['oat milk', 'milk'],
+        ['whole milk', 'milk'],
+        ['kefir', 'milk'],
+        ['peanut butter', 'nut_butter'],
+        ['almond', 'nuts'],
+        ['walnut', 'nuts'],
+        ['pistachio', 'nuts'],
+        ['cashew', 'nuts'],
+        ['peanut', 'nuts'],
+        ['pumpkin seed', 'seeds'],
+        ['sunflower seed', 'seeds'],
+        ['hemp', 'seeds'],
+        ['chia', 'seeds'],
+        ['flax', 'seeds'],
+        ['cheese', 'cheese'],
+        ['feta', 'cheese'],
+        ['mozzarella', 'cheese'],
+        ['cheddar', 'cheese'],
+        ['gouda', 'cheese'],
+        ['parmesan', 'cheese'],
+        ['paneer', 'cheese'],
+        ['chocolate', 'chocolate']
+    ];
+
+    const foodFamilyKeyJs = (name: string): string => {
+        const l = String(name || '').toLowerCase();
+        for (const [kw, fam] of FOOD_FAMILY_RULES) {
+            if (l.includes(kw)) return fam;
+        }
+        const words = l.split(/[^\p{Alphabetic}\p{N}]+/u).filter(w => w.length >= 3);
+        return words[0] || 'other';
+    };
+
+    const isSafeExtraMacroFiller = (food: FoodItem | null | undefined): boolean => {
+        if (!food || typeof food !== 'object' || Array.isArray(food) || !String(food.name || '').trim()) return false;
+        const nameL = String(food.name).toLowerCase();
+        const kindL = String(food.type || '').toLowerCase();
+        const addedSugarRaw = valToF64(food.addedSugar) ?? 0;
+        if (
+            kindL.includes('condiment') ||
+            kindL.includes('fats/oils') ||
+            kindL.includes('sweet') ||
+            kindL.includes('beverage') ||
+            kindL.includes('snack') ||
+            addedSugarRaw > 15 ||
+            nameL.includes('soy sauce') ||
+            nameL.includes('vinegar') ||
+            nameL.includes('salt') ||
+            nameL.includes('lemon juice') ||
+            nameL.includes('olive oil') ||
+            nameL.includes('ghee') ||
+            nameL.includes('vegemite') ||
+            nameL.includes('miso')
+        ) {
+            return false;
+        }
+        const rawSize = valToF64(food.servingSize);
+        if (rawSize === null || rawSize <= 0) return false;
+        const pb =
+            food.portionBase && typeof food.portionBase === 'object' && !Array.isArray(food.portionBase)
+                ? (food.portionBase as unknown as Record<string, unknown>)
+                : null;
+        if (pb) {
+            const pbSize = valToF64(pb.servingSize);
+            if (pbSize === null || pbSize <= 0) return false;
+        }
+        const baseSize = rawSize;
+        const cal = valToF64(food.calories) ?? 0;
+        if (cal <= 10) return false;
+        const unit = String(food.servingUnit || 'g').toLowerCase();
+        if (unit === 'g' || unit === 'ml') {
+            const per100 = 100 / baseSize;
+            if (addedSugarRaw * per100 > 15) return false;
+            const na100 = (valToF64(food.micros?.sodium) ?? 0) * per100;
+            if (na100 > 2200) return false;
+        }
+        return true;
     };
 
     const suggestMacroFillers = (input: MacroFillerInput): MacroFillerOutput => {
-        const remP = Math.max(0, Number(input.remProtein) || 0);
-        const remC = Math.max(0, Number(input.remCarbs) || 0);
-        const remF = Math.max(0, Number(input.remFats) || 0);
-        const remKcal = Math.max(0, Number(input.remCalories) || remP * 4 + remC * 4 + remF * 9);
-        const pool = [...(input.extraFoods || []), ...(MACROFLOW_FALLBACK_DATA.fullStaples || [])];
-        const candidates: MacroFillerSuggestion[] = pool
-            .filter(f => Number(f.calories) > 30 && f.type !== 'Supplement')
-            .map(f => {
+        const inp = asObj(input);
+        const remP = Math.max(0, valToF64(inp.remProtein) ?? 0);
+        const remC = Math.max(0, valToF64(inp.remCarbs) ?? 0);
+        const remF = Math.max(0, valToF64(inp.remFats) ?? 0);
+        const remKcal = valToF64(inp.remCalories);
+        if (remKcal === null || remKcal <= 60) {
+            return { suggestions: [] };
+        }
+        const calCap = remKcal * 1.12;
+        const safeExtras = (Array.isArray(inp.extraFoods) ? inp.extraFoods.slice(0, 16) : []).filter(isSafeExtraMacroFiller);
+        // Dark Chocolate (70% Cacao) is whitelisted ONLY for micronutrientGapAdvice, NEVER as a macro filler
+        const safeStaples = getHydratedStaples().filter(
+            f => (valToF64(f.calories) ?? 0) > 30 && f.name !== 'Dark Chocolate (70% Cacao)' && isWholeAdvisorStaple(f)
+        );
+        const pool = [...safeExtras, ...safeStaples];
+        const scored: { sug: MacroFillerSuggestion; fam: string }[] = [];
+        for (const f of pool) {
+            try {
                 const srv = defaultPortionFood(f);
-                const kcal = Math.max(1, Number(srv.calories) || 1);
-                const mult = Math.min(2.5, Math.max(0.5, Math.round((Math.min(remKcal, 550) / kcal) * 2) / 2));
-                const scaled = scaleFoodPortion(srv, (Number(srv.servingSize) || 100) * mult);
-                const err =
-                    Math.abs(scaled.protein - remP) * 2.2 +
-                    Math.abs(scaled.carbs - remC) +
-                    Math.abs(scaled.fats - remF) * 1.8;
+                const kcal = Math.max(1, valToF64(srv.calories) ?? 1);
+                const baseSrvSize = valToF64(srv.servingSize) ?? 100;
+                const ideal = Math.min(2.5, Math.max(0.25, Math.round((Math.min(remKcal, 550) / kcal) * 4) / 4));
+                const capMult = Math.min(2.5, Math.floor((calCap / kcal) * 4) / 4);
+                const candMults = [ideal, Math.max(0.25, ideal - 0.25), Math.min(2.5, ideal + 0.25), capMult].filter(
+                    (m, i, a) => m >= 0.25 && m <= 2.5 && a.indexOf(m) === i
+                );
+                let bestScaled: FoodItem | null = null;
+                let bestScore = -1;
                 const denom = Math.max(1, remP * 2.2 + remC + remF * 1.8);
-                const matchScore = Math.max(10, Math.min(99, Math.round((1 - Math.min(1, err / denom)) * 100)));
-                return {
-                    title: scaled.name,
-                    reason: `${formatAmount(scaled.servingSize)} ${scaled.servingUnit || 'g'} · ${scaled.protein}g P · ${scaled.carbs}g C · ${scaled.fats}g F`,
-                    matchScore,
-                    calories: scaled.calories,
-                    protein: scaled.protein,
-                    carbs: scaled.carbs,
-                    fats: scaled.fats,
-                    fiber: round1(Number(scaled.fiber) || 0),
-                    items: [scaled]
-                };
-            })
-            .sort((a, b) => b.matchScore - a.matchScore)
-            .slice(0, 4);
-        return { suggestions: candidates };
+                for (const mult of candMults) {
+                    const scaled = scaleFoodPortion(srv, baseSrvSize * mult);
+                    if (scaled.calories > calCap) continue;
+                    const err =
+                        Math.abs(scaled.protein - remP) * 2.2 +
+                        Math.abs(scaled.carbs - remC) +
+                        Math.abs(scaled.fats - remF) * 1.8;
+                    const ms = Math.max(10, Math.min(99, Math.round((1 - Math.min(1, err / denom)) * 100)));
+                    if (ms > bestScore) {
+                        bestScore = ms;
+                        bestScaled = scaled;
+                    }
+                }
+                if (!bestScaled) continue;
+                scored.push({
+                    fam: foodFamilyKeyJs(f.name),
+                    sug: {
+                        title: bestScaled.name,
+                        reason: `${formatAmount(bestScaled.servingSize)} ${bestScaled.servingUnit || 'g'} · ${bestScaled.protein}g P · ${bestScaled.carbs}g C · ${bestScaled.fats}g F`,
+                        matchScore: bestScore,
+                        calories: bestScaled.calories,
+                        protein: bestScaled.protein,
+                        carbs: bestScaled.carbs,
+                        fats: bestScaled.fats,
+                        fiber: round1(valToF64(bestScaled.fiber) ?? 0),
+                        items: [bestScaled]
+                    }
+                });
+            } catch {
+                // Skip malformed/overflowing extra foods cleanly (matching Rust)
+            }
+        }
+        scored.sort((a, b) => b.sug.matchScore - a.sug.matchScore);
+
+        const chosen: MacroFillerSuggestion[] = [];
+        const usedFams = new Set<string>();
+        const usedTitles = new Set<string>();
+        for (let pass = 0; pass < 2 && chosen.length < 4; pass++) {
+            for (const entry of scored) {
+                if (chosen.length >= 4) break;
+                if (usedTitles.has(entry.sug.title)) continue;
+                if (pass === 0 && usedFams.has(entry.fam)) continue;
+                usedFams.add(entry.fam);
+                usedTitles.add(entry.sug.title);
+                chosen.push(entry.sug);
+            }
+        }
+        return { suggestions: chosen };
     };
 
     const computeBodyComposition = (input: BodyCompositionInput): BodyCompositionOutput => {
-        const h = Number(input.heightCm) || 0;
-        const w = Number(input.waistCm) || 0;
-        const n = Number(input.neckCm) || 0;
-        const hip = Number(input.hipCm) || 0;
-        const kg = Number(input.weightKg) || 0;
-        let bf: number | null = null;
-        if (h > 0 && w > n && n > 0) {
-            if (input.sex === 'female' && hip > 0) {
-                bf = 495 / (1.29579 - 0.35004 * Math.log10(w + hip - n) + 0.221 * Math.log10(h)) - 450;
-            } else {
-                bf = 495 / (1.0324 - 0.19077 * Math.log10(w - n) + 0.15456 * Math.log10(h)) - 450;
-            }
-            if (!Number.isFinite(bf) || bf < 2 || bf > 65) bf = null;
-            else bf = round1(bf);
+        const inp = asObj(input);
+        const sexRaw = typeof inp.sex === 'string' ? inp.sex.trim().toLowerCase() : 'male';
+        const isFemale = sexRaw === 'female' || sexRaw === 'f' || sexRaw === 'woman';
+        const h = valToF64(inp.heightCm) ?? 0;
+        const w = valToF64(inp.waistCm) ?? 0;
+        const n = valToF64(inp.neckCm) ?? 0;
+        const hip = valToF64(inp.hipCm) ?? 0;
+        const wKgRaw = valToF64(inp.weightKg);
+        const wLbsRaw = valToF64(inp.weightLbs);
+        const kg =
+            wKgRaw !== null && wKgRaw > 0
+                ? wKgRaw
+                : wLbsRaw !== null && wLbsRaw > 0
+                  ? wLbsRaw / LB_PER_KG
+                  : null;
+
+        let whtr: number | null = null;
+        let whtrStatus: string | null = null;
+        if (h > 50 && w > 25) {
+            const raw = w / h;
+            whtr = round2(raw);
+            whtrStatus = raw < 0.43 ? 'athletic' : raw < 0.5 ? 'healthy' : raw < 0.6 ? 'elevated' : 'high';
         }
-        const leanMassKg = bf !== null && kg > 0 ? round1(kg * (1 - bf / 100)) : null;
-        const fatMassKg = bf !== null && kg > 0 ? round1(kg * (bf / 100)) : null;
-        const ffmi = leanMassKg !== null && h > 0 ? round1(leanMassKg / Math.pow(h / 100, 2)) : null;
-        const whtr = h > 0 && w > 0 ? round2(w / h) : null;
-        const whtrStatus =
-            whtr === null
-                ? null
-                : whtr < 0.43
-                  ? 'athletic'
-                  : whtr < 0.5
-                    ? 'healthy'
-                    : whtr < 0.58
-                      ? 'elevated'
-                      : 'high';
+
+        let bf: number | null = null;
+        if (h > 50 && n > 15 && w > n) {
+            if (isFemale) {
+                if (hip > 40 && w + hip - n > 1) {
+                    const denom = 1.29579 - 0.35004 * Math.log10(w + hip - n) + 0.221 * Math.log10(h);
+                    if (denom > 0.1) bf = round1(Math.max(3, Math.min(60, 495 / denom - 450)));
+                }
+            } else if (w - n > 1) {
+                const denom = 1.0324 - 0.19077 * Math.log10(w - n) + 0.15456 * Math.log10(h);
+                if (denom > 0.1) bf = round1(Math.max(3, Math.min(60, 495 / denom - 450)));
+            }
+        }
+
         const bodyFatCategory =
             bf === null
                 ? null
-                : bf < 8
-                  ? 'essential'
-                  : bf < 14
-                    ? 'athletic'
-                    : bf < 20
-                      ? 'fitness'
-                      : bf < 26
-                        ? 'average'
-                        : 'elevated';
-        return {
-            whtr,
-            whtrStatus,
-            bodyFatPct: bf,
-            bodyFatCategory,
-            fatMassKg,
-            leanMassKg,
-            ffmi
-        };
+                : isFemale
+                  ? bf < 14 ? 'essential' : bf < 21 ? 'athletic' : bf < 25 ? 'fitness' : bf < 32 ? 'average' : 'elevated'
+                  : bf < 6 ? 'essential' : bf < 14 ? 'athletic' : bf < 18 ? 'fitness' : bf < 25 ? 'average' : 'elevated';
+
+        let fatMassKg: number | null = null;
+        let leanMassKg: number | null = null;
+        let ffmi: number | null = null;
+        if (bf !== null && kg !== null && kg > 0) {
+            fatMassKg = round1(kg * (bf / 100));
+            leanMassKg = round1(Math.max(0, kg - fatMassKg));
+            ffmi = h > 50 ? round1(leanMassKg / Math.pow(h / 100, 2)) : null;
+        }
+        return { whtr, whtrStatus, bodyFatPct: bf, bodyFatCategory, fatMassKg, leanMassKg, ffmi };
     };
 
     const computeCycledTargets = (input: CycledTargetsInput): CycledTargetsOutput => {
-        const base = input.baseTargets;
-        const trainingDaysPerWeek = Math.max(1, Math.min(6, Number(input.trainingDaysPerWeek) || 4));
-        const baseFiber = base.fiber ?? 30;
-        const baseSugar = base.sugarMax ?? 50;
-        const baseSat = base.saturatedFatMax ?? 22;
-        if (input.dayType === 'refeed') {
-            const maintIn = Number(input.maintenanceCalories) || 0;
-            const targetCal = Math.max(base.calories, maintIn > 0 ? Math.round(maintIn) : Math.round(base.calories * 1.2));
-            const protein = base.protein;
-            const minFat = Math.min(base.fats, 35);
-            let fats = Math.min(base.fats, Math.max(minFat, Math.round(base.fats * 0.88)));
+        const inp = asObj(input);
+        const base =
+            inp.baseTargets && typeof inp.baseTargets === 'object' && !Array.isArray(inp.baseTargets)
+                ? inp.baseTargets
+                : inp;
+        const baseCal = Math.round(Math.max(0, valToF64(base.calories) ?? 2000));
+        const baseP = Math.round(Math.max(0, valToF64(base.protein) ?? 150));
+        const baseC = Math.round(Math.max(0, valToF64(base.carbs) ?? 200));
+        const baseF = Math.round(Math.max(0, valToF64(base.fats) ?? 65));
+        const baseFib = Math.round(Math.max(0, valToF64(base.fiber) ?? (baseCal / 1000) * 14));
+
+        const dtRaw = typeof inp.dayType === 'string' ? inp.dayType.trim().toLowerCase() : 'standard';
+        const dayType: DayType =
+            dtRaw === 'training' || dtRaw === 'train' || dtRaw === 'workout'
+                ? 'training'
+                : dtRaw === 'rest' || dtRaw === 'recovery' || dtRaw === 'off'
+                  ? 'rest'
+                  : dtRaw === 'refeed' || dtRaw === 'diet_break' || dtRaw === 'dietbreak' || dtRaw === 'maintenance_day'
+                    ? 'refeed'
+                    : 'standard';
+
+        const tdRaw = valToF64(inp.trainingDaysPerWeek);
+        const tDays = Math.max(0, Math.min(7, tdRaw !== null ? Math.round(tdRaw) : 4));
+        const rDays = 7 - tDays;
+
+        if (dayType === 'refeed') {
+            const maintIn = valToF64(inp.maintenanceCalories);
+            const fallbackRefeed = Math.round(baseCal * 1.2);
+            const targetCal = Math.max(baseCal, maintIn !== null && maintIn > 0 ? Math.max(baseCal, Math.round(maintIn)) : fallbackRefeed);
+            const protein = baseP;
+            const minSafeFat = Math.min(baseF, 35);
+            let fats = Math.min(baseF, Math.max(minSafeFat, Math.round(baseF * 0.88)));
             if (4 * protein + 9 * fats > targetCal) {
                 fats = Math.max(0, Math.floor(Math.max(0, targetCal - 4 * protein) / 9));
             }
             const carbs = Math.max(0, Math.round((targetCal - protein * 4 - fats * 9) / 4));
-            const fiber = base.calories > 0 ? Math.round(baseFiber * (targetCal / base.calories)) : baseFiber;
+            const fiber = baseCal > 0 ? Math.round(baseFib * (targetCal / baseCal)) : baseFib;
             return {
                 dayType: 'refeed',
-                trainingDaysPerWeek,
+                trainingDaysPerWeek: tDays,
                 calories: targetCal,
                 protein,
                 carbs,
@@ -655,66 +3194,101 @@ function createMacroFlowJsFallback(): any {
                 netCarbs: Math.max(0, carbs - fiber),
                 sugarMax: Math.round((targetCal * 0.1) / 4),
                 saturatedFatMax: Math.round((targetCal * 0.1) / 9),
-                calorieDelta: targetCal - base.calories,
-                weeklyCalories: Math.round(base.calories * 6 + targetCal)
+                calorieDelta: targetCal - baseCal,
+                weeklyCalories: 6 * baseCal + targetCal
             };
         }
-        if (input.dayType === 'standard') {
+
+        let trainCal = baseCal;
+        let restCal = baseCal;
+        if (tDays > 0 && rDays > 0 && baseCal > 0) {
+            const shift = Math.min(0.36, 0.15 * tDays, 0.15 * rDays);
+            trainCal = Math.round(baseCal * (1 + shift / tDays));
+            const remWeekly = 7 * baseCal - tDays * trainCal;
+            restCal = Math.max(0, Math.round(remWeekly / rDays));
+        }
+
+        if (dayType === 'standard' || tDays === 0 || rDays === 0) {
+            const ncIn = valToF64(base.netCarbs);
+            const smIn = valToF64(base.sugarMax);
+            const satIn = valToF64(base.saturatedFatMax);
             return {
-                dayType: 'standard',
-                trainingDaysPerWeek,
-                calories: base.calories,
-                protein: base.protein,
-                carbs: base.carbs,
-                fats: base.fats,
-                fiber: baseFiber,
-                netCarbs: base.netCarbs ?? Math.max(0, base.carbs - baseFiber),
-                sugarMax: baseSugar,
-                saturatedFatMax: baseSat,
+                dayType,
+                trainingDaysPerWeek: tDays,
+                calories: baseCal,
+                protein: baseP,
+                carbs: baseC,
+                fats: baseF,
+                fiber: baseFib,
+                netCarbs: ncIn !== null ? Math.round(ncIn) : Math.max(0, baseC - baseFib),
+                sugarMax: smIn !== null ? Math.round(smIn) : Math.round((baseCal * 0.1) / 4),
+                saturatedFatMax: satIn !== null ? Math.round(satIn) : Math.round((baseCal * 0.1) / 9),
                 calorieDelta: 0,
-                weeklyCalories: Math.round(base.calories * 7)
+                weeklyCalories: 7 * baseCal
             };
         }
-        const delta = input.dayType === 'training' ? Math.round(base.calories * 0.09) : -Math.round(base.calories * 0.12);
-        const calories = Math.max(1200, base.calories + delta);
-        const carbs = Math.max(30, base.carbs + Math.round(delta / 4));
+
+        const targetCal = dayType === 'training' ? trainCal : restCal;
+        const protein = baseP;
+        const minSafeFat = Math.min(baseF, 20);
+        let fats = Math.max(minSafeFat, Math.round(baseF * 0.94));
+        if (4 * protein + 9 * fats > targetCal) {
+            fats = Math.max(0, Math.floor(Math.max(0, targetCal - 4 * protein) / 9));
+        }
+        const carbs = Math.max(0, Math.round((targetCal - protein * 4 - fats * 9) / 4));
+        const fiber = baseCal > 0 ? Math.round(baseFib * (targetCal / baseCal)) : baseFib;
         return {
-            dayType: input.dayType,
-            trainingDaysPerWeek,
-            calories,
-            protein: base.protein,
+            dayType,
+            trainingDaysPerWeek: tDays,
+            calories: targetCal,
+            protein,
             carbs,
-            fats: base.fats,
-            fiber: baseFiber,
-            netCarbs: Math.max(0, carbs - baseFiber),
-            sugarMax: baseSugar,
-            saturatedFatMax: baseSat,
-            calorieDelta: delta,
-            weeklyCalories: Math.round(base.calories * 7)
+            fats,
+            fiber,
+            netCarbs: Math.max(0, carbs - fiber),
+            sugarMax: Math.round((targetCal * 0.1) / 4),
+            saturatedFatMax: Math.round((targetCal * 0.1) / 9),
+            calorieDelta: targetCal - baseCal,
+            weeklyCalories: tDays * trainCal + rDays * restCal
         };
     };
 
     const computeGoalSimulation = (input: GoalSimulationInput): GoalSimulationOutput => {
-        const curKg = Number(input.currentWeightKg) > 20 ? Number(input.currentWeightKg) : 75;
-        const goalKg = Number(input.goalWeightKg) > 20 ? Number(input.goalWeightKg) : curKg;
-        const tdee = Number(input.tdee) >= 900 ? Number(input.tdee) : 2200;
-        const sex = String(input.sex || 'male').toLowerCase();
+        const inp = asObj(input);
+        const curRaw = valToF64(inp.currentWeightKg);
+        const curKg = curRaw !== null && curRaw > 20 && curRaw < 400 ? curRaw : 75;
+        const goalRaw = valToF64(inp.goalWeightKg);
+        const goalKg = goalRaw !== null && goalRaw > 20 && goalRaw < 400 ? goalRaw : curKg;
+        const tdeeRaw = valToF64(inp.tdee);
+        const tdee = tdeeRaw !== null && tdeeRaw >= 900 && tdeeRaw <= 10000 ? tdeeRaw : 2200;
+        const hRaw = valToF64(inp.heightCm);
+        const heightCm = hRaw !== null && hRaw > 100 && hRaw < 250 ? hRaw : 175;
+        const sex = (typeof inp.sex === 'string' ? inp.sex : 'male').toLowerCase();
+        const dietStyle = typeof inp.dietStyle === 'string' ? inp.dietStyle : 'balanced';
+        const todayStrIn = typeof inp.today === 'string' ? inp.today : '2026-01-01';
+        const todayDays = parseYmdStrict(todayStrIn) ?? 20454;
+        const refIn = valToF64(inp.refeedDaysPerWeek);
+        const refeedDays = Math.max(0, Math.min(2, refIn !== null ? Math.round(refIn) : 0));
+
         const floorKcal = sex === 'female' ? 1200 : 1500;
-        const todayStr = typeof input.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.today) ? input.today : '2026-01-01';
-        const todayMs = new Date(todayStr + 'T12:00:00').getTime();
         const diffKg = goalKg - curKg;
         const isCutting = diffKg < -0.05;
         const isBulking = diffKg > 0.05;
-        const refeedDays = isCutting ? Math.max(0, Math.min(2, Math.round(Number(input.refeedDaysPerWeek) || 0))) : 0;
 
+        const tdStr = typeof inp.targetDate === 'string' ? inp.targetDate.trim() : '';
         let rawWeeklyKg = 0;
         if (isCutting || isBulking) {
-            if (input.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(input.targetDate)) {
-                const tdMs = new Date(input.targetDate + 'T12:00:00').getTime();
-                const spanDays = Math.max(7, Math.round((tdMs - todayMs) / 86400000));
-                rawWeeklyKg = diffKg / (spanDays / 7);
+            if (tdStr) {
+                const tdDays = parseYmdStrict(tdStr);
+                if (tdDays !== null) {
+                    const spanDays = Math.max(7, tdDays - todayDays);
+                    rawWeeklyKg = diffKg / (spanDays / 7);
+                } else {
+                    const pct = valToF64(inp.weeklyRatePct) ?? (isCutting ? -0.5 : 0.25);
+                    rawWeeklyKg = curKg * (pct / 100);
+                }
             } else {
-                const pctIn = Number.isFinite(Number(input.weeklyRatePct)) ? Number(input.weeklyRatePct) : isCutting ? -0.5 : 0.25;
+                const pctIn = valToF64(inp.weeklyRatePct) ?? (isCutting ? -0.5 : 0.25);
                 const aligned = isCutting
                     ? -Math.max(0.1, Math.min(1.25, Math.abs(pctIn)))
                     : Math.max(0.1, Math.min(0.75, Math.abs(pctIn)));
@@ -723,148 +3297,219 @@ function createMacroFlowJsFallback(): any {
         }
 
         const rawDailyDelta = (rawWeeklyKg * 7700) / 7;
-        const dietDays = Math.max(1, 7 - refeedDays);
-        let dietDayCalF = refeedDays > 0 ? tdee + (rawDailyDelta * 7) / dietDays : tdee + rawDailyDelta;
         let warning: string | null = null;
+        const activeRefeedDays = isCutting ? refeedDays : 0;
+        const dietDays = Math.max(1, 7 - activeRefeedDays);
+        let dietDayCalF = activeRefeedDays > 0 ? tdee + (rawDailyDelta * 7) / dietDays : tdee + rawDailyDelta;
         if (dietDayCalF < floorKcal) {
             dietDayCalF = floorKcal;
             warning = `Clamped at safe minimum (${floorKcal} kcal/day) — consider a longer timeline or fewer refeed days.`;
-        } else if (dietDayCalF > tdee + 900) {
-            dietDayCalF = tdee + 900;
+        }
+        const maxSafeCal = tdee + 900;
+        if (dietDayCalF > maxSafeCal) {
+            dietDayCalF = maxSafeCal;
             warning = 'Surplus capped at +900 kcal/day to minimize excess fat gain.';
         }
 
         const dietDayCalories = Math.round(dietDayCalF);
         const refeedCalories = Math.round(tdee);
-        const avgDailyCalF = refeedDays > 0 ? (dietDayCalories * dietDays + refeedCalories * refeedDays) / 7 : dietDayCalories;
+        const avgDailyCalF =
+            activeRefeedDays > 0 ? (dietDayCalories * dietDays + refeedCalories * activeRefeedDays) / 7 : dietDayCalories;
         const dailyCalories = Math.round(avgDailyCalF);
         const effectiveDelta = avgDailyCalF - tdee;
-        const weeklyRateKg = Math.round(((effectiveDelta * 7) / 7700) * 100) / 100;
-        const weeklyRatePct = Math.round(((weeklyRateKg / curKg) * 100) * 100) / 100;
+        rawWeeklyKg = (effectiveDelta * 7) / 7700;
+        const effectiveRatePct = curKg > 0 ? (rawWeeklyKg / curKg) * 100 : 0;
 
         let paceZone: GoalSimulationOutput['paceZone'] = 'maintenance';
         if (isCutting) {
-            const absPct = Math.abs(weeklyRatePct);
+            const absPct = Math.abs(effectiveRatePct);
             paceZone = absPct <= 0.65 ? 'sustainable' : absPct <= 1.0 ? 'moderate' : 'aggressive';
             if (paceZone === 'aggressive' && !warning) {
                 warning = 'Aggressive deficit (>1.0% BW/week) increases lean-mass loss risk — keep protein high.';
             }
         } else if (isBulking) {
-            const absPct = Math.abs(weeklyRatePct);
+            const absPct = Math.abs(effectiveRatePct);
             paceZone = absPct <= 0.35 ? 'sustainable' : absPct <= 0.55 ? 'moderate' : 'aggressive';
             if (paceZone === 'aggressive' && !warning) {
                 warning = 'Fast surplus (>0.55% BW/week) may add extra body fat alongside muscle.';
             }
         }
 
-        const totalWeeks =
-            (isCutting || isBulking) && Math.abs(weeklyRateKg) >= 0.02 && Math.sign(weeklyRateKg) === Math.sign(diffKg)
-                ? Math.round(Math.min(104, Math.abs(diffKg / weeklyRateKg)) * 10) / 10
-                : 0;
-        const fmtYmd = (ms: number): string => {
-            const d = new Date(ms);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        };
-        const etaMs = todayMs + Math.round(totalWeeks * 7) * 86400000;
-        const projectedCurve: { date: string; weightKg: number }[] = [{ date: todayStr, weightKg: Math.round(curKg * 100) / 100 }];
+        let totalWeeks = 0;
+        let etaDays = todayDays;
+        if ((isCutting || isBulking) && Math.abs(rawWeeklyKg) >= 0.02 && Math.sign(rawWeeklyKg) === Math.sign(diffKg)) {
+            const wks = Math.min(104, Math.abs(diffKg / rawWeeklyKg));
+            totalWeeks = round1(wks);
+            etaDays = todayDays + Math.round(wks * 7);
+        }
+
+        const projectedCurve: { date: string; weightKg: number }[] = [{ date: ymdFromDays(todayDays), weightKg: round2(curKg) }];
         if (totalWeeks > 0) {
-            const steps = Math.max(1, Math.min(52, Math.ceil(Math.min(totalWeeks, 52))));
+            const plotWeeks = Math.min(totalWeeks, 52);
+            const steps = Math.max(1, Math.min(52, Math.ceil(plotWeeks)));
             for (let w = 1; w <= steps; w++) {
                 const isLast = w === steps && totalWeeks <= 52;
-                const offsetDays = isLast ? Math.max(1, Math.round(totalWeeks * 7)) : w * 7;
-                const wKg = isLast ? goalKg : curKg + weeklyRateKg * (offsetDays / 7);
-                projectedCurve.push({ date: fmtYmd(todayMs + offsetDays * 86400000), weightKg: Math.round(wKg * 100) / 100 });
+                const offsetDays = isLast ? Math.max(1, etaDays - todayDays) : w * 7;
+                const projKg = isLast ? goalKg : curKg + rawWeeklyKg * (offsetDays / 7);
+                projectedCurve.push({ date: ymdFromDays(todayDays + offsetDays), weightKg: round2(projKg) });
             }
         }
 
-        const weightLbs = curKg * 2.20462;
-        const protein = Math.round(Math.max(70, Math.min((dietDayCalories * 0.42) / 4, weightLbs * 0.95)));
-        const fats = Math.max(35, Math.round((dietDayCalories * 0.27) / 9));
-        const carbs = Math.max(40, Math.round((dietDayCalories - protein * 4 - fats * 9) / 4));
-        const fiber = Math.max(22, Math.round((dietDayCalories / 1000) * 14));
-
+        const macros = computeMacrosForCaloriesJs(dietDayCalories, curKg * LB_PER_KG, heightCm, dietStyle);
         return {
             dailyCalories,
             dietDayCalories,
             refeedCalories,
-            refeedDaysPerWeek: refeedDays,
+            refeedDaysPerWeek: activeRefeedDays,
             dailyDelta: Math.round(effectiveDelta),
-            protein,
-            carbs,
-            fats,
-            fiber,
-            weeklyRateKg,
-            weeklyRatePct,
+            protein: macros.protein,
+            carbs: macros.carbs,
+            fats: macros.fats,
+            fiber: macros.fiber,
+            weeklyRateKg: round2(rawWeeklyKg),
+            weeklyRatePct: round2(effectiveRatePct),
             totalWeeks,
-            etaDate: fmtYmd(etaMs),
+            etaDate: ymdFromDays(etaDays),
             paceZone,
             warning,
             projectedCurve
         };
     };
 
+    const naturalAdvisorPortionJs = (food: FoodItem): number => {
+        const sq = Number(food.servingQuantity);
+        const baseQty = Number.isFinite(sq) && sq > 0 ? sq : 100;
+        if (food.name === 'Spinach (Raw)') return 60;
+        if (food.type === 'Nuts/Seeds') return Math.max(15, Math.min(32, baseQty));
+        return Math.max(28, Math.min(240, baseQty));
+    };
+
+    const roundMicroAmountJs = (val: number): number => (Math.abs(val) < 10 ? round2(val) : round1(val));
+
     const micronutrientGapAdvice = (input: MicronutrientGapAdviceInput): MicronutrientGapAdviceOutput => {
+        const inp = asObj(input);
         const defs = (MACROFLOW_FALLBACK_DATA.micronutrients || []).filter(m => !m.isLimit);
-        const staples = MACROFLOW_FALLBACK_DATA.fullStaples || [];
+        const defaultTargets = MACROFLOW_FALLBACK_DATA.rdaProfiles?.male_19_50 || {};
+        const staples = getHydratedStaples().filter(isWholeAdvisorStaple);
         let sumPct = 0;
-        const scored: MicronutrientGapItem[] = [];
+        let essentialCount = 0;
+        const underConsumed: {
+            def: MicronutrientDefinition;
+            avg: number;
+            target: number;
+            rawPct: number;
+            pctInt: number;
+        }[] = [];
+
+        const readMetric = (obj: unknown, id: string, targetKey?: string): number | null => {
+            if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+            const rec = obj as Record<string, unknown>;
+            const v1 = valToF64(rec[id]);
+            if (v1 !== null) return v1;
+            if (targetKey) {
+                const v2 = valToF64(rec[targetKey]);
+                if (v2 !== null) return v2;
+            }
+            return null;
+        };
+
         for (const m of defs) {
-            const target = Number(input.targets?.[m.id]) || 0;
+            const tIn = readMetric(inp.targets, m.id, m.targetKey);
+            const tDef = Number(defaultTargets[m.id]);
+            const target = tIn && tIn > 0 ? tIn : tDef > 0 ? tDef : 0;
             if (target <= 0) continue;
-            const avg = Number(input.avgIntakes?.[m.id]) || 0;
-            const pct = Math.min(100, Math.round((avg / target) * 100));
-            sumPct += pct;
-            if (pct < 85) {
-                const topFoods: MicronutrientGapFood[] = staples
-                    .filter(f => (Number(f.micros?.[m.id]) || 0) > 0 && f.type !== 'Supplement')
-                    .map(f => {
-                        const srv = defaultPortionFood(f);
-                        const amt = Number(srv.micros?.[m.id]) || 0;
-                        return {
-                            name: srv.name,
-                            amount: round1(amt),
-                            portionLabel: `${formatAmount(srv.servingSize)} ${srv.servingUnit || 'g'}`,
-                            food: srv
-                        };
-                    })
-                    .sort((a, b) => b.amount - a.amount)
-                    .slice(0, 3);
-                scored.push({
-                    id: m.id,
-                    name: m.name,
-                    unit: m.unit,
-                    avg: round1(avg),
-                    target: round1(target),
-                    pct,
+            const avgRaw = readMetric(inp.avgIntakes, m.id, m.targetKey);
+            const avg = Math.max(0, avgRaw ?? 0);
+            const rawPct = (avg / target) * 100;
+            sumPct += Math.max(0, Math.min(100, rawPct));
+            essentialCount++;
+            if (rawPct < 80) {
+                underConsumed.push({
+                    def: m,
+                    avg,
+                    target,
+                    rawPct,
+                    pctInt: Math.round(rawPct)
+                });
+            }
+        }
+
+        underConsumed.sort((a, b) => a.rawPct - b.rawPct);
+
+        const gaps: MicronutrientGapItem[] = [];
+        for (const gap of underConsumed) {
+            if (gaps.length >= 4) break;
+            const ranked: { score: number; portionAmt: number; portion: number; food: FoodItem }[] = [];
+            for (const f of staples) {
+                const per100 = Number(f.micros?.[gap.def.id]) || 0;
+                if (per100 <= 0) continue;
+                const portion = naturalAdvisorPortionJs(f);
+                const portionAmt = per100 * (portion / 100);
+                const score = portionAmt * 0.8 + per100 * 0.2;
+                ranked.push({ score, portionAmt, portion, food: f });
+            }
+            ranked.sort((a, b) => b.score - a.score);
+
+            const topFoods: MicronutrientGapFood[] = [];
+            const usedFams = new Set<string>();
+            for (const entry of ranked) {
+                if (topFoods.length >= 3) break;
+                const fam = foodFamilyKeyJs(entry.food.name);
+                if (usedFams.has(fam)) continue;
+                usedFams.add(fam);
+                const scaled = scaleFoodPortion(entry.food, entry.portion);
+                topFoods.push({
+                    name: entry.food.name,
+                    amount: roundMicroAmountJs(entry.portionAmt),
+                    portionLabel: `${formatAmount(entry.portion)} ${entry.food.servingUnit || 'g'}`,
+                    food: scaled
+                });
+            }
+            if (topFoods.length > 0) {
+                gaps.push({
+                    id: gap.def.id,
+                    name: gap.def.name,
+                    unit: gap.def.unit,
+                    avg: roundMicroAmountJs(gap.avg),
+                    target: roundMicroAmountJs(gap.target),
+                    pct: gap.pctInt,
                     topFoods
                 });
             }
         }
-        scored.sort((a, b) => a.pct - b.pct);
+
         return {
-            completenessScore: defs.length ? Math.round(sumPct / defs.length) : 0,
-            gaps: scored.slice(0, 4)
+            completenessScore: essentialCount ? Math.max(0, Math.min(100, Math.round(sumPct / essentialCount))) : 0,
+            gaps
         };
     };
 
     const macroSegments = (day: { kcal: number; protein: number; carbs: number; fats: number }): ChartSegment[] => {
-        const p = (day.protein || 0) * 4;
-        const c = (day.carbs || 0) * 4;
-        const f = (day.fats || 0) * 9;
+        const d = asObj(day);
+        const kcal = valToF64(d.kcal) ?? 0;
+        const p = (valToF64(d.protein) ?? 0) * 4;
+        const c = (valToF64(d.carbs) ?? 0) * 4;
+        const f = (valToF64(d.fats) ?? 0) * 9;
         const mt = p + c + f;
-        const scale = mt > day.kcal && mt > 0 ? day.kcal / mt : 1;
+        const scale = mt > kcal && mt > 0 ? kcal / mt : 1;
         return [
             { value: p * scale, color: 'var(--protein)' },
             { value: c * scale, color: 'var(--carbs)' },
             { value: f * scale, color: 'var(--fat)' },
-            { value: Math.max(0, (day.kcal || 0) - mt * scale), color: '#8e8e93' }
+            { value: Math.max(0, kcal - mt * scale), color: '#8e8e93' }
         ];
     };
 
     const goalLineSvg = (opts: { width: number; padL: number; padR: number; y: number; label: string }): string => {
-        const gy = svgNum(opts.y);
-        const lw = Math.round(String(opts.label || '').length * 6.2 + 14);
-        return `<line class="goal" x1="${svgNum(opts.padL)}" x2="${svgNum(opts.width - opts.padR)}" y1="${gy}" y2="${gy}"/><rect x="${svgNum(opts.padL + 2)}" y="${svgNum(opts.y - 8)}" width="${lw}" height="16" rx="8" fill="var(--surface-3)"/><text class="goal-label" x="${svgNum(opts.padL + 2 + lw / 2)}" y="${svgNum(gy + 3.6)}" text-anchor="middle">${escapeHtml(opts.label)}</text>`;
+        const o = asObj(opts);
+        const width = valToF64(o.width) ?? 0;
+        const padL = valToF64(o.padL) ?? 0;
+        const padR = valToF64(o.padR) ?? 0;
+        const y = valToF64(o.y) ?? 0;
+        const label = String(o.label || '');
+        const gy = svgNum(y);
+        const lw = Math.round(label.length * 6.2 + 14);
+        return `<line class="goal" x1="${svgNum(padL)}" x2="${svgNum(width - padR)}" y1="${gy}" y2="${gy}"/><rect x="${svgNum(padL + 2)}" y="${svgNum(y - 8)}" width="${lw}" height="16" rx="8" fill="var(--surface-3)"/><text class="goal-label" x="${svgNum(padL + 2 + lw / 2)}" y="${svgNum(gy + 3.6)}" text-anchor="middle">${escapeHtml(label)}</text>`;
     };
 
     const topRoundedBar = (x: number, y: number, w: number, h: number, r: number, fill: string): string => {
@@ -874,14 +3519,15 @@ function createMacroFlowJsFallback(): any {
     };
 
     const barChartSvg = (cfg: any): string => {
-        const width = Number(cfg.width) || 330;
-        const height = Number(cfg.height) || 176;
+        const c = asObj(cfg);
+        const width = Number(c.width) || 330;
+        const height = Number(c.height) || 176;
         const padL = 34, padR = 4, padT = 18, padB = 22;
         const w = width - padL - padR;
         const h = height - padT - padB;
-        const bars: any[] = cfg.bars || [];
-        const totals = bars.map(b => (b.segments || []).reduce((s: number, sg: any) => s + Math.max(0, Number(sg.value) || 0), 0));
-        const maxVal = Math.max(1, ...totals, Number(cfg.goal) || 0);
+        const bars: any[] = (Array.isArray(c.bars) ? c.bars : []).map(asObj);
+        const totals = bars.map(b => (Array.isArray(b.segments) ? b.segments : []).reduce((s: number, sg: any) => s + Math.max(0, Number(asObj(sg).value) || 0), 0));
+        const maxVal = Math.max(1, ...totals, Number(c.goal) || 0);
         const top = niceCeil(maxVal * 1.08);
         const yOf = (v: number): number => padT + h - (v / top) * h;
         const slot = w / Math.max(1, bars.length);
@@ -889,11 +3535,11 @@ function createMacroFlowJsFallback(): any {
         let svg = `<svg viewBox="0 0 ${svgNum(width)} ${svgNum(height)}" width="${svgNum(width)}" height="${svgNum(height)}" aria-hidden="true">`;
         for (const t of [0, 0.5, 1]) {
             const yy = svgNum(yOf(top * t));
-            svg += `<line class="grid" x1="${padL}" x2="${svgNum(width - padR)}" y1="${yy}" y2="${yy}"/><text x="${padL - 6}" y="${svgNum(yy + 3.5)}" text-anchor="end">${fmtVal(top * t, cfg.fmtKind)}</text>`;
+            svg += `<line class="grid" x1="${padL}" x2="${svgNum(width - padR)}" y1="${yy}" y2="${yy}"/><text x="${padL - 6}" y="${svgNum(yy + 3.5)}" text-anchor="end">${fmtVal(top * t, c.fmtKind)}</text>`;
         }
         bars.forEach((b, i) => {
             const x = padL + slot * i + (slot - bw) / 2;
-            const segs = (b.segments || []).filter((sg: any) => sg.value > 0);
+            const segs = (Array.isArray(b.segments) ? b.segments : []).map(asObj).filter((sg: any) => sg.value > 0);
             let acc = 0;
             segs.forEach((sg: any, k: number) => {
                 const y1 = yOf(acc + sg.value);
@@ -904,35 +3550,36 @@ function createMacroFlowJsFallback(): any {
                 acc += sg.value;
             });
         });
-        if (cfg.goal > 0) {
-            svg += goalLineSvg({ width, padL, padR, y: yOf(cfg.goal), label: `${cfg.goalLabel || 'Goal'} ${fmtVal(cfg.goal, cfg.fmtKind)}`.trim() });
+        if (c.goal > 0) {
+            svg += goalLineSvg({ width, padL, padR, y: yOf(c.goal), label: `${c.goalLabel || 'Goal'} ${fmtVal(c.goal, c.fmtKind)}`.trim() });
         }
         const step = Math.max(1, Math.ceil(bars.length / 7));
         bars.forEach((b, i) => {
             if ((bars.length - 1 - i) % step === 0) {
                 svg += `<text x="${svgNum(padL + slot * i + slot / 2)}" y="${svgNum(height - 6)}" text-anchor="middle">${escapeHtml(b.label)}</text>`;
             }
-            if (cfg.onTap) {
-                svg += `<rect class="bar-hit" x="${svgNum(padL + slot * i)}" y="${padT}" width="${svgNum(slot)}" height="${svgNum(h)}" onclick="${escapeHtml(cfg.onTap)}('${escapeHtml(b.key)}')"><title>${escapeHtml(b.title || b.label)}</title></rect>`;
+            if (c.onTap) {
+                svg += `<rect class="bar-hit" x="${svgNum(padL + slot * i)}" y="${padT}" width="${svgNum(slot)}" height="${svgNum(h)}" onclick="${escapeHtml(c.onTap)}('${escapeHtml(b.key)}')"><title>${escapeHtml(b.title || b.label)}</title></rect>`;
             }
         });
         return svg + '</svg>';
     };
 
     const pairBarChartSvg = (cfg: any): string => {
-        const width = Number(cfg.width) || 330;
-        const height = Number(cfg.height) || 176;
+        const c = asObj(cfg);
+        const width = Number(c.width) || 330;
+        const height = Number(c.height) || 176;
         const padL = 34, padR = 4, padT = 14, padB = 22;
         const w = width - padL - padR;
         const h = height - padT - padB;
-        const items: any[] = cfg.items || [];
+        const items: any[] = (Array.isArray(c.items) ? c.items : []).map(asObj);
         const maxAb = Math.max(1, ...items.flatMap(it => [Number(it.a) || 0, Number(it.b) || 0]));
         const top = niceCeil(maxAb * 1.08);
         const yOf = (v: number): number => padT + h - (v / top) * h;
         const slot = w / Math.max(1, items.length);
         const bw = Math.max(2, Math.min(14, slot * 0.34));
-        const c0 = cfg.colors?.[0] || 'var(--ink-kcal)';
-        const c1 = cfg.colors?.[1] || 'var(--burn)';
+        const c0 = c.colors?.[0] || 'var(--ink-kcal)';
+        const c1 = c.colors?.[1] || 'var(--burn)';
         let svg = `<svg viewBox="0 0 ${svgNum(width)} ${svgNum(height)}" width="${svgNum(width)}" height="${svgNum(height)}" aria-hidden="true">`;
         for (const t of [0, 0.5, 1]) {
             const yy = svgNum(yOf(top * t));
@@ -947,28 +3594,29 @@ function createMacroFlowJsFallback(): any {
     };
 
     const lineChartSvg = (cfg: any): string => {
-        const width = Number(cfg.width) || 330;
-        const height = Number(cfg.height) || 184;
+        const c = asObj(cfg);
+        const width = Number(c.width) || 330;
+        const height = Number(c.height) || 184;
         const padL = 36, padR = 10, padT = 16, padB = 22;
         const pw = Math.max(1, width - padL - padR);
         const ph = Math.max(1, height - padT - padB);
-        const pts: any[] = cfg.points || [];
+        const pts: any[] = (Array.isArray(c.points) ? c.points : []).map(asObj);
         const vals: number[] = [];
         pts.forEach(p => {
             if (typeof p.raw === 'number' && Number.isFinite(p.raw)) vals.push(p.raw);
             if (typeof p.trend === 'number' && Number.isFinite(p.trend)) vals.push(p.trend);
         });
-        if (typeof cfg.goal === 'number' && Number.isFinite(cfg.goal)) vals.push(cfg.goal);
+        if (typeof c.goal === 'number' && Number.isFinite(c.goal)) vals.push(c.goal);
         const dMin = vals.length ? Math.min(...vals) : 0;
         const dMax = vals.length ? Math.max(...vals) : 100;
         const spanRaw = Math.max(dMax - dMin, Math.max(Math.abs(dMax) * 0.04, 1));
-        const yLow = cfg.yMin ?? (dMin >= 0 ? Math.max(0, dMin - spanRaw * 0.14) : dMin - spanRaw * 0.14);
-        const yHigh = cfg.yMax ?? (dMax + spanRaw * 0.24);
+        const yLow = c.yMin ?? (dMin >= 0 ? Math.max(0, dMin - spanRaw * 0.14) : dMin - spanRaw * 0.14);
+        const yHigh = c.yMax ?? (dMax + spanRaw * 0.24);
         const ySpan = Math.max(1e-6, yHigh - yLow);
         const yOf = (v: number): number => padT + ph - ((Math.min(yHigh, Math.max(yLow, v)) - yLow) / ySpan) * ph;
         const xOf = (i: number): number => (pts.length <= 1 ? padL + pw / 2 : padL + (i / (pts.length - 1)) * pw);
-        const trendColor = escapeHtml(cfg.trendColor || cfg.color || 'var(--ai)');
-        const rawColor = escapeHtml(cfg.rawColor || cfg.dotColor || 'var(--ink-kcal)');
+        const trendColor = escapeHtml(c.trendColor || c.color || 'var(--ai)');
+        const rawColor = escapeHtml(c.rawColor || c.dotColor || 'var(--ink-kcal)');
         const trendCoords = pts
             .map((p, i) => (typeof p.trend === 'number' && Number.isFinite(p.trend) ? [xOf(i), yOf(p.trend)] : null))
             .filter((x): x is [number, number] => Boolean(x));
@@ -980,9 +3628,9 @@ function createMacroFlowJsFallback(): any {
             svg += `<line class="grid" x1="${padL}" x2="${svgNum(width - padR)}" y1="${yy}" y2="${yy}"/><text x="${padL - 6}" y="${svgNum(yy + 3.5)}" text-anchor="end">${fmtLineAxis(v, ySpan)}</text>`;
         }
         let pill = '';
-        if (typeof cfg.goal === 'number' && Number.isFinite(cfg.goal)) {
-            const gy = yOf(cfg.goal);
-            const lbl = `${cfg.goalLabel || ''} ${fmtLineAxis(cfg.goal, ySpan)}`.trim();
+        if (typeof c.goal === 'number' && Number.isFinite(c.goal)) {
+            const gy = yOf(c.goal);
+            const lbl = `${c.goalLabel || ''} ${fmtLineAxis(c.goal, ySpan)}`.trim();
             const lw = Math.round(lbl.length * 6.2 + 14);
             svg += `<line class="goal" stroke-dasharray="4 3" x1="${padL}" x2="${svgNum(width - padR)}" y1="${svgNum(gy)}" y2="${svgNum(gy)}"/>`;
             const rx = Math.max(padL + 2, width - padR - lw - 2);
@@ -1007,15 +3655,18 @@ function createMacroFlowJsFallback(): any {
     };
 
     const donutSvg = (parts: DonutPart[], size = 112, stroke = 16): string => {
+        const safeParts = (Array.isArray(parts) ? parts : []).filter(
+            (p): p is DonutPart => Boolean(p && typeof p === 'object')
+        );
         const r = (size - stroke) / 2;
         const c = 2 * Math.PI * r;
-        const total = (parts || []).reduce((s, p) => s + (Number(p.value) || 0), 0);
+        const total = safeParts.reduce((s, p) => s + (Number(p.value) || 0), 0);
         const half = svgNum(size / 2);
         let svg = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="${half}" cy="${half}" r="${svgNum(r)}" fill="none" stroke="var(--surface-3)" stroke-width="${stroke}"/>`;
         if (total > 0) {
             let offset = 0;
-            for (const p of parts) {
-                const len = (p.value / total) * c;
+            for (const p of safeParts) {
+                const len = ((Number(p.value) || 0) / total) * c;
                 if (len > 1) {
                     svg += `<circle cx="${half}" cy="${half}" r="${svgNum(r)}" fill="none" stroke="${escapeHtml(p.color)}" stroke-width="${stroke}" stroke-dasharray="${svgNum(Math.max(0, len - 2))} ${svgNum(c)}" stroke-dashoffset="${svgNum(-offset)}"/>`;
                 }
@@ -1025,106 +3676,165 @@ function createMacroFlowJsFallback(): any {
         return svg + '</svg>';
     };
 
+    const RING_RADII: Record<string, number> = { kcal: 87, protein: 65, carbs: 43, fat: 21 };
     const ringStrokeMetrics = (name: string, fraction: number): RingStrokeMetrics => {
-        const radii: Record<string, number> = { kcal: 87, protein: 65, carbs: 43, fat: 21 };
-        const r = radii[name] ?? 87;
+        const k = String(name ?? '');
+        const r = Object.prototype.hasOwnProperty.call(RING_RADII, k) ? RING_RADII[k] : 65;
         const c = 2 * Math.PI * r;
-        const f = Math.max(0, Number(fraction) || 0);
+        const n = Number(fraction);
+        const f = Number.isFinite(n) && n > 0 ? n : 0;
         const lap1 = Math.min(1, f);
         const lap2 = Math.max(0, Math.min(1, f - 1));
+        const cs = c.toFixed(2);
         return {
-            dasharray: c.toFixed(2),
+            dasharray: `${cs} ${cs}`,
             dashoffset: (c * (1 - lap1)).toFixed(2),
-            opacity: f > 0.001 ? '1' : '0',
+            opacity: f > 0.005 ? '1' : '0',
             lapDashoffset: (c * (1 - lap2)).toFixed(2),
-            lapOpacity: lap2 > 0.001 ? '1' : '0'
+            lapOpacity: lap2 > 0.005 ? '1' : '0'
         };
     };
 
     const calculateStreakMetrics = (logDates: string[], todayKey: string): StreakMetrics => {
-        const set = new Set((logDates || []).filter(Boolean));
-        if (!set.size) return { current: 0, best: 0 };
-        const days = Array.from(set).map(parseYmdDays).filter((x): x is number => x !== null).sort((a, b) => a - b);
-        let best = 1, run = 1;
-        for (let i = 1; i < days.length; i++) {
-            if (days[i] === days[i - 1] + 1) run++;
-            else if (days[i] !== days[i - 1]) run = 1;
-            if (run > best) best = run;
-        }
-        const todayD = parseYmdDays(todayKey);
-        let current = 0;
-        if (todayD !== null) {
-            let cur = set.has(todayKey) ? todayD : todayD - 1;
-            const daySet = new Set(days);
-            while (daySet.has(cur)) {
-                current++;
-                cur--;
+        const daySet = new Set<number>();
+        if (Array.isArray(logDates)) {
+            for (const d of logDates) {
+                if (typeof d === 'string') {
+                    const n = parseYmdDays(d);
+                    if (n !== null) daySet.add(n);
+                }
             }
         }
-        return { current, best };
+        if (!daySet.size) return { current: 0, best: 0 };
+        const days = Array.from(daySet).sort((a, b) => a - b);
+        let best = 1, run = 1;
+        for (let i = 1; i < days.length; i++) {
+            if (days[i] === days[i - 1] + 1) { if (++run > best) best = run; }
+            else run = 1;
+        }
+        const todayD = parseYmdDays(todayKey) ?? 0;
+        let current = 0;
+        let cur = daySet.has(todayD) ? todayD : daySet.has(todayD - 1) ? todayD - 1 : null;
+        while (cur !== null && daySet.has(cur)) {
+            current++;
+            cur--;
+        }
+        return { current, best: Math.max(best, current) };
     };
 
     const parseHealthDateStr = (rawDate: string): string | null => {
         const s = String(rawDate || '').trim();
-        const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
-        if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+        if (!s || /^[+-]?\d+(?:[.,]\d+)*$/.test(s) || !/[-/,\s]/.test(s)) return null;
+        const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[\sT])/.exec(s);
+        if (iso) {
+            const y = +iso[1], m = +iso[2], day = +iso[3];
+            if (y < 1900 || y > 2200 || m < 1 || m > 12 || day < 1 || day > 31) return null;
+            return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+        }
+        if (!/[/-]|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(s)) return null;
         const d = new Date(s.replace(/\s+at\s+/i, ' '));
         if (!Number.isNaN(d.getTime())) {
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const y = d.getFullYear();
+            if (y < 1900 || y > 2200) return null;
+            return `${y}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         }
         return null;
     };
 
-    const parseShortcutPayload = (text: string, requireHeader = true): ShortcutPayloadSummary | null => {
-        const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        if (!lines.length) return null;
-        let start = 0;
-        if (/^macroflow health/i.test(lines[0])) start = 1;
-        else if (requireHeader) return null;
-        const days: Record<string, any> = {};
-        const metrics = new Set<string>();
-        let sec = '';
+    const parseShortcutInternal = (text: string, requireHeader = true): ShortcutReport => {
+        const rawLines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (!rawLines.length) {
+            return { summary: null, header: false, lines: 0, parsed: 0, problemCount: 0, problems: [] };
+        }
+        const hasHeader = /^macroflow health/i.test(rawLines[0]);
+        const dataLines = hasHeader ? rawLines.slice(1) : rawLines;
+        const days: Record<string, HealthDayData> = {};
         const sections: Record<string, string[]> = {};
-        for (let i = start; i < lines.length; i++) {
-            const low = lines[i].toLowerCase();
-            if (['steps', 'active', 'resting', 'weight', 'body fat', 'bodyfat'].includes(low)) {
-                sec = low === 'body fat' ? 'bodyfat' : low;
+        const problems: ShortcutProblem[] = [];
+        let problemCount = 0;
+        let parsed = 0;
+        let sec = '';
+        const normMetric = (m: string): string => {
+            const s = m.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+            if (s === 'steps' || s === 'step' || s === 'step count') return 'steps';
+            if (s === 'active' || s === 'active energy' || s === 'active calories' || s === 'calories') return 'active';
+            if (s === 'resting' || s === 'basal' || s === 'resting energy') return 'resting';
+            if (s === 'weight' || s === 'body mass') return 'weight';
+            if (s === 'body fat' || s === 'bodyfat' || s === 'body fat %') return 'bodyfat';
+            if (s === 'water' || s === 'dietary water') return 'water';
+            return '';
+        };
+        const recordSample = (k: string, dk: string, rawVal: string, secLb = false): boolean => {
+            const val = parseFloat(rawVal.replace(/,/g, ''));
+            if (!Number.isFinite(val)) return false;
+            if (!days[dk]) days[dk] = {};
+            if (k === 'steps') { days[dk].steps = Math.round(val); }
+            else if (k === 'active') { days[dk].active = Math.round(val); days[dk].calories = Math.round(val); }
+            else if (k === 'resting') { days[dk].resting = Math.round(val); }
+            else if (k === 'weight') { days[dk].weight = (/lb/i.test(rawVal) || secLb) ? round1(val / 2.20462) : round1(val); }
+            else if (k === 'bodyfat') { days[dk].bodyFat = val <= 1 ? round1(val * 100) : round1(val); }
+            else if (k === 'water') { days[dk].waterMl = Math.round(/oz/i.test(rawVal) ? val * 29.5735 : /\bl\b/i.test(rawVal) ? val * 1000 : val); }
+            else return false;
+            parsed++;
+            return true;
+        };
+        for (const line of dataLines) {
+            const mKey = normMetric(line);
+            if (mKey) {
+                sec = mKey;
                 if (!sections[sec]) sections[sec] = [];
-            } else if (sec) {
-                sections[sec].push(lines[i]);
+                continue;
+            }
+            const parts = line.split(/[;|\t]/).map(p => p.trim()).filter(Boolean);
+            if (parts.length >= 3) {
+                const mk = normMetric(parts[0]);
+                const dk = parseHealthDateStr(parts[1]);
+                if (mk && dk && recordSample(mk, dk, parts.slice(2).join(' '))) {
+                    sec = '';
+                    continue;
+                }
+                problemCount++;
+                if (problems.length < 5) problems.push({ line: line.slice(0, 90), reason: 'Could not parse metric, date, and value.' });
+                continue;
+            }
+            if (sec) {
+                sections[sec].push(line);
+            } else {
+                problemCount++;
+                if (problems.length < 5) problems.push({ line: line.slice(0, 90), reason: 'Unrecognized health line.' });
             }
         }
         for (const [k, arr] of Object.entries(sections)) {
+            const secLb = k === 'weight' && arr.some(x => /^(?:lbs?|pounds?)$/i.test(x));
             const dates = arr.filter(x => parseHealthDateStr(x) !== null);
             const nums = arr.filter(x => parseHealthDateStr(x) === null && /\d/.test(x));
             const len = Math.min(dates.length, nums.length);
             for (let i = 0; i < len; i++) {
                 const dk = parseHealthDateStr(dates[i])!;
-                const val = parseFloat(nums[i].replace(/,/g, ''));
-                if (!Number.isFinite(val)) continue;
-                if (!days[dk]) days[dk] = {};
-                if (k === 'steps') { days[dk].steps = Math.round(val); metrics.add('steps'); }
-                else if (k === 'active') { days[dk].active = Math.round(val); days[dk].calories = Math.round(val); metrics.add('active'); }
-                else if (k === 'resting') { days[dk].resting = Math.round(val); metrics.add('resting'); }
-                else if (k === 'weight') { days[dk].weight = /lb/i.test(nums[i]) ? round1(val / 2.20462) : val; metrics.add('weight'); }
-                else if (k === 'bodyfat') { days[dk].bodyFat = val <= 1 ? round1(val * 100) : round1(val); metrics.add('bodyfat'); }
+                recordSample(k, dk, nums[i], secLb);
             }
         }
         const keys = Object.keys(days).sort();
-        if (!keys.length) return null;
-        return {
-            days,
-            from: keys[0],
-            to: keys[keys.length - 1],
-            counts: {
-                steps: keys.filter(k => days[k].steps !== undefined).length,
-                calories: keys.filter(k => days[k].active !== undefined || days[k].resting !== undefined || days[k].calories !== undefined).length,
-                weight: keys.filter(k => days[k].weight !== undefined).length,
-                bodyFat: keys.filter(k => days[k].bodyFat !== undefined).length
-            },
-            origin: 'shortcut'
-        };
+        const summary: ShortcutPayloadSummary | null = (requireHeader && !hasHeader) || !keys.length
+            ? null
+            : {
+                  days,
+                  from: keys[0],
+                  to: keys[keys.length - 1],
+                  counts: {
+                      steps: keys.filter(k => days[k].steps !== undefined).length,
+                      calories: keys.filter(k => days[k].active !== undefined || days[k].resting !== undefined || days[k].calories !== undefined).length,
+                      weight: keys.filter(k => days[k].weight !== undefined).length,
+                      bodyFat: keys.filter(k => days[k].bodyFat !== undefined).length,
+                      water: keys.filter(k => days[k].waterMl !== undefined).length
+                  },
+                  origin: 'shortcut'
+              };
+        return { summary, header: hasHeader, lines: dataLines.length, parsed, problemCount, problems };
     };
+
+    const parseShortcutPayload = (text: string, requireHeader = true): ShortcutPayloadSummary | null =>
+        parseShortcutInternal(text, requireHeader).summary;
 
     return {
         raw: null,
@@ -1133,10 +3843,10 @@ function createMacroFlowJsFallback(): any {
         isValidGtin,
         expandUpcE,
         cleanBarcode,
-        isAcceptableBarcode: (raw: string): boolean => isValidGtin(raw),
+        isAcceptableBarcode,
         barcodeCandidates,
-        formatBarcode: (code: string): string => cleanBarcode(code),
-        usdaGtinSpellings: (raw: string): string[] => barcodeCandidates(raw),
+        formatBarcode,
+        usdaGtinSpellings,
         titleCaseIfShouting: (text: string): string => String(text ?? ''),
         pickIosCloseUpCameraIndex: (): number => -1,
         escapeHtml,
@@ -1145,27 +3855,186 @@ function createMacroFlowJsFallback(): any {
         buildPortionOptions,
         defaultPortionFood,
         portionDescription,
-        normalizeNutritionObject: (obj: Record<string, unknown>, id: string): FoodItem => ({
-            id,
-            name: String(obj.name || 'Food'),
-            calories: Math.round(Number(obj.calories) || 0),
-            protein: round1(Number(obj.protein) || 0),
-            carbs: round1(Number(obj.carbs) || 0),
-            fats: round1(Number(obj.fats) || 0),
-            fiber: round1(Number(obj.fiber) || 0),
-            servingSize: Number(obj.servingSize) || 100,
-            servingUnit: String(obj.servingUnit || 'g')
-        }),
-        normalizeUsdaNutrients: (f: Record<string, unknown>, id: string): FoodItem => ({
-            id,
-            name: String(f.description || 'USDA Food'),
-            calories: 0, protein: 0, carbs: 0, fats: 0, servingSize: 100, servingUnit: 'g', store: 'USDA'
-        }),
-        foodFromUsdaBranded: (f: Record<string, unknown>, code: string, id: string): FoodItem => ({
-            id,
-            name: String(f.description || 'USDA Branded'),
-            barcode: code, calories: 0, protein: 0, carbs: 0, fats: 0, servingSize: 100, servingUnit: 'g', store: 'USDA'
-        }),
+        normalizeNutritionObject: (rawObj: Record<string, unknown>, fallbackId: string): FoodItem => {
+            const srcMap: Record<string, unknown> =
+                rawObj && typeof rawObj === 'object' ? rawObj : {};
+            const sMicros: Record<string, unknown> | null =
+                srcMap.micros && typeof srcMap.micros === 'object' && !Array.isArray(srcMap.micros)
+                    ? (srcMap.micros as Record<string, unknown>)
+                    : null;
+
+            const normKey = (s: string): string => {
+                let out = '';
+                let prevSep = true;
+                for (const ch of s.trim()) {
+                    if (/[a-zA-Z0-9]/.test(ch)) {
+                        out += ch.toLowerCase();
+                        prevSep = false;
+                    } else if ((ch === ' ' || ch === '_' || ch === '-') && !prevSep) {
+                        out += ' ';
+                        prevSep = true;
+                    }
+                }
+                return out.endsWith(' ') ? out.slice(0, -1) : out;
+            };
+
+            const lookupCi = (map: Record<string, unknown>, aliases: readonly string[]): unknown => {
+                const isUsable = (v: unknown): boolean =>
+                    v !== null && v !== undefined && !(typeof v === 'number' && !Number.isFinite(v));
+                for (const a of aliases) {
+                    if (Object.prototype.hasOwnProperty.call(map, a) && isUsable(map[a])) {
+                        return map[a];
+                    }
+                }
+                const normAliases = aliases.map(normKey);
+                for (const [k, v] of Object.entries(map)) {
+                    if (!isUsable(v)) continue;
+                    if (normAliases.includes(normKey(k))) return v;
+                }
+                return undefined;
+            };
+
+            const toStr = (v: unknown): string => {
+                if (typeof v === 'string') return v;
+                if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+                return '';
+            };
+
+            const findSecondary = (aliases: readonly string[]): number => {
+                const v1 = valToF64(lookupCi(srcMap, aliases));
+                if (v1 !== null) return Math.max(0, v1);
+                if (sMicros) {
+                    const v2 = valToF64(lookupCi(sMicros, aliases));
+                    if (v2 !== null) return Math.max(0, v2);
+                }
+                return 0;
+            };
+
+            const id = toStr(srcMap.id) || String(fallbackId || '');
+            const name = toStr(srcMap.name) || 'Custom Food';
+            const calories = Math.round(valToF64(lookupCi(srcMap, ['calories', 'kcal', 'energy'])) ?? 0);
+            const protein = round1(valToF64(lookupCi(srcMap, ['protein', 'proteins'])) ?? 0);
+            const carbs = round1(
+                valToF64(lookupCi(srcMap, ['carbs', 'carbohydrates', 'total carbohydrate', 'total carbs'])) ?? 0
+            );
+            const fats = round1(valToF64(lookupCi(srcMap, ['fats', 'fat', 'total fat'])) ?? 0);
+            const fiber = round1(
+                findSecondary(['fiber', 'dietary fiber', 'dietary_fiber', 'dietary-fiber', 'fibre', 'fiberg'])
+            );
+            const sugar = round1(
+                findSecondary(['sugar', 'sugars', 'total sugars', 'total_sugars', 'total-sugars', 'sugarg'])
+            );
+            const addedSugar = round1(
+                findSecondary([
+                    'addedSugar', 'added sugar', 'added sugars', 'added_sugar',
+                    'added_sugars', 'added-sugar', 'added-sugars', 'addedsugarg'
+                ])
+            );
+            const saturatedFat = round1(
+                findSecondary([
+                    'saturatedFat', 'saturated fat', 'saturated_fat', 'saturated-fat',
+                    'sat fat', 'sat_fat', 'saturatedfatg'
+                ])
+            );
+            const netCarbs = round1(Math.max(0, carbs - fiber));
+            const rawSize = valToF64(srcMap.servingSize) ?? 0;
+            const servingSize = rawSize > 0 ? rawSize : 100;
+            const servingUnit = toStr(srcMap.servingUnit) || 'g';
+            const store = toStr(srcMap.store) || 'Generic';
+            const foodType = toStr(srcMap.type) || 'Local Search';
+            const sourceUrl = toStr(srcMap.sourceUrl);
+            const barcode = toStr(srcMap.barcode);
+            const cuisine = toStr(srcMap.cuisine).trim();
+            const region = toStr(srcMap.region).trim();
+
+            const micros: MicronutrientMap = {};
+            for (const mId of microIds) {
+                micros[mId] = 0;
+            }
+            if (sMicros) {
+                const microAliasMap: ReadonlyArray<[string, readonly string[]]> = [
+                    ['vita', ['vita', 'vitamin a', 'retinol', 'rae']],
+                    ['vitd', ['vitd', 'vitamin d', 'calciferol']],
+                    ['vite', ['vite', 'vitamin e', 'tocopherol']],
+                    ['vitk', ['vitk', 'vitamin k', 'phylloquinone']],
+                    ['vitc', ['vitc', 'vitamin c', 'ascorbic acid']],
+                    ['thiamin', ['thiamin', 'thiamine', 'vitamin b1', 'b1']],
+                    ['riboflavin', ['riboflavin', 'vitamin b2', 'b2']],
+                    ['niacin', ['niacin', 'vitamin b3', 'b3']],
+                    ['pantothenic', ['pantothenic', 'pantothenic acid', 'vitamin b5', 'b5']],
+                    ['vitb6', ['vitb6', 'vitamin b6', 'b6', 'pyridoxine']],
+                    ['biotin', ['biotin', 'vitamin b7', 'b7']],
+                    ['folate', ['folate', 'folic acid', 'vitamin b9', 'b9', 'dfe']],
+                    ['vitb12', ['vitb12', 'vitamin b12', 'b12', 'cobalamin']],
+                    ['calcium', ['calcium', 'ca']],
+                    ['iron', ['iron', 'fe']],
+                    ['magnesium', ['magnesium', 'mg']],
+                    ['phosphorus', ['phosphorus', 'p', 'phosphorous']],
+                    ['zinc', ['zinc', 'zn']],
+                    ['copper', ['copper', 'cu']],
+                    ['manganese', ['manganese', 'mn']],
+                    ['selenium', ['selenium', 'se']],
+                    ['iodine', ['iodine', 'i']],
+                    ['chromium', ['chromium', 'cr']],
+                    ['molybdenum', ['molybdenum', 'mo']],
+                    ['potassium', ['potassium', 'k']],
+                    ['sodium', ['sodium', 'na']]
+                ];
+                for (const [key, aliases] of microAliasMap) {
+                    const rawVal = lookupCi(sMicros, aliases);
+                    if (rawVal !== undefined) {
+                        micros[key] = valToF64(rawVal) ?? 0;
+                    }
+                }
+            }
+
+            const result: FoodItem = {
+                id,
+                name,
+                calories,
+                protein,
+                carbs,
+                fats,
+                fiber,
+                sugar,
+                addedSugar,
+                saturatedFat,
+                netCarbs,
+                servingSize,
+                servingUnit,
+                store,
+                type: foodType,
+                sourceUrl,
+                micros
+            };
+            if (barcode) result.barcode = barcode;
+            if (cuisine) result.cuisine = cuisine;
+            if (region) result.region = region;
+            if (Array.isArray(srcMap.aliases)) {
+                const cleanedAliases = srcMap.aliases
+                    .filter((a): a is string => typeof a === 'string')
+                    .map(a => a.trim())
+                    .filter(Boolean);
+                if (cleanedAliases.length > 0) result.aliases = cleanedAliases;
+            }
+            return result;
+        },
+        normalizeUsdaNutrients: (f: Record<string, unknown>, id: string): FoodItem => {
+            const obj = asObj(f);
+            return {
+                id,
+                name: String(obj.description || 'USDA Food'),
+                calories: 0, protein: 0, carbs: 0, fats: 0, servingSize: 100, servingUnit: 'g', store: 'USDA'
+            };
+        },
+        foodFromUsdaBranded: (f: Record<string, unknown>, code: string, id: string): FoodItem => {
+            const obj = asObj(f);
+            return {
+                id,
+                name: String(obj.description || 'USDA Branded'),
+                barcode: code, calories: 0, protein: 0, carbs: 0, fats: 0, servingSize: 100, servingUnit: 'g', store: 'USDA'
+            };
+        },
         offNumber: (n: Record<string, unknown> | null | undefined, key: string): number | null => {
             const v = n ? Number(n[key]) : NaN;
             return Number.isFinite(v) ? v : null;
@@ -1211,6 +4080,8 @@ function createMacroFlowJsFallback(): any {
         normalizeSmartSearchQuery,
         localFuzzyMatches,
         searchStaples,
+        searchStaplesByCuisine,
+        listCuisines,
         dedupeFoods,
         weightTrend,
         macroSegments,
@@ -1223,44 +4094,98 @@ function createMacroFlowJsFallback(): any {
         pairBarChartSvg,
         lineChartSvg,
         donutSvg,
-        weeklyReportFromRows: (rows: Record<string, unknown>[]): WeeklyReportSummary => {
-            const all = rows || [];
-            const logged = all.filter(r => Number(r.kcal) > 0);
-            const avg = (k: string): number | null =>
-                logged.length ? Math.round(logged.reduce((s, r) => s + (Number(r[k]) || 0), 0) / logged.length) : null;
-            const onTarget = logged.filter(
-                r => Number(r.goal) > 0 && Math.abs(Number(r.kcal) - Number(r.goal)) <= Number(r.goal) * 0.1
-            ).length;
-            const proteinHit = logged.filter(
-                r => Number(r.proteinGoal) > 0 && Number(r.protein) >= Number(r.proteinGoal) * 0.9
-            ).length;
-            const stepRows = all.filter(r => Number(r.steps) > 0);
-            const avgSteps = stepRows.length
-                ? Math.round(stepRows.reduce((s, r) => s + (Number(r.steps) || 0), 0) / stepRows.length)
+        weeklyReportFromRows: (rows: Record<string, unknown>[], todayKey = ''): WeeklyReportSummary => {
+            const all = (Array.isArray(rows) ? rows : []).map(asObj);
+            const calOf = (r: Record<string, unknown>): number => valToF64(r.calories ?? r.kcal) ?? 0;
+            const burnOf = (r: Record<string, unknown>): number => valToF64(r.burned ?? r.burn) ?? 0;
+            const logged = all.filter(r => calOf(r) > 0);
+            const avgCalories = logged.length
+                ? Math.round(logged.reduce((s, r) => s + calOf(r), 0) / logged.length)
+                : 0;
+            const goalSrc = logged.length ? logged : all;
+            const avgGoal = goalSrc.length
+                ? Math.round(goalSrc.reduce((s, r) => s + (valToF64(r.goal) ?? 0), 0) / goalSrc.length)
+                : 0;
+            const avgProtein = logged.length
+                ? Math.round(logged.reduce((s, r) => s + (valToF64(r.protein) ?? 0), 0) / logged.length)
+                : 0;
+            const onTarget = logged.filter(r => {
+                const g = valToF64(r.goal) ?? 0;
+                return Math.abs(calOf(r) - g) <= g * 0.1;
+            }).length;
+            const withSteps = all.map(r => valToF64(r.steps)).filter((x): x is number => x !== null);
+            const avgSteps = withSteps.length
+                ? Math.round(withSteps.reduce((s, v) => s + v, 0) / withSteps.length)
                 : null;
-            const balRows = logged.filter(r => Number(r.burn) > 0);
-            const avgBalance = balRows.length
-                ? Math.round(balRows.reduce((s, r) => s + ((Number(r.kcal) || 0) - (Number(r.burn) || 0)), 0) / balRows.length)
+            const todayStr = String(todayKey || '');
+            const withBurn = all.filter(r => {
+                const b = burnOf(r);
+                const c = calOf(r);
+                const k = String(r.key || '');
+                return b > 0 && c > 0 && k < todayStr;
+            });
+            const avgBalance = withBurn.length
+                ? Math.round(withBurn.reduce((s, r) => s + (calOf(r) - burnOf(r)), 0) / withBurn.length)
                 : null;
-            const totalExercise = all.reduce((s, r) => s + (Number(r.exercise) || 0), 0);
+            const totalExercise = all.reduce((s, r) => s + (valToF64(r.exercise) ?? 0), 0);
             return {
                 daysLogged: logged.length,
                 days: all.length,
-                avgCalories: avg('kcal'),
-                avgGoal: all.length ? Math.round(all.reduce((s, r) => s + (Number(r.goal) || 0), 0) / all.length) : 0,
-                avgProtein: avg('protein'),
-                avgCarbs: avg('carbs'),
-                avgFats: avg('fats'),
-                avgFiber: avg('fiber'),
+                avgCalories,
+                avgGoal,
+                avgProtein,
                 onTarget,
-                proteinHit,
                 avgSteps,
                 avgBalance,
-                balanceDays: balRows.length,
-                totalExercise: Math.round(totalExercise)
+                totalExercise
             };
         },
-        parseCsv: (text: string): string[][] => String(text || '').split(/\r?\n/).filter(Boolean).map(l => l.split(',')),
+        parseCsv: (text: string): string[][] => {
+            const raw = String(text ?? '');
+            const src = raw.startsWith('\uFEFF') ? raw.slice(1) : raw;
+            const firstNl = src.search(/\r?\n/);
+            const firstLine = firstNl >= 0 ? src.slice(0, firstNl) : src;
+            const counts: [string, number][] = [
+                [',', firstLine.split(',').length],
+                [';', firstLine.split(';').length],
+                ['\t', firstLine.split('\t').length]
+            ];
+            counts.sort((a, b) => b[1] - a[1]);
+            const delimiter = counts[0][1] > 1 ? counts[0][0] : ',';
+            const rows: string[][] = [];
+            let row: string[] = [];
+            let field = '';
+            let inQuotes = false;
+            for (let i = 0; i < src.length; i++) {
+                const ch = src[i];
+                if (inQuotes) {
+                    if (ch === '"' && src[i + 1] === '"') {
+                        field += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else {
+                        field += ch;
+                    }
+                } else if (ch === '"') {
+                    inQuotes = true;
+                } else if (ch === delimiter) {
+                    row.push(field);
+                    field = '';
+                } else if (ch === '\n' || ch === '\r') {
+                    if (ch === '\r' && src[i + 1] === '\n') i++;
+                    row.push(field);
+                    field = '';
+                    if (row.some(v => v.trim().length > 0)) rows.push(row);
+                    row = [];
+                } else {
+                    field += ch;
+                }
+            }
+            row.push(field);
+            if (row.some(v => v.trim().length > 0)) rows.push(row);
+            return rows;
+        },
         parseHealthDateStr,
         healthNumber: (v: unknown): number | null => {
             const n = parseFloat(String(v ?? '').replace(/,/g, ''));
@@ -1271,10 +4196,8 @@ function createMacroFlowJsFallback(): any {
         parseShortcutValue: (): ShortcutValueParsed | null => null,
         parseShortcutLine: (): ShortcutLineParsed | null => null,
         parseShortcutPayload,
-        shortcutReport: (text: string): ShortcutReport => {
-            const parsed = parseShortcutPayload(text, false);
-            return { ok: Boolean(parsed), summary: parsed, issues: [] } as unknown as ShortcutReport;
-        },
+        shortcutReport: (text: string, opts: ShortcutReportOptions = {}): ShortcutReport =>
+            parseShortcutInternal(text, Boolean(opts?.requireHeader)),
         parseHealthFile: (fileName: string, text: string): HealthFileParseResult => {
             const parsed = parseShortcutPayload(text, false);
             return {
@@ -1290,9 +4213,12 @@ function createMacroFlowJsFallback(): any {
         mergeHealthResults: (results: HealthFileParseResult[]): MergedHealthSummary => {
             const days: Record<string, HealthDayData> = {};
             const files: string[] = [];
-            for (const r of results || []) {
+            const validResults = (Array.isArray(results) ? results : []).filter(
+                (r): r is HealthFileParseResult => Boolean(r && typeof r === 'object')
+            );
+            for (const r of validResults) {
                 if (r.file) files.push(r.file);
-                Object.assign(days, r.days || {});
+                if (r.days && typeof r.days === 'object') Object.assign(days, r.days);
             }
             const keys = Object.keys(days).sort();
             return {
@@ -1303,19 +4229,22 @@ function createMacroFlowJsFallback(): any {
                     weight: keys.filter(k => days[k].weight !== undefined).length,
                     bodyFat: keys.filter(k => days[k].bodyFat !== undefined).length
                 },
-                caloriesKind: results?.[0]?.caloriesKind || 'active',
-                weightUnit: results?.[0]?.weightUnit || 'kg',
+                caloriesKind: validResults[0]?.caloriesKind || 'active',
+                weightUnit: validResults[0]?.weightUnit || 'kg',
                 from: keys[0] || null,
                 to: keys[keys.length - 1] || null,
                 files,
-                origin: results?.[0]?.origin || null
+                origin: validResults[0]?.origin || null
             };
         },
         micronutrientDefinitions: (): MicronutrientDefinition[] => clone(MACROFLOW_FALLBACK_DATA.micronutrients || []),
         upperLimits: (): Record<string, number> => clone(MACROFLOW_FALLBACK_DATA.upperLimits || {}),
         rdaProfiles: (): Record<string, Record<string, number>> => clone(MACROFLOW_FALLBACK_DATA.rdaProfiles || {}),
-        initialStapleFoods: (): FoodItem[] => clone(MACROFLOW_FALLBACK_DATA.initialStaples || []),
-        fullStapleFoods: (): FoodItem[] => clone(MACROFLOW_FALLBACK_DATA.fullStaples || []),
+        initialStapleFoods: (): FoodItem[] => {
+            const count = Math.max(0, Number(MACROFLOW_FALLBACK_DATA.initialCount) || 44);
+            return tagBuiltinStapleRefs(clone(getHydratedStaples().slice(0, count)));
+        },
+        fullStapleFoods: (): FoodItem[] => tagBuiltinStapleRefs(clone(getHydratedStaples())),
         ringStrokeMetrics,
         calculateStreakMetrics,
         mountAppShell: (): void => {

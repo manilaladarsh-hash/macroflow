@@ -333,14 +333,21 @@ function toggleFavoriteFood(food: FoodItem | null | undefined): boolean {
         MEAL_KEYS.forEach((m: MealSlot): void => renderSmartSuggestionSlot(m));
     }
     if (isOverlayOpen('modal-food-search')) {
-        const q: string = String(domEl('food-search-input')?.value || '').trim();
-        if (q || activeSearchDensityFilter !== 'all') {
+        const hasSubmittedOrFiltered: boolean = Boolean(
+            lastSearchQueryText ||
+                activeSearchDensityFilter !== 'all' ||
+                activeSearchCuisineFilter !== 'all'
+        );
+        if (hasSubmittedOrFiltered) {
             if (activeSearchDensityFilter === 'usuals') {
                 setSearchDensityFilter('usuals');
             } else {
                 renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
-                    pending: false,
-                    matchedMeals: activeSearchDensityFilter === 'all' ? lastMatchedMeals : []
+                    pending: lastRenderedPending,
+                    matchedMeals:
+                        activeSearchDensityFilter === 'all' && activeSearchCuisineFilter === 'all'
+                            ? lastMatchedMeals
+                            : []
                 });
             }
         } else {
@@ -357,8 +364,10 @@ function toggleFavoriteFood(food: FoodItem | null | undefined): boolean {
 
 function getFoodFrequencyCount(food: FoodItem | null | undefined): number {
     const key: string = normalizedFoodKey(food);
-    if (!key) return 0;
-    return Number(appState.foodFrequency?.[key]?.count) || 0;
+    if (!key || !appState.foodFrequency || !Object.prototype.hasOwnProperty.call(appState.foodFrequency, key)) {
+        return 0;
+    }
+    return Number(appState.foodFrequency[key]?.count) || 0;
 }
 
 function getMostUsualFoods(limit: number = 12, targetMeal?: MealSlot): UsualFoodEntry[] {
@@ -370,7 +379,9 @@ function getMostUsualFoods(limit: number = 12, targetMeal?: MealSlot): UsualFood
     getFavoriteFoods().forEach((fav: FoodItem): void => {
         const key: string = normalizedFoodKey(fav);
         if (!key || byKey.has(key)) return;
-        const freq: FoodFrequencyEntry | undefined = freqMap[key];
+        const freq: FoodFrequencyEntry | undefined = Object.prototype.hasOwnProperty.call(freqMap, key)
+            ? freqMap[key]
+            : undefined;
         byKey.set(key, {
             food: fav,
             count: Number(freq?.count) || 0,
@@ -839,7 +850,7 @@ function renderRecurringModal(): void {
                     <div class="recurring-row-top">
                         <div class="min-w-0 flex-1">
                             <p class="recurring-name">${escapeHTML(item.food.name)}</p>
-                            <p class="tiny muted num">${Number(item.food.calories || 0)} kcal · ${escapeHTML(`${formatAmount(item.food.servingSize)} ${item.food.servingUnit || ''}`.trim())}</p>
+                            <p class="tiny muted num">${Math.round(Number(item.food.calories) || 0)} kcal · ${escapeHTML(`${formatAmount(item.food.servingSize)} ${item.food.servingUnit || ''}`.trim())}</p>
                         </div>
                         <button type="button" class="routine-toggle-pill${item.enabled ? ' is-on' : ''}" aria-pressed="${item.enabled}">${item.enabled ? 'Active' : 'Paused'}</button>
                         <button type="button" class="icon-btn recurring-del-btn" aria-label="Delete ${escapeHTML(item.food.name)}">${svgIcon('trash-can')}</button>
@@ -916,7 +927,17 @@ function searchRecurringFood(rawQuery: string): void {
     resultsEl.innerHTML = '';
 
     if (recurringSearchMatches.length === 0) {
-        resultsEl.innerHTML = `<div class="recurring-search-empty"><span class="tiny muted">No local match for "${escapeHTML(q)}".</span><button type="button" class="btn btn-soft btn-sm" onclick="closeRecurringModal(); openCustomFoodModal({ name: ${escapeHTML(JSON.stringify(q))} })">Create custom food</button></div>`;
+        const emptyRow: any = document.createElement('div');
+        emptyRow.className = 'recurring-search-empty';
+        emptyRow.innerHTML = `<span class="tiny muted">No local match for "${escapeHTML(q)}".</span><button type="button" class="btn btn-soft btn-sm recurring-create-custom-btn">Create custom food</button>`;
+        const createBtn: any = emptyRow.querySelector('.recurring-create-custom-btn');
+        if (createBtn) {
+            createBtn.onclick = (): void => {
+                closeRecurringModal();
+                openCustomFoodModal({ name: q });
+            };
+        }
+        resultsEl.appendChild(emptyRow);
         return;
     }
 
@@ -927,7 +948,7 @@ function searchRecurringFood(rawQuery: string): void {
         row.innerHTML = `
             <div class="min-w-0 flex-1">
                 <p class="small font-semibold truncate">${escapeHTML(food.name)}</p>
-                <p class="tiny muted num">${shown.calories} kcal · ${escapeHTML(portionDescription(food))}</p>
+                <p class="tiny muted num">${Math.round(Number(shown.calories) || 0)} kcal · ${escapeHTML(portionDescription(food))}</p>
             </div>
             <button type="button" class="btn btn-soft btn-sm recurring-add-btn">+ Daily</button>
         `;

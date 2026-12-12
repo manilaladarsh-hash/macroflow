@@ -346,8 +346,14 @@ function ensureUniqueDiaryEntryIds(state: AppState = appState): void {
             if (!Array.isArray(entries)) continue;
             for (const entry of entries) {
                 if (!entry) continue;
-                if (!entry.id || seen.has(entry.id)) {
+                const rawId = entry.id as unknown;
+                if (typeof rawId === 'number' && Number.isFinite(rawId)) {
+                    entry.id = String(rawId);
+                }
+                if (typeof entry.id !== 'string' || !entry.id.trim() || seen.has(entry.id.trim())) {
                     entry.id = createDiaryEntryId();
+                } else {
+                    entry.id = entry.id.trim();
                 }
                 seen.add(entry.id);
             }
@@ -414,10 +420,96 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
         return base;
     }
 
-    // 1. Deep-merge targets onto v3 defaults (populating fiber: 28, sugarMax: 50, saturatedFatMax: 22, etc.)
+    const isPlainObj = (x: unknown): x is Record<string, unknown> =>
+        Boolean(x && typeof x === 'object' && !Array.isArray(x));
+    const isProtoKey = (k: string): boolean =>
+        k === '__proto__' || k === 'constructor' || k === 'prototype';
+    const isValidDateKey = (s: unknown): s is string => {
+        if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+        const y = Number(s.slice(0, 4));
+        const m = Number(s.slice(5, 7));
+        const d = Number(s.slice(8, 10));
+        if (y < 1900 || y > 2200) return false;
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    };
+    const toNonNeg = (v: unknown): number => {
+        if (v === null || v === undefined || (typeof v === 'string' && !v.trim())) return 0;
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+    const sanitizeFoodObj = (rawFood: unknown): FoodItem | null => {
+        if (!isPlainObj(rawFood) || typeof rawFood.name !== 'string' || !rawFood.name.trim()) {
+            return null;
+        }
+        const out: Record<string, unknown> = { ...rawFood };
+        out.calories = toNonNeg(rawFood.calories);
+        out.protein = toNonNeg(rawFood.protein);
+        out.carbs = toNonNeg(rawFood.carbs);
+        out.fats = toNonNeg(rawFood.fats);
+        out.servingSize = toNonNeg(rawFood.servingSize);
+        out.servingUnit =
+            typeof rawFood.servingUnit === 'string' && rawFood.servingUnit.trim()
+                ? rawFood.servingUnit
+                : 'g';
+        for (const k of ['fiber', 'sugar', 'addedSugar', 'saturatedFat', 'netCarbs', 'cachedAt'] as const) {
+            if (rawFood[k] !== undefined) out[k] = toNonNeg(rawFood[k]);
+        }
+        if (rawFood.servingQuantity !== undefined) {
+            const sq = toNonNeg(rawFood.servingQuantity);
+            if (sq > 0) out.servingQuantity = sq;
+            else delete out.servingQuantity;
+        }
+        if (rawFood.id !== undefined) {
+            if (typeof rawFood.id === 'string' && rawFood.id.trim()) {
+                out.id = rawFood.id.trim();
+            } else if (typeof rawFood.id === 'number' && Number.isFinite(rawFood.id)) {
+                out.id = String(rawFood.id);
+            } else {
+                delete out.id;
+            }
+        }
+        if (rawFood.barcode !== undefined) {
+            if (typeof rawFood.barcode === 'string' && rawFood.barcode.trim()) {
+                out.barcode = rawFood.barcode.trim();
+            } else if (typeof rawFood.barcode === 'number' && Number.isFinite(rawFood.barcode)) {
+                out.barcode = String(rawFood.barcode);
+            } else {
+                delete out.barcode;
+            }
+        }
+        if (rawFood.micros !== undefined) {
+            if (isPlainObj(rawFood.micros)) {
+                const micros: MicronutrientMap = {};
+                for (const [mk, mv] of Object.entries(rawFood.micros)) {
+                    if (isProtoKey(mk) || mv === undefined) continue;
+                    micros[mk] = toNonNeg(mv);
+                }
+                out.micros = micros;
+            } else {
+                delete out.micros;
+            }
+        }
+        if (rawFood.aliases !== undefined) {
+            if (Array.isArray(rawFood.aliases)) {
+                out.aliases = rawFood.aliases.filter(
+                    (a): a is string => typeof a === 'string' && a.trim().length > 0
+                );
+            } else {
+                delete out.aliases;
+            }
+        }
+        if (rawFood.portionBase !== undefined && !isPlainObj(rawFood.portionBase)) {
+            delete out.portionBase;
+        }
+        return out as unknown as FoodItem;
+    };
+    const sanitizeFoodList = (arr: unknown): FoodItem[] =>
+        Array.isArray(arr) ? arr.map(sanitizeFoodObj).filter((f): f is FoodItem => f !== null) : [];
     const targets: MacroTargets = { ...base.targets };
-    if (raw.targets && typeof raw.targets === 'object' && !Array.isArray(raw.targets)) {
+    if (isPlainObj(raw.targets)) {
         for (const [k, v] of Object.entries(raw.targets)) {
+            if (isProtoKey(k)) continue;
             if (v === null || v === undefined || (typeof v === 'string' && v === '')) continue;
             const num = Number(v);
             if (Number.isFinite(num) && num >= 0) {
@@ -477,26 +569,38 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
     };
 
     // 3. Deep-merge fasting
+    const toStrictNum = (v: unknown): number =>
+        typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
     const rawFasting: Partial<FastingState> =
         raw.fasting && typeof raw.fasting === 'object' ? raw.fasting : {};
+    const rawFastingTarget = toStrictNum(rawFasting.targetHours);
     const fasting: FastingState = {
         isFasting: Boolean(rawFasting.isFasting),
         startDate: typeof rawFasting.startDate === 'string' ? rawFasting.startDate : null,
-        targetHours:
-            Number.isFinite(Number(rawFasting.targetHours)) && Number(rawFasting.targetHours) > 0
-                ? Number(rawFasting.targetHours)
-                : 16,
+        targetHours: Number.isFinite(rawFastingTarget) && rawFastingTarget > 0 ? rawFastingTarget : 16,
         history: Array.isArray(rawFasting.history)
-            ? rawFasting.history.filter(
-                  (h): h is FastRecord =>
-                      Boolean(
-                          h &&
-                              typeof h.startDate === 'string' &&
-                              typeof h.endDate === 'string' &&
-                              Number.isFinite(Number(h.targetHours)) &&
-                              Number.isFinite(Number(h.completedHours))
-                      )
-              )
+            ? rawFasting.history
+                  .filter((h: unknown): h is Record<string, unknown> => {
+                      if (!isPlainObj(h)) return false;
+                      const th = toStrictNum(h.targetHours);
+                      const ch = toStrictNum(h.completedHours);
+                      return (
+                          typeof h.startDate === 'string' &&
+                          h.startDate.trim().length > 0 &&
+                          typeof h.endDate === 'string' &&
+                          h.endDate.trim().length > 0 &&
+                          Number.isFinite(th) &&
+                          th > 0 &&
+                          Number.isFinite(ch) &&
+                          ch >= 0
+                      );
+                  })
+                  .map((h): FastRecord => ({
+                      startDate: h.startDate as string,
+                      endDate: h.endDate as string,
+                      targetHours: toStrictNum(h.targetHours),
+                      completedHours: toStrictNum(h.completedHours)
+                  }))
             : []
     };
 
@@ -509,10 +613,12 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
         carbMode: rawSettings.carbMode === 'net' ? 'net' : 'total',
         showWaterTracker: rawSettings.showWaterTracker !== false,
         insightsCustomMode: Boolean(rawSettings.insightsCustomMode),
-        insightsCustomStart:
-            typeof rawSettings.insightsCustomStart === 'string' ? rawSettings.insightsCustomStart : null,
-        insightsCustomEnd:
-            typeof rawSettings.insightsCustomEnd === 'string' ? rawSettings.insightsCustomEnd : null,
+        insightsCustomStart: isValidDateKey(rawSettings.insightsCustomStart)
+            ? rawSettings.insightsCustomStart
+            : null,
+        insightsCustomEnd: isValidDateKey(rawSettings.insightsCustomEnd)
+            ? rawSettings.insightsCustomEnd
+            : null,
         lastCoachingCheckIn:
             typeof rawSettings.lastCoachingCheckIn === 'string' ? rawSettings.lastCoachingCheckIn : null,
         coachingDismissedFor:
@@ -534,10 +640,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
             Number.isFinite(Number(rawSettings.goalPacePct))
                 ? Math.max(-1.25, Math.min(0.75, Number(rawSettings.goalPacePct)))
                 : undefined,
-        goalTargetDate:
-            typeof rawSettings.goalTargetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawSettings.goalTargetDate)
-                ? rawSettings.goalTargetDate
-                : null,
+        goalTargetDate: isValidDateKey(rawSettings.goalTargetDate) ? rawSettings.goalTargetDate : null,
         goalRefeedDays:
             Number.isFinite(Number(rawSettings.goalRefeedDays))
                 ? Math.max(0, Math.min(2, Math.round(Number(rawSettings.goalRefeedDays))))
@@ -546,31 +649,38 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
 
     // 5. Sanitize dailyLogs
     const dailyLogs: Record<string, DayLog> = {};
-    if (raw.dailyLogs && typeof raw.dailyLogs === 'object' && !Array.isArray(raw.dailyLogs)) {
+    if (isPlainObj(raw.dailyLogs)) {
         for (const [dateKey, rawLog] of Object.entries(raw.dailyLogs)) {
-            if (!rawLog || typeof rawLog !== 'object') continue;
-            const rawMeals = rawLog.meals && typeof rawLog.meals === 'object' ? rawLog.meals : {};
+            if (!isValidDateKey(dateKey) || !isPlainObj(rawLog)) continue;
+            const rawMeals: Record<string, unknown> = isPlainObj(rawLog.meals) ? rawLog.meals : {};
             const meals: DayMeals = {
-                breakfast: Array.isArray(rawMeals.breakfast) ? rawMeals.breakfast : [],
-                lunch: Array.isArray(rawMeals.lunch) ? rawMeals.lunch : [],
-                dinner: Array.isArray(rawMeals.dinner) ? rawMeals.dinner : [],
-                snacks: Array.isArray(rawMeals.snacks) ? rawMeals.snacks : []
+                breakfast: sanitizeFoodList(rawMeals.breakfast),
+                lunch: sanitizeFoodList(rawMeals.lunch),
+                dinner: sanitizeFoodList(rawMeals.dinner),
+                snacks: sanitizeFoodList(rawMeals.snacks)
             };
             const dayLog: DayLog = {
-                ...rawLog,
+                ...(rawLog as unknown as DayLog),
                 meals,
                 water:
                     Number.isFinite(Number(rawLog.water)) && Number(rawLog.water) >= 0
                         ? Number(rawLog.water)
                         : 0
             };
+            if (typeof rawLog.notes === 'string') dayLog.notes = rawLog.notes;
+            else delete dayLog.notes;
+            if (
+                rawLog.dayType !== undefined &&
+                !['standard', 'training', 'rest', 'refeed'].includes(String(rawLog.dayType))
+            ) {
+                delete dayLog.dayType;
+            }
             if (Array.isArray(rawLog.caffeine)) {
                 dayLog.caffeine = rawLog.caffeine
                     .filter(
                         (c): c is CaffeineEntry =>
                             Boolean(
-                                c &&
-                                    typeof c === 'object' &&
+                                isPlainObj(c) &&
                                     Number.isFinite(Number(c.mg)) &&
                                     Number(c.mg) > 0
                             )
@@ -582,19 +692,41 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                         time: typeof c.time === 'string' && /^\d{2}:\d{2}$/.test(c.time) ? c.time : '09:00',
                         timestamp: typeof c.timestamp === 'string' ? c.timestamp : undefined
                     }));
+            } else {
+                delete dayLog.caffeine;
             }
             if (Array.isArray(rawLog.exercise)) {
-                dayLog.exercise = rawLog.exercise;
+                dayLog.exercise = rawLog.exercise
+                    .filter((e): e is ExerciseEntry => isPlainObj(e))
+                    .map(e => ({
+                        id: typeof e.id === 'string' && e.id.trim() ? e.id : createDiaryEntryId(),
+                        name: typeof e.name === 'string' && e.name.trim() ? e.name.trim() : 'Exercise',
+                        calories: Math.round(toNonNeg(e.calories)),
+                        minutes:
+                            e.minutes !== null &&
+                            e.minutes !== undefined &&
+                            Number.isFinite(Number(e.minutes)) &&
+                            Number(e.minutes) > 0
+                                ? Math.round(Number(e.minutes))
+                                : null,
+                        ...(typeof e.source === 'string' ? { source: e.source } : {})
+                    }));
+            } else {
+                delete dayLog.exercise;
             }
             if (Array.isArray(rawLog.feelingTags)) {
                 dayLog.feelingTags = rawLog.feelingTags.filter(
                     (tag): tag is string => typeof tag === 'string' && tag.trim().length > 0
                 );
+            } else {
+                delete dayLog.feelingTags;
             }
             if (Array.isArray(rawLog.skippedRecurringIds)) {
                 dayLog.skippedRecurringIds = rawLog.skippedRecurringIds.filter(
                     (id): id is string => typeof id === 'string' && id.trim().length > 0
                 );
+            } else {
+                delete dayLog.skippedRecurringIds;
             }
             dailyLogs[dateKey] = dayLog;
         }
@@ -606,8 +738,8 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
               .filter(
                   (w): w is WeightRecord =>
                       Boolean(
-                          w &&
-                              typeof w.date === 'string' &&
+                          isPlainObj(w) &&
+                              isValidDateKey(w.date) &&
                               Number.isFinite(Number(w.value)) &&
                               Number(w.value) > 0
                       )
@@ -628,7 +760,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
         ? raw.strengthHistory
               .filter(
                   (s): s is StrengthRecord =>
-                      Boolean(s && typeof s.date === 'string' && Number.isFinite(Number(s.rating)))
+                      Boolean(isPlainObj(s) && isValidDateKey(s.date) && Number.isFinite(Number(s.rating)))
               )
               .map(s => ({
                   date: s.date,
@@ -642,9 +774,8 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
               .filter(
                   (l): l is LiftEntry =>
                       Boolean(
-                          l &&
-                              typeof l === 'object' &&
-                              typeof l.date === 'string' &&
+                          isPlainObj(l) &&
+                              isValidDateKey(l.date) &&
                               typeof l.lift === 'string' &&
                               l.lift.trim() &&
                               Number.isFinite(Number(l.weight)) &&
@@ -666,20 +797,24 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
 
     const measurementHistory: BodyMeasurementRecord[] = Array.isArray(raw.measurementHistory)
         ? raw.measurementHistory.filter(
-              (m): m is BodyMeasurementRecord =>
-                  Boolean(m && typeof m === 'object' && typeof m.date === 'string')
+              (m): m is BodyMeasurementRecord => Boolean(isPlainObj(m) && isValidDateKey(m.date))
           )
         : [];
 
     // 7. Sanitize savedMeals (defaulting servings yield to 1)
     const savedMeals: SavedMeal[] = Array.isArray(raw.savedMeals)
         ? raw.savedMeals
-              .filter((m): m is SavedMeal => Boolean(m && typeof m === 'object' && Array.isArray(m.items)))
+              .filter((m): m is SavedMeal => Boolean(isPlainObj(m) && Array.isArray(m.items)))
               .map(m => ({
                   ...m,
-                  id: m.id || createDiaryEntryId(),
+                  id:
+                      typeof m.id === 'string' && m.id.trim()
+                          ? m.id.trim()
+                          : typeof (m.id as unknown) === 'number' && Number.isFinite(m.id as unknown as number)
+                            ? String(m.id)
+                            : createDiaryEntryId(),
                   name: typeof m.name === 'string' && m.name.trim() ? m.name : 'Saved meal',
-                  items: m.items,
+                  items: sanitizeFoodList(m.items),
                   servings:
                       Number.isFinite(Number(m.servings)) && Number(m.servings) > 0
                           ? Number(m.servings)
@@ -694,16 +829,16 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
     // 7a. Sanitize dayTemplates & groceryList
     const dayTemplates: DayTemplate[] = Array.isArray(raw.dayTemplates)
         ? raw.dayTemplates
-              .filter((t): t is DayTemplate => Boolean(t && typeof t === 'object' && t.meals && typeof t.meals === 'object'))
+              .filter((t): t is DayTemplate => Boolean(isPlainObj(t) && isPlainObj(t.meals)))
               .map(t => ({
                   id: typeof t.id === 'string' && t.id.trim() ? t.id : `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                   name: typeof t.name === 'string' && t.name.trim() ? t.name.trim() : 'Day template',
                   dayType: t.dayType === 'training' || t.dayType === 'rest' || t.dayType === 'refeed' ? t.dayType : undefined,
                   meals: {
-                      breakfast: Array.isArray(t.meals.breakfast) ? t.meals.breakfast : [],
-                      lunch: Array.isArray(t.meals.lunch) ? t.meals.lunch : [],
-                      dinner: Array.isArray(t.meals.dinner) ? t.meals.dinner : [],
-                      snacks: Array.isArray(t.meals.snacks) ? t.meals.snacks : []
+                      breakfast: sanitizeFoodList(t.meals.breakfast),
+                      lunch: sanitizeFoodList(t.meals.lunch),
+                      dinner: sanitizeFoodList(t.meals.dinner),
+                      snacks: sanitizeFoodList(t.meals.snacks)
                   },
                   createdAt: typeof t.createdAt === 'number' && Number.isFinite(t.createdAt) ? t.createdAt : Date.now(),
                   lastUsedAt: typeof t.lastUsedAt === 'number' && Number.isFinite(t.lastUsedAt) ? t.lastUsedAt : undefined
@@ -713,7 +848,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
     const validGroceryCats: GroceryCategory[] = ['produce', 'protein', 'dairy', 'grains', 'pantry', 'other'];
     const groceryList: GroceryItem[] = Array.isArray(raw.groceryList)
         ? raw.groceryList
-              .filter((g): g is GroceryItem => Boolean(g && typeof g === 'object' && typeof g.name === 'string' && g.name.trim()))
+              .filter((g): g is GroceryItem => Boolean(isPlainObj(g) && typeof g.name === 'string' && g.name.trim()))
               .map(g => ({
                   id: typeof g.id === 'string' && g.id.trim() ? g.id : `groc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                   name: g.name.trim(),
@@ -727,61 +862,100 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
     // 7b. Sanitize recurringItems & favoriteFoods
     const validMeals: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
     const validSchedules: RecurringSchedule[] = ['daily', 'weekdays', 'weekends', 'training', 'rest'];
-    const recurringItems: RecurringItem[] = Array.isArray(raw.recurringItems)
-        ? raw.recurringItems
-              .filter(
-                  (r): r is RecurringItem =>
-                      Boolean(r && typeof r === 'object' && r.food && typeof r.food.name === 'string' && r.food.name.trim())
-              )
-              .map(r => ({
-                  id: typeof r.id === 'string' && r.id.trim() ? r.id : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                  food: r.food,
-                  meal: validMeals.includes(r.meal) ? r.meal : 'breakfast',
-                  schedule: validSchedules.includes(r.schedule) ? r.schedule : 'daily',
-                  enabled: r.enabled !== false,
-                  startDate:
-                      typeof r.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.startDate)
-                          ? r.startDate
-                          : localDateKey(),
-                  createdAt:
-                      typeof r.createdAt === 'number' && Number.isFinite(r.createdAt)
-                          ? r.createdAt
-                          : Date.now()
-              }))
-        : [];
+    const recurringItems: RecurringItem[] = [];
+    if (Array.isArray(raw.recurringItems)) {
+        for (const r of raw.recurringItems) {
+            if (!isPlainObj(r)) continue;
+            const food = sanitizeFoodObj(r.food);
+            if (!food) continue;
+            recurringItems.push({
+                id:
+                    typeof r.id === 'string' && r.id.trim()
+                        ? r.id
+                        : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                food,
+                meal: validMeals.includes(r.meal as MealSlot) ? (r.meal as MealSlot) : 'breakfast',
+                schedule: validSchedules.includes(r.schedule as RecurringSchedule)
+                    ? (r.schedule as RecurringSchedule)
+                    : 'daily',
+                enabled: r.enabled !== false,
+                startDate: isValidDateKey(r.startDate) ? r.startDate : localDateKey(),
+                createdAt:
+                    typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : Date.now()
+            });
+        }
+    }
 
-    const favoriteFoods: FoodItem[] = Array.isArray(raw.favoriteFoods)
-        ? raw.favoriteFoods.filter(
-              (f): f is FoodItem => Boolean(f && typeof f === 'object' && typeof f.name === 'string' && f.name.trim())
-          )
-        : [];
+    const favoriteFoods: FoodItem[] = sanitizeFoodList(raw.favoriteFoods);
 
     // 8. Sanitize foodFrequency, customPacks, barcodeCache, activity
-    const foodFrequency: Record<string, FoodFrequencyEntry> =
-        raw.foodFrequency && typeof raw.foodFrequency === 'object' && !Array.isArray(raw.foodFrequency)
-            ? { ...raw.foodFrequency }
-            : {};
+    const foodFrequency: Record<string, FoodFrequencyEntry> = {};
+    if (isPlainObj(raw.foodFrequency)) {
+        for (const [k, v] of Object.entries(raw.foodFrequency)) {
+            if (!isPlainObj(v)) continue;
+            const food = sanitizeFoodObj(v.food);
+            if (!food) continue;
+            const entry: FoodFrequencyEntry = {
+                food,
+                count: Math.round(toNonNeg(v.count)),
+                meals: Array.isArray(v.meals)
+                    ? v.meals.filter((m): m is string => typeof m === 'string' && m.trim().length > 0)
+                    : []
+            };
+            if (typeof v.lastUsed === 'string') entry.lastUsed = v.lastUsed;
+            if (v.lastUsedAt !== undefined && Number.isFinite(Number(v.lastUsedAt))) {
+                entry.lastUsedAt = Number(v.lastUsedAt);
+            }
+            if (v.lastLogged !== undefined && Number.isFinite(Number(v.lastLogged))) {
+                entry.lastLogged = Number(v.lastLogged);
+            }
+            Object.defineProperty(foodFrequency, k, {
+                value: entry,
+                writable: true,
+                enumerable: true,
+                configurable: true
+            });
+        }
+    }
 
-    const customPacks: FoodItem[] = Array.isArray(raw.customPacks) ? raw.customPacks.slice() : [];
+    const customPacks: FoodItem[] = sanitizeFoodList(raw.customPacks).map(f =>
+        f.id ? f : { ...f, id: createDiaryEntryId() }
+    );
 
-    const barcodeCache: Record<string, FoodItem> =
-        raw.barcodeCache && typeof raw.barcodeCache === 'object' && !Array.isArray(raw.barcodeCache)
-            ? { ...raw.barcodeCache }
-            : {};
+    const barcodeCache: Record<string, FoodItem> = {};
+    if (isPlainObj(raw.barcodeCache)) {
+        for (const [k, v] of Object.entries(raw.barcodeCache)) {
+            if (isProtoKey(k)) continue;
+            const food = sanitizeFoodObj(v);
+            if (food) barcodeCache[k] = food;
+        }
+    }
 
-    const activity: Record<string, ActivityRecord> =
-        raw.activity && typeof raw.activity === 'object' && !Array.isArray(raw.activity)
-            ? { ...raw.activity }
-            : {};
+    const activity: Record<string, ActivityRecord> = {};
+    if (isPlainObj(raw.activity)) {
+        for (const [k, v] of Object.entries(raw.activity)) {
+            if (!isValidDateKey(k) || !isPlainObj(v)) continue;
+            const rec: ActivityRecord = {};
+            if (v.steps !== undefined && Number.isFinite(Number(v.steps)) && Number(v.steps) >= 0) {
+                rec.steps = Math.round(Number(v.steps));
+            }
+            if (v.caloriesOut !== undefined && Number.isFinite(Number(v.caloriesOut)) && Number(v.caloriesOut) >= 0) {
+                rec.caloriesOut = Math.round(Number(v.caloriesOut));
+            }
+            if (typeof v.caloriesOutEstimated === 'boolean') rec.caloriesOutEstimated = v.caloriesOutEstimated;
+            if (v.bodyFat !== undefined && Number.isFinite(Number(v.bodyFat)) && Number(v.bodyFat) > 0) {
+                rec.bodyFat = Number(v.bodyFat);
+            }
+            if (typeof v.source === 'string') rec.source = v.source;
+            activity[k] = rec;
+        }
+    }
 
     const next: AppState = {
         fasting,
         multiAddEnabled: Boolean(raw.multiAddEnabled),
         targets,
-        currentDate:
-            typeof raw.currentDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.currentDate)
-                ? raw.currentDate
-                : localDateKey(),
+        currentDate: isValidDateKey(raw.currentDate) ? raw.currentDate : localDateKey(),
         dailyLogs,
         bodyProfile,
         weightHistory,

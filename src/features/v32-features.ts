@@ -435,15 +435,24 @@ function renderCaffeineCard(dateKey: string = appState.currentDate): void {
         } else {
             listEl.innerHTML = entries
                 .map(
-                    (e: CaffeineEntry): string =>
+                    (e: CaffeineEntry, idx: number): string =>
                         `<div class="caf-entry-row">
                             <span class="truncate"><b>${escapeHTML(e.name)}</b> · <span class="num">${e.mg} mg</span> <span class="muted">at ${escapeHTML(
                                 formatMinutesTo12h(parseTimeToMinutes(e.time))
                             )}</span></span>
-                            <button type="button" class="caf-entry-del" onclick="removeCaffeineEntry('${escapeHTML(e.id)}')" aria-label="Remove ${escapeHTML(e.name)}">${svgIcon('xmark')}</button>
+                            <button type="button" class="caf-entry-del" data-caf-idx="${idx}" aria-label="Remove ${escapeHTML(e.name)}">${svgIcon('xmark')}</button>
                         </div>`
                 )
                 .join('');
+            if (typeof listEl.querySelectorAll === 'function') {
+                listEl.querySelectorAll('.caf-entry-del').forEach((btn: any): void => {
+                    const idx: number = Number(btn.getAttribute?.('data-caf-idx') ?? btn.dataset?.cafIdx);
+                    const entry: CaffeineEntry | undefined = Number.isInteger(idx) ? entries[idx] : undefined;
+                    if (entry) {
+                        btn.onclick = (): void => removeCaffeineEntry(entry.id);
+                    }
+                });
+            }
         }
     }
 }
@@ -577,9 +586,9 @@ function renderLiftTracker(): void {
 
     // Compute per-lift PR map & detect which historical entries were PRs
     const sorted = allLifts.slice().sort((a, b) => a.date.localeCompare(b.date));
-    const prByLift: Record<string, { best1RM: number; entry: LiftEntry; count: number }> = {};
+    const prByLift: Record<string, { best1RM: number; entry: LiftEntry; count: number }> = Object.create(null);
     const prEntryIds = new Set<string>();
-    const runningMax: Record<string, number> = {};
+    const runningMax: Record<string, number> = Object.create(null);
 
     for (const item of sorted) {
         const key = item.lift;
@@ -613,18 +622,27 @@ function renderLiftTracker(): void {
                 '<p class="tiny muted" style="grid-column:1/-1">Log your first working set above to track estimated 1RM and PRs.</p>';
         } else {
             prGrid.innerHTML = liftNames
-                .map((name: string): string => {
+                .map((name: string, idx: number): string => {
                     const rec = prByLift[name];
                     const ratio = bwInUnit > 0 ? (rec.best1RM / bwInUnit).toFixed(2) : '--';
                     const active = name === selectedLiftFilter ? ' is-active' : '';
                     const wDisp = liftEntryWeightInUnit(rec.entry, unit);
-                    return `<button type="button" class="lift-pr-tile${active}" onclick="selectLiftChartFilter('${escapeHTML(name)}')">
+                    return `<button type="button" class="lift-pr-tile${active}" data-lift-idx="${idx}">
                         <div class="lift-pr-name">${escapeHTML(name)}</div>
                         <div class="lift-pr-val num">${rec.best1RM.toFixed(1)} <small class="muted">${unit}</small></div>
                         <div class="lift-pr-sub">${wDisp}×${rec.entry.reps} · <b>${ratio}× BW</b></div>
                     </button>`;
                 })
                 .join('');
+            if (typeof prGrid.querySelectorAll === 'function') {
+                prGrid.querySelectorAll('.lift-pr-tile').forEach((btn: any): void => {
+                    const idx: number = Number(btn.getAttribute?.('data-lift-idx') ?? btn.dataset?.liftIdx);
+                    const liftName: string | undefined = Number.isInteger(idx) ? liftNames[idx] : undefined;
+                    if (liftName !== undefined) {
+                        btn.onclick = (): void => selectLiftChartFilter(liftName);
+                    }
+                });
+            }
         }
     }
 
@@ -682,11 +700,9 @@ function renderLiftTracker(): void {
         if (sorted.length === 0) {
             listEl.innerHTML = '';
         } else {
-            listEl.innerHTML = sorted
-                .slice()
-                .reverse()
-                .slice(0, 15)
-                .map((item: LiftEntry): string => {
+            const recentLifts: LiftEntry[] = sorted.slice().reverse().slice(0, 15);
+            listEl.innerHTML = recentLifts
+                .map((item: LiftEntry, idx: number): string => {
                     const wDisp = liftEntryWeightInUnit(item, unit);
                     const est = liftEntry1RMInUnit(item, unit);
                     const isPr = prEntryIds.has(item.id);
@@ -699,10 +715,19 @@ function renderLiftTracker(): void {
                             </div>
                             <p class="tiny muted mt-0.5 num">${wDisp} ${unit} × ${item.reps} reps · Est. 1RM <b>${est.toFixed(1)} ${unit}</b></p>
                         </div>
-                        <button type="button" class="entry-del" onclick="removeLiftEntry('${escapeHTML(item.id)}')" aria-label="Delete lift">${svgIcon('trash-can')}</button>
+                        <button type="button" class="entry-del" data-lift-del-idx="${idx}" aria-label="Delete lift">${svgIcon('trash-can')}</button>
                     </div>`;
                 })
                 .join('');
+            if (typeof listEl.querySelectorAll === 'function') {
+                listEl.querySelectorAll('.entry-del').forEach((btn: any): void => {
+                    const idx: number = Number(btn.getAttribute?.('data-lift-del-idx') ?? btn.dataset?.liftDelIdx);
+                    const entry: LiftEntry | undefined = Number.isInteger(idx) ? recentLifts[idx] : undefined;
+                    if (entry) {
+                        btn.onclick = (): void => removeLiftEntry(entry.id);
+                    }
+                });
+            }
         }
     }
 }
@@ -1019,7 +1044,14 @@ function renderReviewFitPills(): void {
     if (!box || !reviewState) return;
     const rem = computeRemainingMacrosForDate(appState.currentDate);
     const option = currentReviewOption();
-    const unitPortion = scaleFoodPortion(reviewState.food, option.defaultAmount * option.size);
+    let unitPortion: FoodItem;
+    try {
+        unitPortion = scaleFoodPortion(reviewState.food, option.defaultAmount * option.size);
+    } catch {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+    }
 
     const pills: string[] = [];
     if (rem.protein >= 5 && Number(unitPortion.protein) >= 3) {
@@ -1040,7 +1072,12 @@ function autoScaleReviewPortion(mode: 'protein' | 'calories'): void {
     if (!reviewState) return;
     const rem = computeRemainingMacrosForDate(appState.currentDate);
     const option = currentReviewOption();
-    const defaultPortion = scaleFoodPortion(reviewState.food, option.defaultAmount * option.size);
+    let defaultPortion: FoodItem;
+    try {
+        defaultPortion = scaleFoodPortion(reviewState.food, option.defaultAmount * option.size);
+    } catch {
+        return;
+    }
     const perDefault = mode === 'protein' ? Number(defaultPortion.protein) : Number(defaultPortion.calories);
     const targetRem = mode === 'protein' ? rem.protein : rem.calories;
 

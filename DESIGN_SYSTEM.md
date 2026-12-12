@@ -72,9 +72,9 @@ MacroFlow uses a **pre-rendered zero-framework HTML shell + modular TypeScript c
   - `.screen` — Full-viewport panels on mobile, wide desktop panels (`#modal-food-search`, `#modal-settings`).
   - Dynamic stacking via `showOverlay(id)` / `hideOverlay(id)` (`overlayStack` assigns escalating `z-index`, traps keyboard focus, restores focus on close, and closes on `Escape`).
 - **Core UI Primitives** (defined in [`styles/app.css`](styles/app.css)):
-  - **Buttons**: `.btn`, `.btn-primary`, `.btn-soft`, `.btn-ghost`, `.btn-danger`, `.btn-sm`, `.btn-block`, `.icon-btn`, `.chip`, `.water-btn`.
-  - **Inputs & Controls**: `.input`, `.input-unit`, `.select`, `.textarea`, `.seg` (segmented controls), `.disclosure` (expandable accordion row), `.stepper`.
-  - **Cards & Data Surfaces**: `.hero` (Calorie + 4-Macro Hero), `.meal` (Meal card with `.entry` rows and `.em-col` macro pills), `.card` (Analytics / Progress container), `.tile` (KPI stat tile), `.rail-group` (Grouped telemetry card), `.insight-row` (Actionable nutrition summary with `.ins-tag.is-target` / `.is-estimate` / `.is-ul`), `.micro-bar-cell` (Vitamin/mineral progress cell).
+  - **Buttons**: `.btn`, `.btn-primary`, `.btn-soft`, `.btn-ghost`, `.btn-danger`, `.btn-sm`, `.btn-block`, `.icon-btn`, `.chip`, `.water-btn`, `.show-more-btn` (full-width `44px` paginated browse CTA).
+  - **Inputs & Controls**: `.input`, `.input-unit`, `.select`, `.textarea`, `.seg` (segmented controls), `.disclosure` (expandable accordion row), `.stepper`, `.filter-chips`, `.cuisine-chips` (horizontal scrollable regional cuisine strip directly below `#search-filter-chips`).
+  - **Cards & Data Surfaces**: `.hero` (Calorie + 4-Macro Hero), `.meal` (Meal card with `.entry` rows and `.em-col` macro pills), `.card` (Analytics / Progress container), `.tile` (KPI stat tile), `.rail-group` (Grouped telemetry card), `.insight-row` (Actionable nutrition summary with `.ins-tag.is-target` / `.is-estimate` / `.is-ul`), `.micro-bar-cell` (Vitamin/mineral progress cell), `.badge.cuisine` (subtle botanical-teal cuisine pill on regional search rows & `#review-badges`).
   - **Feedback**: `#toast-container` (`.toast` with optional Undo button), `.mf-skel-row` (shimmer skeleton rows), `#mf-chart-tooltip` (pointer-tracked interactive SVG chart popover).
 
 ### Component Pattern Example (Meal Card)
@@ -126,7 +126,7 @@ There is no external Storybook. Instead, MacroFlow uses automated headless Chrom
 - **Zero External CDNs**: `index.html`, `styles/app.css`, `dist/app.js`, and `sw.js` load **zero** third-party fonts, scripts, icons, or stylesheets at runtime (enforced by `tests/overhaul.test.cjs` and `verify_ui.py`).
 - **Fonts**: Native system font stack (`--sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif`, `--serif` display stack, `--mono` monospace stack) for instant 0ms FCP and native iOS/macOS feel.
 - **Charts & Graphics**: Dynamically generated inline SVGs from [`crates/macroflow-core/src/analytics.rs`](crates/macroflow-core/src/analytics.rs) (bar charts, pair-bar charts, dual-line trend charts, macro donuts) and inline SVG brand/icon vectors.
-- **Offline Caching**: Service Worker ([`src/sw.ts`](src/sw.ts) → `sw.js`) caches static shell assets (`index.html`, `styles/app.css`, `dist/app.js`, `manifest.webmanifest`).
+- **Offline Caching**: Service Worker ([`src/sw.ts`](src/sw.ts) → `sw.js`, cache `macroflow-v3.6`) caches static shell assets (`index.html`, `styles/app.css`, `config.js`, `dist/app.js`, `manifest.webmanifest`, app icons) with zero `.wasm` entries in `SHELL` (WASM is base64-embedded in `dist/app.js`).
 - **Audio Policy**: Zero audio APIs or sound assets (enforced by `tests/setup.test.cjs`).
 
 ---
@@ -188,7 +188,7 @@ macroflow/
 │   ├── coaching.rs                   # Adaptive TDEE, day-type cycling, macro solver, Navy BF%
 │   ├── parser.rs                     # Offline natural-language meal parser
 │   ├── search.rs                     # Typo-tolerant local food search & query normalization
-│   ├── staples.rs                    # Verified 150+ whole-food staples, RDAs & Upper Limits
+│   ├── staples/                      # Verified 582 foods across Indian (186) & 10 global cuisine regions, 26 micros, RDAs, ULs & DQ-1..DQ-9 tests (mod.rs, core.rs, indian.rs, indian_aliases.rs, world.rs, world_aliases.rs)
 │   ├── barcode.rs                    # GTIN normalization & iOS camera selection
 │   └── health.rs                     # Apple Health / Shortcuts / CSV / XML parser
 ├── src/
@@ -209,8 +209,8 @@ macroflow/
 │       ├── coaching-insights.ts      # Nutrition tab, custom ranges, SVG charts, averages table, fasting
 │       ├── progress-health.ts        # Weight trend, goal estimator, strength, heatmap, Apple Health sync
 │       ├── routines.ts               # Daily Routine recurring items & Usuals frequency ranking
-│       ├── search-ai.ts              # Full food search, skeleton states, Gemini Vision/Text, USDA/OFF
+│       ├── search-ai.ts              # Full food search, cuisine discovery chips, composable density+cuisine filtering, 30-item pagination, cuisine badges, offline-first Describe Meal, Gemini Vision/Text, USDA/OFF
 │       ├── scanner.ts                # Camera barcode scanner & label OCR
 │       └── settings-app.ts           # 5-destination router, date strip, Profile & Settings, onboarding
-└── tests/                            # Multi-timezone Node regression tests (78+ tests)
+└── tests/                            # 173 multi-timezone Node VM regression tests (tests/*.test.cjs), 283 4-tier E2E acceptance tests (tests/e2e/), paired with 68 Rust unit tests (npm run test:rust)
 ```

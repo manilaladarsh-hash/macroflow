@@ -1241,7 +1241,7 @@
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 <svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search foods, vitamins, brands, or filter by density…" aria-label="Search foods">
+                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search 580+ Indian &amp; world foods (roti, ramen, tacos…)" aria-label="Search foods">
                 <button class="btn btn-primary btn-sm" type="submit">Search</button>
             </form>
 
@@ -1252,6 +1252,20 @@
                 <button type="button" class="filter-chip" data-filter="high_fiber" onclick="setSearchDensityFilter('high_fiber')">High fiber</button>
                 <button type="button" class="filter-chip" data-filter="low_carb" onclick="setSearchDensityFilter('low_carb')">Low carb</button>
                 <button type="button" class="filter-chip" data-filter="custom" onclick="setSearchDensityFilter('custom')">My foods</button>
+            </div>
+
+            <div class="filter-chips cuisine-chips" id="search-cuisine-chips" role="group" aria-label="Filter by cuisine">
+                <button type="button" class="filter-chip cuisine-chip is-active" data-cuisine="all" aria-pressed="true" onclick="setSearchCuisineFilter('all')">All cuisines</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Indian" aria-pressed="false" onclick="setSearchCuisineFilter('Indian')">Indian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="East Asian" aria-pressed="false" onclick="setSearchCuisineFilter('East Asian')">East Asian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Southeast Asian" aria-pressed="false" onclick="setSearchCuisineFilter('Southeast Asian')">Southeast Asian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="South Asian" aria-pressed="false" onclick="setSearchCuisineFilter('South Asian')">South Asian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Middle Eastern" aria-pressed="false" onclick="setSearchCuisineFilter('Middle Eastern')">Middle Eastern</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="European" aria-pressed="false" onclick="setSearchCuisineFilter('European')">European</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="African" aria-pressed="false" onclick="setSearchCuisineFilter('African')">African</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Latin American &amp; Caribbean" aria-pressed="false" onclick="setSearchCuisineFilter('Latin American &amp; Caribbean')">Latin &amp; Caribbean</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="North American &amp; Oceanian" aria-pressed="false" onclick="setSearchCuisineFilter('North American &amp; Oceanian')">N. America &amp; Oceania</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Global Staple" aria-pressed="false" onclick="setSearchCuisineFilter('Global Staple')">Basics</button>
             </div>
 
             <div class="action-grid">
@@ -1266,11 +1280,11 @@
             <details class="options">
                 <summary><span><svg class="mf-svg-icon mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>Sources &amp; options</span><span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
                 <div class="opts">
-                    <label class="check"><input type="checkbox" id="source-toggle-staples" checked>Built-in foods</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-custom" checked>My foods</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-off" checked>Open Food Facts</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-usda" checked>USDA (needs key)</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-ai" checked>AI suggestions</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-staples" onchange="onSearchSourceToggleChange()" checked>Built-in foods</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-custom" onchange="onSearchSourceToggleChange()" checked>My foods</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-off" onchange="onSearchSourceToggleChange()" checked>Open Food Facts</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA (needs key)</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
                     <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
                 </div>
             </details>
@@ -1407,11 +1421,12 @@
                         <span class="tiny faint" id="describe-char-count">0/500</span>
                     </div>
                 </div>
-                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 3 eggs, 80g oats, 1 banana, 200g greek yogurt" class="textarea"></textarea>
+                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 eggs, 80g oats" class="textarea"></textarea>
                 <div class="describe-examples" aria-label="Example meals">
                     <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
                     <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
                     <button type="button" class="chip" onclick="fillDescribeExample('180g salmon, 200g sweet potato, 100g avocado')">Salmon dinner</button>
+                    <button type="button" class="chip" onclick="fillDescribeExample('2 rotis, 1 katori dal tadka, 100g paneer')">Indian thali</button>
                 </div>
             </div>
             <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>

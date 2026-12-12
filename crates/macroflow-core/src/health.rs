@@ -759,7 +759,7 @@ pub fn parse_shortcut_line_opts(line: &str, opts: &ShortcutOptions) -> Result<Sh
         // Commas only: "Oct 15, 2026, 8432" keeps decimal commas in the value.
         let parts: Vec<&str> = rest.split(',').map(|s| s.trim()).collect();
         let mut found = (None, String::new());
-        for take in 1..parts.len() {
+        for take in 1..parts.len().min(5) {
             let candidate = parts[..take].join(", ");
             if let Some(d) = parse_health_date_opts(&candidate, &opts.date) {
                 found = (Some(d), parts[take..].join(","));

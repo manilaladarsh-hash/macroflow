@@ -1274,7 +1274,11 @@ function renderFastingHistoryList(): void {
     const listEl: HTMLElement | null = byId('fasting-history-list');
     if (!listEl) return;
     const history: FastRecord[] = Array.isArray(appState.fasting?.history)
-        ? appState.fasting.history.slice().sort((a: FastRecord, b: FastRecord): number => b.endDate.localeCompare(a.endDate))
+        ? appState.fasting.history
+              .slice()
+              .sort((a: FastRecord, b: FastRecord): number =>
+                  String(b?.endDate || '').localeCompare(String(a?.endDate || ''))
+              )
         : [];
     if (history.length === 0) {
         listEl.innerHTML = '';
@@ -1284,8 +1288,12 @@ function renderFastingHistoryList(): void {
         .slice(0, 5)
         .map((rec: FastRecord): string => {
             const endKey: string = localDateKey(new Date(rec.endDate));
-            const reached: boolean = rec.completedHours >= rec.targetHours;
-            return `<div class="row"><span>${escapeHTML(formatDateShort(endKey))}</span><span><b style="color:${reached ? 'var(--brand)' : 'var(--text)'}">${rec.completedHours.toFixed(1)} h</b> <span class="faint">/ ${rec.targetHours} h</span></span></div>`;
+            const rawComp: number = Number(rec.completedHours);
+            const rawTgt: number = Number(rec.targetHours);
+            const compH: number = Number.isFinite(rawComp) && rawComp >= 0 ? rawComp : 0;
+            const tgtH: number = Number.isFinite(rawTgt) && rawTgt > 0 ? rawTgt : 16;
+            const reached: boolean = compH >= tgtH;
+            return `<div class="row"><span>${escapeHTML(formatDateShort(endKey))}</span><span><b style="color:${reached ? 'var(--brand)' : 'var(--text)'}">${compH.toFixed(1)} h</b> <span class="faint">/ ${tgtH} h</span></span></div>`;
         })
         .join('');
 }

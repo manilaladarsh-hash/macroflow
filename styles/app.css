@@ -1020,6 +1020,31 @@ kbd, .rail-kbd {
     color: var(--danger);
 }
 
+.badge.cuisine {
+    background: rgba(13, 148, 136, 0.10);
+    border-color: rgba(13, 148, 136, 0.22);
+    color: #0F766E;
+    text-transform: none;
+    letter-spacing: 0.01em;
+    font-size: 10.5px;
+    padding: 1.5px 6px;
+}
+
+:root[data-theme="dark"] .badge.cuisine,
+html[data-theme="dark"] .badge.cuisine {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.28);
+    color: var(--fiber);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .badge.cuisine {
+        background: rgba(45, 212, 191, 0.14);
+        border-color: rgba(45, 212, 191, 0.28);
+        color: var(--fiber);
+    }
+}
+
 .ul-badge {
     display: inline-flex;
     align-items: center;
@@ -3128,6 +3153,51 @@ div + .hs-word {
     color: var(--btn-primary-fg);
 }
 
+.cuisine-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin-top: 8px;
+    margin-left: -18px;
+    margin-right: -18px;
+    padding: 2px 18px;
+}
+
+.cuisine-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.cuisine-chips .filter-chip {
+    min-height: 30px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.cuisine-chips .filter-chip:hover {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+    color: var(--text);
+}
+
+.cuisine-chips .filter-chip.is-active {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand-strong);
+    font-weight: 650;
+}
+
 .action-grid {
     display: flex;
     gap: 6px;
@@ -3293,6 +3363,39 @@ details.options .opts {
     background: var(--btn-primary-bg);
     border-color: var(--btn-primary-border);
     color: var(--btn-primary-fg);
+}
+
+.show-more-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    color: var(--brand-strong);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, transform 0.12s;
+}
+
+.show-more-btn:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--brand);
+}
+
+.show-more-btn:active:not(:disabled) {
+    transform: scale(0.985);
+}
+
+.show-more-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
 }
 
 .state-msg {

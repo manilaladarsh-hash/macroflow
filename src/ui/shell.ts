@@ -1218,7 +1218,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search foods, vitamins, brands, or filter by density…" aria-label="Search foods">
+                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search 580+ Indian &amp; world foods (roti, ramen, tacos…)" aria-label="Search foods">
                 <button class="btn btn-primary btn-sm" type="submit">Search</button>
             </form>
 
@@ -1229,6 +1229,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" class="filter-chip" data-filter="high_fiber" onclick="setSearchDensityFilter('high_fiber')">High fiber</button>
                 <button type="button" class="filter-chip" data-filter="low_carb" onclick="setSearchDensityFilter('low_carb')">Low carb</button>
                 <button type="button" class="filter-chip" data-filter="custom" onclick="setSearchDensityFilter('custom')">My foods</button>
+            </div>
+
+            <div class="filter-chips cuisine-chips" id="search-cuisine-chips" role="group" aria-label="Filter by cuisine">
+                <button type="button" class="filter-chip cuisine-chip is-active" data-cuisine="all" aria-pressed="true" onclick="setSearchCuisineFilter('all')">All cuisines</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Indian" aria-pressed="false" onclick="setSearchCuisineFilter('Indian')">Indian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="East Asian" aria-pressed="false" onclick="setSearchCuisineFilter('East Asian')">East Asian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Southeast Asian" aria-pressed="false" onclick="setSearchCuisineFilter('Southeast Asian')">Southeast Asian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="South Asian" aria-pressed="false" onclick="setSearchCuisineFilter('South Asian')">South Asian</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Middle Eastern" aria-pressed="false" onclick="setSearchCuisineFilter('Middle Eastern')">Middle Eastern</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="European" aria-pressed="false" onclick="setSearchCuisineFilter('European')">European</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="African" aria-pressed="false" onclick="setSearchCuisineFilter('African')">African</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Latin American &amp; Caribbean" aria-pressed="false" onclick="setSearchCuisineFilter('Latin American &amp; Caribbean')">Latin &amp; Caribbean</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="North American &amp; Oceanian" aria-pressed="false" onclick="setSearchCuisineFilter('North American &amp; Oceanian')">N. America &amp; Oceania</button>
+                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Global Staple" aria-pressed="false" onclick="setSearchCuisineFilter('Global Staple')">Basics</button>
             </div>
 
             <div class="action-grid">
@@ -1243,11 +1257,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <details class="options">
                 <summary><span>${svgIcon('filter', 'mr-2')}Sources &amp; options</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
                 <div class="opts">
-                    <label class="check"><input type="checkbox" id="source-toggle-staples" checked>Built-in foods</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-custom" checked>My foods</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-off" checked>Open Food Facts</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-usda" checked>USDA (needs key)</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-ai" checked>AI suggestions</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-staples" onchange="onSearchSourceToggleChange()" checked>Built-in foods</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-custom" onchange="onSearchSourceToggleChange()" checked>My foods</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-off" onchange="onSearchSourceToggleChange()" checked>Open Food Facts</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA (needs key)</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
                     <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
                 </div>
             </details>
@@ -1384,11 +1398,12 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <span class="tiny faint" id="describe-char-count">0/500</span>
                     </div>
                 </div>
-                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 3 eggs, 80g oats, 1 banana, 200g greek yogurt" class="textarea"></textarea>
+                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 eggs, 80g oats" class="textarea"></textarea>
                 <div class="describe-examples" aria-label="Example meals">
                     <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
                     <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
                     <button type="button" class="chip" onclick="fillDescribeExample('180g salmon, 200g sweet potato, 100g avocado')">Salmon dinner</button>
+                    <button type="button" class="chip" onclick="fillDescribeExample('2 rotis, 1 katori dal tadka, 100g paneer')">Indian thali</button>
                 </div>
             </div>
             <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>
@@ -2860,9 +2875,33 @@ function parseCspObjectLiteral(raw: string, el: any, event: Event): Record<strin
             (kRaw.startsWith('"') && kRaw.endsWith('"')) || (kRaw.startsWith("'") && kRaw.endsWith("'"))
                 ? kRaw.slice(1, -1)
                 : kRaw;
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
         out[key] = evalCspArg(vRaw, el, event);
     }
     return out;
+}
+
+const CSP_BLOCKED_GLOBALS: ReadonlySet<string> = new Set([
+    'eval', 'Function', 'AsyncFunction', 'GeneratorFunction', 'AsyncGeneratorFunction',
+    'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask',
+    'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'Worker', 'SharedWorker',
+    'open', 'close', 'alert', 'confirm', 'prompt', 'print', 'postMessage', 'importScripts',
+    'atob', 'btoa', 'WebAssembly', 'Reflect', 'Proxy', 'Object', 'Array', 'String', 'Number',
+    'Boolean', 'Symbol', 'BigInt', 'Error', 'RegExp', 'Date', 'Map', 'Set', 'WeakMap', 'WeakSet',
+    'Promise', 'JSON', 'Math', 'Intl', 'constructor', '__proto__', 'prototype'
+]);
+
+function resolveCspSafeCallable(name: string): ((...xs: unknown[]) => unknown) | null {
+    if (!name || CSP_BLOCKED_GLOBALS.has(name)) return null;
+    if (!Object.prototype.hasOwnProperty.call(globalThis, name)) return null;
+    const fn = (globalThis as Record<string, unknown>)[name];
+    if (typeof fn !== 'function') return null;
+    try {
+        if (Function.prototype.toString.call(fn).includes('[native code]')) return null;
+    } catch {
+        return null;
+    }
+    return fn as (...xs: unknown[]) => unknown;
 }
 
 function evalCspArg(raw: string, el: any, event: Event): unknown {
@@ -2878,17 +2917,17 @@ function evalCspArg(raw: string, el: any, event: Event): unknown {
     if (s === 'undefined') return undefined;
     if (/^-?\d+(?:\.\d+)?$/.test(s)) return Number(s);
     if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) {
-        return s.slice(1, -1).replace(/\\(['"\\])/g, '$1');
+        return s.slice(1, -1).replace(/\\(['"\\])/g, '$1').replace(/&amp;/gi, '&');
     }
     if (s.startsWith('{') && s.endsWith('}')) {
         return parseCspObjectLiteral(s, el, event);
     }
     const callMatch = /^([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([\s\S]*)\)$/.exec(s);
     if (callMatch) {
-        const fn = (globalThis as Record<string, unknown>)[callMatch[1]];
-        if (typeof fn === 'function') {
+        const fn = resolveCspSafeCallable(callMatch[1]);
+        if (fn) {
             const args = splitTopLevelByChar(callMatch[2], ',').map(a => evalCspArg(a, el, event));
-            return (fn as (...xs: unknown[]) => unknown).apply(el, args);
+            return fn.apply(el, args);
         }
     }
     return undefined;
@@ -2909,7 +2948,7 @@ function runCspSafeHandler(expr: string, el: any, event: Event): void {
         }
         const ifMatch = /^if\s*\(\s*typeof\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*===\s*['"]function['"]\s*\)\s*([\s\S]+)$/.exec(stmt);
         if (ifMatch) {
-            const exists = typeof (globalThis as Record<string, unknown>)[ifMatch[1]] === 'function';
+            const exists = resolveCspSafeCallable(ifMatch[1]) !== null;
             lastIfMatched = exists;
             if (!exists) continue;
             stmt = ifMatch[2].trim();
@@ -2922,18 +2961,12 @@ function runCspSafeHandler(expr: string, el: any, event: Event): void {
             if (typeof event.stopPropagation === 'function') event.stopPropagation();
             continue;
         }
-        const assignMatch = /^([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(true|false|-?\d+(?:\.\d+)?)$/.exec(stmt);
-        if (assignMatch) {
-            const val = assignMatch[2] === 'true' ? true : assignMatch[2] === 'false' ? false : Number(assignMatch[2]);
-            (globalThis as Record<string, unknown>)[assignMatch[1]] = val;
-            continue;
-        }
         const callMatch = /^([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([\s\S]*)\)$/.exec(stmt);
         if (callMatch) {
-            const fn = (globalThis as Record<string, unknown>)[callMatch[1]];
-            if (typeof fn === 'function') {
+            const fn = resolveCspSafeCallable(callMatch[1]);
+            if (fn) {
                 const args = splitTopLevelByChar(callMatch[2], ',').map(a => evalCspArg(a, el, event));
-                (fn as (...xs: unknown[]) => unknown).apply(el, args);
+                fn.apply(el, args);
             }
         }
     }

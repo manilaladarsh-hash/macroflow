@@ -1,541 +1,7 @@
-// MacroFlow — Rust Nutrient Reference & 145 Global Staple Food Database
-// Zero-duplicate staple database with USDA-verified micronutrients, fiber, sugar, saturated fat, and household servings.
+// MacroFlow — Frozen Core Staples (44 Initial + 106 Extended = 150 Legacy Entries)
+// All existing names, macros, micros, serving sizes, and stores are preserved verbatim.
 
-use crate::json::{Map, Number, Value};
-
-#[derive(Debug, Clone)]
-pub struct MicronutrientDef {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub unit: &'static str,
-    pub category: &'static str,
-    pub target_key: &'static str,
-    pub color: &'static str,
-    pub is_limit: bool,
-}
-
-impl MicronutrientDef {
-    pub fn to_value(&self) -> Value {
-        let mut m = Map::new();
-        m.insert("id".to_string(), Value::String(self.id.to_string()));
-        m.insert("name".to_string(), Value::String(self.name.to_string()));
-        m.insert("unit".to_string(), Value::String(self.unit.to_string()));
-        m.insert("category".to_string(), Value::String(self.category.to_string()));
-        m.insert("targetKey".to_string(), Value::String(self.target_key.to_string()));
-        m.insert("color".to_string(), Value::String(self.color.to_string()));
-        if self.is_limit {
-            m.insert("isLimit".to_string(), Value::Bool(true));
-        }
-        Value::Object(m)
-    }
-}
-
-pub const MICRONUTRIENT_DEFS: [MicronutrientDef; 26] = [
-    MicronutrientDef {
-        id: "vita",
-        name: "Vitamin A",
-        unit: "mcg",
-        category: "Fat-Soluble Vitamins",
-        target_key: "vita",
-        color: "bg-emerald-500",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "vitd",
-        name: "Vitamin D",
-        unit: "mcg",
-        category: "Fat-Soluble Vitamins",
-        target_key: "vitd",
-        color: "bg-yellow-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "vite",
-        name: "Vitamin E",
-        unit: "mg",
-        category: "Fat-Soluble Vitamins",
-        target_key: "vite",
-        color: "bg-orange-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "vitk",
-        name: "Vitamin K",
-        unit: "mcg",
-        category: "Fat-Soluble Vitamins",
-        target_key: "vitk",
-        color: "bg-teal-500",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "vitc",
-        name: "Vitamin C",
-        unit: "mg",
-        category: "Water-Soluble Vitamins",
-        target_key: "vitc",
-        color: "bg-green-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "thiamin",
-        name: "Thiamin (B1)",
-        unit: "mg",
-        category: "Water-Soluble Vitamins",
-        target_key: "thiamin",
-        color: "bg-sky-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "riboflavin",
-        name: "Riboflavin (B2)",
-        unit: "mg",
-        category: "Water-Soluble Vitamins",
-        target_key: "riboflavin",
-        color: "bg-blue-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "niacin",
-        name: "Niacin (B3)",
-        unit: "mg",
-        category: "Water-Soluble Vitamins",
-        target_key: "niacin",
-        color: "bg-purple-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "pantothenic",
-        name: "Pantothenic Acid (B5)",
-        unit: "mg",
-        category: "Water-Soluble Vitamins",
-        target_key: "pantothenic",
-        color: "bg-pink-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "vitb6",
-        name: "Vitamin B6",
-        unit: "mg",
-        category: "Water-Soluble Vitamins",
-        target_key: "vitb6",
-        color: "bg-red-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "biotin",
-        name: "Biotin (B7)",
-        unit: "mcg",
-        category: "Water-Soluble Vitamins",
-        target_key: "biotin",
-        color: "bg-amber-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "folate",
-        name: "Folate (B9)",
-        unit: "mcg DFE",
-        category: "Water-Soluble Vitamins",
-        target_key: "folate",
-        color: "bg-teal-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "vitb12",
-        name: "Vitamin B12",
-        unit: "mcg",
-        category: "Water-Soluble Vitamins",
-        target_key: "vitb12",
-        color: "bg-cyan-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "calcium",
-        name: "Calcium",
-        unit: "mg",
-        category: "Essential Macrominerals",
-        target_key: "calcium",
-        color: "bg-cyan-500",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "magnesium",
-        name: "Magnesium",
-        unit: "mg",
-        category: "Essential Macrominerals",
-        target_key: "magnesium",
-        color: "bg-sky-500",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "phosphorus",
-        name: "Phosphorus",
-        unit: "mg",
-        category: "Essential Macrominerals",
-        target_key: "phosphorus",
-        color: "bg-indigo-500",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "potassium",
-        name: "Potassium",
-        unit: "mg",
-        category: "Essential Macrominerals",
-        target_key: "potassium",
-        color: "bg-fuchsia-500",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "sodium",
-        name: "Sodium",
-        unit: "mg",
-        category: "Essential Macrominerals",
-        target_key: "sodium",
-        color: "bg-blue-500",
-        is_limit: true,
-    },
-    MicronutrientDef {
-        id: "iron",
-        name: "Iron",
-        unit: "mg",
-        category: "Essential Trace Minerals",
-        target_key: "iron",
-        color: "bg-red-500",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "zinc",
-        name: "Zinc",
-        unit: "mg",
-        category: "Essential Trace Minerals",
-        target_key: "zinc",
-        color: "bg-orange-600",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "copper",
-        name: "Copper",
-        unit: "mg",
-        category: "Essential Trace Minerals",
-        target_key: "copper",
-        color: "bg-yellow-600",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "manganese",
-        name: "Manganese",
-        unit: "mg",
-        category: "Essential Trace Minerals",
-        target_key: "manganese",
-        color: "bg-rose-400",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "selenium",
-        name: "Selenium",
-        unit: "mcg",
-        category: "Essential Trace Minerals",
-        target_key: "selenium",
-        color: "bg-teal-600",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "iodine",
-        name: "Iodine",
-        unit: "mcg",
-        category: "Essential Trace Minerals",
-        target_key: "iodine",
-        color: "bg-indigo-600",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "chromium",
-        name: "Chromium",
-        unit: "mcg",
-        category: "Essential Trace Minerals",
-        target_key: "chromium",
-        color: "bg-violet-600",
-        is_limit: false,
-    },
-    MicronutrientDef {
-        id: "molybdenum",
-        name: "Molybdenum",
-        unit: "mcg",
-        category: "Essential Trace Minerals",
-        target_key: "molybdenum",
-        color: "bg-purple-600",
-        is_limit: false,
-    },
-];
-
-pub fn micronutrient_definitions_value() -> Value {
-    Value::Array(MICRONUTRIENT_DEFS.iter().map(|d| d.to_value()).collect())
-}
-
-pub fn upper_limits_value() -> Value {
-    let mut m = Map::new();
-    m.insert("vita".to_string(), Value::Number(Number(3000.0)));
-    m.insert("vitc".to_string(), Value::Number(Number(2000.0)));
-    m.insert("vitd".to_string(), Value::Number(Number(100.0)));
-    m.insert("vite".to_string(), Value::Number(Number(1000.0)));
-    m.insert("niacin".to_string(), Value::Number(Number(35.0)));
-    m.insert("vitb6".to_string(), Value::Number(Number(100.0)));
-    m.insert("folate".to_string(), Value::Number(Number(1000.0)));
-    m.insert("calcium".to_string(), Value::Number(Number(2500.0)));
-    m.insert("iron".to_string(), Value::Number(Number(45.0)));
-    m.insert("magnesium".to_string(), Value::Number(Number(400.0)));
-    m.insert("phosphorus".to_string(), Value::Number(Number(4000.0)));
-    m.insert("zinc".to_string(), Value::Number(Number(40.0)));
-    m.insert("copper".to_string(), Value::Number(Number(10.0)));
-    m.insert("manganese".to_string(), Value::Number(Number(11.0)));
-    m.insert("selenium".to_string(), Value::Number(Number(400.0)));
-    m.insert("iodine".to_string(), Value::Number(Number(1100.0)));
-    m.insert("molybdenum".to_string(), Value::Number(Number(2000.0)));
-    m.insert("sodium".to_string(), Value::Number(Number(2300.0)));
-    Value::Object(m)
-}
-
-pub fn rda_profiles_value() -> Value {
-    let mut out = Map::new();
-    {
-        let mut p = Map::new();
-        p.insert("vita".to_string(), Value::Number(Number(900.0)));
-        p.insert("vitd".to_string(), Value::Number(Number(15.0)));
-        p.insert("vite".to_string(), Value::Number(Number(15.0)));
-        p.insert("vitk".to_string(), Value::Number(Number(120.0)));
-        p.insert("vitc".to_string(), Value::Number(Number(90.0)));
-        p.insert("thiamin".to_string(), Value::Number(Number(1.2)));
-        p.insert("riboflavin".to_string(), Value::Number(Number(1.3)));
-        p.insert("niacin".to_string(), Value::Number(Number(16.0)));
-        p.insert("pantothenic".to_string(), Value::Number(Number(5.0)));
-        p.insert("vitb6".to_string(), Value::Number(Number(1.3)));
-        p.insert("biotin".to_string(), Value::Number(Number(30.0)));
-        p.insert("folate".to_string(), Value::Number(Number(400.0)));
-        p.insert("vitb12".to_string(), Value::Number(Number(2.4)));
-        p.insert("calcium".to_string(), Value::Number(Number(1000.0)));
-        p.insert("iron".to_string(), Value::Number(Number(8.0)));
-        p.insert("magnesium".to_string(), Value::Number(Number(400.0)));
-        p.insert("phosphorus".to_string(), Value::Number(Number(700.0)));
-        p.insert("potassium".to_string(), Value::Number(Number(3400.0)));
-        p.insert("sodium".to_string(), Value::Number(Number(2300.0)));
-        p.insert("zinc".to_string(), Value::Number(Number(11.0)));
-        p.insert("copper".to_string(), Value::Number(Number(0.9)));
-        p.insert("manganese".to_string(), Value::Number(Number(2.3)));
-        p.insert("selenium".to_string(), Value::Number(Number(55.0)));
-        p.insert("iodine".to_string(), Value::Number(Number(150.0)));
-        p.insert("chromium".to_string(), Value::Number(Number(35.0)));
-        p.insert("molybdenum".to_string(), Value::Number(Number(45.0)));
-        out.insert("male_19_50".to_string(), Value::Object(p));
-    }
-    {
-        let mut p = Map::new();
-        p.insert("vita".to_string(), Value::Number(Number(700.0)));
-        p.insert("vitd".to_string(), Value::Number(Number(15.0)));
-        p.insert("vite".to_string(), Value::Number(Number(15.0)));
-        p.insert("vitk".to_string(), Value::Number(Number(90.0)));
-        p.insert("vitc".to_string(), Value::Number(Number(75.0)));
-        p.insert("thiamin".to_string(), Value::Number(Number(1.1)));
-        p.insert("riboflavin".to_string(), Value::Number(Number(1.1)));
-        p.insert("niacin".to_string(), Value::Number(Number(14.0)));
-        p.insert("pantothenic".to_string(), Value::Number(Number(5.0)));
-        p.insert("vitb6".to_string(), Value::Number(Number(1.3)));
-        p.insert("biotin".to_string(), Value::Number(Number(30.0)));
-        p.insert("folate".to_string(), Value::Number(Number(400.0)));
-        p.insert("vitb12".to_string(), Value::Number(Number(2.4)));
-        p.insert("calcium".to_string(), Value::Number(Number(1000.0)));
-        p.insert("iron".to_string(), Value::Number(Number(18.0)));
-        p.insert("magnesium".to_string(), Value::Number(Number(310.0)));
-        p.insert("phosphorus".to_string(), Value::Number(Number(700.0)));
-        p.insert("potassium".to_string(), Value::Number(Number(2600.0)));
-        p.insert("sodium".to_string(), Value::Number(Number(2300.0)));
-        p.insert("zinc".to_string(), Value::Number(Number(8.0)));
-        p.insert("copper".to_string(), Value::Number(Number(0.9)));
-        p.insert("manganese".to_string(), Value::Number(Number(1.8)));
-        p.insert("selenium".to_string(), Value::Number(Number(55.0)));
-        p.insert("iodine".to_string(), Value::Number(Number(150.0)));
-        p.insert("chromium".to_string(), Value::Number(Number(25.0)));
-        p.insert("molybdenum".to_string(), Value::Number(Number(45.0)));
-        out.insert("female_19_50".to_string(), Value::Object(p));
-    }
-    {
-        let mut p = Map::new();
-        p.insert("vita".to_string(), Value::Number(Number(900.0)));
-        p.insert("vitd".to_string(), Value::Number(Number(20.0)));
-        p.insert("vite".to_string(), Value::Number(Number(15.0)));
-        p.insert("vitk".to_string(), Value::Number(Number(120.0)));
-        p.insert("vitc".to_string(), Value::Number(Number(90.0)));
-        p.insert("thiamin".to_string(), Value::Number(Number(1.2)));
-        p.insert("riboflavin".to_string(), Value::Number(Number(1.3)));
-        p.insert("niacin".to_string(), Value::Number(Number(16.0)));
-        p.insert("pantothenic".to_string(), Value::Number(Number(5.0)));
-        p.insert("vitb6".to_string(), Value::Number(Number(1.7)));
-        p.insert("biotin".to_string(), Value::Number(Number(30.0)));
-        p.insert("folate".to_string(), Value::Number(Number(400.0)));
-        p.insert("vitb12".to_string(), Value::Number(Number(2.4)));
-        p.insert("calcium".to_string(), Value::Number(Number(1200.0)));
-        p.insert("iron".to_string(), Value::Number(Number(8.0)));
-        p.insert("magnesium".to_string(), Value::Number(Number(420.0)));
-        p.insert("phosphorus".to_string(), Value::Number(Number(700.0)));
-        p.insert("potassium".to_string(), Value::Number(Number(3400.0)));
-        p.insert("sodium".to_string(), Value::Number(Number(2300.0)));
-        p.insert("zinc".to_string(), Value::Number(Number(11.0)));
-        p.insert("copper".to_string(), Value::Number(Number(0.9)));
-        p.insert("manganese".to_string(), Value::Number(Number(2.3)));
-        p.insert("selenium".to_string(), Value::Number(Number(55.0)));
-        p.insert("iodine".to_string(), Value::Number(Number(150.0)));
-        p.insert("chromium".to_string(), Value::Number(Number(30.0)));
-        p.insert("molybdenum".to_string(), Value::Number(Number(45.0)));
-        out.insert("male_51_plus".to_string(), Value::Object(p));
-    }
-    {
-        let mut p = Map::new();
-        p.insert("vita".to_string(), Value::Number(Number(700.0)));
-        p.insert("vitd".to_string(), Value::Number(Number(20.0)));
-        p.insert("vite".to_string(), Value::Number(Number(15.0)));
-        p.insert("vitk".to_string(), Value::Number(Number(90.0)));
-        p.insert("vitc".to_string(), Value::Number(Number(75.0)));
-        p.insert("thiamin".to_string(), Value::Number(Number(1.1)));
-        p.insert("riboflavin".to_string(), Value::Number(Number(1.1)));
-        p.insert("niacin".to_string(), Value::Number(Number(14.0)));
-        p.insert("pantothenic".to_string(), Value::Number(Number(5.0)));
-        p.insert("vitb6".to_string(), Value::Number(Number(1.5)));
-        p.insert("biotin".to_string(), Value::Number(Number(30.0)));
-        p.insert("folate".to_string(), Value::Number(Number(400.0)));
-        p.insert("vitb12".to_string(), Value::Number(Number(2.4)));
-        p.insert("calcium".to_string(), Value::Number(Number(1200.0)));
-        p.insert("iron".to_string(), Value::Number(Number(8.0)));
-        p.insert("magnesium".to_string(), Value::Number(Number(320.0)));
-        p.insert("phosphorus".to_string(), Value::Number(Number(700.0)));
-        p.insert("potassium".to_string(), Value::Number(Number(2600.0)));
-        p.insert("sodium".to_string(), Value::Number(Number(2300.0)));
-        p.insert("zinc".to_string(), Value::Number(Number(8.0)));
-        p.insert("copper".to_string(), Value::Number(Number(0.9)));
-        p.insert("manganese".to_string(), Value::Number(Number(1.8)));
-        p.insert("selenium".to_string(), Value::Number(Number(55.0)));
-        p.insert("iodine".to_string(), Value::Number(Number(150.0)));
-        p.insert("chromium".to_string(), Value::Number(Number(20.0)));
-        p.insert("molybdenum".to_string(), Value::Number(Number(45.0)));
-        out.insert("female_51_plus".to_string(), Value::Object(p));
-    }
-    Value::Object(out)
-}
-
-#[derive(Debug, Clone)]
-pub struct StapleFoodSpec {
-    pub name: &'static str,
-    pub calories: i64,
-    pub protein: f64,
-    pub carbs: f64,
-    pub fats: f64,
-    pub fiber: f64,
-    pub sugar: f64,
-    pub added_sugar: f64,
-    pub saturated_fat: f64,
-    pub serving_size: f64,
-    pub serving_unit: &'static str,
-    pub serving_quantity: f64,
-    pub serving_label: &'static str,
-    pub food_type: &'static str,
-    pub store: &'static str,
-    pub micros: &'static [(&'static str, f64)],
-}
-
-impl StapleFoodSpec {
-    pub fn to_enriched_value(&self) -> Value {
-        let mut micros_map = Map::new();
-        for def in MICRONUTRIENT_DEFS.iter() {
-            micros_map.insert(def.id.to_string(), Value::Number(Number(0.0)));
-        }
-        for (k, v) in self.micros {
-            micros_map.insert((*k).to_string(), Value::Number(Number(*v)));
-        }
-        let net_carbs = (((self.carbs - self.fiber).max(0.0) * 10.0 + 0.5).floor()) / 10.0;
-        let mut f = Map::new();
-        f.insert("name".to_string(), Value::String(self.name.to_string()));
-        f.insert("calories".to_string(), Value::Number(Number(self.calories as f64)));
-        f.insert("protein".to_string(), Value::Number(Number(self.protein)));
-        f.insert("carbs".to_string(), Value::Number(Number(self.carbs)));
-        f.insert("fats".to_string(), Value::Number(Number(self.fats)));
-        f.insert("fiber".to_string(), Value::Number(Number(self.fiber)));
-        f.insert("sugar".to_string(), Value::Number(Number(self.sugar)));
-        f.insert("addedSugar".to_string(), Value::Number(Number(self.added_sugar)));
-        f.insert("saturatedFat".to_string(), Value::Number(Number(self.saturated_fat)));
-        f.insert("netCarbs".to_string(), Value::Number(Number(net_carbs)));
-        f.insert("servingSize".to_string(), Value::Number(Number(self.serving_size)));
-        f.insert("servingUnit".to_string(), Value::String(self.serving_unit.to_string()));
-        if self.serving_quantity > 0.0 {
-            f.insert(
-                "servingQuantity".to_string(),
-                Value::Number(Number(self.serving_quantity)),
-            );
-            if !self.serving_label.is_empty() {
-                f.insert(
-                    "servingLabel".to_string(),
-                    Value::String(self.serving_label.to_string()),
-                );
-            }
-        }
-        f.insert("type".to_string(), Value::String(self.food_type.to_string()));
-        f.insert("store".to_string(), Value::String(self.store.to_string()));
-        f.insert("micros".to_string(), Value::Object(micros_map));
-        Value::Object(f)
-    }
-}
-
-macro_rules! staple {
-    (
-        $name:expr, cal: $cal:expr, p: $p:expr, c: $c:expr, f: $f:expr,
-        fib: $fib:expr, sug: $sug:expr, add_sug: $asug:expr, sat: $sat:expr,
-        unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
-        kind: $kind:expr, store: $store:expr, micros: $micros:expr
-    ) => {
-        StapleFoodSpec {
-            name: $name,
-            calories: $cal,
-            protein: $p,
-            carbs: $c,
-            fats: $f,
-            fiber: $fib,
-            sugar: $sug,
-            added_sugar: $asug,
-            saturated_fat: $sat,
-            serving_size: 100.0,
-            serving_unit: $unit,
-            serving_quantity: $qty,
-            serving_label: $lbl,
-            food_type: $kind,
-            store: $store,
-            micros: $micros,
-        }
-    };
-}
-
-macro_rules! staple_unit {
-    (
-        $name:expr, cal: $cal:expr, p: $p:expr, c: $c:expr, f: $f:expr,
-        fib: $fib:expr, sug: $sug:expr, add_sug: $asug:expr, sat: $sat:expr,
-        size: $size:expr, unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
-        kind: $kind:expr, store: $store:expr, micros: $micros:expr
-    ) => {
-        StapleFoodSpec {
-            name: $name,
-            calories: $cal,
-            protein: $p,
-            carbs: $c,
-            fats: $f,
-            fiber: $fib,
-            sugar: $sug,
-            added_sugar: $asug,
-            saturated_fat: $sat,
-            serving_size: $size,
-            serving_unit: $unit,
-            serving_quantity: $qty,
-            serving_label: $lbl,
-            food_type: $kind,
-            store: $store,
-            micros: $micros,
-        }
-    };
-}
+use super::StapleFoodSpec;
 
 pub const INITIAL_STAPLE_FOODS: [StapleFoodSpec; 44] = [
     staple!(
@@ -1162,6 +628,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.0, sug: 1.5, add_sug: 1.0, sat: 2.4,
         unit: "g", qty: 56.0, lbl: "2 slices",
         kind: "Meat", store: "CNF (Canadian)",
+        cuisine: "Canadian", region: "North American & Oceanian", aliases: "peameal bacon,back bacon,canadian bacon",
         micros: &[("niacin", 5.2), ("vitb6", 0.35), ("vitb12", 0.7), ("calcium", 10.0), ("magnesium", 22.0), ("phosphorus", 220.0), ("potassium", 390.0), ("sodium", 1300.0), ("iron", 0.8), ("zinc", 2.1), ("selenium", 25.0)]
     ),
     staple!(
@@ -1169,6 +636,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.8, sug: 0.8, add_sug: 0.0, sat: 3.6,
         unit: "g", qty: 250.0, lbl: "1 small bowl",
         kind: "Mixed Dish", store: "CNF (Canadian)",
+        cuisine: "Canadian", region: "North American & Oceanian", aliases: "quebec poutine,fries gravy cheese curds",
         micros: &[("vita", 25.0), ("vitc", 4.0), ("vitb12", 0.2), ("calcium", 85.0), ("magnesium", 18.0), ("phosphorus", 95.0), ("potassium", 250.0), ("sodium", 520.0), ("iron", 0.6), ("zinc", 0.8)]
     ),
     staple!(
@@ -1176,6 +644,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 4.8, sug: 7.5, add_sug: 5.5, sat: 0.4,
         unit: "g", qty: 130.0, lbl: "1/2 cup",
         kind: "Legume", store: "CNF (Canadian)",
+        cuisine: "Canadian", region: "North American & Oceanian", aliases: "feves au lard,quebec baked beans",
         micros: &[("vitc", 1.0), ("folate", 25.0), ("calcium", 50.0), ("magnesium", 35.0), ("phosphorus", 100.0), ("potassium", 310.0), ("sodium", 420.0), ("iron", 1.8), ("zinc", 0.7), ("manganese", 0.3)]
     ),
     staple!(
@@ -1183,6 +652,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 3.7, sug: 4.3, add_sug: 3.0, sat: 0.1,
         unit: "g", qty: 200.0, lbl: "1/2 tin (200 g)",
         kind: "Legume", store: "CoFID (UK)",
+        cuisine: "British", region: "European", aliases: "heinz baked beans,british baked beans,beans on toast",
         micros: &[("vitc", 1.0), ("folate", 20.0), ("calcium", 45.0), ("magnesium", 30.0), ("phosphorus", 85.0), ("potassium", 340.0), ("sodium", 490.0), ("iron", 1.5), ("zinc", 0.5), ("manganese", 0.2), ("selenium", 1.2)]
     ),
     staple!(
@@ -1190,6 +660,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.5, sug: 0.6, add_sug: 0.0, sat: 1.2,
         unit: "g", qty: 300.0, lbl: "1 plate",
         kind: "Seafood", store: "CoFID (UK)",
+        cuisine: "British", region: "European", aliases: "fish n chips,chippy cod,battered fish",
         micros: &[("niacin", 2.5), ("vitb12", 1.0), ("calcium", 20.0), ("magnesium", 18.0), ("phosphorus", 140.0), ("potassium", 220.0), ("sodium", 350.0), ("iron", 0.5), ("selenium", 18.0), ("iodine", 60.0)]
     ),
     staple!(
@@ -1197,6 +668,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.0, sug: 0.0, add_sug: 0.0, sat: 9.8,
         unit: "g", qty: 112.0, lbl: "4 oz",
         kind: "Meat", store: "CoFID (UK)",
+        cuisine: "British", region: "European", aliases: "ground lamb,minced lamb",
         micros: &[("niacin", 4.8), ("vitb12", 2.5), ("calcium", 12.0), ("magnesium", 18.0), ("phosphorus", 160.0), ("potassium", 260.0), ("sodium", 65.0), ("iron", 1.6), ("zinc", 3.5), ("selenium", 8.0)]
     ),
     staple!(
@@ -1204,6 +676,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.0, sug: 0.0, add_sug: 0.0, sat: 17.6,
         unit: "g", qty: 28.0, lbl: "1 oz",
         kind: "Dairy/Eggs", store: "NEVO (Netherlands)",
+        cuisine: "Dutch", region: "European", aliases: "jong gouda,dutch cheese,goudse kaas",
         micros: &[("vita", 260.0), ("vitd", 0.5), ("riboflavin", 0.3), ("vitb12", 1.5), ("calcium", 700.0), ("magnesium", 30.0), ("phosphorus", 490.0), ("potassium", 100.0), ("sodium", 630.0), ("iron", 0.2), ("zinc", 3.5)]
     ),
     staple!(
@@ -1211,6 +684,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.4, sug: 34.0, add_sug: 32.0, sat: 10.8,
         unit: "g", qty: 39.0, lbl: "1 waffle",
         kind: "Snack", store: "NEVO (Netherlands)",
+        cuisine: "Dutch", region: "European", aliases: "stroopwafels,syrup waffle,dutch caramel waffle",
         micros: &[("vitb6", 0.03), ("calcium", 30.0), ("magnesium", 15.0), ("phosphorus", 55.0), ("potassium", 110.0), ("sodium", 250.0), ("iron", 1.5), ("zinc", 0.4), ("manganese", 0.3)]
     ),
     staple!(
@@ -1218,6 +692,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 2.8, sug: 1.2, add_sug: 0.0, sat: 0.7,
         unit: "g", qty: 250.0, lbl: "1 bowl",
         kind: "Mixed Dish", store: "NEVO (Netherlands)",
+        cuisine: "Dutch", region: "European", aliases: "snert,split pea soup",
         micros: &[("vitc", 3.0), ("vitb6", 0.08), ("folate", 15.0), ("calcium", 20.0), ("magnesium", 18.0), ("phosphorus", 70.0), ("potassium", 200.0), ("sodium", 380.0), ("iron", 1.0), ("zinc", 0.5)]
     ),
     staple!(
@@ -1225,6 +700,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.0, sug: 0.0, add_sug: 0.0, sat: 0.9,
         unit: "g", qty: 150.0, lbl: "1 steak (150 g)",
         kind: "Meat", store: "NUTTAB (Australian)",
+        cuisine: "Australian", region: "North American & Oceanian", aliases: "roo steak,australian kangaroo",
         micros: &[("niacin", 6.5), ("vitb6", 0.5), ("vitb12", 2.0), ("calcium", 5.0), ("magnesium", 27.0), ("phosphorus", 210.0), ("potassium", 350.0), ("sodium", 55.0), ("iron", 3.2), ("zinc", 3.8), ("selenium", 12.0)]
     ),
     staple!(
@@ -1232,6 +708,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 8.5, sug: 2.2, add_sug: 0.0, sat: 0.1,
         unit: "g", qty: 5.0, lbl: "1 tsp",
         kind: "Condiment", store: "NUTTAB (Australian)",
+        cuisine: "Australian", region: "North American & Oceanian", aliases: "yeast extract spread,marmite",
         micros: &[("thiamin", 5.5), ("riboflavin", 7.0), ("niacin", 50.0), ("vitb6", 0.5), ("folate", 1000.0), ("vitb12", 0.5), ("calcium", 30.0), ("magnesium", 80.0), ("phosphorus", 100.0), ("potassium", 2400.0), ("sodium", 3450.0), ("iron", 3.5)]
     ),
     staple!(
@@ -1239,6 +716,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.8, sug: 44.0, add_sug: 40.0, sat: 13.5,
         unit: "g", qty: 18.0, lbl: "1 biscuit",
         kind: "Snack", store: "NUTTAB (Australian)",
+        cuisine: "Australian", region: "North American & Oceanian", aliases: "tim tams,timtam,arnotts chocolate biscuit",
         micros: &[("calcium", 70.0), ("magnesium", 30.0), ("phosphorus", 90.0), ("potassium", 200.0), ("sodium", 210.0), ("iron", 2.0), ("zinc", 0.6), ("manganese", 0.4)]
     ),
     staple!(
@@ -1246,6 +724,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.4, sug: 0.1, add_sug: 0.0, sat: 0.1,
         unit: "g", qty: 158.0, lbl: "1 cup cooked",
         kind: "Grain", store: "CFCD (Chinese)",
+        cuisine: "Chinese", region: "East Asian", aliases: "mifan,steamed jasmine rice,fragrant rice",
         micros: &[("thiamin", 0.02), ("niacin", 0.4), ("calcium", 10.0), ("magnesium", 12.0), ("phosphorus", 43.0), ("potassium", 35.0), ("sodium", 1.0), ("iron", 0.2), ("selenium", 7.5)]
     ),
     staple!(
@@ -1253,6 +732,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.0, sug: 1.2, add_sug: 0.0, sat: 0.0,
         unit: "g", qty: 70.0, lbl: "1 cup shredded",
         kind: "Vegetable", store: "CFCD (Chinese)",
+        cuisine: "Chinese", region: "East Asian", aliases: "pak choi,pak choy,chinese cabbage,bai cai",
         micros: &[("vita", 223.0), ("vitk", 45.5), ("vitc", 45.0), ("vitb6", 0.19), ("folate", 66.0), ("calcium", 105.0), ("magnesium", 19.0), ("phosphorus", 37.0), ("potassium", 252.0), ("sodium", 65.0), ("iron", 0.8)]
     ),
     staple!(
@@ -1260,6 +740,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.2, sug: 0.7, add_sug: 0.0, sat: 0.4,
         unit: "g", qty: 85.0, lbl: "3 oz",
         kind: "Legume", store: "CFCD (Chinese)",
+        cuisine: "Chinese", region: "East Asian", aliases: "doufu,soft tofu,silken bean curd",
         micros: &[("calcium", 111.0), ("magnesium", 30.0), ("phosphorus", 85.0), ("potassium", 120.0), ("sodium", 7.0), ("iron", 1.2), ("zinc", 0.5), ("copper", 0.1), ("manganese", 0.4), ("selenium", 8.0)]
     ),
     staple!(
@@ -1267,6 +748,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.2, sug: 0.4, add_sug: 0.0, sat: 0.4,
         unit: "g", qty: 160.0, lbl: "1 cup cooked",
         kind: "Grain", store: "CFCD (Chinese)",
+        cuisine: "Chinese", region: "East Asian", aliases: "egg noodles,mian",
         micros: &[("thiamin", 0.15), ("riboflavin", 0.1), ("niacin", 1.3), ("folate", 8.0), ("calcium", 10.0), ("magnesium", 12.0), ("phosphorus", 50.0), ("potassium", 38.0), ("sodium", 165.0), ("iron", 1.2), ("selenium", 18.0)]
     ),
     staple!(
@@ -1274,6 +756,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.0, sug: 2.5, add_sug: 0.0, sat: 12.8,
         unit: "g", qty: 85.0, lbl: "3 oz cubes",
         kind: "Dairy/Eggs", store: "IFCDB (Indian)",
+        cuisine: "Indian", region: "Indian", aliases: "indian cottage cheese,chhena,chenna,malai paneer",
         micros: &[("vita", 185.0), ("vitd", 0.5), ("riboflavin", 0.35), ("vitb12", 0.8), ("calcium", 480.0), ("magnesium", 20.0), ("phosphorus", 280.0), ("potassium", 100.0), ("sodium", 18.0), ("iron", 0.2), ("zinc", 2.5)]
     ),
     staple!(
@@ -1281,6 +764,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.6, sug: 0.1, add_sug: 0.0, sat: 0.1,
         unit: "g", qty: 163.0, lbl: "1 cup cooked",
         kind: "Grain", store: "IFCDB (Indian)",
+        cuisine: "Indian", region: "Indian", aliases: "chawal,bhat,steamed basmati,boiled basmati",
         micros: &[("thiamin", 0.02), ("niacin", 0.4), ("calcium", 8.0), ("magnesium", 12.0), ("phosphorus", 37.0), ("potassium", 35.0), ("sodium", 1.0), ("iron", 0.2), ("zinc", 0.4), ("selenium", 7.0)]
     ),
     staple!(
@@ -1288,6 +772,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 4.5, sug: 1.2, add_sug: 0.0, sat: 0.2,
         unit: "g", qty: 198.0, lbl: "1 cup",
         kind: "Legume", store: "IFCDB (Indian)",
+        cuisine: "Indian", region: "Indian", aliases: "daal,dhal,dahl,yellow lentils,yellow dal",
         micros: &[("vitb6", 0.12), ("folate", 80.0), ("calcium", 20.0), ("magnesium", 30.0), ("phosphorus", 120.0), ("potassium", 310.0), ("sodium", 5.0), ("iron", 2.5), ("zinc", 1.0), ("copper", 0.2), ("manganese", 0.4)]
     ),
     staple!(
@@ -1295,6 +780,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 2.0, sug: 3.2, add_sug: 1.5, sat: 1.3,
         unit: "g", qty: 90.0, lbl: "1 piece",
         kind: "Grain", store: "IFCDB (Indian)",
+        cuisine: "North Indian", region: "Indian", aliases: "naan,naans,nan,plain naan,tandoori naan",
         micros: &[("thiamin", 0.35), ("riboflavin", 0.2), ("niacin", 3.0), ("folate", 60.0), ("calcium", 70.0), ("magnesium", 25.0), ("phosphorus", 90.0), ("potassium", 120.0), ("sodium", 420.0), ("iron", 2.8), ("selenium", 18.0)]
     ),
     staple!(
@@ -1302,6 +788,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.3, sug: 0.1, add_sug: 0.0, sat: 0.1,
         unit: "g", qty: 158.0, lbl: "1 cup cooked",
         kind: "Grain", store: "Japanese NDB",
+        cuisine: "Japanese", region: "East Asian", aliases: "gohan,sushi rice,kome,hakumai,japanese rice",
         micros: &[("thiamin", 0.02), ("niacin", 0.3), ("calcium", 3.0), ("magnesium", 7.0), ("phosphorus", 37.0), ("potassium", 30.0), ("sodium", 1.0), ("iron", 0.2), ("zinc", 0.4), ("manganese", 0.35), ("selenium", 7.0)]
     ),
     staple!(
@@ -1309,6 +796,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 5.2, sug: 2.2, add_sug: 0.0, sat: 0.6,
         unit: "g", qty: 155.0, lbl: "1 cup shelled",
         kind: "Legume", store: "Japanese NDB",
+        cuisine: "Japanese", region: "East Asian", aliases: "green soybeans,young soybeans",
         micros: &[("vitk", 26.7), ("vitc", 6.1), ("folate", 311.0), ("calcium", 63.0), ("magnesium", 64.0), ("phosphorus", 169.0), ("potassium", 436.0), ("sodium", 6.0), ("iron", 2.3), ("zinc", 1.4), ("copper", 0.3), ("manganese", 1.0)]
     ),
     staple!(
@@ -1316,6 +804,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 5.4, sug: 6.2, add_sug: 0.0, sat: 1.0,
         unit: "g", qty: 17.0, lbl: "1 tbsp",
         kind: "Condiment", store: "Japanese NDB",
+        cuisine: "Japanese", region: "East Asian", aliases: "aka miso,fermented soybean paste",
         micros: &[("riboflavin", 0.23), ("vitb6", 0.2), ("folate", 19.0), ("calcium", 57.0), ("magnesium", 48.0), ("phosphorus", 159.0), ("potassium", 210.0), ("sodium", 3730.0), ("iron", 2.5), ("zinc", 2.6), ("manganese", 0.9)]
     ),
     staple!(
@@ -1323,6 +812,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.5, sug: 0.3, add_sug: 0.0, sat: 0.0,
         unit: "g", qty: 114.0, lbl: "1 cup cooked",
         kind: "Grain", store: "Japanese NDB",
+        cuisine: "Japanese", region: "East Asian", aliases: "buckwheat noodles,zaru soba,kake soba",
         micros: &[("thiamin", 0.06), ("niacin", 0.5), ("calcium", 4.0), ("magnesium", 9.0), ("phosphorus", 25.0), ("potassium", 35.0), ("sodium", 60.0), ("iron", 0.5), ("zinc", 0.3), ("manganese", 0.4), ("selenium", 3.0)]
     ),
     staple!(
@@ -1330,6 +820,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 5.1, sug: 0.6, add_sug: 0.0, sat: 0.3,
         unit: "g", qty: 126.0, lbl: "1/2 cup",
         kind: "Legume", store: "USDA (Latin)",
+        cuisine: "Mexican", region: "Latin American & Caribbean", aliases: "frijoles refritos,refried beans",
         micros: &[("vitb6", 0.08), ("folate", 40.0), ("calcium", 35.0), ("magnesium", 40.0), ("phosphorus", 95.0), ("potassium", 370.0), ("sodium", 460.0), ("iron", 1.8), ("zinc", 0.8), ("copper", 0.15), ("manganese", 0.3)]
     ),
     staple!(
@@ -1337,6 +828,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 6.3, sug: 0.9, add_sug: 0.0, sat: 0.4,
         unit: "g", qty: 26.0, lbl: "1 tortilla",
         kind: "Grain", store: "USDA (Latin)",
+        cuisine: "Mexican", region: "Latin American & Caribbean", aliases: "tortilla de maiz,masa tortilla",
         micros: &[("thiamin", 0.1), ("niacin", 1.6), ("folate", 18.0), ("calcium", 46.0), ("magnesium", 37.0), ("phosphorus", 120.0), ("potassium", 158.0), ("sodium", 205.0), ("iron", 1.6), ("zinc", 0.6), ("manganese", 0.3)]
     ),
     staple!(
@@ -1344,6 +836,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 6.0, sug: 1.0, add_sug: 0.0, sat: 2.1,
         unit: "g", qty: 30.0, lbl: "2 tbsp",
         kind: "Condiment", store: "USDA (Latin)",
+        cuisine: "Mexican", region: "Latin American & Caribbean", aliases: "guac,avocado dip",
         micros: &[("vita", 7.0), ("vite", 1.8), ("vitk", 18.0), ("vitc", 6.0), ("vitb6", 0.2), ("folate", 60.0), ("calcium", 12.0), ("magnesium", 25.0), ("phosphorus", 40.0), ("potassium", 440.0), ("sodium", 375.0), ("iron", 0.5)]
     ),
     staple!(
@@ -1351,6 +844,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 6.0, sug: 0.3, add_sug: 0.0, sat: 1.4,
         unit: "g", qty: 30.0, lbl: "2 tbsp",
         kind: "Legume", store: "USDA (Mediterranean)",
+        cuisine: "Middle Eastern", region: "Middle Eastern", aliases: "houmous,humus,chickpea dip",
         micros: &[("vitb6", 0.2), ("folate", 55.0), ("calcium", 38.0), ("magnesium", 29.0), ("phosphorus", 110.0), ("potassium", 228.0), ("sodium", 379.0), ("iron", 2.4), ("zinc", 1.1), ("copper", 0.2), ("manganese", 0.6)]
     ),
     staple!(
@@ -1358,6 +852,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 4.9, sug: 1.5, add_sug: 0.0, sat: 2.4,
         unit: "g", qty: 51.0, lbl: "3 patties",
         kind: "Legume", store: "USDA (Mediterranean)",
+        cuisine: "Middle Eastern", region: "Middle Eastern", aliases: "taameya,chickpea fritters",
         micros: &[("vitc", 3.0), ("vitb6", 0.15), ("folate", 65.0), ("calcium", 54.0), ("magnesium", 42.0), ("phosphorus", 140.0), ("potassium", 300.0), ("sodium", 294.0), ("iron", 3.4), ("zinc", 1.2), ("copper", 0.25), ("manganese", 0.7)]
     ),
     staple!(
@@ -1365,6 +860,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 0.3, sug: 2.5, add_sug: 0.0, sat: 2.1,
         unit: "g", qty: 30.0, lbl: "2 tbsp",
         kind: "Condiment", store: "USDA (Mediterranean)",
+        cuisine: "Greek", region: "European", aliases: "cacik,greek cucumber yogurt dip",
         micros: &[("vita", 25.0), ("riboflavin", 0.1), ("vitb12", 0.3), ("calcium", 70.0), ("magnesium", 10.0), ("phosphorus", 60.0), ("potassium", 130.0), ("sodium", 270.0), ("iron", 0.2), ("zinc", 0.4)]
     ),
     staple!(
@@ -1372,6 +868,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.6, sug: 1.1, add_sug: 0.0, sat: 0.1,
         unit: "g", qty: 75.0, lbl: "1/2 cup",
         kind: "Vegetable", store: "Korean NDB",
+        cuisine: "Korean", region: "East Asian", aliases: "baechu kimchi,fermented cabbage,kimchee",
         micros: &[("vita", 18.0), ("vitk", 43.6), ("vitc", 18.0), ("riboflavin", 0.2), ("vitb6", 0.21), ("folate", 52.0), ("calcium", 33.0), ("magnesium", 14.0), ("phosphorus", 24.0), ("potassium", 151.0), ("sodium", 498.0), ("iron", 0.5)]
     ),
     staple!(
@@ -1379,6 +876,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 1.8, sug: 2.0, add_sug: 1.0, sat: 0.9,
         unit: "g", qty: 350.0, lbl: "1 bowl",
         kind: "Mixed Dish", store: "Korean NDB",
+        cuisine: "Korean", region: "East Asian", aliases: "dolsot bibimbap,korean mixed rice",
         micros: &[("vita", 60.0), ("vitc", 5.0), ("vitb6", 0.12), ("folate", 20.0), ("calcium", 30.0), ("magnesium", 18.0), ("phosphorus", 80.0), ("potassium", 180.0), ("sodium", 350.0), ("iron", 1.2), ("zinc", 0.9), ("selenium", 8.0)]
     ),
     // --- 25 New Everyday Whole & Staple Foods ---
@@ -1593,94 +1091,3 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[]
     ),
 ];
-
-pub fn initial_staple_foods_value() -> Value {
-    Value::Array(
-        INITIAL_STAPLE_FOODS
-            .iter()
-            .map(|s| s.to_enriched_value())
-            .collect(),
-    )
-}
-
-pub fn full_staple_foods_value() -> Value {
-    let mut list: Vec<Value> =
-        Vec::with_capacity(INITIAL_STAPLE_FOODS.len() + EXTENDED_STAPLE_FOODS.len());
-    for s in INITIAL_STAPLE_FOODS.iter() {
-        list.push(s.to_enriched_value());
-    }
-    for s in EXTENDED_STAPLE_FOODS.iter() {
-        list.push(s.to_enriched_value());
-    }
-    Value::Array(list)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashSet;
-
-    #[test]
-    fn initial_and_full_staples_have_zero_duplicates_and_real_micros() {
-        assert_eq!(INITIAL_STAPLE_FOODS.len(), 44);
-        let full = full_staple_foods_value();
-        let arr = full.as_array().unwrap();
-        assert!(arr.len() >= 130, "expected >= 130 staples, got {}", arr.len());
-
-        let mut seen_names = HashSet::new();
-        for item in arr {
-            let name = item.get("name").and_then(|v| v.as_str()).unwrap();
-            assert!(
-                seen_names.insert(name.to_lowercase()),
-                "duplicate staple name: {}",
-                name
-            );
-            let kind = item.get("type").and_then(|v| v.as_str()).unwrap_or("");
-            let sz = item.get("servingSize").and_then(|v| v.as_f64());
-            if kind == "Supplement" {
-                assert!(sz == Some(1.0) || sz == Some(100.0), "unexpected supplement size for {}: {:?}", name, sz);
-            } else {
-                assert_eq!(sz, Some(100.0));
-            }
-            assert!(item.get("fiber").and_then(|v| v.as_f64()).is_some());
-            assert!(item.get("sugar").and_then(|v| v.as_f64()).is_some());
-            assert!(item.get("saturatedFat").and_then(|v| v.as_f64()).is_some());
-            assert!(item.get("netCarbs").and_then(|v| v.as_f64()).is_some());
-        }
-
-        // Verify dedupe_foods removes 0 items (all unique name|calories pairs)
-        assert_eq!(crate::search::dedupe_foods(arr).len(), arr.len());
-
-        // Spot-check fixed high-sodium & high-Vit-C staples
-        let find_food = |prefix: &str| {
-            arr.iter()
-                .find(|f| {
-                    f.get("name")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .starts_with(prefix)
-                })
-                .unwrap()
-        };
-        let soy = find_food("Soy Sauce");
-        assert!(
-            soy.pointer("/micros/sodium").and_then(|v| v.as_f64()).unwrap() > 5000.0
-        );
-        let bacon = find_food("Bacon (Pork");
-        assert!(
-            bacon.pointer("/micros/sodium").and_then(|v| v.as_f64()).unwrap() > 1500.0
-        );
-        let feta = find_food("Feta Cheese");
-        assert!(
-            feta.pointer("/micros/sodium").and_then(|v| v.as_f64()).unwrap() > 1000.0
-        );
-        let pepper = find_food("Bell Pepper, Red");
-        assert!(
-            pepper.pointer("/micros/vitc").and_then(|v| v.as_f64()).unwrap() > 120.0
-        );
-        let dark_choc = find_food("Dark Chocolate");
-        assert!(
-            dark_choc.pointer("/micros/magnesium").and_then(|v| v.as_f64()).unwrap() > 200.0
-        );
-    }
-}
