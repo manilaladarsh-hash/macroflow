@@ -648,9 +648,72 @@ function isCustomPackFood(food: FoodItem): boolean {
     return Boolean(findCustomPackForFood(food)?.id);
 }
 
+interface StapleRowDisplayCache {
+    name: string;
+    rawCal: number | undefined;
+    rawPro: number | undefined;
+    rawSize: number | undefined;
+    rawUnit: string | undefined;
+    kcal: number;
+    protein: number;
+    iconHtml: string;
+    sourceBadgeHtml: string;
+    cuisineBadgeHtml: string;
+    portionDesc: string;
+}
+
+const STAPLE_ROW_DISPLAY_CACHE: WeakMap<FoodItem, StapleRowDisplayCache> = new WeakMap<
+    FoodItem,
+    StapleRowDisplayCache
+>();
+
+function getFoodRowDisplayMeta(food: FoodItem): {
+    kcal: number;
+    protein: number;
+    iconHtml: string;
+    sourceBadgeHtml: string;
+    cuisineBadgeHtml: string;
+    portionDesc: string;
+} {
+    const isBuiltin: boolean =
+        typeof BUILTIN_STAPLE_REF_NAMES !== 'undefined' &&
+        BUILTIN_STAPLE_REF_NAMES.get(food) === food.name;
+    if (isBuiltin) {
+        const cached: StapleRowDisplayCache | undefined = STAPLE_ROW_DISPLAY_CACHE.get(food);
+        if (
+            cached &&
+            cached.name === food.name &&
+            cached.rawCal === food.calories &&
+            cached.rawPro === food.protein &&
+            cached.rawSize === food.servingSize &&
+            cached.rawUnit === food.servingUnit
+        ) {
+            return cached;
+        }
+    }
+    const shown: FoodItem = defaultPortionFood(food);
+    const meta: StapleRowDisplayCache = {
+        name: String(food.name || ''),
+        rawCal: food.calories,
+        rawPro: food.protein,
+        rawSize: food.servingSize,
+        rawUnit: food.servingUnit,
+        kcal: Math.round(Number(shown.calories) || 0),
+        protein: Math.round((Number(shown.protein) || 0) * 10) / 10,
+        iconHtml: foodIconHtml(food, 'sm'),
+        sourceBadgeHtml: sourceBadge(food),
+        cuisineBadgeHtml: cuisineBadge(food),
+        portionDesc: portionDescription(food)
+    };
+    if (isBuiltin) {
+        STAPLE_ROW_DISPLAY_CACHE.set(food, meta);
+    }
+    return meta;
+}
+
 function renderFoodResultRow(food: FoodItem, container: any): void {
     if (!container) return;
-    const shown: FoodItem = defaultPortionFood(food);
+    const rowMeta = getFoodRowDisplayMeta(food);
     const row: any = document.createElement('div');
     row.className = 'result';
     if (typeof row.setAttribute === 'function') row.setAttribute('role', 'button');
@@ -677,12 +740,12 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
         : 'plus';
 
     row.innerHTML = `
-        ${foodIconHtml(food, 'sm')}
+        ${rowMeta.iconHtml}
         <div class="result-main">
             <p class="result-name">${escapeHTML(food.name)}</p>
-            <p class="result-meta">${sourceBadge(food)}${cuisineBadge(food)}<span>${escapeHTML(portionDescription(food))}</span>${countTag}</p>
+            <p class="result-meta">${rowMeta.sourceBadgeHtml}${rowMeta.cuisineBadgeHtml}<span>${escapeHTML(rowMeta.portionDesc)}</span>${countTag}</p>
         </div>
-        <div class="result-kcal"><b>${Math.round(Number(shown.calories) || 0)}</b><span>kcal · ${Math.round((Number(shown.protein) || 0) * 10) / 10}g P</span></div>
+        <div class="result-kcal"><b>${rowMeta.kcal}</b><span>kcal · ${rowMeta.protein}g P</span></div>
         ${favBtnHtml}
         ${editBtnHtml}
         <button type="button" class="result-add" aria-label="${appState.multiAddEnabled ? 'Select' : 'Quick add'} ${escapeHTML(food.name)}">${svgIcon(actionIcon)}</button>
@@ -1008,13 +1071,19 @@ function refreshEmptyQuerySearchResults(): void {
                     ? localFoodDatabase.filter((f: FoodItem): boolean =>
                           matchesFoodCuisineFilter(f, cuisineLower)
                       )
-                    : rustWasm.searchStaplesByCuisine('', activeSearchCuisineFilter, 500);
+                    : rustWasm.searchStaplesByCuisine('', activeSearchCuisineFilter, 2000);
         } else {
             staplesList = localFoodDatabase;
         }
     }
 
-    const pool: FoodItem[] = fastDedupeFoodList([...customList, ...staplesList]);
+    const allBuiltinStaples: boolean =
+        customList.length === 0 &&
+        typeof BUILTIN_STAPLE_REF_NAMES !== 'undefined' &&
+        staplesList.every((f: FoodItem): boolean => BUILTIN_STAPLE_REF_NAMES.get(f) === f.name);
+    const pool: FoodItem[] = allBuiltinStaples
+        ? staplesList
+        : fastDedupeFoodList([...customList, ...staplesList]);
     lastSearchResults =
         activeSearchDensityFilter === 'all' ? pool : applyDensityFilterAndSort(pool);
     renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
@@ -1120,7 +1189,7 @@ async function triggerMainSearch(): Promise<void> {
         includeStaples: wantStaples,
         includeCustom: wantCustom,
         cuisine: hasCuisine ? activeSearchCuisineFilter : undefined,
-        limit: hasCuisine ? 500 : 100
+        limit: hasCuisine ? 2000 : 100
     });
     lastSearchQueryText = q;
     lastSearchSourceKey = currentSearchSourceKey();
@@ -1352,7 +1421,7 @@ function isCountableReviewOption(option: PortionOption): boolean {
     }
     if (id !== 'serving' && id !== 'unit') return false;
     const text: string = `${option.label || ''} ${option.unit || ''}`.toLowerCase();
-    return /\b(roti|rotis|chapati|phulka|paratha|parotta|naan|kulcha|poori|puri|thepla|bhakri|bhatura|idli|idlis|dosa|vada|uttapam|appam|samosa|kachori|pakora|dhokla|momo|momos|egg|eggs|biscuit|biscuits|cookie|cookies|rusk|rusks|slice|slices|piece|pieces|pc|pcs|bar|bars|cube|cubes|ladoo|laddu|jamun|rasgulla|barfi|jalebi|katori|bowl|cup|glass|packet|pack|sachet|scoop|tbsp|tsp|stick|sticks|pouch|serving|taco|tacos|burrito|burritos|dumpling|dumplings|gyoza|bao|sushi|nigiri|onigiri|roll|rolls|empanada|empanadas|arepa|arepas|pupusa|pupusas|tamale|tamales|croissant|croissants|bagel|bagels|muffin|muffins|waffle|waffles|pancake|pancakes|falafel|falafels|pita|pitas|skewer|skewers|kebab|kebabs|sausage|sausages|cracker|crackers|crispbread|wafer|wafers|mochi|churro|churros|pierogi|tortilla|tortillas|wrap|wraps|bun|buns|can|cans|bottle|bottles|shake|shakes|square|squares|triangle|triangles|wheel|tray|crisp|crisps)\b/.test(
+    return /\b(roti|rotis|chapati|phulka|paratha|parotta|naan|kulcha|poori|puri|luchi|thepla|bhakri|bhakhri|thalipeeth|bhatura|idli|idlis|thatte|sanna|dosa|dosas|adai|vada|vadas|uttapam|appam|pathiri|chila|chilla|moonglet|koki|siddu|pitha|samosa|singara|kachori|kochuri|pakora|pakoras|dhokla|dhoklas|momo|momos|modak|peda|gujiya|papad|puff|frankie|sandwich|cutlet|pav|poi|parcel|pie|plate|matka|tumbler|shot|cone|crepe|patty|patties|fillet|drumsticks|handful|egg|eggs|biscuit|biscuits|cookie|cookies|rusk|rusks|slice|slices|piece|pieces|pc|pcs|bar|bars|cube|cubes|ladoo|laddu|jamun|rasgulla|barfi|jalebi|jalebis|katori|bowl|cup|glass|packet|pack|sachet|scoop|tbsp|tsp|stick|sticks|pouch|serving|taco|tacos|burrito|burritos|dumpling|dumplings|gyoza|bao|sushi|nigiri|onigiri|roll|rolls|empanada|empanadas|arepa|arepas|pupusa|pupusas|tamale|tamales|croissant|croissants|bagel|bagels|muffin|muffins|waffle|waffles|pancake|pancakes|falafel|falafels|pita|pitas|skewer|skewers|kebab|kebabs|sausage|sausages|cracker|crackers|crispbread|wafer|wafers|mochi|churro|churros|pierogi|tortilla|tortillas|wrap|wraps|bun|buns|can|cans|bottle|bottles|shake|shakes|square|squares|triangle|triangles|wheel|tray|crisp|crisps)\b/.test(
         text
     );
 }

@@ -1699,12 +1699,7 @@ pub fn micronutrient_gap_advice(input: &Value) -> Value {
             if !is_whole_advisor_staple(spec) {
                 continue;
             }
-            let per_100 = spec
-                .micros
-                .iter()
-                .find(|&&(k, _)| k == gap.id)
-                .map(|&(_, v)| v)
-                .unwrap_or(0.0);
+            let per_100 = spec.micro_value(gap.id);
             if per_100 <= 0.0 {
                 continue;
             }
@@ -2086,6 +2081,7 @@ mod tests {
 
     #[test]
     fn advisor_safety_gate_excludes_sweets_beverages_and_high_added_sugar_while_keeping_dark_chocolate() {
+        const IRON_TEST_MICROS: &[(u8, f32)] = &[(crate::staples::micro_key_id("iron"), 5.0)];
         let make_spec = |name: &'static str, food_type: &'static str, added_sugar: f64| StapleFoodSpec {
             name,
             calories: 200,
@@ -2105,7 +2101,7 @@ mod tests {
             cuisine: "",
             region: "Global Staple",
             aliases: "",
-            micros: &[("iron", 5.0)],
+            micros: IRON_TEST_MICROS,
         };
 
         assert!(is_whole_advisor_staple(&make_spec("Dark Chocolate (70% Cacao)", "Snack", 23.0)));

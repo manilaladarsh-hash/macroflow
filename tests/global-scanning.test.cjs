@@ -177,7 +177,7 @@ test('GS1 global prefix classifier & in-store variable-weight deli/bakery guard 
         const resultHtml = a.document.getElementById('scanner-result').innerHTML;
         assert.match(statusTxt, /Store-weighed|deli|bakery/i, `[${label}] Missing variable-weight title`);
         assert.match(hintTxt, /variable-weight|in-store/i, `[${label}] Missing variable-weight explanation`);
-        assert.match(resultHtml, /Browse 582 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
+        assert.match(resultHtml, /Browse 1066 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
 
         // Direct barcode paste in Food Search shows variable-weight explanation note & banner
         a.run('openFoodSearchModal("lunch")');
@@ -521,9 +521,9 @@ test('Food Search supports offline global packaged brands, direct global barcode
         assert.match(bcRes.foods[0].name, /Glico Pocky/i);
 
         // Frozen generic cuisine counts remain 100% unpolluted!
-        assert.equal(plain(a.run(`searchLocalUnified('chicken', { cuisine: 'Indian', limit: 500 })`)).foods.length, 21);
+        assert.equal(plain(a.run(`searchLocalUnified('chicken', { cuisine: 'Indian', limit: 500 })`)).foods.length, 64);
         assert.equal(plain(a.run(`searchLocalUnified('rice', { cuisine: 'East Asian', limit: 500 })`)).foods.length, 10);
-        assert.equal(plain(a.run(`searchLocalUnified('curry', { cuisine: 'Indian', limit: 500 })`)).foods.length, 29);
+        assert.equal(plain(a.run(`searchLocalUnified('curry', { cuisine: 'Indian', limit: 500 })`)).foods.length, 105);
 
         // Regional online OFF search works under non-Indian regional cuisine chips (e.g., East Asian, European)
         a.document.getElementById('source-toggle-off').checked = true;

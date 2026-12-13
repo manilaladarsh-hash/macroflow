@@ -780,7 +780,7 @@ test('T5-C1-GAP-06: Whole-word starts_at_word_boundary search precision parity (
     assertRanksBefore(rollTop, n => n.startsWith('California Sushi Roll'), n => n === 'Rolled Oats (Dry)', 'California Sushi Roll must outrank Rolled Oats (Dry)');
     assertRanksBefore(rollTop, n => n.startsWith('Chicken Kathi Roll'), n => n === 'Rolled Oats (Dry)', 'Chicken Kathi Roll must outrank Rolled Oats (Dry)');
 
-    const cheeseTop = plain(wasmEnv.run(`rustWasm.searchStaples('cheese', 20).map(f => f.name)`));
+    const cheeseTop = plain(wasmEnv.run(`rustWasm.searchStaples('cheese', 30).map(f => f.name)`));
     assertRanksBefore(cheeseTop, n => n.startsWith('Gouda Cheese'), n => n.startsWith('Classic Beef Cheeseburger'), 'Gouda Cheese must outrank Classic Beef Cheeseburger');
     assertRanksBefore(cheeseTop, n => n === 'Paneer (Indian Cheese)', n => n.startsWith('Classic Beef Cheeseburger'), 'Paneer (Indian Cheese) must outrank Classic Beef Cheeseburger');
 });
@@ -1488,13 +1488,13 @@ test('T5-C2-GAP-15: Empty-query searchLocalUnified skips redundant rustWasm.dedu
         let dedupeCalls = 0;
         const orig = rustWasm.dedupeFoods;
         rustWasm.dedupeFoods = list => { dedupeCalls++; return orig(list); };
-        const r1 = searchLocalUnified('', { cuisine: 'Indian', limit: 500 });
+        const r1 = searchLocalUnified('', { cuisine: 'Indian', limit: 1000 });
         const callsNoCustom = dedupeCalls;
         appState.customPacks = [{
             id: 'c_ind_1', name: 'Homemade Paneer Bhurji', calories: 210, protein: 16, carbs: 6, fats: 14,
             servingSize: 100, servingUnit: 'g', cuisine: 'North Indian', region: 'Indian', type: 'Custom Import'
         }];
-        const r2 = searchLocalUnified('', { cuisine: 'Indian', limit: 500 });
+        const r2 = searchLocalUnified('', { cuisine: 'Indian', limit: 1000 });
         const callsWithCustom = dedupeCalls;
         rustWasm.dedupeFoods = orig;
         return {
@@ -1506,9 +1506,9 @@ test('T5-C2-GAP-15: Empty-query searchLocalUnified skips redundant rustWasm.dedu
         };
     })()`));
     assert.equal(res.callsNoCustom, 0, 'Empty-query browse without custom/mutated entries must make 0 dedupeFoods calls');
-    assert.equal(res.len1, 186);
+    assert.equal(res.len1, 670);
     assert.equal(res.callsWithCustom, 1, 'With Indian custom pack, dedupeFoods must run once');
-    assert.equal(res.len2, 187);
+    assert.equal(res.len2, 671);
     assert.equal(res.first2, 'Homemade Paneer Bhurji');
 });
 

@@ -383,7 +383,7 @@ mod tests {
         );
 
         let total_all = all_staple_specs().count();
-        assert_eq!(total_all, 582);
+        assert_eq!(total_all, 1066);
     }
 
     #[test]
@@ -394,14 +394,7 @@ mod tests {
                 .find(|s| s.name == name)
                 .unwrap_or_else(|| panic!("missing world staple '{}'", name))
         };
-        let micro = |name: &str, key: &str| -> f64 {
-            find(name)
-                .micros
-                .iter()
-                .find(|(k, _)| *k == key)
-                .map(|(_, v)| *v)
-                .unwrap_or(0.0)
-        };
+        let micro = |name: &str, key: &str| -> f64 { find(name).micro_value(key) };
 
         // Hallmark biological micronutrient checks
         assert!(micro("Natto (Fermented Soybeans)", "vitk") >= 550.0);

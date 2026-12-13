@@ -412,7 +412,7 @@ test('[T2-F03-06] Combined positive recall + negative precision on all 9 former 
 // F4 Edge/Boundary Tests (6 Tier 2 tests)
 // ============================================================================
 
-test('[T2-F04-01] searchStaplesByCuisine limit clamping & 500 browse ceiling', () => {
+test('[T2-F04-01] searchStaplesByCuisine limit clamping & 2000 browse ceiling', () => {
     const app = bootApp({ mode: 'wasm' });
     const full = fullStapleFoods(app);
     const expectedGlobal = full.filter(f => f.region === 'Global Staple').length;
@@ -422,15 +422,15 @@ test('[T2-F04-01] searchStaplesByCuisine limit clamping & 500 browse ceiling', (
     assert.equal(searchStaplesByCuisine(app, '', 'Indian', 1).length, 1);
 
     const highGlobal = searchStaplesByCuisine(app, 'a', 'Global Staple', 9999);
-    assert.equal(highGlobal.length, Math.min(expectedGlobal, 500), `limit=9999 Global Staple expected ${Math.min(expectedGlobal, 500)}, got ${highGlobal.length}`);
-    assert.ok(highGlobal.length >= 50 && highGlobal.length <= 500);
+    assert.equal(highGlobal.length, Math.min(expectedGlobal, 2000), `limit=9999 Global Staple expected ${Math.min(expectedGlobal, 2000)}, got ${highGlobal.length}`);
+    assert.ok(highGlobal.length >= 50 && highGlobal.length <= 2000);
 
     const highIndian = searchStaplesByCuisine(app, '', 'Indian', 9999);
-    assert.equal(highIndian.length, Math.min(expectedIndian, 500), `limit=9999 Indian expected ${Math.min(expectedIndian, 500)}, got ${highIndian.length}`);
-    assert.ok(highIndian.length >= 1 && highIndian.length <= 500);
+    assert.equal(highIndian.length, Math.min(expectedIndian, 2000), `limit=9999 Indian expected ${Math.min(expectedIndian, 2000)}, got ${highIndian.length}`);
+    assert.ok(highIndian.length >= 1 && highIndian.length <= 2000);
 
     const highQueryAll = searchStaplesByCuisine(app, 'ri', 'all', 9999);
-    assert.ok(highQueryAll.length >= 2 && highQueryAll.length <= 500, `limit=9999 query "ri" on "all" out of bounds: ${highQueryAll.length}`);
+    assert.ok(highQueryAll.length >= 2 && highQueryAll.length <= 2000, `limit=9999 query "ri" on "all" out of bounds: ${highQueryAll.length}`);
 
     assert.deepEqual(searchStaplesByCuisine(app, '', 'all', 9999), [], 'Empty query with "all" must return []');
 });

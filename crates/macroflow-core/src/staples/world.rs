@@ -1087,7 +1087,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 220.0, lbl: "1 bowl (220 g)",
         kind: "Mixed Dish", store: "FAO (Pakistani)",
         cuisine: "Pakistani", region: "South Asian",
-        aliases: "nihari,nalli nihari",
+        aliases: "nihari,beef nihari",
         micros: &[
             ("zinc", 4.65), ("vitb12", 2.05), ("iron", 2.38), ("niacin", 3.65),
             ("selenium", 18.8), ("calcium", 36.0), ("folate", 24.0), ("riboflavin", 0.28),
@@ -1101,7 +1101,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 240.0, lbl: "1 bowl (240 g)",
         kind: "Mixed Dish", store: "FAO (Pakistani)",
         cuisine: "Pakistani", region: "South Asian",
-        aliases: "khichra,hyderabadi haleem,daleem",
+        aliases: "khichra,daleem",
         micros: &[
             ("iron", 2.45), ("zinc", 2.65), ("magnesium", 42.0), ("folate", 48.0),
             ("phosphorus", 136.0), ("potassium", 242.0), ("sodium", 412.0), ("manganese", 0.68),
@@ -1170,7 +1170,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 180.0, lbl: "1 piece (180 g)",
         kind: "Mixed Dish", store: "FAO (Bangladeshi)",
         cuisine: "Bangladeshi", region: "South Asian",
-        aliases: "ilish,ilish bhapa,hilsa curry",
+        aliases: "ilish,hilsa curry",
         micros: &[
             ("vitd", 7.8), ("vitb12", 4.2), ("calcium", 148.0), ("selenium", 32.5),
             ("niacin", 5.4), ("phosphorus", 218.0), ("potassium", 286.0), ("vite", 3.85),

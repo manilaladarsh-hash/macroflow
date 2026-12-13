@@ -3520,11 +3520,18 @@ details.options .opts {
     transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
 
-.recipe-scale-pills button:hover,
 .recipe-scale-pills button.is-active {
     background: var(--btn-primary-bg);
     border-color: var(--btn-primary-border);
     color: var(--btn-primary-fg);
+}
+
+@media (hover: hover) {
+    .recipe-scale-pills button:hover:not(.is-active) {
+        background: var(--surface-3);
+        border-color: var(--line-strong);
+        color: var(--text);
+    }
 }
 
 .nutri-summary {

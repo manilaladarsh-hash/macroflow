@@ -123,8 +123,8 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
     assert.equal(wFull.length, fFull.length);
-    assert.ok(wFull.length >= 550, `expected >= 550 built-in staples, got ${wFull.length}`);
-    assert.equal(wFull.length, 582);
+    assert.ok(wFull.length >= 1000, `expected >= 1000 built-in staples, got ${wFull.length}`);
+    assert.equal(wFull.length, 1066);
 
     // Zero case-insensitive duplicates across entire built-in catalog
     const lowerNames = wFull.map(f => f.name.toLowerCase());
@@ -136,7 +136,7 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     assert.deepEqual(fCuisines, wCuisines);
     assert.equal(wCuisines.length, 10, `expected all 10 canonical regions populated, got ${wCuisines.length}`);
     assert.equal(wCuisines[0].id, 'Indian');
-    assert.equal(wCuisines[0].count, 186);
+    assert.equal(wCuisines[0].count, 670);
     assert.equal(
         wCuisines.reduce((sum, c) => sum + c.count, 0),
         wFull.length
@@ -589,7 +589,7 @@ test('M3 nutritional invariants, Total-Carb compliance, biological micronutrient
     // 3) 0/250 scaleFoodPortion() 100->33.3->17.7->100 round-trip macro drift; 4) realistic tbsp density (10-20 g/tbsp)
     const macroFields = ['protein', 'carbs', 'fats', 'fiber', 'sugar', 'addedSugar', 'saturatedFat'];
     const dpCompareFields = ['name', 'calories', ...macroFields, 'netCarbs', 'servingSize', 'servingUnit', 'servingQuantity', 'servingLabel', 'micros'];
-    const worldOnly = wFull.slice(332);
+    const worldOnly = wFull.slice(332, 582);
     assert.equal(worldOnly.length, 250);
     for (const wf of worldOnly) {
         for (const k of macroFields) {
@@ -826,7 +826,7 @@ test('M3 foodIcon() parity & semantic icon/tone validation for all 250 new world
 
     const iconKeys = new Set(plain(a.run('Object.keys(MF_ICON_PATHS)')));
     const allFoods = plain(a.run('rustWasm.fullStapleFoods()'));
-    const worldFoods = allFoods.slice(332);
+    const worldFoods = allFoods.slice(332, 582);
     assert.equal(worldFoods.length, 250);
     const byName = new Map(worldFoods.map(f => [f.name, f]));
 

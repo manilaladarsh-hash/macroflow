@@ -1218,7 +1218,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search 580+ Indian &amp; world foods (roti, ramen, tacos…)" aria-label="Search foods">
+                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search 1,000+ Indian &amp; world foods (roti, ramen, tacos…)" aria-label="Search foods">
                 <button class="btn btn-primary btn-sm" type="submit">Search</button>
             </form>
 

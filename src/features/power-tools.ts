@@ -2343,7 +2343,7 @@ function categorizeGroceryFood(food: { name?: string; type?: string } | null | u
     if (/\b(raita|tzatziki|labneh)\b/.test(nameStr)) return 'dairy';
 
     // 0. Dedicated plant-protein staples (consistent 'protein' even when DB type is 'Legume')
-    if (/\b(tofu|tempeh|seitan|soya\s+chunks?|soy\s+chunks?|tvp)\b/.test(nameStr)) {
+    if (/\b(tofu|tempeh|seitan|soya\s+chunks?|soy\s+chunks?|soya\s+chaap|soya\s+keema|tvp)\b/.test(nameStr)) {
         return 'protein';
     }
 
@@ -2395,17 +2395,17 @@ function categorizeGroceryFood(food: { name?: string; type?: string } | null | u
     }
 
     // 2d. Dairy & Eggs (before produce so "Palak Paneer", "Paneer Butter Masala", "Kadai Paneer", "Egg Bhurji" -> dairy)
-    if (/\b(milk|yogurt|yoghurt|greek yogurt|dahi|curd|raita|tzatziki|labneh|cheese|paneer|chhena|brie|cheddar|mozzarella|parmesan|feta|gouda|cottage|ricotta|mascarpone|halloumi|queso|eggs?|omelette|omelet|frittata|shakshuka|butter|cream|kefir|whey|casein|skyr|kulfi|rasmalai|rasgulla|gulab jamun)\b/.test(nameStr)) {
+    if (/\b(milk|buttermilk|yogurt|yoghurt|greek yogurt|dahi|curd|raita|tzatziki|labneh|cheese|paneer|chhena|brie|cheddar|mozzarella|parmesan|feta|gouda|cottage|ricotta|mascarpone|halloumi|queso|eggs?|omelette|omelet|frittata|shakshuka|butter|cream|kefir|whey|casein|skyr|kulfi|rasmalai|rasgulla|gulab jamun)\b/.test(nameStr)) {
         return 'dairy';
     }
 
     // 2e. Produce (fruits, vegetables, tubers, fermented veggies & Indian/global vegetable dishes)
-    if (/\b(apples?|bananas?|berr(?:y|ies)|blueberr(?:y|ies)|strawberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|cherr(?:y|ies)|acai|spinach|palak|saag|sarson|methi|fenugreek|broccoli|avocados?|guacamole|potato(?:es)?|sweet potato(?:es)?|aloo|poutine|carrots?|gajar|tomato(?:es)?|lettuce|kale|salad|onions?|kanda|garlic|peppers?|bell pepper|jalapeno|cucumbers?|zucchini|mushrooms?|lemons?|limes?|oranges?|grapefruit|grapes?|mangos?|mangoes|peach(?:es)?|pears?|pineapples?|watermelons?|kiwis?|dates?|celery|asparagus|green beans?|cauliflower|gobi|gobhi|cabbage|arugula|herbs?|okra|bhindi|eggplant|aubergine|brinjal|baingan|begun|avial|sabzi|undhiyu|shukto|ratatouille|gazpacho|plantains?|tostones|mofongo|taro|poi|cassava|yuca|yams?|kimchi|sauerkraut|gundruk|bok choy|sukuma wiki|collard|greens|peas|matar|corn|elote|beets?|beetroot|radish(?:es)?|daikon|turnip|brussels?\s+sprouts?|squash|pumpkin|gourd|karela|lauki|jackfruit|vegetable|vegetables|veg|veggie|olives?)\b/.test(nameStr)) {
+    if (/\b(apples?|bananas?|berr(?:y|ies)|blueberr(?:y|ies)|strawberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|cherr(?:y|ies)|acai|spinach|palak|saag|sarson|methi|fenugreek|broccoli|avocados?|guacamole|potato(?:es)?|sweet potato(?:es)?|aloo|poutine|carrots?|gajar|tomato(?:es)?|lettuce|kale|salad|onions?|kanda|garlic|peppers?|bell pepper|jalapeno|cucumbers?|zucchini|mushrooms?|lemons?|limes?|oranges?|grapefruit|grapes?|mangos?|mangoes|peach(?:es)?|pears?|pineapples?|watermelons?|kiwis?|dates?|celery|asparagus|green beans?|cauliflower|gobi|gobhi|cabbage|arugula|herbs?|okra|bhindi|eggplant|aubergine|brinjal|baingan|begun|avial|sabzi|undhiyu|shukto|ratatouille|gazpacho|plantains?|tostones|mofongo|taro|colocasia|patra|poi|cassava|yuca|yams?|kimchi|sauerkraut|gundruk|bok choy|sukuma wiki|collard|greens|peas|matar|corn|elote|beets?|beetroot|radish(?:es)?|daikon|turnip|brussels?\s+sprouts?|squash|pumpkin|gourd|karela|lauki|jackfruit|vegetable|vegetables|veg|veggie|olives?)\b/.test(nameStr)) {
         return 'produce';
     }
 
     // 2f. Pantry: dals, legumes, legume flours, soups, nuts, seeds, oils, snacks & sweets
-    if (/\b(dal|daal|dhal|toor|arhar|moong|mung|masoor|chana|chole|rajma|urad|kadala|sambar|rasam|dalma|besan|sattu|lentils?|beans?|black beans?|kidney beans?|chickpeas?|garbanzo|edamame|hummus|falafel|natto|moi moi|erwtensoep|pea\s+soup|hot\s+and\s+sour\s+soup|papad|vada|dhokla|khandvi|pakora|bhujia|sev|namkeen|murukku|chakli|chaat|samosa|kachori|makhana|ladoo|laddu|barfi|jalebi|halva|halwa|mysore pak|chocolate|oil|olive|peanuts?|almonds?|walnuts?|cashews?|pistachios?|chia|flax|hemp|seeds?|pepitas?|sesame|coconut|sauce|sugar|cocoa)\b/.test(nameStr)) {
+    if (/\b(dal|daal|dhal|toor|arhar|moong|mung|masoor|chana|chole|rajma|urad|lobhia|black-eyed\s+peas?|kadala|sambar|rasam|dalma|besan|sattu|gram\s+flour|lentils?|beans?|black beans?|kidney beans?|chickpeas?|garbanzo|edamame|hummus|falafel|natto|moi moi|erwtensoep|pea\s+soup|hot\s+and\s+sour\s+soup|papad|vada|dhokla|khandvi|pakora|bajji|fritters?|fafda|namak\s+para|bhujia|sev|namkeen|murukku|chakli|chaat|samosa|kachori|makhana|ladoo|laddu|barfi|jalebi|halva|halwa|meetha|mysore pak|chocolate|oil|olive|peanuts?|almonds?|walnuts?|cashews?|pistachios?|chia|flax|hemp|seeds?|pepitas?|sesame|coconut|sauce|sugar|cocoa)\b/.test(nameStr)) {
         return 'pantry';
     }
 

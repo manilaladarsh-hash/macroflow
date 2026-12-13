@@ -605,6 +605,7 @@ pub(crate) struct CandidateFields {
     name_all_mask: u32,
     pub(crate) aliases_folded: Vec<String>,
     max_alias_byte_len: usize,
+    alias_str_mask: u32,
     pub(crate) alias_words: Vec<String>,
     alias_word_meta: Vec<WordMeta>,
     alias_first_mask: u32,
@@ -687,6 +688,10 @@ impl CandidateFields {
             alias_all_mask |= wm.mask;
             alias_word_meta.push(wm);
         }
+        let mut alias_str_mask = 0u32;
+        for a in &aliases_folded {
+            alias_str_mask |= alnum_ascii_mask(a);
+        }
 
         let mut meta_words = Vec::new();
         let mut meta_first_mask = 0u32;
@@ -711,6 +716,7 @@ impl CandidateFields {
             name_all_mask,
             aliases_folded,
             max_alias_byte_len,
+            alias_str_mask,
             alias_words,
             alias_word_meta,
             alias_first_mask,
@@ -900,7 +906,12 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
     }
 
     let mut alias_whole = 0i32;
-    if !cand.aliases_folded.is_empty() && q_folded.len() <= cand.max_alias_byte_len {
+    if !cand.aliases_folded.is_empty()
+        && q_folded.len() <= cand.max_alias_byte_len
+        && (!q_folded_alnum_ascii
+            || (cand.alias_str_mask & NON_ASCII_BIT) != 0
+            || (q_folded_alnum_mask & !cand.alias_str_mask) == 0)
+    {
         let mut exact_a = false;
         let mut wb_prefix_a = false;
         let mut mid_prefix_a = false;
@@ -955,23 +966,39 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         let mut alias_prefix = false;
 
         if (cand.name_first_mask & qw_first_bit) != 0 {
-            for nw in &cand.name_words {
-                if nw == qw {
-                    word_score = 55;
-                    break;
+            for (nw, wm) in cand.name_words.iter().zip(cand.name_word_meta.iter()) {
+                if qw_first_byte < 0x80 && wm.first_byte != qw_first_byte {
+                    continue;
                 }
-                if !name_prefix && nw.starts_with(qw) {
+                let nlen = wm.char_len as usize;
+                if nlen < qlen {
+                    continue;
+                }
+                if nlen == qlen {
+                    if nw == qw {
+                        word_score = 55;
+                        break;
+                    }
+                } else if !name_prefix && nw.starts_with(qw) {
                     name_prefix = true;
                 }
             }
         }
         if word_score == 0 && (cand.alias_first_mask & qw_first_bit) != 0 {
-            for aw in &cand.alias_words {
-                if aw == qw {
-                    word_score = 52;
-                    break;
+            for (aw, wm) in cand.alias_words.iter().zip(cand.alias_word_meta.iter()) {
+                if qw_first_byte < 0x80 && wm.first_byte != qw_first_byte {
+                    continue;
                 }
-                if !name_prefix && !alias_prefix && aw.starts_with(qw) {
+                let alen = wm.char_len as usize;
+                if alen < qlen {
+                    continue;
+                }
+                if alen == qlen {
+                    if aw == qw {
+                        word_score = 52;
+                        break;
+                    }
+                } else if !name_prefix && !alias_prefix && aw.starts_with(qw) {
                     alias_prefix = true;
                 }
             }
@@ -1154,8 +1181,15 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                             continue;
                         }
                         let w_mask = wm.mask;
-                        if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 && (qw_mask & w_mask) == 0 {
-                            continue;
+                        if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 {
+                            let ka = (qw_mask & !w_mask).count_ones() as usize;
+                            let kb = (w_mask & !qw_mask).count_ones() as usize;
+                            let max_inter = (qlen - 1)
+                                .saturating_sub(ka)
+                                .min((nlen - 1).saturating_sub(kb));
+                            if max_inter * 200 < (qlen + nlen - 2) * 62 {
+                                continue;
+                            }
                         }
                         let sim = dice_similarity(qw, nw);
                         if sim > best_name_dice {
@@ -1183,8 +1217,15 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                             continue;
                         }
                         let w_mask = wm.mask;
-                        if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 && (qw_mask & w_mask) == 0 {
-                            continue;
+                        if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 {
+                            let ka = (qw_mask & !w_mask).count_ones() as usize;
+                            let kb = (w_mask & !qw_mask).count_ones() as usize;
+                            let max_inter = (qlen - 1)
+                                .saturating_sub(ka)
+                                .min((alen - 1).saturating_sub(kb));
+                            if max_inter * 200 < (qlen + alen - 2) * 62 {
+                                continue;
+                            }
                         }
                         let sim = dice_similarity(qw, aw);
                         if sim > best_alias_dice {
@@ -1335,7 +1376,7 @@ fn rank_staple_indices_by_cuisine(
     cuisine_or_region: &str,
     limit: usize,
 ) -> Vec<usize> {
-    let cap = if limit == 0 { 60 } else { limit.min(500) };
+    let cap = if limit == 0 { 60 } else { limit.min(2000) };
     let filter_folded = fold_diacritics(cuisine_or_region.trim());
     let filter_all = filter_folded.is_empty() || filter_folded == "all";
     let trimmed_q = query.trim();
@@ -1790,7 +1831,7 @@ mod tests {
         assert!(pos_sushi < pos_oats && pos_kathi < pos_oats, "roll ranking: {:?}", roll_hits);
 
         // "cheese" ranks Gouda Cheese & Paneer (Indian Cheese) above Classic Beef Cheeseburger
-        let cheese_hits = names_for("cheese", 20);
+        let cheese_hits = names_for("cheese", 30);
         let pos_gouda = cheese_hits
             .iter()
             .position(|n| n.starts_with("Gouda Cheese"))

@@ -318,7 +318,7 @@ test('lookupBarcode routes unknown 890 codes to in.openfoodfacts.org first with 
         const noKeyHtml = a.document.getElementById('scanner-result').innerHTML;
         assert.match(noKeyHtml, /scan-suggestions/, `[${label}] Expected .scan-suggestions panel in miss UI`);
         assert.match(noKeyHtml, /P 7\.\dg/, `[${label}] Miss suggestion must show portion-scaled protein (~7.2g for 30g), not per-100g protein`);
-        assert.match(noKeyHtml, /Browse 186 Indian foods/i, `[${label}] Expected Indian browse CTA on Indian barcode miss`);
+        assert.match(noKeyHtml, /Browse 670 Indian foods/i, `[${label}] Expected Indian browse CTA on Indian barcode miss`);
         assert.match(noKeyHtml, /btn-primary[^>]*onclick="createFoodFromScan\(\)"/i, `[${label}] Without Gemini key, Type it in should be primary CTA`);
         assert.match(noKeyHtml, /btn-soft[^>]*onclick="startLabelCapture\(\)"/i, `[${label}] Without Gemini key, AI label scan should be secondary btn-soft`);
         const prefill = plain(a.run('missPrefill()'));
@@ -335,10 +335,10 @@ test('lookupBarcode routes unknown 890 codes to in.openfoodfacts.org first with 
         assert.equal(a.run("isOverlayOpen('modal-food-review')"), true, `[${label}] pickScannerSuggestion(0) must open Food Review`);
         assert.match(a.document.getElementById('review-name').innerText, /Moong Dal/i);
 
-        // openIndianBrowseFromScanner switches directly to Indian filter (186 foods)
+        // openIndianBrowseFromScanner switches directly to Indian filter (670 foods)
         a.run("showOverlay('modal-scanner'); openIndianBrowseFromScanner();");
         assert.equal(a.run('activeSearchCuisineFilter'), 'Indian');
-        assert.equal(a.run('lastSearchResults.length'), 186);
+        assert.equal(a.run('lastSearchResults.length'), 670);
 
         // Direct label scan mode & meal photo handoff from scanner modal
         a.run("localStorage.setItem('macroflow_gemini_key', 'test-key'); showOverlay('modal-scanner'); startDirectLabelScan();");

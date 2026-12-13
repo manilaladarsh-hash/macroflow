@@ -1390,7 +1390,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
     };
 
     const searchStaplesByCuisine = (query: string, cuisineOrRegion: string, limit = 60): FoodItem[] => {
-        const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || 60)));
+        const cap = Math.max(1, Math.min(2000, Math.floor(Number(limit) || 60)));
         const filterFolded = foldDiacritics(String(cuisineOrRegion || '').trim());
         const isAll = !filterFolded || filterFolded === 'all';
         const trimmedQ = String(query || '').trim();

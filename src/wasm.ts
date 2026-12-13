@@ -447,7 +447,7 @@ const rustWasm: RustWasmApi = ((): RustWasmApi => {
             return readResultJson<FoodItem[]>() || [];
         },
         searchStaplesByCuisine(query: string, cuisineOrRegion: string, limit = 60): FoodItem[] {
-            const cap = Math.max(1, Math.min(500, Math.floor(Number(limit) || 60))) >>> 0;
+            const cap = Math.max(1, Math.min(2000, Math.floor(Number(limit) || 60))) >>> 0;
             withTwoStrs(String(query ?? ''), String(cuisineOrRegion ?? ''), (p1, l1, p2, l2) =>
                 raw.wasm_search_staples_by_cuisine(p1, l1, p2, l2, cap)
             );

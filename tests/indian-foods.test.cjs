@@ -22,22 +22,22 @@ test('M2 Indian catalog inventory, legacy preservation & sub-cuisine breadth (WA
     assert.deepEqual(fCuisines, wCuisines);
     assert.equal(wCuisines[0].id, 'Indian');
     assert.equal(wCuisines[0].label, 'Indian');
-    assert.ok(wCuisines[0].count >= 180, `expected >= 180 Indian foods, got ${wCuisines[0].count}`);
-    assert.equal(wCuisines[0].count, 186);
+    assert.ok(wCuisines[0].count >= 650, `expected >= 650 Indian foods, got ${wCuisines[0].count}`);
+    assert.equal(wCuisines[0].count, 670);
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
     assert.equal(wFull.length, fFull.length);
-    assert.ok(wFull.length >= 332, `expected >= 332 built-in staples, got ${wFull.length}`);
+    assert.ok(wFull.length >= 1000, `expected >= 1000 built-in staples, got ${wFull.length}`);
     assert.equal(
         wCuisines.reduce((sum, c) => sum + c.count, 0),
         wFull.length
     );
 
-    // searchStaplesByCuisine('', 'Indian', 300) exact parity & count
-    const wInd = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 300)"));
-    const fInd = plain(a.run("__fb.searchStaplesByCuisine('', 'Indian', 300)"));
-    assert.equal(wInd.length, 186);
+    // searchStaplesByCuisine('', 'Indian', 1000) exact parity & count
+    const wInd = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 1000)"));
+    const fInd = plain(a.run("__fb.searchStaplesByCuisine('', 'Indian', 1000)"));
+    assert.equal(wInd.length, 670);
     assert.deepEqual(fInd.map(f => f.name), wInd.map(f => f.name));
     assert.ok(wInd.every(f => f.region === 'Indian'));
 
@@ -55,14 +55,14 @@ test('M2 Indian catalog inventory, legacy preservation & sub-cuisine breadth (WA
 
     // All 5 Indian sub-cuisines populated and verified in both WASM and fallback
     const subCuisineCounts = {
-        'North Indian': 49, // 48 new + 1 legacy Naan Bread
-        'South Indian': 32,
-        'West Indian': 21,
-        'East Indian': 15
+        'North Indian': 168, // 48 M2 + 1 legacy Naan Bread + 119 extended
+        'South Indian': 132, // 32 M2 + 100 extended
+        'West Indian': 98,   // 21 M2 + 77 extended
+        'East Indian': 85    // 15 M2 + 70 extended (East & Northeast India)
     };
     for (const [sub, expectedCount] of Object.entries(subCuisineCounts)) {
-        const wSub = plain(a.run(`rustWasm.searchStaplesByCuisine('', ${json(sub)}, 200)`));
-        const fSub = plain(a.run(`__fb.searchStaplesByCuisine('', ${json(sub)}, 200)`));
+        const wSub = plain(a.run(`rustWasm.searchStaplesByCuisine('', ${json(sub)}, 500)`));
+        const fSub = plain(a.run(`__fb.searchStaplesByCuisine('', ${json(sub)}, 500)`));
         assert.equal(wSub.length, expectedCount, `unexpected count for '${sub}'`);
         assert.deepEqual(fSub.map(f => f.name), wSub.map(f => f.name));
         assert.ok(wSub.every(f => f.region === 'Indian' && f.cuisine === sub));
@@ -70,7 +70,7 @@ test('M2 Indian catalog inventory, legacy preservation & sub-cuisine breadth (WA
 
     // Pan-Indian staples/street/mithai/beverages (`cuisine === 'Indian'`)
     const panIndian = wInd.filter(f => f.cuisine === 'Indian');
-    assert.equal(panIndian.length, 69); // 66 new + 3 legacy
+    assert.equal(panIndian.length, 187); // 66 M2 + 3 legacy + 118 extended
 });
 
 test('M2 DQ-10 Top-5 search recall across 47 Indian queries, spelling aliases, diacritics & zero false positives', () => {
@@ -576,10 +576,10 @@ test('M2 nutritional invariants & signature Indian micronutrient authenticity (W
     const a = app();
     a.run('var __fb = createMacroFlowJsFallback();');
 
-    const wInd = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 300)"));
-    const fInd = plain(a.run("__fb.searchStaplesByCuisine('', 'Indian', 300)"));
-    assert.equal(wInd.length, 186);
-    assert.equal(fInd.length, 186);
+    const wInd = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 1000)"));
+    const fInd = plain(a.run("__fb.searchStaplesByCuisine('', 'Indian', 1000)"));
+    assert.equal(wInd.length, 670);
+    assert.equal(fInd.length, 670);
 
     const microVecSeen = new Map();
     for (let i = 0; i < wInd.length; i++) {
@@ -742,13 +742,13 @@ test('M2 Micronutrient Advisor & Fallback Macro Gap Solver safety (WASM + fallba
     }
 });
 
-test('M2 foodIcon() parity & semantic icon/tone validation for all 186 Indian foods', () => {
+test('M2 foodIcon() parity & semantic icon/tone validation for all 670 Indian foods', () => {
     const a = app();
     a.run('var __fb = createMacroFlowJsFallback();');
 
     const iconKeys = new Set(plain(a.run('Object.keys(MF_ICON_PATHS)')));
-    const indFoods = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 300)"));
-    assert.equal(indFoods.length, 186);
+    const indFoods = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 1000)"));
+    assert.equal(indFoods.length, 670);
     const byName = new Map(indFoods.map(f => [f.name, f]));
 
     for (const food of indFoods) {

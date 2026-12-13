@@ -1613,7 +1613,7 @@ function getRegionBrowseLabel(region: string): string {
                       0
                   )
                 : 0;
-        return `Browse ${total || localFoodDatabase.length || 582} verified global foods`;
+        return `Browse ${total || localFoodDatabase.length || 1066} verified global foods`;
     }
     const summary =
         typeof listCuisines === 'function'

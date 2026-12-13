@@ -579,8 +579,8 @@ test('[T1-F04-03] Empty & 1-char query browse mode returns full region in exact 
         .filter(f => f.region === 'Indian' || /^indian$/i.test(f.cuisine || ''))
         .map(f => f.name);
 
-    const browseEmpty = searchStaplesByCuisine(app, '', 'Indian', 500);
-    const browseOneChar = searchStaplesByCuisine(app, 'a', 'Indian', 500);
+    const browseEmpty = searchStaplesByCuisine(app, '', 'Indian', 1000);
+    const browseOneChar = searchStaplesByCuisine(app, 'a', 'Indian', 1000);
 
     assert.equal(browseEmpty.length, expectedNames.length, 'Empty-query browse length mismatch for Indian');
     assert.deepEqual(browseEmpty.map(f => f.name), expectedNames, 'Empty-query browse must preserve catalog order');

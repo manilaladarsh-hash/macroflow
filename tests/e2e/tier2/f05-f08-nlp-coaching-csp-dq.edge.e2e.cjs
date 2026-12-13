@@ -400,7 +400,7 @@ test('[T2-F07-04] Fallback searchStaplesByCuisine edge cases match WASM', () => 
     const fbApp = bootApp({ mode: 'fallback' });
     assert.deepEqual(searchStaplesByCuisine(fbApp, '', 'Martian', 25), []);
     assert.equal(searchStaplesByCuisine(fbApp, '', 'Global Staple', 5).length, 5);
-    assert.ok(searchStaplesByCuisine(fbApp, '', 'Indian', 9999).length <= 500);
+    assert.ok(searchStaplesByCuisine(fbApp, '', 'Indian', 9999).length <= 2000);
 
     const allChicken = searchStaplesByCuisine(fbApp, 'chicken', 'all', 25);
     const baseChicken = searchStaples(fbApp, 'chicken', 25);

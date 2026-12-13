@@ -168,7 +168,17 @@ if (!tsOnly) {
     fs.mkdirSync(pkgDir, { recursive: true });
     const destWasm = path.join(pkgDir, 'macroflow_core.wasm');
     fs.copyFileSync(builtWasm, destWasm);
-    console.log(`      Copied ${destWasm} (${fs.statSync(destWasm).size} bytes)`);
+    const rawWasmSize = fs.statSync(destWasm).size;
+    try {
+        execSync(
+            `wasm-opt -Os --strip-debug --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int "${destWasm}" -o "${destWasm}"`,
+            { cwd: rootDir, env, stdio: 'pipe' }
+        );
+        const optWasmSize = fs.statSync(destWasm).size;
+        console.log(`      Copied & wasm-opt -Os ${destWasm} (${rawWasmSize} -> ${optWasmSize} bytes)`);
+    } catch {
+        console.log(`      Copied ${destWasm} (${rawWasmSize} bytes)`);
+    }
 }
 
 const wasmPath = path.join(rootDir, 'pkg', 'macroflow_core.wasm');
@@ -180,19 +190,57 @@ console.log('[2/4] Generating src/wasm-bytes.ts from pkg/macroflow_core.wasm...'
 const wasmBuf = fs.readFileSync(wasmPath);
 const wasmBase64 = wasmBuf.toString('base64');
 
-function compactFallbackFood(food) {
-    if (!food || typeof food !== 'object') return food;
-    const copy = { ...food };
-    if (copy.micros && typeof copy.micros === 'object') {
-        const sparse = {};
-        for (const [k, v] of Object.entries(copy.micros)) {
-            if (typeof v === 'number' && Number.isFinite(v) && v !== 0) {
-                sparse[k] = v;
+function packFallbackStaples(foods) {
+    const intern = (map, arr, val) => {
+        if (!val) return -1;
+        let idx = map.get(val);
+        if (idx === undefined) {
+            idx = arr.length;
+            arr.push(val);
+            map.set(val, idx);
+        }
+        return idx;
+    };
+    const uMap = new Map(), u = [];
+    const tMap = new Map(), t = [];
+    const sMap = new Map(), s = [];
+    const cMap = new Map(), c = [];
+    const rMap = new Map(), r = [];
+    const mMap = new Map(), m = [];
+    const rows = foods.map((f) => {
+        const mp = [];
+        if (f.micros && typeof f.micros === 'object') {
+            for (const [k, v] of Object.entries(f.micros)) {
+                if (typeof v === 'number' && Number.isFinite(v) && v !== 0) {
+                    mp.push(intern(mMap, m, k), v);
+                }
             }
         }
-        copy.micros = sparse;
-    }
-    return copy;
+        const aliases = Array.isArray(f.aliases) && f.aliases.length ? f.aliases.join('\u001f') : '';
+        return [
+            f.name,
+            f.calories,
+            f.protein,
+            f.carbs,
+            f.fats,
+            f.fiber,
+            f.sugar,
+            f.addedSugar,
+            f.saturatedFat,
+            f.netCarbs,
+            f.servingSize === 100 ? 0 : f.servingSize,
+            intern(uMap, u, f.servingUnit),
+            f.servingQuantity || 0,
+            f.servingLabel || '',
+            intern(tMap, t, f.type),
+            intern(sMap, s, f.store),
+            intern(cMap, c, f.cuisine || ''),
+            intern(rMap, r, f.region || ''),
+            aliases,
+            mp
+        ];
+    });
+    return { _u: u, _t: t, _s: s, _c: c, _r: r, _m: m, _f: rows };
 }
 
 function extractStaticTablesFromWasm(buffer) {
@@ -228,7 +276,7 @@ function extractStaticTablesFromWasm(buffer) {
         upperLimits: readJson(() => exp.wasm_upper_limits()),
         rdaProfiles: readJson(() => exp.wasm_rda_profiles()),
         initialCount,
-        fullStaples: fullStaplesRaw.map(compactFallbackFood)
+        packed: packFallbackStaples(fullStaplesRaw)
     };
 }
 
@@ -246,7 +294,52 @@ const MACROFLOW_FALLBACK_DATA: {
     rdaProfiles: Record<string, Record<string, number>>;
     initialCount: number;
     fullStaples: FoodItem[];
-} = JSON.parse(\`${fallbackJsonLiteral}\`);
+} = ((d: any) => {
+    const p = d.packed;
+    const u: string[] = p._u;
+    const t: string[] = p._t;
+    const s: string[] = p._s;
+    const c: string[] = p._c;
+    const r: string[] = p._r;
+    const m: string[] = p._m;
+    const fullStaples: FoodItem[] = p._f.map((x: any[]) => {
+        const micros: Record<string, number> = {};
+        const mp: number[] = x[19];
+        for (let i = 0; i < mp.length; i += 2) micros[m[mp[i]]] = mp[i + 1];
+        const o: any = {
+            name: x[0],
+            calories: x[1],
+            protein: x[2],
+            carbs: x[3],
+            fats: x[4],
+            fiber: x[5],
+            sugar: x[6],
+            addedSugar: x[7],
+            saturatedFat: x[8],
+            netCarbs: x[9],
+            servingSize: x[10] === 0 ? 100 : x[10],
+            servingUnit: u[x[11]]
+        };
+        if (x[12] > 0) {
+            o.servingQuantity = x[12];
+            if (x[13]) o.servingLabel = x[13];
+        }
+        o.type = t[x[14]];
+        o.store = s[x[15]];
+        if (x[16] >= 0) o.cuisine = c[x[16]];
+        if (x[17] >= 0) o.region = r[x[17]];
+        if (x[18]) o.aliases = String(x[18]).split('\\u001f');
+        o.micros = micros;
+        return o;
+    });
+    return {
+        micronutrients: d.micronutrients,
+        upperLimits: d.upperLimits,
+        rdaProfiles: d.rdaProfiles,
+        initialCount: d.initialCount,
+        fullStaples
+    };
+})(JSON.parse(\`${fallbackJsonLiteral}\`));
 `;
 fs.mkdirSync(path.join(rootDir, 'src'), { recursive: true });
 fs.writeFileSync(path.join(rootDir, 'src', 'wasm-bytes.ts'), wasmBytesTs, 'utf8');

@@ -451,6 +451,47 @@ pub const ALLOWED_FOOD_TYPES: [&str; 15] = [
     "Supplement",
 ];
 
+/// Compile-time micronutrient key -> compact `u8` index into `MICRONUTRIENT_DEFS`.
+/// Panics at compile time if an unknown micronutrient key is referenced in any `staple!` macro.
+pub const fn micro_key_id(key: &str) -> u8 {
+    let b = key.as_bytes();
+    let mut i = 0;
+    while i < MICRONUTRIENT_DEFS.len() {
+        let kb = MICRONUTRIENT_DEFS[i].id.as_bytes();
+        if kb.len() == b.len() {
+            let mut j = 0;
+            let mut eq = true;
+            while j < b.len() {
+                if kb[j] != b[j] {
+                    eq = false;
+                    break;
+                }
+                j += 1;
+            }
+            if eq {
+                return i as u8;
+            }
+        }
+        i += 1;
+    }
+    panic!("unknown micronutrient key in staple! macro")
+}
+
+#[inline]
+pub fn micro_id_key(id: u8) -> &'static str {
+    MICRONUTRIENT_DEFS[id as usize].id
+}
+
+#[inline]
+pub fn clean_micro_f32(v: f32) -> f64 {
+    let x = v as f64;
+    if x == 0.0 {
+        0.0
+    } else {
+        (x * 10000.0).round() / 10000.0
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct StapleFoodSpec {
     pub name: &'static str,
@@ -471,7 +512,7 @@ pub struct StapleFoodSpec {
     pub cuisine: &'static str,
     pub region: &'static str,
     pub aliases: &'static str,
-    pub micros: &'static [(&'static str, f64)],
+    pub micros: &'static [(u8, f32)],
 }
 
 impl StapleFoodSpec {
@@ -482,13 +523,31 @@ impl StapleFoodSpec {
             .filter(|s| !s.is_empty())
     }
 
+    pub fn micro_value(&self, key: &str) -> f64 {
+        for &(id, v) in self.micros {
+            if micro_id_key(id) == key {
+                return clean_micro_f32(v);
+            }
+        }
+        0.0
+    }
+
+    pub fn micros_iter(&self) -> impl Iterator<Item = (&'static str, f64)> + '_ {
+        self.micros
+            .iter()
+            .map(|&(id, v)| (micro_id_key(id), clean_micro_f32(v)))
+    }
+
     pub fn to_enriched_value(&self) -> Value {
         let mut micros_map = Map::new();
         for def in MICRONUTRIENT_DEFS.iter() {
             micros_map.insert(def.id.to_string(), Value::Number(Number(0.0)));
         }
-        for (k, v) in self.micros {
-            micros_map.insert((*k).to_string(), Value::Number(Number(*v)));
+        for &(id, v) in self.micros {
+            micros_map.insert(
+                micro_id_key(id).to_string(),
+                Value::Number(Number(clean_micro_f32(v))),
+            );
         }
         let net_carbs = (((self.carbs - self.fiber).max(0.0) * 10.0 + 0.5).floor()) / 10.0;
         let mut f = Map::new();
@@ -542,7 +601,7 @@ macro_rules! staple {
         $name:expr, cal: $cal:expr, p: $p:expr, c: $c:expr, f: $f:expr,
         fib: $fib:expr, sug: $sug:expr, add_sug: $asug:expr, sat: $sat:expr,
         unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
-        kind: $kind:expr, store: $store:expr, micros: $micros:expr $(,)?
+        kind: $kind:expr, store: $store:expr, micros: &[ $(($mk:expr, $mv:expr)),* $(,)? ] $(,)?
     ) => {
         staple!(
             $name, cal: $cal, p: $p, c: $c, f: $f,
@@ -550,7 +609,7 @@ macro_rules! staple {
             unit: $unit, qty: $qty, lbl: $lbl,
             kind: $kind, store: $store,
             cuisine: "", region: "Global Staple", aliases: "",
-            micros: $micros
+            micros: &[ $(($mk, $mv)),* ]
         )
     };
     // With cuisine + region (no aliases)
@@ -560,7 +619,7 @@ macro_rules! staple {
         unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
         kind: $kind:expr, store: $store:expr,
         cuisine: $cuisine:expr, region: $region:expr,
-        micros: $micros:expr $(,)?
+        micros: &[ $(($mk:expr, $mv:expr)),* $(,)? ] $(,)?
     ) => {
         staple!(
             $name, cal: $cal, p: $p, c: $c, f: $f,
@@ -568,7 +627,7 @@ macro_rules! staple {
             unit: $unit, qty: $qty, lbl: $lbl,
             kind: $kind, store: $store,
             cuisine: $cuisine, region: $region, aliases: "",
-            micros: $micros
+            micros: &[ $(($mk, $mv)),* ]
         )
     };
     // With aliases only (global default cuisine/region)
@@ -578,7 +637,7 @@ macro_rules! staple {
         unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
         kind: $kind:expr, store: $store:expr,
         aliases: $aliases:expr,
-        micros: $micros:expr $(,)?
+        micros: &[ $(($mk:expr, $mv:expr)),* $(,)? ] $(,)?
     ) => {
         staple!(
             $name, cal: $cal, p: $p, c: $c, f: $f,
@@ -586,7 +645,7 @@ macro_rules! staple {
             unit: $unit, qty: $qty, lbl: $lbl,
             kind: $kind, store: $store,
             cuisine: "", region: "Global Staple", aliases: $aliases,
-            micros: $micros
+            micros: &[ $(($mk, $mv)),* ]
         )
     };
     // Full canonical form (used by regional core.rs entries and M2/M3 indian.rs & world.rs)
@@ -596,7 +655,7 @@ macro_rules! staple {
         unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
         kind: $kind:expr, store: $store:expr,
         cuisine: $cuisine:expr, region: $region:expr, aliases: $aliases:expr,
-        micros: $micros:expr $(,)?
+        micros: &[ $(($mk:expr, $mv:expr)),* $(,)? ] $(,)?
     ) => {
         $crate::staples::StapleFoodSpec {
             name: $name,
@@ -617,7 +676,7 @@ macro_rules! staple {
             cuisine: $cuisine,
             region: $region,
             aliases: $aliases,
-            micros: $micros,
+            micros: &[ $(($crate::staples::micro_key_id($mk), $mv as f32)),* ],
         }
     };
 }
@@ -627,7 +686,7 @@ macro_rules! staple_unit {
         $name:expr, cal: $cal:expr, p: $p:expr, c: $c:expr, f: $f:expr,
         fib: $fib:expr, sug: $sug:expr, add_sug: $asug:expr, sat: $sat:expr,
         size: $size:expr, unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
-        kind: $kind:expr, store: $store:expr, micros: $micros:expr $(,)?
+        kind: $kind:expr, store: $store:expr, micros: &[ $(($mk:expr, $mv:expr)),* $(,)? ] $(,)?
     ) => {
         staple_unit!(
             $name, cal: $cal, p: $p, c: $c, f: $f,
@@ -635,7 +694,7 @@ macro_rules! staple_unit {
             size: $size, unit: $unit, qty: $qty, lbl: $lbl,
             kind: $kind, store: $store,
             cuisine: "", region: "Global Staple", aliases: "",
-            micros: $micros
+            micros: &[ $(($mk, $mv)),* ]
         )
     };
     (
@@ -644,7 +703,7 @@ macro_rules! staple_unit {
         size: $size:expr, unit: $unit:expr, qty: $qty:expr, lbl: $lbl:expr,
         kind: $kind:expr, store: $store:expr,
         cuisine: $cuisine:expr, region: $region:expr, aliases: $aliases:expr,
-        micros: $micros:expr $(,)?
+        micros: &[ $(($mk:expr, $mv:expr)),* $(,)? ] $(,)?
     ) => {
         $crate::staples::StapleFoodSpec {
             name: $name,
@@ -665,7 +724,7 @@ macro_rules! staple_unit {
             cuisine: $cuisine,
             region: $region,
             aliases: $aliases,
-            micros: $micros,
+            micros: &[ $(($crate::staples::micro_key_id($mk), $mv as f32)),* ],
         }
     };
 }
@@ -673,12 +732,14 @@ macro_rules! staple_unit {
 pub mod core;
 pub mod indian;
 pub mod indian_aliases;
+pub mod indian_extended;
 pub mod world;
 pub mod world_aliases;
 
 pub use core::{EXTENDED_STAPLE_FOODS, INITIAL_STAPLE_FOODS};
 pub use indian::INDIAN_STAPLE_FOODS;
 pub use indian_aliases::resolve_indian_alias;
+pub use indian_extended::INDIAN_EXTENDED_STAPLE_FOODS;
 pub use world::WORLD_STAPLE_FOODS;
 pub use world_aliases::resolve_world_alias;
 
@@ -688,6 +749,7 @@ pub fn all_staple_specs() -> impl Iterator<Item = &'static StapleFoodSpec> {
         .chain(EXTENDED_STAPLE_FOODS.iter())
         .chain(INDIAN_STAPLE_FOODS.iter())
         .chain(WORLD_STAPLE_FOODS.iter())
+        .chain(INDIAN_EXTENDED_STAPLE_FOODS.iter())
 }
 
 pub fn full_staple_foods_count() -> usize {
@@ -695,6 +757,7 @@ pub fn full_staple_foods_count() -> usize {
         + EXTENDED_STAPLE_FOODS.len()
         + INDIAN_STAPLE_FOODS.len()
         + WORLD_STAPLE_FOODS.len()
+        + INDIAN_EXTENDED_STAPLE_FOODS.len()
 }
 
 pub fn initial_staple_foods_value() -> Value {
@@ -1002,7 +1065,7 @@ mod tests {
             // DQ-9: Valid, bounded, real non-duplicate micronutrients
             let mut seen_keys_in_food: HashSet<&str> = HashSet::new();
             let mut nonzero_entries: Vec<(&str, f64)> = Vec::new();
-            for &(mk, mv) in spec.micros {
+            for (mk, mv) in spec.micros_iter() {
                 assert!(
                     valid_micro_keys.contains(mk),
                     "DQ-9: unknown micro key '{}' for {}",

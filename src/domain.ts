@@ -157,7 +157,7 @@ function matchesFoodCuisineFilter(food: FoodItem | null | undefined, filterLower
 }
 
 function localFuzzyMatches(query: string, limit: number = 25): FoodItem[] {
-    const cap: number = Math.max(1, Math.min(500, Math.floor(Number(limit) || 25)));
+    const cap: number = Math.max(1, Math.min(2000, Math.floor(Number(limit) || 25)));
     if (Array.isArray(localFoodDatabase) && localFoodDatabase.length >= 44) {
         const indexedHits: FoodItem[] =
             cap > 100
@@ -189,7 +189,7 @@ function searchLocalUnified(
     const includeCustom: boolean = opts?.includeCustom !== false;
     const explicitLimit: number | undefined =
         typeof opts?.limit === 'number' && Number.isFinite(opts.limit) && opts.limit > 0
-            ? Math.max(1, Math.min(500, Math.floor(opts.limit)))
+            ? Math.max(1, Math.min(2000, Math.floor(opts.limit)))
             : undefined;
 
     // Empty query: preserve exact [] behavior when no cuisine filter; browse cuisine staples when cuisine is set

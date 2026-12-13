@@ -472,7 +472,8 @@ mod tests {
         assert_eq!(by_cuisine.get("Indian").copied().unwrap_or(0), 66);
 
         let total_indian = all_staple_specs().filter(|s| s.region == "Indian").count();
-        assert_eq!(total_indian, 186);
+        assert_eq!(crate::staples::INDIAN_EXTENDED_STAPLE_FOODS.len(), 484);
+        assert_eq!(total_indian, 670);
     }
 
     #[test]
@@ -483,14 +484,7 @@ mod tests {
                 .find(|s| s.name == name)
                 .unwrap_or_else(|| panic!("missing Indian staple '{}'", name))
         };
-        let micro = |name: &str, key: &str| -> f64 {
-            find(name)
-                .micros
-                .iter()
-                .find(|(k, _)| *k == key)
-                .map(|(_, v)| *v)
-                .unwrap_or(0.0)
-        };
+        let micro = |name: &str, key: &str| -> f64 { find(name).micro_value(key) };
 
         assert!(micro("Ragi (Finger Millet, Dry)", "calcium") >= 300.0);
         assert!(micro("Ghee (Clarified Butter)", "vita") >= 600.0);
