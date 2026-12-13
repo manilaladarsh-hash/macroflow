@@ -31,9 +31,9 @@ function makeValidIndianEan13(body12) {
 const UNKNOWN_INDIAN_EAN = makeValidIndianEan13('890999912345'); // 890999912345x
 
 // ============================================================================
-// 1. All 77 Verified Offline Indian 890 Barcodes (WASM + Strict-CSP Parity)
+// 1. All 202 Verified Offline Indian & Diaspora Barcodes (WASM + Strict-CSP)
 // ============================================================================
-test('Indian catalog: all 77 built-in GS1 India 890 barcodes are GTIN-13 valid and resolve offline in 0ms', async () => {
+test('Indian catalog: all 202 built-in Indian & diaspora barcodes are GTIN-13 valid and resolve offline in 0ms', async () => {
     for (const { label, a } of createApps()) {
         // Hard-fail if any network fetch is attempted during offline resolution
         a.context.fetch = async url => {
@@ -41,14 +41,22 @@ test('Indian catalog: all 77 built-in GS1 India 890 barcodes are GTIN-13 valid a
         };
 
         const codes = plain(a.run('Array.from(getIndianBarcodeIndex().keys())'));
-        assert.equal(codes.length, 77, `[${label}] Expected exactly 77 built-in Indian barcodes, got ${codes.length}`);
-        assert.equal(new Set(codes).size, 77, `[${label}] Duplicate barcode detected in Indian catalog`);
+        assert.equal(codes.length, 202, `[${label}] Expected exactly 202 built-in barcodes, got ${codes.length}`);
+        assert.equal(new Set(codes).size, 202, `[${label}] Duplicate barcode detected in Indian catalog`);
+
+        const gs1IndiaCount = codes.filter(c => c.startsWith('890')).length;
+        const diasporaCount = codes.filter(c => !c.startsWith('890')).length;
+        assert.equal(gs1IndiaCount, 195, `[${label}] Expected 195 GS1 India 890 barcodes`);
+        assert.equal(diasporaCount, 7, `[${label}] Expected 7 diaspora Indian grocery barcodes`);
 
         for (const code of codes) {
             assert.equal(code.length, 13, `[${label}] Expected 13-digit EAN-13 for ${code}`);
-            assert.ok(code.startsWith('890'), `[${label}] Expected 890 GS1 India prefix for ${code}`);
             assert.equal(a.run(`isValidGtin(${json(code)})`), true, `[${label}] Invalid GTIN-13 check digit: ${code}`);
-            assert.equal(a.run(`isIndianBarcode(${json(code)})`), true, `[${label}] isIndianBarcode false for ${code}`);
+            assert.equal(
+                a.run(`isIndianBarcode(${json(code)})`),
+                code.startsWith('890'),
+                `[${label}] isIndianBarcode mismatch for ${code}`
+            );
             assert.equal(
                 a.run(`isLikelyFssaiLicense(${json(code)})`),
                 false,
@@ -73,6 +81,12 @@ test('Indian catalog: all 77 built-in GS1 India 890 barcodes are GTIN-13 valid a
         const gtin14Res = plain(await a.run("lookupBarcode('08901058000290')"));
         assert.equal(gtin14Res.status, 'found', `[${label}] 14-digit 0890 GTIN-14 carton failed`);
         assert.match(gtin14Res.food.name, /Maggi/i);
+
+        // 12-digit North American UPC-A resolves to Brar's Malai Paneer offline
+        const upc12Res = plain(await a.run("lookupBarcode('182757000516')"));
+        assert.equal(upc12Res.status, 'found', `[${label}] 12-digit UPC-A diaspora lookup failed`);
+        assert.equal(upc12Res.source, 'indian_catalog');
+        assert.match(upc12Res.food.name, /Brar's Malai Paneer/i);
 
         // User custom override always beats built-in Indian catalog
         a.run(`appState.customPacks = [{
@@ -296,14 +310,25 @@ test('lookupBarcode routes unknown 890 codes to in.openfoodfacts.org first with 
                 region: 'Indian'
             }
         };
-        a.run(`showOverlay('modal-scanner'); scanner.lastMiss = { result: ${json(missResult)}, code: ${json(UNKNOWN_INDIAN_EAN)} }; renderMissPanel();`);
+        // No Gemini key: Type it in is promoted to btn-primary, AI label scan is btn-soft
+        a.run(`safeStorageRemove('macroflow_gemini_key'); showOverlay('modal-scanner'); scanner.lastMiss = { result: ${json(missResult)}, code: ${json(UNKNOWN_INDIAN_EAN)} }; renderMissPanel();`);
         const suggestions = plain(a.run('scannerMissSuggestions'));
         assert.ok(suggestions.length >= 1, `[${label}] Expected >= 1 Indian miss suggestion`);
         assert.match(suggestions[0].name, /Moong Dal/i, `[${label}] Expected Moong Dal as #1 stripped suggestion, got ${suggestions[0].name}`);
-        const resHtml = a.document.getElementById('scanner-result').innerHTML;
-        assert.match(resHtml, /scan-suggestions/, `[${label}] Expected .scan-suggestions panel in miss UI`);
-        assert.match(resHtml, /P 7\.\dg/, `[${label}] Miss suggestion must show portion-scaled protein (~7.2g for 30g), not per-100g protein`);
-        assert.match(resHtml, /Browse 186 Indian foods/i, `[${label}] Expected Indian browse CTA on Indian barcode miss`);
+        const noKeyHtml = a.document.getElementById('scanner-result').innerHTML;
+        assert.match(noKeyHtml, /scan-suggestions/, `[${label}] Expected .scan-suggestions panel in miss UI`);
+        assert.match(noKeyHtml, /P 7\.\dg/, `[${label}] Miss suggestion must show portion-scaled protein (~7.2g for 30g), not per-100g protein`);
+        assert.match(noKeyHtml, /Browse 186 Indian foods/i, `[${label}] Expected Indian browse CTA on Indian barcode miss`);
+        assert.match(noKeyHtml, /btn-primary[^>]*onclick="createFoodFromScan\(\)"/i, `[${label}] Without Gemini key, Type it in should be primary CTA`);
+        assert.match(noKeyHtml, /btn-soft[^>]*onclick="startLabelCapture\(\)"/i, `[${label}] Without Gemini key, AI label scan should be secondary btn-soft`);
+        const prefill = plain(a.run('missPrefill()'));
+        assert.equal(prefill.region, 'Indian', `[${label}] missPrefill must carry region='Indian' for Indian barcode miss`);
+        assert.equal(prefill.cuisine, 'Indian');
+
+        // With Gemini key: AI label scan is promoted to btn-primary
+        a.run("localStorage.setItem('macroflow_gemini_key', 'test-key'); renderMissPanel();");
+        const withKeyHtml = a.document.getElementById('scanner-result').innerHTML;
+        assert.match(withKeyHtml, /btn-primary[^>]*onclick="startLabelCapture\(\)"/i, `[${label}] With Gemini key, AI label scan should be primary CTA`);
 
         // 1-tap suggestion pick opens Food Review
         a.run('pickScannerSuggestion(0)');
@@ -438,7 +463,7 @@ test('Food Search supports offline Indian packaged brands, direct barcode search
         a.document.getElementById('source-toggle-usda').checked = false;
         a.document.getElementById('source-toggle-ai').checked = false;
 
-        // Every major Indian packaged brand matches offline in 0ms
+        // Every major Indian & diaspora packaged brand matches offline in 0ms
         const brandProbes = [
             ['maggi', /Maggi/i],
             ['amul', /Amul/i],
@@ -459,6 +484,27 @@ test('Food Search supports offline Indian packaged brands, direct barcode search
             ['dabur', /Dabur/i],
             ['kissan', /Kissan/i],
             ['too yumm', /Too Yumm/i],
+            ['nutrela', /Nutrela/i],
+            ['ritebite', /RiteBite Max Protein Bar/i],
+            ['alpino', /Alpino Natural Peanut Butter/i],
+            ['my fitness', /MyFitness/i],
+            ['yippee', /YiPPee/i],
+            ['chings', /Ching's Secret/i],
+            ['fortune basmati', /Fortune Everyday Basmati/i],
+            ['bikaji', /Bikaji/i],
+            ['mad angles', /Mad Angles/i],
+            ['tedhe medhe', /Tedhe Medhe/i],
+            ['frooti', /Frooti/i],
+            ['paper boat', /Paper Boat/i],
+            ['patanjali ghee', /Patanjali Cow Ghee/i],
+            ['dark fantasy', /Dark Fantasy Choco Fills/i],
+            ['brars', /Brar's Malai Paneer/i],
+            ['brar paneer', /Brar's Malai Paneer/i],
+            ['nanak', /Nanak Gulab Jamun/i],
+            ['deep indian', /Deep Indian Kitchen/i],
+            ['pataks', /Patak's Tikka Masala/i],
+            ['swad naan', /Swad Naan Bread/i],
+            ['182757000516', /Brar's Malai Paneer/i],
             ['8901058000290', /Maggi/i]
         ];
         for (const [q, re] of brandProbes) {
@@ -492,6 +538,32 @@ test('Food Search supports offline Indian packaged brands, direct barcode search
         assert.ok(offUrls.some(u => u.includes('in.openfoodfacts.org') && u.includes('tag_0=india')), `[${label}] Expected in.openfoodfacts.org India query`);
         const indianOnline = plain(a.run('lastSearchResults'));
         assert.ok(indianOnline.some(f => /Bikano Kaju Katli/i.test(f.name) && f.region === 'Indian'), `[${label}] Expected online Indian product merged & tagged`);
+
+        // Diaspora fallback: when in.openfoodfacts.org returns 0 products under Indian chip, fallback to world.openfoodfacts.org
+        const diasporaUrls = [];
+        a.context.fetch = async url => {
+            diasporaUrls.push(url);
+            if (url.includes('in.openfoodfacts.org')) {
+                return response(200, { products: [] });
+            }
+            return response(200, {
+                products: [
+                    {
+                        code: '0051179123456',
+                        product_name: 'Laxmi Paneer Paratha',
+                        brands: 'Laxmi',
+                        serving_size: '1 paratha (100 g)',
+                        nutriments: { 'energy-kcal_100g': 290, proteins_100g: 9, carbohydrates_100g: 38, fat_100g: 11 }
+                    }
+                ]
+            });
+        };
+        a.document.getElementById('food-search-input').value = 'laxmi paratha';
+        await a.run('triggerMainSearch()');
+        assert.ok(diasporaUrls.some(u => u.includes('in.openfoodfacts.org')), `[${label}] Should try in.openfoodfacts.org first`);
+        assert.ok(diasporaUrls.some(u => u.includes('world.openfoodfacts.org')), `[${label}] Should fallback to world.openfoodfacts.org when India filter yields 0`);
+        const diasporaRes = plain(a.run('lastSearchResults'));
+        assert.ok(diasporaRes.some(f => /Laxmi Paneer Paratha/i.test(f.name)), `[${label}] Diaspora fallback product must appear`);
 
         // When offline Indian hits exist and in.openfoodfacts.org errors, fail silently without scary banner
         a.context.fetch = async () => response(503, {});
@@ -609,5 +681,81 @@ test('Multi-dish Indian thali Vision AI splits into #modal-ai-results and custom
         a.run('saveCustomFood()');
         const saved890 = plain(a.run("appState.customPacks.find(f => f.name === 'Local Namkeen Sev')"));
         assert.equal(saved890.region, 'Indian', `[${label}] Custom 890 barcode food must auto-tag region='Indian'`);
+    }
+});
+
+// ============================================================================
+// 9. Hinglish/Regional Search, Offline Packaged Brand NLP & Live Glare Mode
+// ============================================================================
+test('Hinglish/regional search aliases, offline packaged brand NLP (packet/pack/bar), and live contrast scan mode achieve WASM/Strict-CSP parity', () => {
+    for (const { label, a } of createApps()) {
+        // Hinglish & South/North Indian regional aliases resolve as #1 hit
+        const regionalChecks = [
+            ['chaach', /Chaas \/ Masala Buttermilk/i],
+            ['lady finger', /Bhindi Masala/i],
+            ['thosai', /Plain Dosa/i],
+            ['chikki', /Paper Boat Peanut Chikki/i],
+            ['khichri', /Khichdi \/ Moong Dal Khichuri/i]
+        ];
+        for (const [q, re] of regionalChecks) {
+            const res = plain(a.run(`searchLocalUnified(${json(q)}, { limit: 3 })`));
+            assert.ok(res.foods.length > 0, `[${label}] Expected search hits for "${q}"`);
+            assert.match(res.foods[0].name, re, `[${label}] Expected #1 hit ${re} for "${q}", got ${res.foods[0].name}`);
+        }
+
+        // Offline NLP parses Indian packaged brands + packet/pack/bar units + Hinglish dishes accurately
+        const maggiEggs = plain(a.run(`parseNaturalMeal("1 packet maggi and 2 boiled eggs")`));
+        assert.equal(maggiEggs.items.length, 2, `[${label}] Expected 2 clauses for Maggi + eggs`);
+        assert.equal(maggiEggs.items[0].matched, true);
+        assert.match(maggiEggs.items[0].food.name, /Maggi 2-Minute Masala Noodles/i);
+        assert.ok(maggiEggs.items[0].food.calories >= 285 && maggiEggs.items[0].food.calories <= 315, `[${label}] 1 packet Maggi (70g) should be ~299 kcal, got ${maggiEggs.items[0].food.calories}`);
+        assert.equal(maggiEggs.items[1].matched, true);
+        assert.match(maggiEggs.items[1].food.name, /Egg/i);
+
+        const chillaChaach = plain(a.run(`parseNaturalMeal("2 besan chilla, 1 glass chaach")`));
+        assert.equal(chillaChaach.items.length, 2);
+        assert.equal(chillaChaach.items[0].matched, true);
+        assert.match(chillaChaach.items[0].food.name, /Besan Chilla/i);
+        assert.equal(chillaChaach.items[1].matched, true);
+        assert.match(chillaChaach.items[1].food.name, /Chaas \/ Masala Buttermilk/i);
+
+        const ritebiteLassi = plain(a.run(`parseNaturalMeal("1 bar ritebite and 1 pack amul protein lassi")`));
+        assert.equal(ritebiteLassi.items.length, 2);
+        assert.equal(ritebiteLassi.items[0].matched, true);
+        assert.match(ritebiteLassi.items[0].food.name, /RiteBite Max Protein Bar/i);
+        assert.ok(ritebiteLassi.items[0].food.protein >= 9 && ritebiteLassi.items[0].food.protein <= 11);
+        assert.equal(ritebiteLassi.items[1].matched, true);
+        assert.match(ritebiteLassi.items[1].food.name, /Amul High Protein Plain Lassi/i);
+        assert.ok(ritebiteLassi.items[1].food.protein >= 14 && ritebiteLassi.items[1].food.protein <= 16);
+
+        // Non-brand clause ("1 bowl oats") stays unaffected when another clause has a packaged brand ("alpino peanut butter")
+        const oatsAlpino = plain(a.run(`parseNaturalMeal("1 bowl oats and 2 tbsp alpino peanut butter")`));
+        assert.equal(oatsAlpino.items.length, 2);
+        assert.match(oatsAlpino.items[0].food.name, /Rolled Oats/i);
+        assert.match(oatsAlpino.items[1].food.name, /Alpino Natural Peanut Butter/i);
+
+        const nutrelaRice = plain(a.run(`parseNaturalMeal("1 serving nutrela soya chunks and 1 cup basmati rice")`));
+        assert.equal(nutrelaRice.items.length, 2);
+        assert.match(nutrelaRice.items[0].food.name, /Nutrela Soya Chunks/i);
+        assert.ok(nutrelaRice.items[0].food.protein >= 25 && nutrelaRice.items[0].food.protein <= 27);
+        assert.match(nutrelaRice.items[1].food.name, /Basmati Rice/i);
+
+        // Zero interference on generic non-brand queries
+        assert.deepEqual(plain(a.run(`getIndianPackagedFoodsForNlp("2 rotis and 1 katori dal tadka")`)), []);
+        assert.deepEqual(plain(a.run(`getIndianPackagedFoodsForNlp("2 tbsp peanut butter")`)), []);
+
+        // Foil glare contrast stretch expands narrow low-contrast luminance range cleanly
+        const stretched = plain(a.run(`(() => {
+            const buf = new Uint8ClampedArray([110, 110, 110, 255, 140, 140, 140, 255]);
+            let putCalled = false;
+            const ctx = {
+                getImageData: () => ({ data: buf }),
+                putImageData: () => { putCalled = true; }
+            };
+            enhanceCanvasBarcodeContrast(ctx, 2, 1);
+            return { putCalled, dark: buf[0], light: buf[4] };
+        })()`));
+        assert.equal(stretched.putCalled, true, `[${label}] enhanceCanvasBarcodeContrast must write back enhanced pixels`);
+        assert.ok(stretched.dark < 20 && stretched.light > 235, `[${label}] Expected stretched contrast near 0..255, got ${stretched.dark}..${stretched.light}`);
     }
 });

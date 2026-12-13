@@ -95,8 +95,8 @@ async function searchOpenFoodFacts(
         const data: { products?: Record<string, any>[] } = (await res.json()) as {
             products?: Record<string, any>[];
         };
-        if (!Array.isArray(data.products)) return [];
-        return data.products
+        const rawProducts: Record<string, any>[] = Array.isArray(data.products) ? data.products : [];
+        const parsed: FoodItem[] = rawProducts
             .map((p: Record<string, any>): FoodItem => {
                 const food: FoodItem = foodFromOpenFoodFactsProduct(p);
                 if (isIndia) {
@@ -110,6 +110,10 @@ async function searchOpenFoodFacts(
                 ...f,
                 name: f.brand ? `${f.name} (${f.brand})` : f.name
             }));
+        if (isIndia && parsed.length === 0) {
+            return searchOpenFoodFacts(query, { retries: 0, country: '' }).catch((): FoodItem[] => []);
+        }
+        return parsed;
     } catch (err: unknown) {
         if (retries > 0) {
             await new Promise<void>((resolve: () => void) => {

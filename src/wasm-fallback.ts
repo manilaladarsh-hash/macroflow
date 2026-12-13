@@ -1941,7 +1941,10 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 case 'cup': case 'cups': return { kind: 'cup' };
                 case 'scoop': case 'scoops': return { kind: 'scoop' };
                 case 'slice': case 'slices': return { kind: 'slice' };
-                case 'serving': case 'servings': return { kind: 'serving' };
+                case 'serving': case 'servings':
+                case 'packet': case 'packets': case 'pack': case 'packs': case 'pkt': case 'pkts':
+                case 'sachet': case 'sachets': case 'pouch': case 'pouches': case 'bar': case 'bars':
+                    return { kind: 'serving' };
                 case 'katori': case 'katoris': case 'vati': case 'vatis': return { kind: 'katori' };
                 case 'bowl': case 'bowls': case 'bowlful': return { kind: 'bowl' };
                 case 'plate': case 'plates': case 'thali': case 'thalis': return { kind: 'plate' };

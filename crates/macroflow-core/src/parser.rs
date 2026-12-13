@@ -668,7 +668,8 @@ fn classify_unit_word(u: &str) -> Option<ParsedUnit> {
         "cup" | "cups" => Some(ParsedUnit::Cup),
         "scoop" | "scoops" => Some(ParsedUnit::Scoop),
         "slice" | "slices" => Some(ParsedUnit::Slice),
-        "serving" | "servings" => Some(ParsedUnit::Serving),
+        "serving" | "servings" | "packet" | "packets" | "pack" | "packs" | "pkt" | "pkts"
+        | "sachet" | "sachets" | "pouch" | "pouches" | "bar" | "bars" => Some(ParsedUnit::Serving),
         "katori" | "katoris" | "vati" | "vatis" => Some(ParsedUnit::Katori),
         "bowl" | "bowls" | "bowlful" => Some(ParsedUnit::Bowl),
         "plate" | "plates" | "thali" | "thalis" => Some(ParsedUnit::Plate),
@@ -2889,5 +2890,63 @@ mod tests {
             scale_food_portion(&micro_heavy, 1e10).unwrap_err(),
             "Amount is too large."
         );
+    }
+
+    #[test]
+    fn parses_indian_packaged_units_and_hinglish_aliases() {
+        let maggi = json!({
+            "name": "Maggi 2-Minute Masala Noodles",
+            "brand": "Maggi",
+            "calories": 427,
+            "protein": 8.0,
+            "carbs": 63.5,
+            "fats": 15.7,
+            "servingSize": 100.0,
+            "servingUnit": "g",
+            "servingQuantity": 70.0,
+            "servingLabel": "1 packet (70 g)"
+        });
+        let res = parse_natural_meal("1 packet maggi and 2 boiled eggs", &[maggi]);
+        let items = res.get("items").and_then(|v| v.as_array()).unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(
+            items[0].pointer("/food/name").and_then(|v| v.as_str()),
+            Some("Maggi 2-Minute Masala Noodles")
+        );
+        assert_eq!(
+            items[0].pointer("/food/calories").and_then(|v| v.as_i64()),
+            Some(299)
+        );
+        assert_eq!(
+            items[1].pointer("/food/name").and_then(|v| v.as_str()),
+            Some("Whole Large Egg (Boiled)")
+        );
+
+        let regional = parse_natural_meal(
+            "1 glass chaach, 1 katori lady finger, 2 thosai, 1 bowl khichri",
+            &[],
+        );
+        let ritems = regional.get("items").and_then(|v| v.as_array()).unwrap();
+        assert_eq!(ritems.len(), 4);
+        assert!(ritems[0]
+            .pointer("/food/name")
+            .and_then(|v| v.as_str())
+            .unwrap()
+            .contains("Chaas"));
+        assert!(ritems[1]
+            .pointer("/food/name")
+            .and_then(|v| v.as_str())
+            .unwrap()
+            .contains("Bhindi Masala"));
+        assert!(ritems[2]
+            .pointer("/food/name")
+            .and_then(|v| v.as_str())
+            .unwrap()
+            .contains("Plain Dosa"));
+        assert!(ritems[3]
+            .pointer("/food/name")
+            .and_then(|v| v.as_str())
+            .unwrap()
+            .contains("Khichdi"));
     }
 }

@@ -876,6 +876,12 @@ function parseNaturalMeal(text: string, extraFoods?: FoodItem[]): NaturalMealPar
             micros: perSrvMicros
         });
     }
+    if (typeof getIndianPackagedFoodsForNlp === 'function') {
+        const indianPackaged: FoodItem[] = getIndianPackagedFoodsForNlp(text);
+        if (indianPackaged.length > 0) {
+            extras.push(...indianPackaged);
+        }
+    }
     return rustWasm.parseNaturalMeal(text, extras);
 }
 

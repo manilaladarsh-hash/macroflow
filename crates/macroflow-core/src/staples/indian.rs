@@ -601,7 +601,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 120.0, lbl: "1 katori (120 g)",
         kind: "Vegetable", store: "IFCT (Indian)",
         cuisine: "North Indian", region: "Indian",
-        aliases: "bhindi fry,okra curry,ladyfinger",
+        aliases: "bhindi fry,okra curry,ladyfinger,lady finger,ladies finger",
         micros: &[
             ("vitk", 38.0), ("vitc", 16.8), ("folate", 48.0), ("calcium", 74.0),
             ("magnesium", 46.0), ("potassium", 256.0), ("phosphorus", 54.0),
@@ -731,7 +731,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 95.0, lbl: "1 dosa (95 g)",
         kind: "Grain", store: "IFCT (Indian)",
         cuisine: "South Indian", region: "Indian",
-        aliases: "dosa,dosas,dosai,dosais,sada dosa",
+        aliases: "dosa,dosas,dosai,dosais,thosai,sada dosa",
         micros: &[
             ("iron", 1.32), ("calcium", 26.0), ("magnesium", 31.0), ("phosphorus", 88.0),
             ("potassium", 122.0), ("sodium", 285.0), ("thiamin", 0.15), ("riboflavin", 0.1),
@@ -1538,7 +1538,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 220.0, lbl: "1 bowl (220 g)",
         kind: "Mixed Dish", store: "IFCT (Indian)",
         cuisine: "East Indian", region: "Indian",
-        aliases: "khichuri,dal khichdi,moong dal khichdi,kichadi",
+        aliases: "khichuri,dal khichdi,moong dal khichdi,kichadi,khichri,khichadi",
         micros: &[
             ("folate", 52.0), ("iron", 1.05), ("magnesium", 28.0), ("phosphorus", 76.0),
             ("potassium", 156.0), ("calcium", 22.0), ("vita", 26.0), ("zinc", 0.68),
@@ -2453,7 +2453,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "ml", qty: 250.0, lbl: "1 glass (250 ml)",
         kind: "Beverage", store: "IFCT (Indian)",
         cuisine: "Indian", region: "Indian",
-        aliases: "chhaas,mattha,mor,majjiga,taak",
+        aliases: "chhaas,chaach,chach,chhaach,mattha,mor,neer mor,majjiga,taak",
         micros: &[
             ("calcium", 55.0), ("phosphorus", 42.0), ("potassium", 72.0),
             ("sodium", 180.0), ("riboflavin", 0.08), ("vitb12", 0.18),

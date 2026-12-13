@@ -79,17 +79,31 @@ let labelCapture: ScannerLabelCaptureState | null = null;
 let scannerMissSuggestions: FoodItem[] = [];
 
 // ============================================================================
-// Verified Offline Indian Packaged Barcode Catalog (77 real GS1 India 890 SKUs)
+// Verified Offline Indian & Diaspora Packaged Barcode Catalog (202 real SKUs)
 // ============================================================================
-// Compact tuple schema (all macros per 100 g or per 100 ml, grounded in FSSAI
-// back-of-pack labels & Open Food Facts India; every barcode mathematically
-// passes GTIN-13 validation):
-// [codes, name, brand, type, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel, packNote?]
+// Compact tuple schema (all macros per 100 g or per 100 ml, grounded in FSSAI /
+// North American Indian grocery labels & Open Food Facts; every barcode passes
+// GTIN-13 validation: 195 GS1 India 890 SKUs + 7 Canada/US/UK diaspora SKUs):
+// [codes, name, brand, typeCode, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel]
+type IndianTypeCode = 'D' | 'G' | 'S' | 'B' | 'F' | 'N' | 'L' | 'C' | 'M';
+
+const INDIAN_TYPE_MAP: Readonly<Record<IndianTypeCode, string>> = {
+    D: 'Dairy/Eggs',
+    G: 'Grain',
+    S: 'Snack',
+    B: 'Beverage',
+    F: 'Fats/Oils',
+    N: 'Nuts/Seeds',
+    L: 'Legume',
+    C: 'Condiment',
+    M: 'Mixed Dish'
+};
+
 type IndianPackagedSpec = readonly [
     readonly string[],
     string,
     string,
-    string,
+    IndianTypeCode,
     number,
     number,
     number,
@@ -104,72 +118,123 @@ type IndianPackagedSpec = readonly [
 ];
 
 const INDIAN_PACKAGED_SPECS: readonly IndianPackagedSpec[] = [
-    // Dairy, Paneer, Dahi, Milk & High-Protein Dairy
-    [['8901262010320'], 'Amul Pasteurised Butter', 'Amul', 'Fats/Oils', 722, 0.5, 0, 80, 0, 0, 48, 836, 'g', 10, '1 tbsp (10 g)'],
-    [['8901262153577'], 'Amul Taaza Toned Milk', 'Amul', 'Dairy/Eggs', 58, 3, 4.8, 3, 0, 4.8, 2, 37, 'ml', 180, '1 pack (180 ml)'],
-    [['8901262260107', '8901262150095'], 'Amul Gold Full Cream Milk', 'Amul', 'Dairy/Eggs', 87, 3.1, 5, 6, 0, 5, 3.9, 45, 'ml', 200, '1 glass (200 ml)'],
-    [['8901262180108'], 'Amul Malai Paneer', 'Amul', 'Dairy/Eggs', 314, 20, 4.5, 25, 0, 1.5, 15, 35, 'g', 50, '1 portion (50 g)'],
-    [['8901262200677', '8901262202381'], 'Amul Masti Dahi (Curd)', 'Amul', 'Dairy/Eggs', 65, 3.9, 4.6, 3.1, 0, 4.6, 2, 48, 'g', 100, '1 cup (100 g)'],
-    [['8901262153607'], 'Amul High Protein Plain Lassi', 'Amul', 'Beverage', 54, 7.5, 4.5, 0.6, 0, 2, 0.4, 55, 'ml', 200, '1 pack (200 ml)'],
-    [['8901262202046'], 'Amul Rose / Sweet Lassi', 'Amul', 'Beverage', 84, 2.3, 14.5, 1.8, 0, 12.5, 1.2, 40, 'ml', 200, '1 pack (200 ml)'],
-    [['8901262020404'], 'Amul Processed Cheese Slices', 'Amul', 'Dairy/Eggs', 311, 20, 1.5, 25, 0, 0, 16, 1200, 'g', 20, '1 slice (20 g)'],
-    [['8901262020039'], 'Amul Processed Cheese Cubes', 'Amul', 'Dairy/Eggs', 311, 20, 1.5, 25, 0, 0, 16, 1200, 'g', 25, '1 cube (25 g)'],
-    [['8901648004424'], 'Mother Dairy Fit Life Low Fat Milk', 'Mother Dairy', 'Dairy/Eggs', 46, 3.2, 4.9, 1.5, 0, 4.9, 1, 40, 'ml', 200, '1 glass (200 ml)'],
-    [['8901648181866', '8901648022169'], 'Mother Dairy Classic Dahi (Curd)', 'Mother Dairy', 'Dairy/Eggs', 62, 3.5, 4.8, 3.1, 0, 4.5, 2, 45, 'g', 100, '1 cup (100 g)'],
-    [['8901648097983'], 'Mother Dairy Ultimate Dahi', 'Mother Dairy', 'Dairy/Eggs', 74, 3.8, 5, 4.3, 0, 4.5, 2.8, 45, 'g', 100, '1 cup (100 g)'],
-    [['8904083302339'], 'Milky Mist Greek Yogurt', 'Milky Mist', 'Dairy/Eggs', 102, 7.2, 13.4, 2.2, 0.5, 10.8, 1.4, 59, 'g', 100, '1 cup (100 g)'],
-    [['8906059636721'], 'Epigamia Turbo High Protein Greek Yogurt', 'Epigamia', 'Dairy/Eggs', 67, 12, 4.8, 0, 0, 3.5, 0, 45, 'g', 140, '1 cup (140 g)'],
-    [['8904132973718'], 'Independence Pure Desi Ghee', 'Independence', 'Fats/Oils', 897, 0, 0, 99.7, 0, 0, 62, 0, 'g', 5, '1 tsp (5 g)'],
+    // Dairy, Paneer, Dahi, Milk, Ghee & High-Protein Dairy
+    [['8901262010320'], 'Amul Pasteurised Butter', 'Amul', 'F', 722, 0.5, 0, 80, 0, 0, 48, 836, 'g', 10, '1 tbsp (10 g)'],
+    [['8901262030366', '8901262030175', '8901262030533'], 'Amul Pure Ghee', 'Amul', 'F', 897, 0, 0, 99.7, 0, 0, 62, 0, 'g', 5, '1 tsp (5 g)'],
+    [['8901262153577'], 'Amul Taaza Toned Milk', 'Amul', 'D', 58, 3, 4.8, 3, 0, 4.8, 2, 37, 'ml', 180, '1 pack (180 ml)'],
+    [['8901262260107', '8901262150095'], 'Amul Gold Full Cream Milk', 'Amul', 'D', 87, 3.1, 5, 6, 0, 5, 3.9, 45, 'ml', 200, '1 glass (200 ml)'],
+    [['8901262180108'], 'Amul Malai Paneer', 'Amul', 'D', 314, 20, 4.5, 25, 0, 1.5, 15, 35, 'g', 50, '1 portion (50 g)'],
+    [['8901262180429'], 'Amul High Protein Paneer', 'Amul', 'D', 212, 25, 4, 10.5, 0, 4, 6.5, 190, 'g', 50, '1 portion (50 g)'],
+    [['8901262200677', '8901262202381'], 'Amul Masti Dahi (Curd)', 'Amul', 'D', 65, 3.9, 4.6, 3.1, 0, 4.6, 2, 48, 'g', 100, '1 cup (100 g)'],
+    [['8901262153607'], 'Amul High Protein Plain Lassi', 'Amul', 'B', 54, 7.5, 4.5, 0.6, 0, 2, 0.4, 55, 'ml', 200, '1 pack (200 ml)'],
+    [['8901262202046'], 'Amul Rose / Sweet Lassi', 'Amul', 'B', 84, 2.3, 14.5, 1.8, 0, 12.5, 1.2, 40, 'ml', 200, '1 pack (200 ml)'],
+    [['8901262020404'], 'Amul Processed Cheese Slices', 'Amul', 'D', 311, 20, 1.5, 25, 0, 0, 16, 1200, 'g', 20, '1 slice (20 g)'],
+    [['8901262020039'], 'Amul Processed Cheese Cubes', 'Amul', 'D', 311, 20, 1.5, 25, 0, 0, 16, 1200, 'g', 25, '1 cube (25 g)'],
+    [['8901262070454'], 'Amul Dark Chocolate (55% Rich Cocoa)', 'Amul', 'S', 540, 6.5, 51, 34, 7, 44, 21, 15, 'g', 20, '4 cubes (20 g)'],
+    [['8901648004424'], 'Mother Dairy Fit Life Low Fat Milk', 'Mother Dairy', 'D', 46, 3.2, 4.9, 1.5, 0, 4.9, 1, 40, 'ml', 200, '1 glass (200 ml)'],
+    [['8901648181866', '8901648022169'], 'Mother Dairy Classic Dahi (Curd)', 'Mother Dairy', 'D', 62, 3.5, 4.8, 3.1, 0, 4.5, 2, 45, 'g', 100, '1 cup (100 g)'],
+    [['8901648097983'], 'Mother Dairy Ultimate Dahi', 'Mother Dairy', 'D', 74, 3.8, 5, 4.3, 0, 4.5, 2.8, 45, 'g', 100, '1 cup (100 g)'],
+    [['8904083300021', '8904083300045', '8904083300106'], 'Milky Mist Fresh Paneer', 'Milky Mist', 'D', 308, 19.5, 4.5, 23.5, 0, 2, 15, 40, 'g', 50, '1 portion (50 g)'],
+    [['8904083322856'], 'Milky Mist High Protein Paneer', 'Milky Mist', 'D', 204, 25, 5.8, 9, 0, 5.8, 6.2, 55, 'g', 50, '1 portion (50 g)'],
+    [['8904083302339'], 'Milky Mist Greek Yogurt', 'Milky Mist', 'D', 102, 7.2, 13.4, 2.2, 0.5, 10.8, 1.4, 59, 'g', 100, '1 cup (100 g)'],
+    [['8906059636721'], 'Epigamia Turbo High Protein Greek Yogurt', 'Epigamia', 'D', 67, 12, 4.8, 0, 0, 3.5, 0, 45, 'g', 140, '1 cup (140 g)'],
+    [['8904132973718'], 'Independence Pure Desi Ghee', 'Independence', 'F', 897, 0, 0, 99.7, 0, 0, 62, 0, 'g', 5, '1 tsp (5 g)'],
+    [['8904422702233', '8904422700222', '8904109465284'], 'Patanjali Cow Ghee', 'Patanjali', 'F', 897, 0, 0, 99.7, 0, 0, 65, 0, 'g', 5, '1 tsp (5 g)'],
 
-    // Fitness, Protein Bars, Peanut Butter, Oats & Indian Breakfast Mixes
-    [['8908010900087', '8908010900094', '8908010900384', '8906136650633'], 'Pintola All Natural Peanut Butter', 'Pintola', 'Nuts/Seeds', 633, 30, 18, 49, 9, 3, 7, 19, 'g', 32, '2 tbsp (32 g)'],
-    [['8908013479139'], 'The Whole Truth Cranberry Protein Bar', 'The Whole Truth', 'Snack', 392, 23.1, 46.2, 13.5, 7.7, 25, 2.5, 85, 'g', 52, '1 bar (52 g)'],
-    [['8908005144618'], 'Yogabar Super Muesli (No Added Sugar)', 'Yogabar', 'Grain', 385, 12, 65, 9, 10, 6, 1.5, 60, 'g', 40, '1 bowl (40 g)'],
-    [['8904335601890', '8904335603931'], 'Yogabar High Protein Muesli', 'Yogabar', 'Grain', 396, 21, 56, 9.5, 8.5, 9, 2, 140, 'g', 50, '1 bowl (50 g)'],
-    [['8906116956243'], 'MuscleBlaze Rolled Oats', 'MuscleBlaze', 'Grain', 389, 13.5, 66.3, 7, 10.6, 1, 1.3, 5, 'g', 40, '1 bowl (40 g)'],
-    [['8906116957585'], 'MuscleBlaze High Protein Oats', 'MuscleBlaze', 'Grain', 390, 22, 58, 7.5, 11, 6, 1.8, 120, 'g', 50, '1 bowl (50 g)'],
-    [['8906116954973'], 'MuscleBlaze Chocolate Peanut Butter', 'MuscleBlaze', 'Nuts/Seeds', 606, 27, 26, 44, 7.5, 11, 8, 95, 'g', 32, '2 tbsp (32 g)'],
-    [['8901088759533', '8901088129800', '8901088065559', '8901088068741'], 'Saffola Classic Masala Oats', 'Saffola', 'Grain', 392, 9.2, 69.5, 8.2, 9, 3.5, 2.5, 1150, 'g', 38, '1 sachet (38 g)'],
-    [['8906020580541'], 'iD Fresh Idly & Dosa Batter', 'iD Fresh', 'Grain', 142, 4.5, 29.5, 0.5, 2, 0, 0.1, 210, 'g', 100, '2 idlis / 1 dosa (100 g)'],
-    [['8906020582743'], 'iD Fresh Protein Idly & Dosa Batter', 'iD Fresh', 'Grain', 186, 15.2, 30.5, 0.3, 2.9, 0, 0.2, 164, 'g', 100, '2 idlis / 1 dosa (100 g)'],
-    [['8901042967325'], 'MTR 3-Minute Breakfast Poha Mix', 'MTR', 'Grain', 415, 7.5, 72, 10.5, 3.5, 4.5, 3, 860, 'g', 60, '1 packet (60 g)'],
+    // Fitness, High-Protein Bars, Soya, Peanut Butter, Oats & Indian Breakfast Mixes
+    [['8906032010982', '8906032011019', '8906032018926'], 'Nutrela Soya Chunks', 'Nutrela', 'L', 345, 52, 33, 0.5, 13, 0, 0.1, 10, 'g', 50, '1 serving dry (50 g)'],
+    [['8906032016984'], 'Nutrela Soya Mini Chunks', 'Nutrela', 'L', 345, 52, 33, 0.5, 13, 0, 0.1, 10, 'g', 50, '1 serving dry (50 g)'],
+    [['8906009532172', '8906009536217', '8906009532813'], 'RiteBite Max Protein Bar', 'RiteBite', 'S', 386, 20, 52, 12, 9.2, 12, 4.5, 95, 'g', 50, '1 bar (50 g)'],
+    [['8906009537023'], 'RiteBite Max Protein Millet Wafer', 'RiteBite', 'S', 455, 25, 41.8, 21, 8, 1, 7, 110, 'g', 40, '1 pack (40 g)'],
+    [['8908010900087', '8908010900094', '8908010900384', '8906136650633'], 'Pintola All Natural Peanut Butter', 'Pintola', 'N', 633, 30, 18, 49, 9, 3, 7, 19, 'g', 32, '2 tbsp (32 g)'],
+    [['8906127550010', '8906127550003', '8906127550140', '8906127550065', '8906127550119'], 'Alpino Natural Peanut Butter', 'Alpino', 'N', 628, 30, 19, 48, 9, 4, 7.5, 15, 'g', 32, '2 tbsp (32 g)'],
+    [['8906127550836'], 'Alpino Chocolate Peanut Butter Crunch', 'Alpino', 'N', 606, 24, 22, 47, 7, 10.5, 11, 90, 'g', 32, '2 tbsp (32 g)'],
+    [['8904327600887', '8904327600924', '8904327602348', '8908003113913', '8904327600917'], 'MyFitness Original Peanut Butter', 'MyFitness', 'N', 625, 28, 20, 48, 8, 5, 8.5, 180, 'g', 32, '2 tbsp (32 g)'],
+    [['8904327600405', '8904327600337', '8904327600948'], 'MyFitness Chocolate Peanut Butter', 'MyFitness', 'N', 605, 22, 24, 48, 8, 10, 14, 190, 'g', 32, '2 tbsp (32 g)'],
+    [['8908013479139'], 'The Whole Truth Cranberry Protein Bar', 'The Whole Truth', 'S', 392, 23.1, 46.2, 13.5, 7.7, 25, 2.5, 85, 'g', 52, '1 bar (52 g)'],
+    [['8908005144618'], 'Yogabar Super Muesli (No Added Sugar)', 'Yogabar', 'G', 385, 12, 65, 9, 10, 6, 1.5, 60, 'g', 40, '1 bowl (40 g)'],
+    [['8904335601890', '8904335603931'], 'Yogabar High Protein Muesli', 'Yogabar', 'G', 396, 21, 56, 9.5, 8.5, 9, 2, 140, 'g', 50, '1 bowl (50 g)'],
+    [['8906116956243'], 'MuscleBlaze Rolled Oats', 'MuscleBlaze', 'G', 389, 13.5, 66.3, 7, 10.6, 1, 1.3, 5, 'g', 40, '1 bowl (40 g)'],
+    [['8906116957585'], 'MuscleBlaze High Protein Oats', 'MuscleBlaze', 'G', 390, 22, 58, 7.5, 11, 6, 1.8, 120, 'g', 50, '1 bowl (50 g)'],
+    [['8906116954973'], 'MuscleBlaze Chocolate Peanut Butter', 'MuscleBlaze', 'N', 606, 27, 26, 44, 7.5, 11, 8, 95, 'g', 32, '2 tbsp (32 g)'],
+    [['8901088213608', '8901088055772', '8901088050562', '8901088213974'], 'Saffola Oats (Plain Rolled)', 'Saffola', 'G', 389, 13.5, 68.5, 7, 10, 1, 1.5, 8, 'g', 40, '1 bowl (40 g)'],
+    [['8901088704625'], 'Saffola Multigrain Oats', 'Saffola', 'G', 385, 12.5, 70, 6.5, 10.5, 1.5, 1.4, 12, 'g', 40, '1 bowl (40 g)'],
+    [['8901088759533', '8901088129800', '8901088065559', '8901088068741', '8901088068789', '8901088194839', '8901088118330', '8901088068772'], 'Saffola Classic Masala Oats', 'Saffola', 'G', 392, 9.2, 69.5, 8.2, 9, 3.5, 2.5, 1150, 'g', 38, '1 sachet (38 g)'],
+    [['8906020580541'], 'iD Fresh Idly & Dosa Batter', 'iD Fresh', 'G', 142, 4.5, 29.5, 0.5, 2, 0, 0.1, 210, 'g', 100, '2 idlis / 1 dosa (100 g)'],
+    [['8906020582743'], 'iD Fresh Protein Idly & Dosa Batter', 'iD Fresh', 'G', 186, 15.2, 30.5, 0.3, 2.9, 0, 0.2, 164, 'g', 100, '2 idlis / 1 dosa (100 g)'],
+    [['8901042967325'], 'MTR 3-Minute Breakfast Poha Mix', 'MTR', 'G', 415, 7.5, 72, 10.5, 3.5, 4.5, 3, 860, 'g', 60, '1 packet (60 g)'],
 
-    // Instant Noodles, Atta, Dal & Pantry Staples
-    [['8901058000290', '8901058856446', '8901058004144', '8901058901559', '8901058905274'], 'Maggi 2-Minute Masala Noodles', 'Maggi', 'Grain', 427, 8, 63.5, 15.7, 3.6, 1.2, 6.8, 1028, 'g', 70, '1 packet (70 g)'],
-    [['8901058030792'], 'Maggi Nutri-licious Veg Atta Noodles', 'Maggi', 'Grain', 404, 9.5, 62.5, 13, 5.5, 2.2, 5.5, 980, 'g', 72.5, '1 packet (72.5 g)'],
-    [['8901725121129', '8901725121136'], 'Aashirvaad Shudh Chakki Atta', 'Aashirvaad', 'Grain', 369, 10.8, 77.4, 1.8, 11.1, 5.6, 0.4, 5, 'g', 30, '1 roti dry atta (30 g)'],
-    [['8904043926315'], 'Tata Sampann Unpolished Moong Dal', 'Tata Sampann', 'Legume', 348, 24.5, 59.9, 1.2, 8.2, 2.5, 0.3, 18, 'g', 30, '1 dry portion (30 g)'],
-    [['8904043926223'], 'Tata Sampann Unpolished Toor Dal', 'Tata Sampann', 'Legume', 343, 22.3, 62.8, 1.5, 9.1, 2.2, 0.3, 17, 'g', 30, '1 dry portion (30 g)'],
-    [['8904043926117'], 'Tata Sampann Unpolished Urad Dal', 'Tata Sampann', 'Legume', 347, 23, 60, 1, 11.7, 1.5, 0.2, 25, 'g', 30, '1 dry portion (30 g)'],
-    [['8901207051180', '8901207051166'], 'Dabur Pure Honey', 'Dabur', 'Condiment', 320, 0.3, 80, 0, 0, 78, 0, 4, 'g', 15, '1 tbsp (15 g)'],
-    [['8901030492136', '8901030699085'], 'Kissan Fresh Tomato Ketchup', 'Kissan', 'Condiment', 133, 1, 31.1, 0.4, 0.5, 29.2, 0.1, 1100, 'g', 15, '1 tbsp (15 g)'],
-    [['8901030992087'], 'Brooke Bond Red Label Tea (Dry)', 'Brooke Bond', 'Beverage', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea leaves (2 g)'],
+    // Instant Noodles, Atta, Dal, Rice & Pantry Staples
+    [['8901058000290', '8901058856446', '8901058004144', '8901058901559', '8901058905274'], 'Maggi 2-Minute Masala Noodles', 'Maggi', 'G', 427, 8, 63.5, 15.7, 3.6, 1.2, 6.8, 1028, 'g', 70, '1 packet (70 g)'],
+    [['8901058030792'], 'Maggi Nutri-licious Veg Atta Noodles', 'Maggi', 'G', 404, 9.5, 62.5, 13, 5.5, 2.2, 5.5, 980, 'g', 72.5, '1 packet (72.5 g)'],
+    [['8901725005917', '8901725116729', '8901725181246', '0841905090112'], 'Sunfeast YiPPee! Magic Masala Noodles', 'Sunfeast', 'G', 457, 8.6, 62, 20, 4.3, 2.9, 10.2, 1050, 'g', 70, '1 packet (70 g)'],
+    [['8901595862962'], "Ching's Secret Schezwan Chutney", "Ching's Secret", 'C', 177, 1.5, 20, 10, 2.5, 6.7, 2.5, 2267, 'g', 15, '1 tbsp (15 g)'],
+    [['8901725121129', '8901725121136'], 'Aashirvaad Shudh Chakki Atta', 'Aashirvaad', 'G', 369, 10.8, 77.4, 1.8, 11.1, 5.6, 0.4, 5, 'g', 30, '1 roti dry atta (30 g)'],
+    [['8904043926315'], 'Tata Sampann Unpolished Moong Dal', 'Tata Sampann', 'L', 348, 24.5, 59.9, 1.2, 8.2, 2.5, 0.3, 18, 'g', 30, '1 dry portion (30 g)'],
+    [['8904043926223'], 'Tata Sampann Unpolished Toor Dal', 'Tata Sampann', 'L', 343, 22.3, 62.8, 1.5, 9.1, 2.2, 0.3, 17, 'g', 30, '1 dry portion (30 g)'],
+    [['8904043926117'], 'Tata Sampann Unpolished Urad Dal', 'Tata Sampann', 'L', 347, 23, 60, 1, 11.7, 1.5, 0.2, 25, 'g', 30, '1 dry portion (30 g)'],
+    [['8904043926728'], 'Tata Sampann 100% Chana Dal Besan', 'Tata Sampann', 'L', 387, 22, 58, 6.7, 10, 5, 0.8, 24, 'g', 30, '2 tbsp dry (30 g)'],
+    [['8904043904061'], 'Tata Sampann High Fibre Poha', 'Tata Sampann', 'G', 358, 7, 77, 1.8, 4.5, 1, 0.4, 12, 'g', 50, '1 dry bowl (50 g)'],
+    [['8906007287029'], 'Fortune Everyday Basmati Rice (Dry)', 'Fortune', 'G', 356, 7.5, 79, 0.6, 1.2, 0.2, 0.2, 5, 'g', 50, '1 dry portion (50 g)'],
+    [['8901207051180', '8901207051166'], 'Dabur Pure Honey', 'Dabur', 'C', 320, 0.3, 80, 0, 0, 78, 0, 4, 'g', 15, '1 tbsp (15 g)'],
+    [['8901030492136', '8901030699085'], 'Kissan Fresh Tomato Ketchup', 'Kissan', 'C', 133, 1, 31.1, 0.4, 0.5, 29.2, 0.1, 1100, 'g', 15, '1 tbsp (15 g)'],
+    [['8901030922787', '8901030922770', '8901030831690', '8901030535093', '8901030831706', '8901030535048'], 'Kissan Mixed Fruit Jam', 'Kissan', 'C', 272, 0.3, 68, 0, 0.5, 66, 0, 30, 'g', 20, '1 tbsp (20 g)'],
+    [['8901030992087'], 'Brooke Bond Red Label Tea (Dry)', 'Brooke Bond', 'B', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea leaves (2 g)'],
 
-    // Biscuits, Namkeen, Snacks & Malt Drinks
-    [['8901719134845', '8901719134852', '8901719121906', '8901719101038', '8901719101090'], 'Parle-G Original Glucose Biscuits', 'Parle', 'Snack', 448, 7, 78.4, 11.8, 0.7, 25.5, 6.2, 260, 'g', 45, '1 small pack (45 g)'],
-    [['8901063162648', '8901063162464', '8901063162242'], 'Britannia Marie Gold Biscuits', 'Britannia', 'Snack', 445, 7.9, 79.5, 10.6, 2.2, 21.2, 5.1, 316, 'g', 25, '4 biscuits (25 g)'],
-    [['8901063092884', '8901063151338', '8901063151499'], 'Britannia Good Day Cashew Cookies', 'Britannia', 'Snack', 512, 6.6, 67, 24, 2, 22, 11, 320, 'g', 28, '3 cookies (28 g)'],
-    [['8901063142022', '8901063142855', '8901063136403'], 'Britannia NutriChoice Digestive Biscuits', 'Britannia', 'Snack', 475, 7.5, 66, 20, 6, 15, 9, 410, 'g', 30, '3 biscuits (30 g)'],
-    [['8904004400083', '8904063200051'], "Haldiram's Bhujia Sev", "Haldiram's", 'Snack', 575, 12, 36, 43, 3.5, 1, 11.5, 788, 'g', 30, '1 handful (30 g)'],
-    [['8901491100519', '8901491367219'], 'Kurkure Masala Munch', 'Kurkure', 'Snack', 545, 6, 56, 31, 2.5, 2, 10, 570, 'g', 30, '1 serving (30 g)'],
-    [['8901491000789', '8901491001137', '8901491503020', '8901491502023'], "Lay's India's Magic Masala Chips", "Lay's", 'Snack', 555, 7.2, 51.2, 35.7, 3.5, 1, 14.5, 815, 'g', 28, '1 small pack (28 g)'],
-    [['8906090572132'], 'Too Yumm! Karare Baked Munchy Masala', 'Too Yumm!', 'Snack', 448, 7.2, 69, 15.8, 3, 5.5, 5.5, 780, 'g', 30, '1 serving (30 g)'],
-    [['8909106038714'], 'Horlicks Classic Malt Drink Mix', 'Horlicks', 'Beverage', 368, 11, 76, 2, 1.5, 13.5, 0.8, 390, 'g', 27, '3 tbsp (27 g)'],
-    [['8901233020341'], 'Cadbury Bournvita Health Drink Mix', 'Cadbury', 'Beverage', 382, 7, 84, 2, 2.5, 37, 1.2, 210, 'g', 20, '2 tbsp (20 g)']
+    // Biscuits, Namkeen, Snacks, Juices & Malt Drinks
+    [['8901719134845', '8901719134852', '8901719121906', '8901719101038', '8901719101090'], 'Parle-G Original Glucose Biscuits', 'Parle', 'S', 448, 7, 78.4, 11.8, 0.7, 25.5, 6.2, 260, 'g', 45, '1 small pack (45 g)'],
+    [['8901719135217', '8901719135323', '8901719122774', '8901719135248', '8901719103032', '8901719135255', '8901719122187'], 'Parle Krackjack Sweet & Salty', 'Parle', 'S', 490, 7.2, 69, 20.5, 2, 19, 9.5, 420, 'g', 28, '5 biscuits (28 g)'],
+    [['8901719121432', '8901719121418', '8901719123801', '8901719901386', '8901719135088', '8901719102035'], 'Parle Monaco Salted Biscuits', 'Parle', 'S', 492, 7.5, 69, 20.6, 2, 9, 9.8, 780, 'g', 25, '6 biscuits (25 g)'],
+    [['8901719130144', '8901719139734', '8901719920752'], 'Parle Hide & Seek Choco Chip', 'Parle', 'S', 496, 6.5, 69, 21.5, 2.5, 33, 11, 220, 'g', 28, '4 cookies (28 g)'],
+    [['8901063162648', '8901063162464', '8901063162242'], 'Britannia Marie Gold Biscuits', 'Britannia', 'S', 445, 7.9, 79.5, 10.6, 2.2, 21.2, 5.1, 316, 'g', 25, '4 biscuits (25 g)'],
+    [['8901063092884', '8901063151338', '8901063151499'], 'Britannia Good Day Cashew Cookies', 'Britannia', 'S', 512, 6.6, 67, 24, 2, 22, 11, 320, 'g', 28, '3 cookies (28 g)'],
+    [['8901063142022', '8901063142855', '8901063136403'], 'Britannia NutriChoice Digestive Biscuits', 'Britannia', 'S', 475, 7.5, 66, 20, 6, 15, 9, 410, 'g', 30, '3 biscuits (30 g)'],
+    [['8901063139206'], 'Britannia Bourbon Chocolate Cream', 'Britannia', 'S', 492, 5.5, 72, 20.2, 2.2, 37, 10, 240, 'g', 25, '2 biscuits (25 g)'],
+    [['8901063019287', '8901063019027', '8901063019249', '8901063203198'], 'Britannia Little Hearts Classic', 'Britannia', 'S', 495, 7, 72, 19.5, 1.8, 25, 9.5, 310, 'g', 25, '1 small pack (25 g)'],
+    [['8901063025509', '8901063035256', '8901063035249'], 'Britannia Milk Bikis', 'Britannia', 'S', 475, 7.5, 71, 18.1, 2, 23, 8.5, 312, 'g', 25, '4 biscuits (25 g)'],
+    [['8901063017870'], 'Britannia 50-50 Sweet & Salty', 'Britannia', 'S', 488, 7.5, 68, 20.5, 2, 14, 9.8, 720, 'g', 25, '5 biscuits (25 g)'],
+    [['8901725015879', '8909081000249', '8901725132873', '8901725015275'], 'Sunfeast Dark Fantasy Choco Fills', 'Sunfeast', 'S', 515, 5.8, 67, 25, 2, 35, 12.5, 210, 'g', 25, '2 cookies (25 g)'],
+    [['8901725133979', '8901725016234'], 'Sunfeast Dark Fantasy Bourbon', 'Sunfeast', 'S', 495, 5.5, 72, 20.5, 2, 36, 10, 230, 'g', 25, '2 biscuits (25 g)'],
+    [['8904004400083', '8904063200051'], "Haldiram's Bhujia Sev", "Haldiram's", 'S', 575, 12, 36, 43, 3.5, 1, 11.5, 788, 'g', 30, '1 handful (30 g)'],
+    [['8904063218155'], "Haldiram's Aloo Bhujia", "Haldiram's", 'S', 562, 9.7, 44.4, 38.1, 3.5, 3.5, 12, 820, 'g', 30, '1 handful (30 g)'],
+    [['8904004403800'], "Haldiram's Moong Dal Namkeen", "Haldiram's", 'S', 515, 20, 48, 27, 6, 1, 7.5, 680, 'g', 30, '1 handful (30 g)'],
+    [['8904063255365', '8904063231826'], "Haldiram's Khatta Meetha", "Haldiram's", 'S', 525, 9.5, 57, 29, 4, 14, 8.5, 690, 'g', 30, '1 handful (30 g)'],
+    [['8904004405415', '8902592000739'], "Haldiram's Soan Papdi", "Haldiram's", 'S', 490, 5.3, 63.4, 23.1, 2.5, 42, 12, 85, 'g', 25, '1 piece (25 g)'],
+    [['8906005500090', '8906005500014', '8905950003465', '8905950002819', '8906005500052'], 'Bikaji Bikaneri Bhujia', 'Bikaji', 'S', 600, 15, 38, 43, 5, 0.5, 14, 797, 'g', 30, '1 handful (30 g)'],
+    [['8901491100519', '8901491367219'], 'Kurkure Masala Munch', 'Kurkure', 'S', 545, 6, 56, 31, 2.5, 2, 10, 570, 'g', 30, '1 serving (30 g)'],
+    [['8901491000789', '8901491001137', '8901491503020', '8901491502023'], "Lay's India's Magic Masala Chips", "Lay's", 'S', 555, 7.2, 51.2, 35.7, 3.5, 1, 14.5, 815, 'g', 28, '1 small pack (28 g)'],
+    [['8901725013660', '8901725013684', '8901725198329', '8901725198442', '8901725198237', '8901725013837'], 'Bingo! Mad Angles Achaari / Masala', 'Bingo!', 'S', 531, 6.5, 57, 31, 3, 4, 14, 760, 'g', 30, '1 serving (30 g)'],
+    [['8901725118938', '8901725196226', '8901725111526', '8909081002267', '8901725011024'], 'Bingo! Tedhe Medhe Masala Tadka', 'Bingo!', 'S', 550, 6.5, 52, 35, 2.5, 2.5, 9, 710, 'g', 30, '1 serving (30 g)'],
+    [['8906090572132'], 'Too Yumm! Karare Baked Munchy Masala', 'Too Yumm!', 'S', 448, 7.2, 69, 15.8, 3, 5.5, 5.5, 780, 'g', 30, '1 serving (30 g)'],
+    [['8906080600920'], 'Paper Boat Peanut Chikki', 'Paper Boat', 'S', 498, 13.9, 56.5, 24, 5, 45.3, 5.4, 26, 'g', 16, '1 bar (16 g)'],
+    [['8906080603938', '8906080604539'], 'Paper Boat Mango / Mixed Fruit', 'Paper Boat', 'B', 63, 0, 15.7, 0, 0, 15.5, 0, 5, 'ml', 250, '1 pack (250 ml)'],
+    [['8902579001599'], 'Frooti Mango Drink', 'Frooti', 'B', 63, 0, 15.8, 0, 0, 14.5, 0, 12, 'ml', 200, '1 pack (200 ml)'],
+    [['8901207004391', '8901888005410', '8901888005397', '8901888040183', '8901207043192'], 'Dabur Real Fruit Power Juice', 'Dabur', 'B', 56, 0, 14, 0, 0, 13.5, 0, 10, 'ml', 200, '1 glass (200 ml)'],
+    [['8909106038714'], 'Horlicks Classic Malt Drink Mix', 'Horlicks', 'B', 368, 11, 76, 2, 1.5, 13.5, 0.8, 390, 'g', 27, '3 tbsp (27 g)'],
+    [['8901233020341'], 'Cadbury Bournvita Health Drink Mix', 'Cadbury', 'B', 382, 7, 84, 2, 2.5, 37, 1.2, 210, 'g', 20, '2 tbsp (20 g)'],
+
+    // Canada / US / UK Indian Grocery Brands (Diaspora UPC-A / EAN-13)
+    [['0182757000516'], "Brar's Malai Paneer", "Brar's", 'D', 315, 19.5, 4, 25, 0, 2, 16, 45, 'g', 50, '1 portion (50 g)'],
+    [['0182757001841'], "Brar's Pure Desi Ghee", "Brar's", 'F', 897, 0, 0, 99.7, 0, 0, 62, 0, 'g', 5, '1 tsp (5 g)'],
+    [['0797677709502'], 'Nanak Gulab Jamun', 'Nanak', 'S', 300, 5, 52, 8, 0.5, 35, 2.5, 50, 'g', 50, '1 piece (50 g)'],
+    [['0011433115117'], 'Deep Indian Kitchen Chicken Tikka Saag', 'Deep Indian Kitchen', 'M', 130, 10.6, 7.5, 6.5, 0.8, 2.5, 2.5, 251, 'g', 255, '1 tray (255 g)'],
+    [['0069276380018'], "Patak's Tikka Masala Simmer Sauce", "Patak's", 'C', 82, 1.6, 8.8, 4.5, 1.6, 4, 0.8, 305, 'g', 125, '1/2 cup (125 g)'],
+    [['0051179996656'], 'Swad Naan Bread', 'Swad', 'G', 348, 8.4, 57, 9.4, 2.6, 1.9, 3.3, 601, 'g', 90, '1 naan (90 g)']
 ];
 
 let indianBarcodeIndex: Map<string, FoodItem> | null = null;
 let indianPackagedListCache: FoodItem[] | null = null;
 
 function buildIndianPackagedFood(spec: IndianPackagedSpec, primaryCode: string): FoodItem {
-    const [, name, brand, type, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel] = spec;
+    const [, name, brand, typeCode, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel] = spec;
     const netCarbs = Math.round(Math.max(0, carbs - fiber) * 10) / 10;
+    const isGs1India = primaryCode.startsWith('890');
     return {
         id: `in_bc_${primaryCode}`,
         name,
         brand,
         store: brand,
-        type,
+        type: INDIAN_TYPE_MAP[typeCode] || 'Snack',
         cuisine: 'Indian',
         region: 'Indian',
         barcode: primaryCode,
@@ -185,8 +250,10 @@ function buildIndianPackagedFood(spec: IndianPackagedSpec, primaryCode: string):
         servingUnit: unit,
         servingQuantity: servingQty,
         servingLabel,
-        source: 'Verified Indian FSSAI Catalog',
-        sourceUrl: `https://in.openfoodfacts.org/product/${primaryCode}`,
+        source: isGs1India ? 'Verified Indian FSSAI Catalog' : 'Verified Indian Grocery Catalog',
+        sourceUrl: isGs1India
+            ? `https://in.openfoodfacts.org/product/${primaryCode}`
+            : `https://world.openfoodfacts.org/product/${primaryCode}`,
         micros: sodiumMg > 0 ? { sodium: sodiumMg } : {},
         missingNutrition: false,
         hasName: true
@@ -213,14 +280,15 @@ function lookupBuiltinIndianBarcode(candidates: string[]): FoodItem | null {
     for (const code of candidates) {
         const hit =
             idx.get(code) ||
-            (code.length === 14 && code.startsWith('0') ? idx.get(code.slice(1)) : undefined);
+            (code.length === 14 && code.startsWith('0') ? idx.get(code.slice(1)) : undefined) ||
+            (code.length === 12 ? idx.get('0' + code) : undefined);
         if (hit) return { ...hit, micros: { ...(hit.micros || {}) } };
     }
     return null;
 }
 
 const INDIAN_PACKAGED_BRAND_TRIGGER_RE =
-    /\b(amul|maggi|maggie|parle|parle[\s-]*g|britannia|haldiram|haldirams|saffola|kurkure|lays|lay's|mother\s+dairy|milky\s+mist|epigamia|whole\s+truth|pintola|yogabar|yoga\s+bar|muscleblaze|muscle\s+blaze|aashirvaad|aashirwad|tata\s+sampann|sampann|id\s+fresh|id\s+batter|mtr|horlicks|bournvita|cadbury|dabur|kissan|brooke\s+bond|red\s+label|independence|too\s+yumm|too\s+yum|karare|marie\s+gold|good\s*day|nutrichoice|nutri\s+choice|taaza|masti\s+dahi|bhujia|masala\s+oats|protein\s+lassi|protein\s+muesli|protein\s+oats)\b/i;
+    /\b(amul|maggi|maggie|parle|parle[\s-]*g|britannia|haldiram|haldirams|saffola|kurkure|lays|lay's|mother\s+dairy|milky\s+mist|epigamia|whole\s+truth|pintola|yogabar|yoga\s+bar|muscleblaze|muscle\s+blaze|aashirvaad|aashirwad|tata\s+sampann|sampann|id\s+fresh|id\s+batter|mtr|horlicks|bournvita|cadbury|dabur|kissan|brooke\s+bond|red\s+label|independence|too\s+yumm|too\s+yum|karare|marie\s+gold|good\s*day|nutrichoice|nutri\s+choice|taaza|masti\s+dahi|bhujia|masala\s+oats|protein\s+lassi|protein\s+muesli|protein\s+oats|nutrela|ritebite|rite\s+bite|max\s+protein|alpino|myfitness|my\s+fitness|yippee|ching|chings|ching's|fortune|bikaji|bingo|mad\s+angles|tedhe\s+medhe|paper\s+boat|frooti|real\s+fruit|patanjali|sunfeast|dark\s+fantasy|little\s+hearts|milk\s+bikis|bourbon|krackjack|monaco|hide\s*(?:&|and)\s*seek|soan\s+papdi|khatta\s+meetha|aloo\s+bhujia|brar|brars|brar's|nanak|deep\s+indian|patak|pataks|patak's|swad|chikki)\b/i;
 
 function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodItem[] {
     const raw = String(query || '').trim();
@@ -251,9 +319,16 @@ function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodIte
         const hay = `${food.name} ${food.brand || ''} ${food.barcode || ''}`
             .toLowerCase()
             .replace(/['’]/g, '');
+        const hayCompact = hay.replace(/\s+/g, '');
         let hits = 0;
         for (const w of words) {
-            if (hay.includes(w) || (w === 'maggie' && hay.includes('maggi')) || (w === 'aashirwad' && hay.includes('aashirvaad'))) {
+            if (
+                hay.includes(w) ||
+                hayCompact.includes(w) ||
+                (w === 'maggie' && hay.includes('maggi')) ||
+                (w === 'aashirwad' && hay.includes('aashirvaad')) ||
+                (w === 'yum' && hay.includes('yumm'))
+            ) {
                 hits++;
             }
         }
@@ -263,8 +338,74 @@ function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodIte
             scored.push({ food, score });
         }
     }
-    scored.sort((a, b) => b.score - a.score || a.food.name.length - b.food.name.length);
+    scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, limit).map(x => ({ ...x.food, micros: { ...(x.food.micros || {}) } }));
+}
+
+const INDIAN_NLP_PRODUCT_KEYS: readonly string[] = [
+    'bournvita',
+    'horlicks',
+    'yippee',
+    'chikki',
+    'bhujia',
+    'frooti',
+    'krackjack',
+    'monaco',
+    'bourbon',
+    'little hearts',
+    'dark fantasy',
+    'mad angles',
+    'tedhe medhe',
+    'soan papdi',
+    'khatta meetha',
+    'good day',
+    'marie gold',
+    'nutrichoice',
+    'max protein',
+    'masala oats',
+    'masti dahi',
+    'red label',
+    'milk bikis'
+];
+
+function getIndianPackagedFoodsForNlp(text: string): FoodItem[] {
+    const raw = String(text || '').trim();
+    if (!raw || !INDIAN_PACKAGED_BRAND_TRIGGER_RE.test(raw)) return [];
+    getIndianBarcodeIndex();
+    const list = indianPackagedListCache || [];
+    const normText = raw.toLowerCase().replace(/['’]/g, '');
+    const tokens = new Set(normText.split(/[^a-z0-9]+/).filter(w => w.length >= 2));
+    if (tokens.has('maggie')) tokens.add('maggi');
+    if (tokens.has('aashirwad')) tokens.add('aashirvaad');
+    if (tokens.has('yum')) tokens.add('yumm');
+    if (tokens.has('haldiram')) tokens.add('haldirams');
+    if (tokens.has('brar')) tokens.add('brars');
+    if (tokens.has('patak')) tokens.add('pataks');
+    if (tokens.has('ching')) tokens.add('chings');
+    if (tokens.has('lay')) tokens.add('lays');
+    if (tokens.has('my') && tokens.has('fitness')) tokens.add('myfitness');
+    if (tokens.has('yoga') && tokens.has('bar')) tokens.add('yogabar');
+    if (tokens.has('muscle') && tokens.has('blaze')) tokens.add('muscleblaze');
+    if (tokens.has('rite') && tokens.has('bite')) tokens.add('ritebite');
+    if (tokens.has('whole') && tokens.has('truth')) tokens.add('the');
+    if (tokens.has('sampann')) tokens.add('tata');
+    if (tokens.has('chings')) tokens.add('secret');
+    if (tokens.has('deep') && tokens.has('indian')) tokens.add('kitchen');
+
+    const matched: FoodItem[] = [];
+    for (const food of list) {
+        const brandNorm = (food.brand || '').toLowerCase().replace(/['’]/g, '');
+        const brandTokens = brandNorm.split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+        const nameNorm = food.name.toLowerCase().replace(/['’]/g, '');
+        const brandHit = brandTokens.length > 0 && brandTokens.every(bt => tokens.has(bt));
+        const productHit =
+            INDIAN_NLP_PRODUCT_KEYS.some(k => normText.includes(k) && nameNorm.includes(k)) ||
+            (tokens.has('hide') && tokens.has('seek') && nameNorm.includes('hide & seek'));
+        if (brandHit || productHit) {
+            matched.push({ ...food, micros: { ...(food.micros || {}) } });
+        }
+    }
+    return matched;
 }
 
 // ============================================================================
@@ -880,12 +1021,23 @@ async function scanFrame(session: number): Promise<void> {
     scanner.busy = true;
     try {
         scanner.frames++;
-        // Cycle through the guide region, a full-width band and the whole frame,
-        // so codes that overhang the guide or sit off-centre are still found.
-        const modes: readonly string[] = ['window', 'band', 'full'];
-        const mode: string = modes[scanner.frames % 3];
-        const source: HTMLVideoElement | HTMLCanvasElement | null =
-            mode === 'full' && !scanner.decoder.canvasOnly ? video : grabScanRegion(video, mode);
+        // Cycle through the guide region, a full-width band, the whole frame, and
+        // a contrast-boosted guide crop (cuts glare on foil/glossy Indian pouches).
+        const modes: readonly string[] = ['window', 'band', 'full', 'contrast'];
+        const mode: string = modes[scanner.frames % modes.length];
+        let source: HTMLVideoElement | HTMLCanvasElement | null;
+        if (mode === 'full' && !scanner.decoder.canvasOnly) {
+            source = video;
+        } else if (mode === 'contrast') {
+            const canvas = grabScanRegion(video, 'window');
+            if (canvas) {
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                if (ctx) enhanceCanvasBarcodeContrast(ctx, canvas.width, canvas.height);
+            }
+            source = canvas;
+        } else {
+            source = grabScanRegion(video, mode);
+        }
         const results: { text: string; format: string }[] = source
             ? await scanner.decoder.detect(source)
             : [];
@@ -903,7 +1055,7 @@ async function scanFrame(session: number): Promise<void> {
             setScannerStatus(
                 'Still looking…',
                 'live',
-                `If the bars look blurry, move the phone back a little so it can focus${extras.length ? `, ${extras.join(' or ')}` : ''}. Or let AI read the printed numbers.`
+                `If the bars look blurry or shiny, tilt glossy foil packs slightly to cut glare or move the phone back a little${extras.length ? `, ${extras.join(' or ')}` : ''}. Or let AI read the printed numbers.`
             );
             offerAiDigits('camera');
         }
@@ -1059,7 +1211,10 @@ function renderMissPanel(): void {
     const pretty: string = escapeHTML(formatBarcode(resolvedCode));
     const looksFssai: boolean = isLikelyFssaiLicense(resolvedCode);
     const isIndianCode: boolean =
-        isIndianBarcode(resolvedCode) || result.food?.region === 'Indian';
+        isIndianBarcode(resolvedCode) ||
+        result.food?.region === 'Indian' ||
+        result.food?.cuisine === 'Indian';
+    const hasAiKey: boolean = Boolean(typeof getGeminiKey === 'function' && getGeminiKey());
 
     scannerMissSuggestions = findClosestIndianMatchesForMiss(result, code);
 
@@ -1073,13 +1228,15 @@ function renderMissPanel(): void {
         setScannerStatus(
             'No nutrition facts for this product',
             'error',
-            `${result.food.name} (${pretty}) is in Open Food Facts without macros yet.${scannerMissSuggestions.length ? ' Pick a closest verified match below, or snap the FSSAI nutrition label.' : " Snap the nutrition label and it's saved for next time."}`
+            `${result.food.name} (${pretty}) is in Open Food Facts without macros yet.${scannerMissSuggestions.length ? ' Pick a closest verified match below, or add its label once.' : hasAiKey ? " Snap the nutrition label and it's saved for next time." : " Type its macros once and it's saved for next time."}`
         );
     } else if (result.status === 'not_found') {
         setScannerStatus(
             'Product not found',
             'error',
-            `${pretty} isn't in Open Food Facts${result.usdaSkipped ? '' : ' or USDA'}. Snap the ${isIndianCode ? 'FSSAI ' : ''}nutrition label to save it to My foods — it will scan instantly next time.`
+            hasAiKey
+                ? `${pretty} isn't in Open Food Facts${result.usdaSkipped ? '' : ' or USDA'}. Snap the ${isIndianCode ? 'FSSAI ' : ''}nutrition label to save it to My foods — it will scan instantly next time.`
+                : `${pretty} isn't in Open Food Facts${result.usdaSkipped ? '' : ' or USDA'}. Enter its macros once to save it to My foods — it will scan instantly next time.`
         );
     } else {
         setScannerStatus(
@@ -1105,19 +1262,31 @@ function renderMissPanel(): void {
         : '';
 
     const offline: boolean = result.status === 'error';
+    const labelBtn: string = offline
+        ? ''
+        : `<button type="button" class="btn ${hasAiKey ? 'btn-primary' : 'btn-soft'} btn-block" onclick="startLabelCapture()">${svgIcon('wand-magic-sparkles')}<span>Snap ${isIndianCode ? 'FSSAI ' : ''}nutrition label (AI)</span></button>`;
+    const typePrimaryBtn: string =
+        !hasAiKey && !offline
+            ? `<button type="button" class="btn btn-primary btn-block" onclick="createFoodFromScan()">${svgIcon('pen')}<span>Type it in (saves for next scan)</span></button>`
+            : '';
     const indianBrowseBtn: string = isIndianCode
         ? `<button type="button" class="btn btn-soft btn-block" onclick="openIndianBrowseFromScanner()">${svgIcon('magnifying-glass')}<span>Browse 186 Indian foods</span></button>`
         : '';
+    const bottomRow: string =
+        !hasAiKey && !offline
+            ? `<button type="button" class="btn btn-soft btn-block" onclick="scanAgainAfterMiss()">${svgIcon('rotate-right')}<span>Scan again</span></button>`
+            : `<div class="grid grid-cols-2 gap-2">
+                <button type="button" class="btn btn-soft" onclick="createFoodFromScan()">${svgIcon('pen')}<span>Type it in</span></button>
+                <button type="button" class="btn btn-soft" onclick="scanAgainAfterMiss()">${svgIcon('rotate-right')}<span>Scan again</span></button>
+            </div>`;
 
     setScannerResult(`
         <div class="grid gap-2">
             ${suggestionsHtml}
-            ${offline ? '' : `<button type="button" class="btn btn-primary btn-block" onclick="startLabelCapture()">${svgIcon('wand-magic-sparkles')}<span>Snap ${isIndianCode ? 'FSSAI ' : ''}nutrition label (AI)</span></button>`}
+            ${hasAiKey ? labelBtn : typePrimaryBtn}
+            ${hasAiKey ? '' : labelBtn}
             ${indianBrowseBtn}
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" class="btn btn-soft" onclick="createFoodFromScan()">${svgIcon('pen')}<span>Type it in</span></button>
-                <button type="button" class="btn btn-soft" onclick="scanAgainAfterMiss()">${svgIcon('rotate-right')}<span>Scan again</span></button>
-            </div>
+            ${bottomRow}
         </div>`);
     const actionsEl = domEl('scanner-actions');
     const manualForm = domEl('manual-barcode-form');
@@ -1138,10 +1307,17 @@ function missPrefill(): ScannerCustomFoodPrefill {
     const miss = scanner.lastMiss;
     const result: Partial<BarcodeLookupResult> = miss ? miss.result : {};
     const code: string = miss ? miss.code : '';
+    const resolvedCode: string = result.code || code;
+    const isIndian: boolean =
+        isIndianBarcode(resolvedCode) ||
+        result.food?.region === 'Indian' ||
+        result.food?.cuisine === 'Indian';
     return {
-        barcode: result.code || code,
+        barcode: resolvedCode,
         name: result.food?.hasName ? result.food.name : '',
         brand: result.food?.brand || '',
+        region: isIndian ? 'Indian' : undefined,
+        cuisine: isIndian ? 'Indian' : undefined,
         meal: currentSearchMealSlot
     };
 }
@@ -1345,6 +1521,8 @@ async function readLabelWithAI(): Promise<void> {
             name: c.prefill.name || prefill.name,
             brand: c.prefill.brand || prefill.brand,
             barcode: c.prefill.barcode,
+            region: c.prefill.region,
+            cuisine: c.prefill.cuisine,
             meal: c.prefill.meal,
             aiWarnings: warnings
         });
