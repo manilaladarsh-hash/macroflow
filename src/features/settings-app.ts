@@ -1528,7 +1528,9 @@ function registerServiceWorker(): void {
                 const urls: string[] = entries
                     .map((e: PerformanceEntry): string => e.name)
                     .filter((u: string): boolean => /^https:\/\//.test(u));
-                reg.active?.postMessage({ type: 'precache', urls });
+                if (typeof BARCODE_WASM_URL === 'string') urls.push(BARCODE_WASM_URL);
+                if (typeof ZXING_URL === 'string') urls.push(ZXING_URL);
+                reg.active?.postMessage({ type: 'precache', urls: [...new Set(urls)] });
             })
             .catch((): void => {});
     } catch (_e: unknown) {

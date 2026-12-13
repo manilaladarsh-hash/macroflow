@@ -221,6 +221,49 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return c;
     };
 
+    const isIndianBarcode = (raw: string): boolean => {
+        const c = cleanBarcode(raw);
+        if (!isValidGtin(c)) return false;
+        return (c.length === 13 && c.startsWith('890')) || (c.length === 14 && c.startsWith('0890'));
+    };
+
+    const isLikelyFssaiLicense = (raw: string): boolean => {
+        const c = cleanBarcode(raw);
+        if (c.length !== 14 || !/^\d{14}$/.test(c)) return false;
+        if (c[0] !== '1' && c[0] !== '2') return false;
+        const state = Number(c.slice(1, 3));
+        const year = Number(c.slice(3, 5));
+        return state <= 38 && year >= 6 && year <= 35;
+    };
+
+    const titleCaseIfShouting = (text: string): string => {
+        const t = String(text ?? '').trim();
+        if (!t || t !== t.toUpperCase()) return t;
+        const chars = Array.from(t);
+        let hasThreeUpper = false;
+        for (let i = 0; i + 2 < chars.length; i++) {
+            const isUp = (ch: string): boolean => ch !== ch.toLowerCase() && ch === ch.toUpperCase();
+            if (isUp(chars[i]) && isUp(chars[i + 1]) && isUp(chars[i + 2])) {
+                hasThreeUpper = true;
+                break;
+            }
+        }
+        if (!hasThreeUpper) return t;
+        let out = '';
+        let capNext = true;
+        for (const ch of t.toLowerCase()) {
+            const isLow = ch !== ch.toUpperCase() && ch === ch.toLowerCase();
+            if (capNext && isLow) {
+                out += ch.toUpperCase();
+                capNext = false;
+            } else {
+                out += ch;
+                capNext = /\s/.test(ch) || ch === '(' || ch === '/' || ch === '-';
+            }
+        }
+        return out;
+    };
+
     const usdaGtinSpellings = (raw: string): string[] => {
         const out = new Set<string>();
         for (const c of barcodeCandidates(raw)) {
@@ -387,6 +430,63 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     step: 0.5,
                     defaultAmount: 1
                 });
+            }
+
+            const isIndian =
+                valToStr(food?.region).trim().toLowerCase() === 'indian' ||
+                valToStr(food?.cuisine).trim().toLowerCase() === 'indian';
+            if (isIndian) {
+                const lblLower = servingLabel.toLowerCase();
+                const nameLower = valToStr(food?.name).toLowerCase();
+                const typeLower = valToStr(food?.type).toLowerCase();
+                if (unit === 'g') {
+                    const isDishOrSnack = [
+                        'mixed dish', 'grain', 'snack', 'sweet', 'meat', 'seafood', 'vegetable'
+                    ].includes(typeLower);
+                    const isSpoonItem =
+                        typeLower === 'fats/oils' ||
+                        typeLower === 'condiment' ||
+                        (!isDishOrSnack && [
+                            'peanut butter', 'almond butter', 'amul butter', 'white butter', 'makkhan',
+                            'desi ghee', 'cow ghee', 'pure ghee', 'honey', 'ketchup', 'chutney',
+                            'pickle', 'achar', 'jam', 'horlicks', 'bournvita', 'jaggery',
+                            'mustard oil', 'coconut oil', 'cooking oil'
+                        ].some(kw => nameLower.includes(kw))) ||
+                        nameLower === 'ghee' ||
+                        nameLower === 'butter';
+                    if (isSpoonItem) {
+                        if (!lblLower.includes('tbsp') && !lblLower.includes('tablespoon')) {
+                            options.push({ id: 'tbsp', label: 'tbsp (15 g)', size: 15, step: 0.5, defaultAmount: 1 });
+                        }
+                        if (!lblLower.includes('tsp') && !lblLower.includes('teaspoon')) {
+                            options.push({ id: 'tsp', label: 'tsp (5 g)', size: 5, step: 0.5, defaultAmount: 1 });
+                        }
+                    } else {
+                        const isCountable = [
+                            'roti', 'chapati', 'phulka', 'paratha', 'parotta', 'naan', 'kulcha',
+                            'poori', 'puri', 'bhatura', 'thepla', 'bhakri', 'idli', 'dosa', 'vada',
+                            'uttapam', 'appam', 'samosa', 'kachori', 'pakora', 'dhokla', 'biscuit',
+                            'cookie', 'slice', 'bar', 'cube', 'piece', 'pc', 'egg', 'ladoo', 'laddu',
+                            'jamun', 'rasgulla', 'barfi', 'jalebi', 'papad', 'tikki', 'pav', 'momo',
+                            'roll', 'kebab', 'skewer', 'patty'
+                        ].some(kw => lblLower.includes(kw));
+                        if (!isCountable) {
+                            if (!lblLower.includes('katori')) {
+                                options.push({ id: 'katori', label: 'katori (150 g)', size: 150, step: 0.5, defaultAmount: 1 });
+                            }
+                            if (!lblLower.includes('bowl')) {
+                                options.push({ id: 'bowl', label: 'bowl (250 g)', size: 250, step: 0.5, defaultAmount: 1 });
+                            }
+                        }
+                    }
+                } else if (unit === 'ml') {
+                    if (!lblLower.includes('glass')) {
+                        options.push({ id: 'glass', label: 'glass (200 ml)', size: 200, step: 0.5, defaultAmount: 1 });
+                    }
+                    if (!lblLower.includes('cup')) {
+                        options.push({ id: 'cup', label: 'cup (150 ml)', size: 150, step: 0.5, defaultAmount: 1 });
+                    }
+                }
             }
         } else {
             options.push({
@@ -3836,6 +3936,64 @@ function createMacroFlowJsFallback(): RustWasmApi {
     const parseShortcutPayload = (text: string, requireHeader = true): ShortcutPayloadSummary | null =>
         parseShortcutInternal(text, requireHeader).summary;
 
+    const OFF_MICRO_KEYS_FB: Record<string, string> = {
+        vita: 'vitamin-a', vitd: 'vitamin-d', vite: 'vitamin-e', vitk: 'vitamin-k', vitc: 'vitamin-c',
+        thiamin: 'vitamin-b1', riboflavin: 'vitamin-b2', niacin: 'vitamin-pp', pantothenic: 'pantothenic-acid',
+        vitb6: 'vitamin-b6', biotin: 'biotin', folate: 'vitamin-b9', vitb12: 'vitamin-b12',
+        calcium: 'calcium', iron: 'iron', magnesium: 'magnesium', phosphorus: 'phosphorus',
+        potassium: 'potassium', sodium: 'sodium', zinc: 'zinc', copper: 'copper', manganese: 'manganese',
+        selenium: 'selenium', iodine: 'iodine', chromium: 'chromium', molybdenum: 'molybdenum'
+    };
+    const computeOffMicrosFallback = (nutriments: Record<string, unknown> | null | undefined): MicronutrientMap => {
+        const n = asObj(nutriments);
+        const offNum = (k: string): number | null => {
+            const raw = n[k];
+            if (raw === null || raw === undefined) return null;
+            if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+            if (typeof raw === 'string' && raw.trim()) {
+                const v = Number(raw.trim());
+                return Number.isFinite(v) ? v : null;
+            }
+            return null;
+        };
+        const micros: MicronutrientMap = {};
+        for (const spec of MACROFLOW_FALLBACK_DATA.micronutrients || []) {
+            const mId = spec.id;
+            const targetMcg = String(spec.unit || '').startsWith('mcg');
+            const ok = OFF_MICRO_KEYS_FB[mId];
+            let rawVal: number | null = ok ? offNum(`${ok}_100g`) : null;
+            let srcUnit = ok ? valToStr(n[`${ok}_unit`]) : '';
+            if (rawVal === null && mId === 'niacin') {
+                rawVal = offNum('vitamin-b3_100g');
+                srcUnit = valToStr(n['vitamin-b3_unit']);
+            }
+            if (rawVal === null && mId === 'sodium') {
+                const salt = offNum('salt_100g');
+                if (salt !== null) {
+                    rawVal = salt * 0.4;
+                    srcUnit = valToStr(n.salt_unit);
+                }
+            }
+            if (rawVal !== null) {
+                const u = srcUnit.trim().toLowerCase();
+                let scaled: number;
+                if (['µg', '\u03bcg', 'mcg', 'ug', 'µg dfe', 'mcg dfe'].includes(u)) {
+                    scaled = targetMcg ? rawVal : rawVal * 1e-3;
+                } else if (u === 'mg') {
+                    scaled = targetMcg ? rawVal * 1e3 : rawVal;
+                } else if (u === 'iu') {
+                    scaled = mId === 'vitd' ? rawVal * 0.025 : mId === 'vita' ? rawVal * 0.3 : mId === 'vite' ? rawVal * 0.67 : rawVal;
+                } else {
+                    scaled = targetMcg ? rawVal * 1e6 : rawVal * 1e3;
+                }
+                micros[mId] = Math.round(scaled * 1000) / 1000;
+            } else {
+                micros[mId] = 0;
+            }
+        }
+        return micros;
+    };
+
     return {
         raw: null,
         runSelfTests: (): boolean => true,
@@ -3846,8 +4004,10 @@ function createMacroFlowJsFallback(): RustWasmApi {
         isAcceptableBarcode,
         barcodeCandidates,
         formatBarcode,
+        isIndianBarcode,
+        isLikelyFssaiLicense,
         usdaGtinSpellings,
-        titleCaseIfShouting: (text: string): string => String(text ?? ''),
+        titleCaseIfShouting,
         pickIosCloseUpCameraIndex: (): number => -1,
         escapeHtml,
         formatAmount,
@@ -4036,29 +4196,244 @@ function createMacroFlowJsFallback(): RustWasmApi {
             };
         },
         offNumber: (n: Record<string, unknown> | null | undefined, key: string): number | null => {
-            const v = n ? Number(n[key]) : NaN;
-            return Number.isFinite(v) ? v : null;
+            if (!n || typeof n !== 'object') return null;
+            const raw = n[key];
+            if (raw === null || raw === undefined) return null;
+            if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+            if (typeof raw === 'string') {
+                const t = raw.trim();
+                if (!t) return null;
+                const v = Number(t);
+                return Number.isFinite(v) ? v : null;
+            }
+            return null;
         },
-        offMicrosPer100: (): MicronutrientMap => ({}),
-        foodFromOpenFoodFactsProduct: (p: Record<string, unknown> | null | undefined, code = ''): FoodItem => ({
-            name: String(p?.product_name || 'Product'),
-            barcode: code, calories: 0, protein: 0, carbs: 0, fats: 0, servingSize: 100, servingUnit: 'g', store: 'Open Food Facts'
-        }),
-        checkLabelReading: (reading: LabelReadingInput | null | undefined): LabelReadingResult => {
-            if (!reading || reading.readable === false) throw new Error('Label could not be read.');
-            return {
-                prefill: {
-                    name: reading.name || 'Scanned product',
-                    brand: reading.brand || '',
-                    calories: Math.round(Number(reading.calories) || 0),
-                    protein: round1(Number(reading.protein) || 0),
-                    carbs: round1(Number(reading.carbs) || 0),
-                    fats: round1(Number(reading.fats) || 0),
-                    servingSize: Number(reading.servingSize) || 100,
-                    servingUnit: reading.servingUnit || 'g'
-                },
-                warnings: []
+        offMicrosPer100: (nutriments: Record<string, unknown> | null | undefined): MicronutrientMap =>
+            computeOffMicrosFallback(nutriments),
+        foodFromOpenFoodFactsProduct: (product: Record<string, unknown> | null | undefined, scannedCode = ''): FoodItem => {
+            const p = asObj(product);
+            const n = asObj(p.nutriments);
+            const offNum = (k: string): number | null => {
+                const raw = n[k];
+                if (raw === null || raw === undefined) return null;
+                if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+                if (typeof raw === 'string' && raw.trim()) {
+                    const v = Number(raw.trim());
+                    return Number.isFinite(v) ? v : null;
+                }
+                return null;
             };
+            const parseWeight = (txt: string): [number, 'g' | 'ml'] | null => {
+                const tr = txt.trim();
+                if (!tr) return null;
+                const slices: string[] = [];
+                const oi = tr.indexOf('('), ci = tr.lastIndexOf(')');
+                if (oi >= 0 && ci > oi + 1) slices.push(tr.slice(oi + 1, ci));
+                slices.push(tr);
+                for (const sl of slices) {
+                    const m = /(?:^|[^a-zA-Z])(\d+(?:\.\d+)?)\s*(ml|mls|millilitres?|milliliters?|gms?|grams?|g)(?![a-zA-Z])/i.exec(sl);
+                    if (m) {
+                        const v = Number(m[1]);
+                        if (Number.isFinite(v) && v >= 1 && v <= 1000) {
+                            return [v, /^ml|^millil/i.test(m[2]) ? 'ml' : 'g'];
+                        }
+                    }
+                }
+                return null;
+            };
+            const rawName = [
+                valToStr(p.product_name), valToStr(p.product_name_en), valToStr(p.product_name_hi),
+                valToStr(p.abbreviated_product_name), valToStr(p.generic_name_en), valToStr(p.generic_name)
+            ].find(s => s.trim().length > 0) || '';
+            const name = titleCaseIfShouting(rawName.trim());
+            const brand = titleCaseIfShouting(valToStr(p.brands).split(',')[0].trim());
+            const servingSizeRaw = valToStr(p.serving_size).trim();
+            const quantityRaw = valToStr(p.quantity).trim();
+            const explicitQty = valToF64(p.serving_quantity);
+            const hasExplicitQty = explicitQty !== null && explicitQty > 0;
+            const parsedServing = parseWeight(servingSizeRaw);
+            const parsedPackRaw = parseWeight(quantityRaw);
+            const parsedPack = parsedPackRaw && parsedPackRaw[0] >= 10 && parsedPackRaw[0] <= 250 ? parsedPackRaw : null;
+            const servingQty = hasExplicitQty
+                ? explicitQty!
+                : parsedServing
+                  ? parsedServing[0]
+                  : parsedPack
+                    ? parsedPack[0]
+                    : 0;
+            const expUnit = valToStr(p.serving_quantity_unit).trim().toLowerCase();
+            const unit =
+                expUnit === 'ml'
+                    ? 'ml'
+                    : expUnit === 'g'
+                      ? 'g'
+                      : parsedServing?.[1] === 'ml'
+                        ? 'ml'
+                        : !servingSizeRaw && parsedPack?.[1] === 'ml'
+                          ? 'ml'
+                          : !servingSizeRaw && valToStr(p.product_quantity_unit).trim().toLowerCase() === 'ml'
+                            ? 'ml'
+                            : 'g';
+            const servingLabel = servingSizeRaw || (!hasExplicitQty && parsedPack ? quantityRaw : '');
+            const per100 = (k: string): number | null => {
+                const v = offNum(`${k}_100g`);
+                if (v !== null) return v;
+                if (servingQty > 0) {
+                    const sv = offNum(`${k}_serving`);
+                    if (sv !== null) return (sv * 100) / servingQty;
+                }
+                return null;
+            };
+            const rawP = per100('proteins'), rawC = per100('carbohydrates'), rawF = per100('fat');
+            let kcal =
+                offNum('energy-kcal_100g') ??
+                (offNum('energy-kj_100g') !== null ? offNum('energy-kj_100g')! / 4.184 : null) ??
+                (offNum('energy_100g') !== null ? offNum('energy_100g')! / 4.184 : null);
+            if (kcal === null && servingQty > 0) {
+                const sk =
+                    offNum('energy-kcal_serving') ??
+                    (offNum('energy-kj_serving') !== null ? offNum('energy-kj_serving')! / 4.184 : null) ??
+                    (offNum('energy_serving') !== null ? offNum('energy_serving')! / 4.184 : null);
+                if (sk !== null) kcal = (sk * 100) / servingQty;
+            }
+            if (kcal === null) {
+                const pv = Math.max(0, rawP ?? 0), cv = Math.max(0, rawC ?? 0), fv = Math.max(0, rawF ?? 0);
+                if (pv > 0 || cv > 0 || fv > 0) kcal = 4 * pv + 4 * cv + 9 * fv;
+            }
+            const pCode = valToStr(p.code);
+            const code = pCode || String(scannedCode || '');
+            const tags = Array.isArray(p.countries_tags) ? p.countries_tags : [];
+            const isIndian =
+                isIndianBarcode(code) ||
+                tags.some(t => /(?:^|:)india$/i.test(String(t || '').trim())) ||
+                valToStr(p.countries).toLowerCase().split(/[^a-z]+/).includes('india');
+            const imageUrl = [
+                valToStr(p.image_front_small_url), valToStr(p.image_small_url), valToStr(p.image_url)
+            ].find(s => s.length > 0) || '';
+            const urlCode = pCode || code;
+            const sourceUrl = urlCode
+                ? `https://${isIndian ? 'in' : 'world'}.openfoodfacts.org/product/${urlCode}`
+                : '';
+            const protein = round1(rawP ?? 0);
+            const carbs = round1(rawC ?? 0);
+            const fats = round1(rawF ?? 0);
+            const fiber = round1(per100('fiber') ?? 0);
+            const sugar = round1(per100('sugars') ?? 0);
+            const addedSugar = round1(per100('added-sugars') ?? 0);
+            const saturatedFat = round1(per100('saturated-fat') ?? 0);
+            const netCarbs = round1(Math.max(0, carbs - fiber));
+            const out: FoodItem = {
+                name: name || `Product ${code}`,
+                brand,
+                store: brand || 'Open Food Facts',
+                type: 'Open Food Facts',
+                barcode: code,
+                calories: kcal !== null ? Math.round(kcal) : 0,
+                protein,
+                carbs,
+                fats,
+                fiber,
+                sugar,
+                addedSugar,
+                saturatedFat,
+                netCarbs,
+                servingSize: 100,
+                servingUnit: unit,
+                servingQuantity: servingQty,
+                servingLabel,
+                imageUrl,
+                sourceUrl,
+                micros: computeOffMicrosFallback(n),
+                missingNutrition: kcal === null,
+                hasName: Boolean(name)
+            };
+            if (isIndian) {
+                out.region = 'Indian';
+                out.cuisine = 'Indian';
+            }
+            return out;
+        },
+        checkLabelReading: (reading: LabelReadingInput | null | undefined): LabelReadingResult => {
+            if (!reading || typeof reading !== 'object' || reading.readable === false) {
+                throw new Error("Couldn't read a nutrition label in that photo. Retake it closer, with the whole panel in view and no glare.");
+            }
+            const r = reading as unknown as Record<string, unknown>;
+            const num = (v: unknown): number => {
+                const n = valToF64(v);
+                return n !== null && n >= 0 ? n : 0;
+            };
+            const optNum = (keys: string[]): number | undefined => {
+                for (const k of keys) {
+                    if (r[k] !== null && r[k] !== undefined) {
+                        const n = valToF64(r[k]);
+                        if (n !== null && n >= 0) return round1(n);
+                    }
+                }
+                return undefined;
+            };
+            let kcal = num(r.calories ?? r.energyKcal);
+            if (kcal === 0) {
+                const kj = num(r.energyKj);
+                if (kj > 0) kcal = kj / 4.184;
+            }
+            const protein = num(r.protein);
+            const carbs = num(r.carbs ?? r.carbohydrates);
+            const fats = num(r.fats ?? r.totalFat);
+            const fiber = optNum(['fiber', 'fiberG', 'dietaryFiber', 'fibre', 'dietaryFibre']);
+            const sugar = optNum(['sugar', 'sugarG', 'sugars', 'totalSugars']);
+            const addedSugar = optNum(['addedSugar', 'addedSugarG', 'addedSugars']);
+            const saturatedFat = optNum(['saturatedFat', 'saturatedFatG']);
+            const unit =
+                valToStr(r.servingUnit).trim().toLowerCase() === 'ml' ||
+                valToStr(r.basis).trim().toLowerCase() === '100ml'
+                    ? 'ml'
+                    : 'g';
+            const rawSize = num(r.servingSize);
+            const size = rawSize > 0 ? rawSize : 100;
+            const warnings: string[] = [];
+            const fromMacros = 4 * protein + 4 * carbs + 9 * fats;
+            if (kcal === 0 && fromMacros === 0) {
+                warnings.push('The label reads 0 kcal \u2014 check that this is right.');
+            } else if (Math.abs(kcal - fromMacros) > Math.max(20, kcal * 0.25)) {
+                warnings.push(
+                    `${Math.round(kcal)} kcal doesn't match protein, carbs and fat (about ${Math.round(fromMacros)} kcal) \u2014 compare with the label.`
+                );
+            }
+            if (unit === 'g' && protein + carbs + fats > size * 1.05) {
+                warnings.push(`Protein, carbs and fat add up to more than ${formatAmount(size)} g \u2014 check the serving size.`);
+            }
+            if (unit === 'g' && kcal > size * 9.2) {
+                warnings.push(`${Math.round(kcal)} kcal is more than ${formatAmount(size)} g of food can hold \u2014 check the serving size.`);
+            }
+            if (fiber !== undefined && fiber > carbs + 0.5) {
+                warnings.push(`Dietary fiber (${formatAmount(fiber)} g) exceeds total carbs (${formatAmount(carbs)} g) \u2014 check the label.`);
+            }
+            if (saturatedFat !== undefined && saturatedFat > fats + 0.5) {
+                warnings.push(`Saturated fat (${formatAmount(saturatedFat)} g) exceeds total fat (${formatAmount(fats)} g) \u2014 check the label.`);
+            }
+            const micros: MicronutrientMap = {};
+            if (r.sodiumMg !== null && r.sodiumMg !== undefined) micros.sodium = num(r.sodiumMg);
+            if (r.potassiumMg !== null && r.potassiumMg !== undefined) micros.potassium = num(r.potassiumMg);
+            if (r.calciumMg !== null && r.calciumMg !== undefined) micros.calcium = num(r.calciumMg);
+            if (r.ironMg !== null && r.ironMg !== undefined) micros.iron = num(r.ironMg);
+            if (r.vitaminDMcg !== null && r.vitaminDMcg !== undefined) micros.vitd = num(r.vitaminDMcg);
+            const prefill: FoodItem = {
+                name: valToStr(r.name).trim(),
+                brand: valToStr(r.brand).trim(),
+                servingSize: round1(size),
+                servingUnit: unit,
+                servingLabel: valToStr(r.servingLabel).trim(),
+                calories: Math.round(kcal),
+                protein: round1(protein),
+                carbs: round1(carbs),
+                fats: round1(fats),
+                micros
+            };
+            if (fiber !== undefined) prefill.fiber = fiber;
+            if (sugar !== undefined) prefill.sugar = sugar;
+            if (addedSugar !== undefined) prefill.addedSugar = addedSugar;
+            if (saturatedFat !== undefined) prefill.saturatedFat = saturatedFat;
+            return { prefill, warnings };
         },
         computeTargets,
         computeAdaptiveExpenditure,

@@ -1398,7 +1398,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <span class="tiny faint" id="describe-char-count">0/500</span>
                     </div>
                 </div>
-                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 eggs, 80g oats" class="textarea"></textarea>
+                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 idlis, 1 bowl sambar" class="textarea"></textarea>
                 <div class="describe-examples" aria-label="Example meals">
                     <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
                     <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
@@ -1421,13 +1421,13 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
     <div class="sheet">
         <div class="grabber"></div>
         <div class="sheet-head">
-            <div><h3 id="vision-title">Analyze meal photo</h3><p>The photo is sent to Google Gemini for an estimate.</p></div>
+            <div><h3 id="vision-title">Analyze meal photo</h3><p>Splits thalis &amp; plates into editable dishes using Google Gemini.</p></div>
             <button type="button" class="icon-btn" onclick="closeVisionConfirmModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center"><img id="vision-preview-img" src="" alt="Selected meal photo" class="w-full h-full object-cover"></div>
         <div class="field mt-4">
             <label for="vision-confirm-description">Add details (optional)</label>
-            <textarea id="vision-confirm-description" rows="2" placeholder="e.g. grilled salmon ~150 g, white rice, avocado" class="textarea" style="min-height:70px"></textarea>
+            <textarea id="vision-confirm-description" rows="2" placeholder="e.g. 2 phulkas, 1 katori dal tadka, home-cooked less oil — or grilled salmon, rice" class="textarea" style="min-height:70px"></textarea>
         </div>
         <div class="sheet-actions">
             <button type="button" id="vision-confirm-btn" onclick="executeVisionScan()" class="btn btn-ai">${svgIcon('wand-magic-sparkles')}<span>Estimate nutrition</span></button>
@@ -1470,16 +1470,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <form class="sheet-body" onsubmit="event.preventDefault(); saveCustomFood()">
             <input type="hidden" id="custom-food-edit-id" value="">
             <div id="custom-food-note" class="note ai hidden"></div>
-            <div class="field"><label for="custom-food-name">Name *</label><input type="text" id="custom-food-name" placeholder="e.g. Homemade lasagna or Multivitamin" class="input" required></div>
+            <div class="field"><label for="custom-food-name">Name *</label><input type="text" id="custom-food-name" placeholder="e.g. Mom's Dal Tadka or Amul Protein Lassi" class="input" required></div>
             <div class="grid-2">
                 <div class="field"><label for="custom-food-brand">Brand</label><input type="text" id="custom-food-brand" placeholder="Optional" class="input"></div>
-                <div class="field"><label for="custom-food-barcode">Barcode</label><input type="text" id="custom-food-barcode" inputmode="numeric" placeholder="Optional" class="input mono"></div>
+                <div class="field"><label for="custom-food-barcode">Barcode</label><input type="text" id="custom-food-barcode" inputmode="numeric" placeholder="Optional (e.g. 890…)" class="input mono"></div>
                 <div class="field"><label for="custom-food-size">Serving size *</label><input type="number" id="custom-food-size" value="100" step="any" min="0" inputmode="decimal" class="input"></div>
                 <div class="field"><label for="custom-food-unit">Unit</label>
                     <select id="custom-food-unit" class="select">
                         <option value="g">grams (g)</option>
                         <option value="ml">millilitres (ml)</option>
                         <option value="oz">ounces (oz)</option>
+                        <option value="katori">katori</option>
+                        <option value="bowl">bowl</option>
+                        <option value="cup">cup</option>
+                        <option value="packet">packet</option>
                         <option value="tablet">tablet(s)</option>
                         <option value="pcs">pieces</option>
                         <option value="serving">serving</option>
@@ -2062,9 +2066,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div class="scan-actions" id="scanner-actions">
                 <button type="button" class="btn btn-soft" onclick="scanBarcodeFromPhoto()">${svgIcon('image')}<span>From photo</span></button>
                 <button type="button" class="btn btn-soft" onclick="toggleManualBarcode()">${svgIcon('keyboard')}<span>Type number</span></button>
+                <button type="button" class="btn btn-soft" onclick="startDirectLabelScan()">${svgIcon('table-list')}<span>Nutrition label</span></button>
+                <button type="button" class="btn btn-soft" onclick="scanMealPhotoFromScanner()">${svgIcon('camera')}<span>Meal plate</span></button>
             </div>
             <form id="manual-barcode-form" class="hidden flex gap-2 mt-3" onsubmit="event.preventDefault(); processManualBarcodeSearch()">
-                <input type="text" id="manual-barcode-input" inputmode="numeric" autocomplete="off" placeholder="Digits under the barcode" class="input mono flex-1" aria-label="Barcode number">
+                <input type="text" id="manual-barcode-input" inputmode="numeric" autocomplete="off" placeholder="Digits under barcode (e.g. 890…)" class="input mono flex-1" aria-label="Barcode number">
                 <button class="btn btn-primary" type="submit">Look up</button>
             </form>
             <label class="check batch-toggle"><input type="checkbox" id="scanner-batch" onchange="toggleBatchMode(this.checked)">Scan several products in a row</label>

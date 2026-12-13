@@ -79,10 +79,17 @@ async function queryUSDAFDC(
 
 async function searchOpenFoodFacts(
     query: string,
-    { retries = 1 }: { retries?: number } = {}
+    { retries = 1, country = '' }: { retries?: number; country?: string } = {}
 ): Promise<FoodItem[]> {
     try {
-        const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_quantity_unit,serving_size,image_front_small_url`;
+        const isIndia: boolean = country.trim().toLowerCase() === 'india';
+        const host: string = isIndia ? 'in.openfoodfacts.org' : 'world.openfoodfacts.org';
+        const countryParams: string = isIndia
+            ? '&tagtype_0=countries&tag_contains_0=contains&tag_0=india'
+            : '';
+        const fields: string =
+            'code,product_name,product_name_en,product_name_hi,abbreviated_product_name,generic_name,generic_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,serving_size,quantity,image_front_small_url,countries_tags';
+        const url = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15${countryParams}&fields=${fields}`;
         const res: Response = await fetchWithTimeout(url);
         if (!res.ok) throw new Error(`Open Food Facts search returned ${res.status}`);
         const data: { products?: Record<string, any>[] } = (await res.json()) as {
@@ -90,7 +97,14 @@ async function searchOpenFoodFacts(
         };
         if (!Array.isArray(data.products)) return [];
         return data.products
-            .map((p: Record<string, any>): FoodItem => foodFromOpenFoodFactsProduct(p))
+            .map((p: Record<string, any>): FoodItem => {
+                const food: FoodItem = foodFromOpenFoodFactsProduct(p);
+                if (isIndia) {
+                    food.region = 'Indian';
+                    food.cuisine = 'Indian';
+                }
+                return food;
+            })
             .filter((f: FoodItem): boolean => Boolean(f.hasName && !f.missingNutrition))
             .map((f: FoodItem): FoodItem => ({
                 ...f,
@@ -101,7 +115,7 @@ async function searchOpenFoodFacts(
             await new Promise<void>((resolve: () => void) => {
                 setTimeout(resolve, 800);
             });
-            return searchOpenFoodFacts(query, { retries: retries - 1 });
+            return searchOpenFoodFacts(query, { retries: retries - 1, country });
         }
         console.warn('Open Food Facts search unavailable:', err);
         throw new Error('Open Food Facts search is not responding right now.');
@@ -206,7 +220,7 @@ const AI_UNITS_NOTE: string =
 
 async function queryGeminiGroundedSearch(query: string): Promise<FoodItem[]> {
     const prompt = `You are a nutrition database. The user searched for: ${JSON.stringify(query)}.
-Return a JSON array of up to 5 plausible matching foods (generic or branded) with typical nutrition per common serving. Each item must match: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Return only the JSON array.`;
+Return a JSON array of up to 5 plausible matching foods (generic or branded, including Indian FSSAI/IFCT dishes if relevant) with typical nutrition per common serving. Each item must match: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Return only the JSON array.`;
     const list: unknown = await callGemini([{ text: prompt }], { timeoutMs: 25000 });
     return (Array.isArray(list) ? list : []).map(
         (item: Record<string, unknown>): FoodItem => ({
@@ -218,8 +232,8 @@ Return a JSON array of up to 5 plausible matching foods (generic or branded) wit
 }
 
 async function queryGeminiMealDescription(description: string): Promise<FoodItem[]> {
-    const prompt = `You are a careful dietitian. Split this meal description into separate foods and estimate each portion's nutrition: ${JSON.stringify(description)}.
-Use the quantities the user gives; otherwise assume typical portions. Return a JSON array where each item matches: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Use a short, specific name including the portion (e.g. "Scrambled eggs, 3 large"). Return only the JSON array.`;
+    const prompt = `You are a careful dietitian experienced with Indian (IFCT) and global cuisines. Split this meal description into separate foods and estimate each portion's nutrition: ${JSON.stringify(description)}.
+Use the quantities the user gives (1 medium steel katori ≈ 150 g, 1 phulka/roti ≈ 35 g, 1 stuffed paratha ≈ 85 g, 1 idli ≈ 45 g, 1 masala dosa ≈ 150 g); otherwise assume typical portions including realistic cooking oil/ghee/tadka. Return a JSON array where each item matches: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Use a short, specific name including the portion (e.g. "Roti / Chapati, 2 pcs", "Dal Tadka, 1 katori"). Return only the JSON array.`;
     const list: unknown = await callGemini([{ text: prompt }]);
     if (!Array.isArray(list) || list.length === 0) {
         throw new Error('The AI could not identify any foods. Try adding more detail.');
@@ -233,27 +247,49 @@ Use the quantities the user gives; otherwise assume typical portions. Return a J
     );
 }
 
+async function queryGeminiVisionItems(
+    base64Image: string,
+    mimeType: string = 'image/jpeg',
+    context: string = ''
+): Promise<FoodItem[]> {
+    const prompt = `You are a careful dietitian estimating the nutrition of the meal in this photo (including Indian thalis, South/North Indian plates, curries, flatbreads, snacks, and global meals).
+Identify EACH distinct visible dish or food item separately (for example, split a thali into separate entries like "Roti / Chapati, 2 pcs", "Dal Tadka, 1 katori", "Paneer Sabzi, 1 katori", "Steamed Rice, 1 katori", "Curd / Dahi, 1 small katori").
+Use visual cues and standard Indian/global household references when relevant (1 phulka/roti ≈ 35 g, 1 stuffed paratha ≈ 85 g, 1 medium steel katori ≈ 150 g, 1 idli ≈ 45 g, 1 dosa ≈ 130–160 g, and account for realistic home tadka/ghee vs restaurant oil/cream).${context ? ` The user adds: ${JSON.stringify(context)} — trust these details over visual guesses.` : ''}
+Return a JSON array of 1 to 10 items, each matching: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Set each item's "name" to a clear dish name with household count/portion, "servingSize" to its estimated weight in grams (or ml for drinks), and "servingUnit" to "g" or "ml". If the photo does not show food, return [].`;
+    const result: unknown = await callGemini(
+        [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Image } }],
+        { timeoutMs: 60000 }
+    );
+    const resObj = result && typeof result === 'object' ? (result as Record<string, any>) : null;
+    const rawList: Record<string, any>[] = Array.isArray(result)
+        ? (result as Record<string, any>[])
+        : resObj && Array.isArray(resObj.items)
+          ? (resObj.items as Record<string, any>[])
+          : resObj && Array.isArray(resObj.foods)
+            ? (resObj.foods as Record<string, any>[])
+            : resObj
+              ? [resObj]
+              : [];
+    const items: FoodItem[] = rawList
+        .filter((it: Record<string, any>): boolean => Boolean(it && String(it.name || '').trim()))
+        .map(
+            (it: Record<string, any>): FoodItem => ({
+                ...normalizeNutritionObject(it),
+                type: 'AI estimate',
+                store: 'AI photo estimate'
+            })
+        );
+    if (!items.length) throw new Error('No food was recognised in that photo.');
+    return items;
+}
+
 async function queryGeminiVisionAI(
     base64Image: string,
     mimeType: string = 'image/jpeg',
     context: string = ''
 ): Promise<FoodItem> {
-    const prompt = `You are a careful dietitian estimating the nutrition of the meal in this photo.
-Identify each visible food, estimate its weight from visual cues, then total the meal.${context ? ` The user adds: ${JSON.stringify(context)} — trust these details over visual guesses.` : ''}
-Return one JSON object matching: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Set "name" to a short itemised description with estimated weights (e.g. "Grilled chicken 150 g, rice 120 g, broccoli 60 g"), servingSize to the total weight in grams and servingUnit to "g". If the photo does not show food, return {"name": "", "calories": 0}.`;
-    const result: unknown = await callGemini(
-        [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Image } }],
-        { timeoutMs: 60000 }
-    );
-    const item: Record<string, any> | null = Array.isArray(result)
-        ? (result[0] as Record<string, any>)
-        : (result as Record<string, any> | null);
-    if (!item || !item.name) throw new Error('No food was recognised in that photo.');
-    return {
-        ...normalizeNutritionObject(item),
-        type: 'AI estimate',
-        store: 'AI photo estimate'
-    };
+    const items: FoodItem[] = await queryGeminiVisionItems(base64Image, mimeType, context);
+    return items[0];
 }
 
 const LABEL_SCHEMA: Record<string, unknown> = {
@@ -295,14 +331,15 @@ const LABEL_SCHEMA: Record<string, unknown> = {
 async function queryGeminiNutritionLabel(
     images: { base64: string; mimeType: string }[]
 ): Promise<LabelReadingInput> {
-    const prompt = `You transcribe nutrition labels from photos of packaged food. Photo 1 is the nutrition facts panel${images.length > 1 ? '; photo 2 is the front of the pack' : ''}.
+    const prompt = `You transcribe nutrition labels from photos of packaged food, including Indian FSSAI nutrition panels. Photo 1 is the nutrition facts panel${images.length > 1 ? '; photo 2 is the front of the pack' : ''}.
 Copy the numbers exactly as printed — never estimate or use typical values.
-- If the label has a per-serving (per portion) column with a gram or ml amount, use it: basis "serving", servingSize = that amount, servingUnit "g" or "ml", servingLabel = the household measure as printed (e.g. "2/3 cup (55g)", "1 bar (40 g)").
-- Otherwise use the per 100 g / 100 ml column: basis "100g" or "100ml", servingSize 100, servingLabel "".
-- calories in kcal (if only kJ is printed, divide by 4.184). carbs = total carbohydrate as printed. fats = total fat.
-- fiber, sugar (total sugars), addedSugar (includes added sugars), saturatedFat in grams when printed, otherwise null.
+- IMPORTANT FOR INDIAN FSSAI LABELS: Many Indian tables print a "% RDA" or "% Contribution to RDA" column right next to the "Per 100g" or "Per Serve" column. NEVER read "% RDA" percentages as grams, mg, or kcal!
+- If the label has a per-serving (Per Serve / per portion) column with a gram or ml amount, use it: basis "serving", servingSize = that amount, servingUnit "g" or "ml", servingLabel = the household measure as printed (e.g. "1 packet (70g)", "2 biscuits (18.6g)", "2/3 cup (55g)").
+- Otherwise use the Per 100 g / Per 100 ml column: basis "100g" or "100ml", servingSize 100, servingLabel "" (or if "Serve size" / "Net Wt" is printed for a single-serve pack, put it in servingLabel while keeping basis "100g"/"100ml" and servingSize 100 to match the column read).
+- calories in kcal ("Energy (Kcal)"; if only kJ is printed, divide by 4.184). carbs = total carbohydrate as printed. fats = total fat.
+- fiber ("Dietary Fibre" / "Dietary Fiber"), sugar ("Total Sugars"), addedSugar ("Added Sugars"), saturatedFat ("Saturated Fat" / "Saturated Fatty Acids") in grams when printed, otherwise null.
 - sodiumMg in mg; if only salt is printed, sodiumMg = salt in grams × 400. potassiumMg, calciumMg, ironMg in mg and vitaminDMcg in mcg when printed, otherwise null.
-- name: the product name from the front of the pack, or "" if not visible. brand: the brand if visible, else "".
+- name: the product name from the front of the pack or label, or "" if not visible. brand: the brand if visible, else "".
 - readable: false if photo 1 does not show a legible nutrition label; then set numbers to 0.`;
     const parts: Record<string, unknown>[] = [
         { text: prompt },
@@ -318,7 +355,7 @@ async function queryGeminiBarcodeDigits(image: {
     base64: string;
     mimeType: string;
 }): Promise<{ digits: string; readable: boolean }> {
-    const prompt = `This photo shows a retail product barcode (EAN-13, EAN-8, UPC-A or UPC-E). Read the human-readable digits printed under or beside the bars, left to right, including the small digits at the far left and right edges. Return only digits in "digits" (no spaces). If any digit is unreadable, set readable to false and give your best reading.`;
+    const prompt = `This photo shows a retail product barcode (EAN-13, EAN-8, UPC-A or UPC-E). Read the human-readable digits printed directly under or beside the vertical black-and-white bars, left to right, including the small digits at the far left and right edges. On Indian packages, IGNORE the 14-digit FSSAI Lic. No. and read only the 13-digit barcode (typically starting with 890) printed beneath the bars. Return only digits in "digits" (no spaces). If any digit is unreadable, set readable to false and give your best reading.`;
     const schema: Record<string, unknown> = {
         type: 'OBJECT',
         properties: { digits: { type: 'STRING' }, readable: { type: 'BOOLEAN' } },
@@ -1031,10 +1068,22 @@ async function triggerMainSearch(): Promise<void> {
     if (typeof input?.blur === 'function') input.blur();
     domEl('often-logged-panel')?.classList?.add('hidden');
 
+    const digitOnly: string = q.replace(/[\s-]/g, '');
+    const isBarcodeQuery: boolean = /^\d{8,14}$/.test(digitOnly);
+    const isFssaiQuery: boolean =
+        isBarcodeQuery &&
+        typeof isLikelyFssaiLicense === 'function' &&
+        isLikelyFssaiLicense(digitOnly) &&
+        !isValidGtin(digitOnly);
+
     const info: SmartSearchQuery = normalizeSmartSearchQuery(q);
     const debugBox: any = domEl('smart-search-debug');
     if (debugBox) {
-        if (info.normalized.toLowerCase() !== q.toLowerCase()) {
+        if (isFssaiQuery) {
+            debugBox.classList.remove('hidden');
+            debugBox.innerHTML =
+                'That looks like a 14-digit <b style="color:var(--text)">FSSAI Lic. No.</b> — scan or enter the 13-digit <b style="color:var(--text)">890…</b> barcode instead.';
+        } else if (info.normalized.toLowerCase() !== q.toLowerCase()) {
             debugBox.classList.remove('hidden');
             debugBox.innerHTML = `Showing results for <b style="color:var(--text)">${escapeHTML(info.normalized)}</b>`;
         } else {
@@ -1049,7 +1098,10 @@ async function triggerMainSearch(): Promise<void> {
     const wantUsda: boolean = usdaToggleChecked && Boolean(getUsdaKey());
     const wantAi: boolean = Boolean(domEl('source-toggle-ai')?.checked ?? true);
     const hasCuisine: boolean = activeSearchCuisineFilter !== 'all';
+    const isIndianCuisine: boolean =
+        activeSearchCuisineFilter.trim().toLowerCase() === 'indian';
     const isOnline: boolean = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const hasFetch: boolean = typeof fetch === 'function';
 
     const unified = searchLocalUnified(q, {
         includeStaples: wantStaples,
@@ -1061,33 +1113,96 @@ async function triggerMainSearch(): Promise<void> {
     lastSearchSourceKey = currentSearchSourceKey();
     lastMatchedMeals = hasCuisine ? [] : unified.meals;
     lastSearchResults = unified.foods;
-    const runOnline: boolean = isOnline && !hasCuisine && (wantOff || wantUsda);
+
+    const hasExactBarcodeMatch: boolean =
+        isBarcodeQuery &&
+        unified.foods.some(
+            (f: FoodItem): boolean =>
+                String(f.barcode || '').replace(/\D/g, '') === digitOnly
+        );
+    const isOnlineBarcodeLookup: boolean =
+        isBarcodeQuery &&
+        !isFssaiQuery &&
+        !hasExactBarcodeMatch &&
+        isOnline &&
+        hasFetch &&
+        typeof isAcceptableBarcode === 'function' &&
+        isAcceptableBarcode(digitOnly) &&
+        typeof lookupBarcode === 'function';
+
+    const runIndianOnlineOff: boolean =
+        !isBarcodeQuery && isIndianCuisine && isOnline && hasFetch && wantOff;
+    const runGlobalOnline: boolean =
+        !isBarcodeQuery && !hasCuisine && isOnline && hasFetch && (wantOff || wantUsda);
+    const runOnline: boolean = isOnlineBarcodeLookup || runIndianOnlineOff || runGlobalOnline;
+
     renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
         pending: runOnline,
         matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
     });
 
-    if (isOnline && !hasCuisine && wantAi && getGeminiKey()) {
+    if (isOnline && !isBarcodeQuery && !hasCuisine && wantAi && getGeminiKey()) {
         void runAiSearch(info.normalized, reqId);
     }
 
     if (!runOnline) return;
 
+    if (isOnlineBarcodeLookup) {
+        const res: BarcodeLookupResult = await lookupBarcode(digitOnly);
+        if (reqId !== searchRequestId) return;
+        const foundItems: FoodItem[] =
+            res.status === 'found' && res.food
+                ? [res.food]
+                : res.status === 'no_nutrition' &&
+                    typeof findClosestIndianMatchesForMiss === 'function'
+                  ? findClosestIndianMatchesForMiss(res, digitOnly)
+                  : [];
+        lastSearchResults = dedupeFoods([...foundItems, ...unified.foods]);
+        renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+            matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
+        });
+        if (res.status !== 'found') {
+            const noteText: string =
+                res.status === 'no_nutrition' && res.food?.hasName
+                    ? `"${res.food.name}" is listed without nutrition facts.${foundItems.length ? ' Showing closest verified matches below — or tap Scan to read its label.' : ' Tap Scan to read its nutrition label directly.'}`
+                    : res.status === 'error' && res.message
+                      ? res.message
+                      : 'Barcode not found online yet. Tap Scan to read its nutrition label or create it once.';
+            const note: any = document.createElement('div');
+            note.className = 'note info mt-3';
+            note.innerHTML = `${svgIcon('circle-info')}<span>${escapeHTML(noteText)}</span>`;
+            domEl('search-results-container')?.appendChild(note);
+        }
+        return;
+    }
+
     const promises: Promise<FoodItem[]>[] = [];
     let usdaStandIn = false;
-    if (wantOff) {
+    if (runIndianOnlineOff) {
         promises.push(
-            searchOpenFoodFacts(info.normalized).catch(async (err: unknown): Promise<FoodItem[]> => {
-                if (wantUsda || !usdaToggleChecked) throw err;
-                const foods: FoodItem[] = await queryUSDAFDC(info.normalized, { allowDemo: true });
-                if (!foods.length) throw err;
-                usdaStandIn = true;
-                return foods;
+            searchOpenFoodFacts(info.normalized, {
+                country: 'india',
+                retries: unified.foods.length > 0 ? 0 : 1
+            }).catch((err: unknown): FoodItem[] => {
+                if (unified.foods.length > 0) return [];
+                throw err;
             })
         );
-    }
-    if (wantUsda) {
-        promises.push(queryUSDAFDC(info.normalized));
+    } else {
+        if (wantOff) {
+            promises.push(
+                searchOpenFoodFacts(info.normalized).catch(async (err: unknown): Promise<FoodItem[]> => {
+                    if (wantUsda || !usdaToggleChecked) throw err;
+                    const foods: FoodItem[] = await queryUSDAFDC(info.normalized, { allowDemo: true });
+                    if (!foods.length) throw err;
+                    usdaStandIn = true;
+                    return foods;
+                })
+            );
+        }
+        if (wantUsda) {
+            promises.push(queryUSDAFDC(info.normalized));
+        }
     }
 
     const results: PromiseSettledResult<FoodItem[]>[] = await Promise.allSettled(promises);
@@ -1203,6 +1318,26 @@ function executeMultiAddLog(): void {
 // ============================================================================
 
 let reviewState: FoodReviewState | null = null;
+const REVIEW_COUNTABLE_SCALE_MULTIPLIERS: readonly number[] = [0.5, 1, 1.5, 2, 3, 4];
+
+function isCountableReviewOption(option: PortionOption): boolean {
+    const id: string = String(option.id || '').toLowerCase();
+    if (
+        id === 'katori' ||
+        id === 'bowl' ||
+        id === 'glass' ||
+        id === 'cup' ||
+        id === 'tbsp' ||
+        id === 'tsp'
+    ) {
+        return true;
+    }
+    if (id !== 'serving' && id !== 'unit') return false;
+    const text: string = `${option.label || ''} ${option.unit || ''}`.toLowerCase();
+    return /\b(roti|rotis|chapati|phulka|paratha|parotta|naan|kulcha|poori|puri|thepla|bhakri|bhatura|idli|idlis|dosa|vada|uttapam|appam|samosa|kachori|pakora|dhokla|momo|momos|egg|eggs|biscuit|biscuits|cookie|cookies|rusk|slice|slices|piece|pieces|pc|pcs|bar|cube|cubes|ladoo|laddu|jamun|rasgulla|barfi|jalebi|katori|bowl|cup|glass|packet|pack|sachet|scoop|tbsp|tsp|stick|pouch|serving)\b/.test(
+        text
+    );
+}
 
 function renderReviewScalePills(): void {
     const pillsBox: any = domEl('review-scale-pills');
@@ -1212,7 +1347,11 @@ function renderReviewScalePills(): void {
     pillsBox.classList.remove('hidden');
     pillsBox.innerHTML = '';
 
-    REVIEW_SCALE_MULTIPLIERS.forEach((mult: number): void => {
+    const multipliers: readonly number[] = isCountableReviewOption(option)
+        ? REVIEW_COUNTABLE_SCALE_MULTIPLIERS
+        : REVIEW_SCALE_MULTIPLIERS;
+
+    multipliers.forEach((mult: number): void => {
         const btn: any = document.createElement('button');
         btn.type = 'button';
         const targetAmt: number = Number(formatAmount(option.defaultAmount * mult));
@@ -1925,13 +2064,17 @@ async function executeVisionScan(): Promise<void> {
         btn.innerHTML = `${svgIcon('circle-notch spin')}<span>Analyzing photo…</span>`;
     }
     try {
-        const food: FoodItem = await queryGeminiVisionAI(
+        const items: FoodItem[] = await queryGeminiVisionItems(
             activeVisionImage.base64,
             activeVisionImage.mimeType,
             desc
         );
         closeVisionConfirmModal();
-        openFoodReview(food, { meal: currentSearchMealSlot, closeSearchOnAdd: true });
+        if (items.length > 1) {
+            openAiResults(items, currentSearchMealSlot);
+        } else {
+            openFoodReview(items[0], { meal: currentSearchMealSlot, closeSearchOnAdd: true });
+        }
     } catch (e: unknown) {
         console.error('Vision AI failed:', e);
         const msg: string = e instanceof Error ? e.message : 'Could not analyze that photo.';
@@ -2000,7 +2143,19 @@ function resetCustomFoodFormFields(): void {
 
 function normalizeCustomUnitOption(rawUnit: string | undefined): string {
     const u: string = String(rawUnit || '').trim().toLowerCase();
-    if (u === 'ml' || u === 'oz' || u === 'pcs' || u === 'serving' || u === 'tablet') return u;
+    if (
+        u === 'ml' ||
+        u === 'oz' ||
+        u === 'pcs' ||
+        u === 'serving' ||
+        u === 'tablet' ||
+        u === 'katori' ||
+        u === 'bowl' ||
+        u === 'cup' ||
+        u === 'packet'
+    ) {
+        return u;
+    }
     return 'g';
 }
 
@@ -2093,7 +2248,9 @@ function editCustomFood(foodId: string): void {
         servingLabel: existing.servingLabel,
         servingQuantity: existing.servingQuantity,
         servingSize: existing.servingSize,
-        servingUnit: existing.servingUnit
+        servingUnit: existing.servingUnit,
+        region: existing.region,
+        cuisine: existing.cuisine
     };
 
     const editIdInput: any = domEl('custom-food-edit-id');
@@ -2233,6 +2390,19 @@ function saveCustomFood(): void {
         micros,
         type: 'Custom Import'
     };
+
+    const isIndianCustom: boolean =
+        Boolean(barcode && typeof isIndianBarcode === 'function' && isIndianBarcode(barcode)) ||
+        unit === 'katori' ||
+        ctx?.region === 'Indian' ||
+        ctx?.cuisine === 'Indian';
+    if (isIndianCustom) {
+        foodItem.region = 'Indian';
+        foodItem.cuisine = 'Indian';
+    } else if (ctx?.region) {
+        foodItem.region = ctx.region;
+        if (ctx.cuisine) foodItem.cuisine = ctx.cuisine;
+    }
 
     if (
         ctx?.servingLabel &&

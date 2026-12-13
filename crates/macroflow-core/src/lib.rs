@@ -146,6 +146,18 @@ pub unsafe extern "C" fn wasm_format_barcode(ptr: *const u8, len: usize) -> usiz
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn wasm_is_indian_barcode(ptr: *const u8, len: usize) -> u32 {
+    let s = unsafe { str_from_raw(ptr, len) };
+    u32::from(barcode::is_indian_barcode(s))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_is_likely_fssai_license(ptr: *const u8, len: usize) -> u32 {
+    let s = unsafe { str_from_raw(ptr, len) };
+    u32::from(barcode::is_likely_fssai_license(s))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn wasm_usda_gtin_spellings(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
     set_json_result(barcode::usda_gtin_spellings(s))
@@ -1341,5 +1353,12 @@ mod lib_tests {
         let sim_len = unsafe { wasm_compute_goal_simulation(sim_in.as_ptr(), sim_in.len()) };
         let sim_json = json::from_str(unsafe { str_from_raw(wasm_result_ptr(), sim_len) }).unwrap();
         assert_eq!(sim_json.get("paceZone").and_then(|v| v.as_str()), Some("sustainable"));
+
+        let maggi_bc = "8901058000290";
+        let fssai = "10012011000168";
+        assert_eq!(unsafe { wasm_is_indian_barcode(maggi_bc.as_ptr(), maggi_bc.len()) }, 1);
+        assert_eq!(unsafe { wasm_is_indian_barcode(fssai.as_ptr(), fssai.len()) }, 0);
+        assert_eq!(unsafe { wasm_is_likely_fssai_license(fssai.as_ptr(), fssai.len()) }, 1);
+        assert_eq!(unsafe { wasm_is_likely_fssai_license(maggi_bc.as_ptr(), maggi_bc.len()) }, 0);
     }
 }

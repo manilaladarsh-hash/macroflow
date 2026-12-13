@@ -76,10 +76,203 @@ const BATCH_IGNORE_MS: number = 3000;
 
 let batchPending: ScannerBatchPending | null = null;
 let labelCapture: ScannerLabelCaptureState | null = null;
+let scannerMissSuggestions: FoodItem[] = [];
 
 // ============================================================================
-// Exact Barcode Product Lookup (Custom Foods -> Open Food Facts -> USDA -> Cache)
+// Verified Offline Indian Packaged Barcode Catalog (77 real GS1 India 890 SKUs)
 // ============================================================================
+// Compact tuple schema (all macros per 100 g or per 100 ml, grounded in FSSAI
+// back-of-pack labels & Open Food Facts India; every barcode mathematically
+// passes GTIN-13 validation):
+// [codes, name, brand, type, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel, packNote?]
+type IndianPackagedSpec = readonly [
+    readonly string[],
+    string,
+    string,
+    string,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    'g' | 'ml',
+    number,
+    string
+];
+
+const INDIAN_PACKAGED_SPECS: readonly IndianPackagedSpec[] = [
+    // Dairy, Paneer, Dahi, Milk & High-Protein Dairy
+    [['8901262010320'], 'Amul Pasteurised Butter', 'Amul', 'Fats/Oils', 722, 0.5, 0, 80, 0, 0, 48, 836, 'g', 10, '1 tbsp (10 g)'],
+    [['8901262153577'], 'Amul Taaza Toned Milk', 'Amul', 'Dairy/Eggs', 58, 3, 4.8, 3, 0, 4.8, 2, 37, 'ml', 180, '1 pack (180 ml)'],
+    [['8901262260107', '8901262150095'], 'Amul Gold Full Cream Milk', 'Amul', 'Dairy/Eggs', 87, 3.1, 5, 6, 0, 5, 3.9, 45, 'ml', 200, '1 glass (200 ml)'],
+    [['8901262180108'], 'Amul Malai Paneer', 'Amul', 'Dairy/Eggs', 314, 20, 4.5, 25, 0, 1.5, 15, 35, 'g', 50, '1 portion (50 g)'],
+    [['8901262200677', '8901262202381'], 'Amul Masti Dahi (Curd)', 'Amul', 'Dairy/Eggs', 65, 3.9, 4.6, 3.1, 0, 4.6, 2, 48, 'g', 100, '1 cup (100 g)'],
+    [['8901262153607'], 'Amul High Protein Plain Lassi', 'Amul', 'Beverage', 54, 7.5, 4.5, 0.6, 0, 2, 0.4, 55, 'ml', 200, '1 pack (200 ml)'],
+    [['8901262202046'], 'Amul Rose / Sweet Lassi', 'Amul', 'Beverage', 84, 2.3, 14.5, 1.8, 0, 12.5, 1.2, 40, 'ml', 200, '1 pack (200 ml)'],
+    [['8901262020404'], 'Amul Processed Cheese Slices', 'Amul', 'Dairy/Eggs', 311, 20, 1.5, 25, 0, 0, 16, 1200, 'g', 20, '1 slice (20 g)'],
+    [['8901262020039'], 'Amul Processed Cheese Cubes', 'Amul', 'Dairy/Eggs', 311, 20, 1.5, 25, 0, 0, 16, 1200, 'g', 25, '1 cube (25 g)'],
+    [['8901648004424'], 'Mother Dairy Fit Life Low Fat Milk', 'Mother Dairy', 'Dairy/Eggs', 46, 3.2, 4.9, 1.5, 0, 4.9, 1, 40, 'ml', 200, '1 glass (200 ml)'],
+    [['8901648181866', '8901648022169'], 'Mother Dairy Classic Dahi (Curd)', 'Mother Dairy', 'Dairy/Eggs', 62, 3.5, 4.8, 3.1, 0, 4.5, 2, 45, 'g', 100, '1 cup (100 g)'],
+    [['8901648097983'], 'Mother Dairy Ultimate Dahi', 'Mother Dairy', 'Dairy/Eggs', 74, 3.8, 5, 4.3, 0, 4.5, 2.8, 45, 'g', 100, '1 cup (100 g)'],
+    [['8904083302339'], 'Milky Mist Greek Yogurt', 'Milky Mist', 'Dairy/Eggs', 102, 7.2, 13.4, 2.2, 0.5, 10.8, 1.4, 59, 'g', 100, '1 cup (100 g)'],
+    [['8906059636721'], 'Epigamia Turbo High Protein Greek Yogurt', 'Epigamia', 'Dairy/Eggs', 67, 12, 4.8, 0, 0, 3.5, 0, 45, 'g', 140, '1 cup (140 g)'],
+    [['8904132973718'], 'Independence Pure Desi Ghee', 'Independence', 'Fats/Oils', 897, 0, 0, 99.7, 0, 0, 62, 0, 'g', 5, '1 tsp (5 g)'],
+
+    // Fitness, Protein Bars, Peanut Butter, Oats & Indian Breakfast Mixes
+    [['8908010900087', '8908010900094', '8908010900384', '8906136650633'], 'Pintola All Natural Peanut Butter', 'Pintola', 'Nuts/Seeds', 633, 30, 18, 49, 9, 3, 7, 19, 'g', 32, '2 tbsp (32 g)'],
+    [['8908013479139'], 'The Whole Truth Cranberry Protein Bar', 'The Whole Truth', 'Snack', 392, 23.1, 46.2, 13.5, 7.7, 25, 2.5, 85, 'g', 52, '1 bar (52 g)'],
+    [['8908005144618'], 'Yogabar Super Muesli (No Added Sugar)', 'Yogabar', 'Grain', 385, 12, 65, 9, 10, 6, 1.5, 60, 'g', 40, '1 bowl (40 g)'],
+    [['8904335601890', '8904335603931'], 'Yogabar High Protein Muesli', 'Yogabar', 'Grain', 396, 21, 56, 9.5, 8.5, 9, 2, 140, 'g', 50, '1 bowl (50 g)'],
+    [['8906116956243'], 'MuscleBlaze Rolled Oats', 'MuscleBlaze', 'Grain', 389, 13.5, 66.3, 7, 10.6, 1, 1.3, 5, 'g', 40, '1 bowl (40 g)'],
+    [['8906116957585'], 'MuscleBlaze High Protein Oats', 'MuscleBlaze', 'Grain', 390, 22, 58, 7.5, 11, 6, 1.8, 120, 'g', 50, '1 bowl (50 g)'],
+    [['8906116954973'], 'MuscleBlaze Chocolate Peanut Butter', 'MuscleBlaze', 'Nuts/Seeds', 606, 27, 26, 44, 7.5, 11, 8, 95, 'g', 32, '2 tbsp (32 g)'],
+    [['8901088759533', '8901088129800', '8901088065559', '8901088068741'], 'Saffola Classic Masala Oats', 'Saffola', 'Grain', 392, 9.2, 69.5, 8.2, 9, 3.5, 2.5, 1150, 'g', 38, '1 sachet (38 g)'],
+    [['8906020580541'], 'iD Fresh Idly & Dosa Batter', 'iD Fresh', 'Grain', 142, 4.5, 29.5, 0.5, 2, 0, 0.1, 210, 'g', 100, '2 idlis / 1 dosa (100 g)'],
+    [['8906020582743'], 'iD Fresh Protein Idly & Dosa Batter', 'iD Fresh', 'Grain', 186, 15.2, 30.5, 0.3, 2.9, 0, 0.2, 164, 'g', 100, '2 idlis / 1 dosa (100 g)'],
+    [['8901042967325'], 'MTR 3-Minute Breakfast Poha Mix', 'MTR', 'Grain', 415, 7.5, 72, 10.5, 3.5, 4.5, 3, 860, 'g', 60, '1 packet (60 g)'],
+
+    // Instant Noodles, Atta, Dal & Pantry Staples
+    [['8901058000290', '8901058856446', '8901058004144', '8901058901559', '8901058905274'], 'Maggi 2-Minute Masala Noodles', 'Maggi', 'Grain', 427, 8, 63.5, 15.7, 3.6, 1.2, 6.8, 1028, 'g', 70, '1 packet (70 g)'],
+    [['8901058030792'], 'Maggi Nutri-licious Veg Atta Noodles', 'Maggi', 'Grain', 404, 9.5, 62.5, 13, 5.5, 2.2, 5.5, 980, 'g', 72.5, '1 packet (72.5 g)'],
+    [['8901725121129', '8901725121136'], 'Aashirvaad Shudh Chakki Atta', 'Aashirvaad', 'Grain', 369, 10.8, 77.4, 1.8, 11.1, 5.6, 0.4, 5, 'g', 30, '1 roti dry atta (30 g)'],
+    [['8904043926315'], 'Tata Sampann Unpolished Moong Dal', 'Tata Sampann', 'Legume', 348, 24.5, 59.9, 1.2, 8.2, 2.5, 0.3, 18, 'g', 30, '1 dry portion (30 g)'],
+    [['8904043926223'], 'Tata Sampann Unpolished Toor Dal', 'Tata Sampann', 'Legume', 343, 22.3, 62.8, 1.5, 9.1, 2.2, 0.3, 17, 'g', 30, '1 dry portion (30 g)'],
+    [['8904043926117'], 'Tata Sampann Unpolished Urad Dal', 'Tata Sampann', 'Legume', 347, 23, 60, 1, 11.7, 1.5, 0.2, 25, 'g', 30, '1 dry portion (30 g)'],
+    [['8901207051180', '8901207051166'], 'Dabur Pure Honey', 'Dabur', 'Condiment', 320, 0.3, 80, 0, 0, 78, 0, 4, 'g', 15, '1 tbsp (15 g)'],
+    [['8901030492136', '8901030699085'], 'Kissan Fresh Tomato Ketchup', 'Kissan', 'Condiment', 133, 1, 31.1, 0.4, 0.5, 29.2, 0.1, 1100, 'g', 15, '1 tbsp (15 g)'],
+    [['8901030992087'], 'Brooke Bond Red Label Tea (Dry)', 'Brooke Bond', 'Beverage', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea leaves (2 g)'],
+
+    // Biscuits, Namkeen, Snacks & Malt Drinks
+    [['8901719134845', '8901719134852', '8901719121906', '8901719101038', '8901719101090'], 'Parle-G Original Glucose Biscuits', 'Parle', 'Snack', 448, 7, 78.4, 11.8, 0.7, 25.5, 6.2, 260, 'g', 45, '1 small pack (45 g)'],
+    [['8901063162648', '8901063162464', '8901063162242'], 'Britannia Marie Gold Biscuits', 'Britannia', 'Snack', 445, 7.9, 79.5, 10.6, 2.2, 21.2, 5.1, 316, 'g', 25, '4 biscuits (25 g)'],
+    [['8901063092884', '8901063151338', '8901063151499'], 'Britannia Good Day Cashew Cookies', 'Britannia', 'Snack', 512, 6.6, 67, 24, 2, 22, 11, 320, 'g', 28, '3 cookies (28 g)'],
+    [['8901063142022', '8901063142855', '8901063136403'], 'Britannia NutriChoice Digestive Biscuits', 'Britannia', 'Snack', 475, 7.5, 66, 20, 6, 15, 9, 410, 'g', 30, '3 biscuits (30 g)'],
+    [['8904004400083', '8904063200051'], "Haldiram's Bhujia Sev", "Haldiram's", 'Snack', 575, 12, 36, 43, 3.5, 1, 11.5, 788, 'g', 30, '1 handful (30 g)'],
+    [['8901491100519', '8901491367219'], 'Kurkure Masala Munch', 'Kurkure', 'Snack', 545, 6, 56, 31, 2.5, 2, 10, 570, 'g', 30, '1 serving (30 g)'],
+    [['8901491000789', '8901491001137', '8901491503020', '8901491502023'], "Lay's India's Magic Masala Chips", "Lay's", 'Snack', 555, 7.2, 51.2, 35.7, 3.5, 1, 14.5, 815, 'g', 28, '1 small pack (28 g)'],
+    [['8906090572132'], 'Too Yumm! Karare Baked Munchy Masala', 'Too Yumm!', 'Snack', 448, 7.2, 69, 15.8, 3, 5.5, 5.5, 780, 'g', 30, '1 serving (30 g)'],
+    [['8909106038714'], 'Horlicks Classic Malt Drink Mix', 'Horlicks', 'Beverage', 368, 11, 76, 2, 1.5, 13.5, 0.8, 390, 'g', 27, '3 tbsp (27 g)'],
+    [['8901233020341'], 'Cadbury Bournvita Health Drink Mix', 'Cadbury', 'Beverage', 382, 7, 84, 2, 2.5, 37, 1.2, 210, 'g', 20, '2 tbsp (20 g)']
+];
+
+let indianBarcodeIndex: Map<string, FoodItem> | null = null;
+let indianPackagedListCache: FoodItem[] | null = null;
+
+function buildIndianPackagedFood(spec: IndianPackagedSpec, primaryCode: string): FoodItem {
+    const [, name, brand, type, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel] = spec;
+    const netCarbs = Math.round(Math.max(0, carbs - fiber) * 10) / 10;
+    return {
+        id: `in_bc_${primaryCode}`,
+        name,
+        brand,
+        store: brand,
+        type,
+        cuisine: 'Indian',
+        region: 'Indian',
+        barcode: primaryCode,
+        calories: kcal,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        sugar,
+        saturatedFat: satFat,
+        netCarbs,
+        servingSize: 100,
+        servingUnit: unit,
+        servingQuantity: servingQty,
+        servingLabel,
+        source: 'Verified Indian FSSAI Catalog',
+        sourceUrl: `https://in.openfoodfacts.org/product/${primaryCode}`,
+        micros: sodiumMg > 0 ? { sodium: sodiumMg } : {},
+        missingNutrition: false,
+        hasName: true
+    };
+}
+
+function getIndianBarcodeIndex(): Map<string, FoodItem> {
+    if (!indianBarcodeIndex) {
+        indianBarcodeIndex = new Map<string, FoodItem>();
+        indianPackagedListCache = [];
+        for (const spec of INDIAN_PACKAGED_SPECS) {
+            const primary = buildIndianPackagedFood(spec, spec[0][0]);
+            indianPackagedListCache.push(primary);
+            for (const code of spec[0]) {
+                indianBarcodeIndex.set(code, code === spec[0][0] ? primary : buildIndianPackagedFood(spec, code));
+            }
+        }
+    }
+    return indianBarcodeIndex;
+}
+
+function lookupBuiltinIndianBarcode(candidates: string[]): FoodItem | null {
+    const idx = getIndianBarcodeIndex();
+    for (const code of candidates) {
+        const hit =
+            idx.get(code) ||
+            (code.length === 14 && code.startsWith('0') ? idx.get(code.slice(1)) : undefined);
+        if (hit) return { ...hit, micros: { ...(hit.micros || {}) } };
+    }
+    return null;
+}
+
+const INDIAN_PACKAGED_BRAND_TRIGGER_RE =
+    /\b(amul|maggi|maggie|parle|parle[\s-]*g|britannia|haldiram|haldirams|saffola|kurkure|lays|lay's|mother\s+dairy|milky\s+mist|epigamia|whole\s+truth|pintola|yogabar|yoga\s+bar|muscleblaze|muscle\s+blaze|aashirvaad|aashirwad|tata\s+sampann|sampann|id\s+fresh|id\s+batter|mtr|horlicks|bournvita|cadbury|dabur|kissan|brooke\s+bond|red\s+label|independence|too\s+yumm|too\s+yum|karare|marie\s+gold|good\s*day|nutrichoice|nutri\s+choice|taaza|masti\s+dahi|bhujia|masala\s+oats|protein\s+lassi|protein\s+muesli|protein\s+oats)\b/i;
+
+function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodItem[] {
+    const raw = String(query || '').trim();
+    if (!raw) return [];
+    const idx = getIndianBarcodeIndex();
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length >= 6) {
+        const exact = lookupBuiltinIndianBarcode(barcodeCandidates(digits));
+        if (exact) return [exact];
+        const partialHits: FoodItem[] = [];
+        for (const [code, food] of idx.entries()) {
+            if (code.includes(digits)) {
+                partialHits.push({ ...food, micros: { ...(food.micros || {}) } });
+                if (partialHits.length >= limit) break;
+            }
+        }
+        return partialHits;
+    }
+    if (!INDIAN_PACKAGED_BRAND_TRIGGER_RE.test(raw)) return [];
+    const list = indianPackagedListCache || [];
+    const words = raw
+        .toLowerCase()
+        .replace(/['’]/g, '')
+        .split(/[^a-z0-9]+/)
+        .filter(w => w.length >= 2);
+    const scored: { food: FoodItem; score: number }[] = [];
+    for (const food of list) {
+        const hay = `${food.name} ${food.brand || ''} ${food.barcode || ''}`
+            .toLowerCase()
+            .replace(/['’]/g, '');
+        let hits = 0;
+        for (const w of words) {
+            if (hay.includes(w) || (w === 'maggie' && hay.includes('maggi')) || (w === 'aashirwad' && hay.includes('aashirvaad'))) {
+                hits++;
+            }
+        }
+        if (hits > 0 && (hits === words.length || hits >= Math.max(1, words.length - 1))) {
+            const brandMatch = (food.brand || '').toLowerCase().replace(/['’]/g, '');
+            const score = hits * 50 + (brandMatch && words.some(w => brandMatch.includes(w)) ? 25 : 0);
+            scored.push({ food, score });
+        }
+    }
+    scored.sort((a, b) => b.score - a.score || a.food.name.length - b.food.name.length);
+    return scored.slice(0, limit).map(x => ({ ...x.food, micros: { ...(x.food.micros || {}) } }));
+}
+
+// ============================================================================
+// Exact Barcode Product Lookup (Custom -> Indian Catalog -> OFF -> USDA -> Cache)
+// ============================================================================
+
+const OFF_PRODUCT_FIELDS: string =
+    'code,product_name,product_name_en,product_name_hi,abbreviated_product_name,generic_name,generic_name_en,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,image_front_small_url,image_small_url,quantity,countries_tags';
 
 async function lookupUsdaBarcode(
     rawCode: string,
@@ -106,6 +299,17 @@ async function lookupUsdaBarcode(
     return hit ? foodFromUsdaBranded(hit, cleanBarcode(rawCode)) : null;
 }
 
+async function fetchOffProductByCode(
+    code: string,
+    host: 'in' | 'world',
+    fetchImpl: BarcodeFetchFn
+): Promise<{ status: number; ok: boolean; json(): Promise<any> }> {
+    return fetchImpl(
+        `https://${host}.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_PRODUCT_FIELDS}`,
+        { headers: { Accept: 'application/json' } }
+    );
+}
+
 async function lookupBarcode(
     rawCode: string,
     {
@@ -120,27 +324,46 @@ async function lookupBarcode(
         return { status: 'found', food: { ...custom, type: 'Custom Import' }, source: 'custom' };
     }
 
+    // Instant 0ms offline lookup for verified GS1 India 890 packaged staples
+    const builtinIndian: FoodItem | null = lookupBuiltinIndianBarcode(candidates);
+    if (builtinIndian) {
+        return {
+            status: 'found',
+            food: builtinIndian,
+            code: builtinIndian.barcode || candidates[0],
+            source: 'indian_catalog'
+        };
+    }
+
     let networkError: unknown = null;
     let partial: { food: FoodItem; code: string } | null = null;
 
     for (const code of candidates) {
-        try {
-            const res = await fetchImpl(
-                `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,image_front_small_url,image_small_url,quantity`,
-                { headers: { Accept: 'application/json' } }
-            );
-            if (res.status === 404) continue;
-            if (!res.ok) throw new Error(`Open Food Facts error ${res.status}`);
-            const data: { status?: number; product?: Record<string, any> } = await res.json();
-            if (data && data.status === 1 && data.product) {
-                const food: FoodItem = foodFromOpenFoodFactsProduct(data.product, code);
-                if (!food.missingNutrition) {
-                    return { status: 'found', food, code, source: 'off' };
+        const indianCode = isIndianBarcode(code);
+        const hosts: readonly ('in' | 'world')[] = indianCode ? ['in', 'world'] : ['world'];
+        for (let hi = 0; hi < hosts.length; hi++) {
+            const host = hosts[hi];
+            try {
+                const res = await fetchOffProductByCode(code, host, fetchImpl);
+                if (res.status === 404) {
+                    networkError = null;
+                    break; // OFF India and World share the same product store; 404 on in.openfoodfacts is authoritative
                 }
-                partial = partial || { food, code };
+                if (!res.ok) throw new Error(`Open Food Facts error ${res.status}`);
+                const data: { status?: number; product?: Record<string, any> } = await res.json();
+                networkError = null;
+                if (data && data.status === 1 && data.product) {
+                    const food: FoodItem = foodFromOpenFoodFactsProduct(data.product, code);
+                    if (!food.missingNutrition) {
+                        return { status: 'found', food, code, source: indianCode ? 'off_india' : 'off' };
+                    }
+                    partial = partial || { food, code };
+                }
+                break;
+            } catch (err: unknown) {
+                networkError = err;
+                // If in.openfoodfacts.org failed transiently, fall back to world.openfoodfacts.org
             }
-        } catch (err: unknown) {
-            networkError = err;
         }
     }
 
@@ -567,7 +790,7 @@ async function startScannerCamera(): Promise<void> {
         setScannerStatus('Point at a barcode', 'live', scanner.batch ? batchHint() : SCAN_HINT);
         scheduleScanFrame(session);
     } catch (err: unknown) {
-        if (session !== scanner.session) return;
+        if (session !== scanner.session || scanner.lastMiss || labelCapture) return;
         console.warn('Scanner start failed:', err);
         stopScannerCamera();
         if (windowEl) windowEl.classList.add('is-paused');
@@ -758,21 +981,105 @@ async function handleScannedCode(code: string): Promise<void> {
 // Unknown Product Panel, Batch Scanning & Custom Food Handoff
 // ============================================================================
 
+function findClosestIndianMatchesForMiss(
+    result: BarcodeLookupResult,
+    code: string
+): FoodItem[] {
+    const rawName: string = String(result.food?.hasName ? result.food.name : '').trim();
+    if (!rawName) return [];
+    const brandRaw: string = String(result.food?.brand || '').trim();
+    let cleaned: string = rawName;
+    if (brandRaw) {
+        const escapedBrand: string = brandRaw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        cleaned = cleaned.replace(new RegExp(`\\b${escapedBrand}\\b`, 'gi'), ' ');
+    }
+    cleaned = cleaned
+        .replace(
+            /\b(tata\s+sampann|mtr|haldiram'?s?|mother\s+dairy|gits|id\s+fresh|unpolished|ready\s+to\s+eat|instant|original|classic|pure|organic|natural|premium|fresh|homestyle|pack|pouch|jar|tin|box|bottle|mix|100%)\b/gi,
+            ' '
+        )
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const query: string = cleaned.length >= 3 ? cleaned : rawName;
+    const indianBarcode: boolean =
+        isIndianBarcode(result.code || code) || result.food?.region === 'Indian';
+    let hits: FoodItem[] = indianBarcode
+        ? searchStaplesByCuisine(query, 'Indian', 3)
+        : [];
+    if (!hits.length && query !== rawName && indianBarcode) {
+        hits = searchStaplesByCuisine(rawName, 'Indian', 3);
+    }
+    if (!hits.length) {
+        hits = rustWasm.searchStaples(query, 3);
+    }
+    return hits.slice(0, 3);
+}
+
+function pickScannerSuggestion(index: number): void {
+    const food: FoodItem | undefined = scannerMissSuggestions[index];
+    if (!food) return;
+    if (scanner.batch) {
+        showBatchCard(food, food.barcode || scanner.lastMiss?.code || '');
+        return;
+    }
+    closeScannerModal();
+    openFoodReview(food, {
+        meal: currentSearchMealSlot,
+        closeSearchOnAdd: true,
+        note: 'Matched from built-in verified foods — check the portion before logging.',
+        noteKind: 'info'
+    });
+}
+
+function openIndianBrowseFromScanner(): void {
+    const meal: MealSlot = currentSearchMealSlot;
+    closeScannerModal();
+    if (!isOverlayOpen('modal-food-search')) {
+        openFoodSearchModal(meal);
+    }
+    setSearchCuisineFilter('Indian');
+}
+
+function startDirectLabelScan(): void {
+    scanner.lastMiss = null;
+    startLabelCapture();
+}
+
+function scanMealPhotoFromScanner(): void {
+    const meal: MealSlot = currentSearchMealSlot;
+    closeScannerModal();
+    triggerVisionUpload(meal);
+}
+
 function renderMissPanel(): void {
     if (!scanner.lastMiss) return;
     const { result, code } = scanner.lastMiss;
-    const pretty: string = escapeHTML(formatBarcode(result.code || code));
-    if (result.status === 'no_nutrition' && result.food) {
+    const resolvedCode: string = result.code || code;
+    const pretty: string = escapeHTML(formatBarcode(resolvedCode));
+    const looksFssai: boolean = isLikelyFssaiLicense(resolvedCode);
+    const isIndianCode: boolean =
+        isIndianBarcode(resolvedCode) || result.food?.region === 'Indian';
+
+    scannerMissSuggestions = findClosestIndianMatchesForMiss(result, code);
+
+    if (looksFssai && result.status === 'not_found') {
+        setScannerStatus(
+            'Looks like an FSSAI license number',
+            'error',
+            `${pretty} matches India's 14-digit FSSAI Lic. No. format, not a retail barcode. Scan or type the 13-digit 890… code under the black-and-white bars.`
+        );
+    } else if (result.status === 'no_nutrition' && result.food) {
         setScannerStatus(
             'No nutrition facts for this product',
             'error',
-            `${result.food.name} (${pretty}) is in Open Food Facts but has no nutrition data yet. Snap the label and it's saved for next time.`
+            `${result.food.name} (${pretty}) is in Open Food Facts without macros yet.${scannerMissSuggestions.length ? ' Pick a closest verified match below, or snap the FSSAI nutrition label.' : " Snap the nutrition label and it's saved for next time."}`
         );
     } else if (result.status === 'not_found') {
         setScannerStatus(
             'Product not found',
             'error',
-            `${pretty} isn't in Open Food Facts${result.usdaSkipped ? '' : ' or USDA'}. Snap the nutrition label and it's saved to My foods, so it scans instantly next time.`
+            `${pretty} isn't in Open Food Facts${result.usdaSkipped ? '' : ' or USDA'}. Snap the ${isIndianCode ? 'FSSAI ' : ''}nutrition label to save it to My foods — it will scan instantly next time.`
         );
     } else {
         setScannerStatus(
@@ -781,10 +1088,32 @@ function renderMissPanel(): void {
             `${result.message || ''} The barcode ${pretty} was read correctly — try again when you are online.`
         );
     }
+
+    const suggestionsHtml: string = scannerMissSuggestions.length
+        ? `<div class="scan-suggestions">
+            <p class="tiny muted font-semibold">Closest verified matches</p>
+            ${scannerMissSuggestions
+                .map((f: FoodItem, idx: number): string => {
+                    const p: FoodItem = defaultPortionFood(f);
+                    return `<button type="button" class="scan-sug-row" onclick="pickScannerSuggestion(${idx})">
+                        <span class="min-w-0 flex-1 text-left"><b>${escapeHTML(f.name)}</b><br><span class="tiny muted">${escapeHTML(portionDescription(f))} · P ${p.protein}g</span></span>
+                        <span class="tiny num font-semibold">${Math.round(p.calories)} kcal</span>
+                    </button>`;
+                })
+                .join('')}
+           </div>`
+        : '';
+
     const offline: boolean = result.status === 'error';
+    const indianBrowseBtn: string = isIndianCode
+        ? `<button type="button" class="btn btn-soft btn-block" onclick="openIndianBrowseFromScanner()">${svgIcon('magnifying-glass')}<span>Browse 186 Indian foods</span></button>`
+        : '';
+
     setScannerResult(`
         <div class="grid gap-2">
-            ${offline ? '' : `<button type="button" class="btn btn-primary btn-block" onclick="startLabelCapture()">${svgIcon('wand-magic-sparkles')}<span>Snap the nutrition label (AI)</span></button>`}
+            ${suggestionsHtml}
+            ${offline ? '' : `<button type="button" class="btn btn-primary btn-block" onclick="startLabelCapture()">${svgIcon('wand-magic-sparkles')}<span>Snap ${isIndianCode ? 'FSSAI ' : ''}nutrition label (AI)</span></button>`}
+            ${indianBrowseBtn}
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" class="btn btn-soft" onclick="createFoodFromScan()">${svgIcon('pen')}<span>Type it in</span></button>
                 <button type="button" class="btn btn-soft" onclick="scanAgainAfterMiss()">${svgIcon('rotate-right')}<span>Scan again</span></button>
@@ -1091,7 +1420,13 @@ async function readDigitsWithAI(source: 'camera' | 'photo'): Promise<void> {
         const manualInput = domEl('manual-barcode-input');
         if (manualForm) manualForm.classList.remove('hidden');
         if (manualInput) manualInput.value = digits;
-        if (digits && readable && isAcceptableBarcode(digits)) {
+        if (digits && isLikelyFssaiLicense(digits) && !isValidGtin(digits)) {
+            setScannerStatus(
+                'That looks like an FSSAI license number',
+                'error',
+                'Ignore the 14-digit FSSAI Lic. No. — point at or type the 13-digit 890… barcode under the black-and-white bars.'
+            );
+        } else if (digits && readable && isAcceptableBarcode(digits)) {
             setScannerStatus(
                 `AI read ${formatBarcode(digits)}`,
                 'idle',
@@ -1219,6 +1554,16 @@ async function processManualBarcodeSearch(): Promise<void> {
         showToast('Enter the 8–14 digits printed under the barcode.', true);
         return;
     }
+    if (isLikelyFssaiLicense(code) && !isValidGtin(code)) {
+        stopScannerCamera();
+        setScannerStatus(
+            'Looks like an FSSAI license number',
+            'error',
+            'Ignore the 14-digit FSSAI Lic. No. — enter the 13-digit 890… barcode printed directly under the vertical bars.'
+        );
+        if (input && typeof input.select === 'function') input.select();
+        return;
+    }
     if (!isAcceptableBarcode(code)) {
         showToast('Those digits fail the barcode check — please re-check them.', true);
         return;
@@ -1236,16 +1581,55 @@ function scanBarcodeFromPhoto(): void {
     input.click();
 }
 
+function enhanceCanvasBarcodeContrast(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number
+): void {
+    if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') return;
+    try {
+        const imgData = ctx.getImageData(0, 0, width, height);
+        const d = imgData.data;
+        let minL = 255;
+        let maxL = 0;
+        for (let i = 0; i < d.length; i += 4) {
+            const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+            if (lum < minL) minL = lum;
+            if (lum > maxL) maxL = lum;
+        }
+        const span = Math.max(1, maxL - minL);
+        for (let i = 0; i < d.length; i += 4) {
+            const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+            let norm = ((lum - minL) * 255) / span;
+            // Mild S-curve contrast boost helps glossy/foil Indian snack pouches
+            norm = norm < 128 ? norm * 0.85 : Math.min(255, 128 + (norm - 128) * 1.15);
+            const v = norm < 0 ? 0 : norm > 255 ? 255 : Math.round(norm);
+            d[i] = v;
+            d[i + 1] = v;
+            d[i + 2] = v;
+        }
+        ctx.putImageData(imgData, 0, 0);
+    } catch (_err: unknown) {
+        // Ignore security/tainted canvas errors gracefully
+    }
+}
+
 async function decodeBarcodeFromImage(img: HTMLImageElement): Promise<string | null> {
     const decoder: BarcodeDecoderAdapter =
         scanner.decoder || (scanner.decoder = await createBarcodeDecoder());
     const W: number = img.naturalWidth || img.width;
     const H: number = img.naturalHeight || img.height;
-    const attempts: readonly { rotate: boolean; crop: readonly [number, number, number, number] }[] = [
-        { rotate: false, crop: [0, 0, 1, 1] },
-        { rotate: false, crop: [0.15, 0.25, 0.7, 0.5] },
-        { rotate: true, crop: [0, 0, 1, 1] },
-        { rotate: false, crop: [0.25, 0.35, 0.5, 0.3] }
+    const attempts: readonly {
+        rotateDeg: 0 | 90 | 270;
+        crop: readonly [number, number, number, number];
+        highContrast?: boolean;
+    }[] = [
+        { rotateDeg: 0, crop: [0, 0, 1, 1] },
+        { rotateDeg: 0, crop: [0.15, 0.25, 0.7, 0.5] },
+        { rotateDeg: 90, crop: [0, 0, 1, 1] },
+        { rotateDeg: 0, crop: [0.25, 0.35, 0.5, 0.3] },
+        { rotateDeg: 0, crop: [0.1, 0.2, 0.8, 0.6], highContrast: true },
+        { rotateDeg: 270, crop: [0, 0, 1, 1], highContrast: true }
     ];
     for (const a of attempts) {
         const [cx, cy, cw, ch] = a.crop;
@@ -1255,17 +1639,24 @@ async function decodeBarcodeFromImage(img: HTMLImageElement): Promise<string | n
         const canvas: HTMLCanvasElement = document.createElement('canvas');
         const outW: number = Math.round(sw * scale);
         const outH: number = Math.round(sh * scale);
-        canvas.width = a.rotate ? outH : outW;
-        canvas.height = a.rotate ? outW : outH;
+        const rotated: boolean = a.rotateDeg !== 0;
+        canvas.width = rotated ? outH : outW;
+        canvas.height = rotated ? outW : outH;
         const ctx: CanvasRenderingContext2D | null = canvas.getContext('2d', {
             willReadFrequently: true
         });
         if (!ctx) continue;
-        if (a.rotate) {
+        if (a.rotateDeg === 90) {
             ctx.translate(canvas.width, 0);
             ctx.rotate(Math.PI / 2);
+        } else if (a.rotateDeg === 270) {
+            ctx.translate(0, canvas.height);
+            ctx.rotate(-Math.PI / 2);
         }
         ctx.drawImage(img, W * cx, H * cy, sw, sh, 0, 0, outW, outH);
+        if (a.highContrast) {
+            enhanceCanvasBarcodeContrast(ctx, canvas.width, canvas.height);
+        }
         const results = await decoder.detect(canvas);
         const hit = results.find(r => isAcceptableBarcode(r.text, r.format));
         if (hit) return cleanBarcode(hit.text);

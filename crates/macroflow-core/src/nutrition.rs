@@ -1,4 +1,4 @@
-use crate::barcode::title_case_if_shouting;
+use crate::barcode::{is_indian_barcode, title_case_if_shouting};
 use crate::json::{Map, Value};
 use crate::types::{LabelCheckOutput, LabelPrefill, PortionOption, TargetInput, TargetOutput};
 use std::collections::BTreeMap;
@@ -309,6 +309,160 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
                 step: 0.5,
                 default_amount: 1.0,
             });
+        }
+
+        let is_indian = val_to_str(food.get("region"))
+            .trim()
+            .eq_ignore_ascii_case("indian")
+            || val_to_str(food.get("cuisine"))
+                .trim()
+                .eq_ignore_ascii_case("indian");
+        if is_indian {
+            let lbl_lower = serving_label.to_ascii_lowercase();
+            let name_lower = val_to_str(food.get("name")).to_ascii_lowercase();
+            let type_lower = val_to_str(food.get("type")).to_ascii_lowercase();
+            if unit == "g" {
+                let is_dish_or_snack = matches!(
+                    type_lower.as_str(),
+                    "mixed dish" | "grain" | "snack" | "sweet" | "meat" | "seafood" | "vegetable"
+                );
+                let is_spoon_item = type_lower == "fats/oils"
+                    || type_lower == "condiment"
+                    || (!is_dish_or_snack
+                        && [
+                            "peanut butter",
+                            "almond butter",
+                            "amul butter",
+                            "white butter",
+                            "makkhan",
+                            "desi ghee",
+                            "cow ghee",
+                            "pure ghee",
+                            "honey",
+                            "ketchup",
+                            "chutney",
+                            "pickle",
+                            "achar",
+                            "jam",
+                            "horlicks",
+                            "bournvita",
+                            "jaggery",
+                            "mustard oil",
+                            "coconut oil",
+                            "cooking oil",
+                        ]
+                        .iter()
+                        .any(|kw| name_lower.contains(kw)))
+                    || name_lower == "ghee"
+                    || name_lower == "butter";
+                if is_spoon_item {
+                    if !lbl_lower.contains("tbsp") && !lbl_lower.contains("tablespoon") {
+                        options.push(PortionOption {
+                            id: "tbsp".to_string(),
+                            label: "tbsp (15 g)".to_string(),
+                            size: 15.0,
+                            step: 0.5,
+                            default_amount: 1.0,
+                        });
+                    }
+                    if !lbl_lower.contains("tsp") && !lbl_lower.contains("teaspoon") {
+                        options.push(PortionOption {
+                            id: "tsp".to_string(),
+                            label: "tsp (5 g)".to_string(),
+                            size: 5.0,
+                            step: 0.5,
+                            default_amount: 1.0,
+                        });
+                    }
+                } else {
+                    let is_countable_piece = [
+                        "roti",
+                        "chapati",
+                        "phulka",
+                        "paratha",
+                        "parotta",
+                        "naan",
+                        "kulcha",
+                        "poori",
+                        "puri",
+                        "bhatura",
+                        "thepla",
+                        "bhakri",
+                        "idli",
+                        "dosa",
+                        "vada",
+                        "uttapam",
+                        "appam",
+                        "samosa",
+                        "kachori",
+                        "pakora",
+                        "dhokla",
+                        "biscuit",
+                        "cookie",
+                        "slice",
+                        "bar",
+                        "cube",
+                        "piece",
+                        "pc",
+                        "egg",
+                        "ladoo",
+                        "laddu",
+                        "jamun",
+                        "rasgulla",
+                        "barfi",
+                        "jalebi",
+                        "papad",
+                        "tikki",
+                        "pav",
+                        "momo",
+                        "roll",
+                        "kebab",
+                        "skewer",
+                        "patty",
+                    ]
+                    .iter()
+                    .any(|kw| lbl_lower.contains(kw));
+                    if !is_countable_piece {
+                        if !lbl_lower.contains("katori") {
+                            options.push(PortionOption {
+                                id: "katori".to_string(),
+                                label: "katori (150 g)".to_string(),
+                                size: 150.0,
+                                step: 0.5,
+                                default_amount: 1.0,
+                            });
+                        }
+                        if !lbl_lower.contains("bowl") {
+                            options.push(PortionOption {
+                                id: "bowl".to_string(),
+                                label: "bowl (250 g)".to_string(),
+                                size: 250.0,
+                                step: 0.5,
+                                default_amount: 1.0,
+                            });
+                        }
+                    }
+                }
+            } else if unit == "ml" {
+                if !lbl_lower.contains("glass") {
+                    options.push(PortionOption {
+                        id: "glass".to_string(),
+                        label: "glass (200 ml)".to_string(),
+                        size: 200.0,
+                        step: 0.5,
+                        default_amount: 1.0,
+                    });
+                }
+                if !lbl_lower.contains("cup") {
+                    options.push(PortionOption {
+                        id: "cup".to_string(),
+                        label: "cup (150 ml)".to_string(),
+                        size: 150.0,
+                        step: 0.5,
+                        default_amount: 1.0,
+                    });
+                }
+            }
         }
     } else {
         options.push(PortionOption {
@@ -829,6 +983,98 @@ pub fn off_micros_per_100(nutriments: &Value) -> Value {
     Value::Object(micros)
 }
 
+fn parse_metric_weight_in_slice(slice: &str) -> Option<(f64, &'static str)> {
+    let bytes = slice.as_bytes();
+    let len = bytes.len();
+    let mut i = 0;
+    while i < len {
+        if bytes[i].is_ascii_digit() {
+            // Skip digits glued to letters before them (e.g., "B12g")
+            if i > 0 && bytes[i - 1].is_ascii_alphabetic() {
+                while i < len && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
+                    i += 1;
+                }
+                continue;
+            }
+            let start = i;
+            let mut saw_dot = false;
+            while i < len {
+                if bytes[i].is_ascii_digit() {
+                    i += 1;
+                } else if bytes[i] == b'.' && !saw_dot && i + 1 < len && bytes[i + 1].is_ascii_digit()
+                {
+                    saw_dot = true;
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            let num_str = &slice[start..i];
+            let mut u_start = i;
+            while u_start < len && bytes[u_start].is_ascii_whitespace() {
+                u_start += 1;
+            }
+            let mut u_end = u_start;
+            while u_end < len && bytes[u_end].is_ascii_alphabetic() {
+                u_end += 1;
+            }
+            if u_end > u_start {
+                let unit_word = slice[u_start..u_end].to_ascii_lowercase();
+                let unit: Option<&'static str> = match unit_word.as_str() {
+                    "g" | "gm" | "gms" | "gram" | "grams" => Some("g"),
+                    "ml" | "mls" | "millilitre" | "millilitres" | "milliliter" | "milliliters" => {
+                        Some("ml")
+                    }
+                    _ => None,
+                };
+                if let Some(u) = unit {
+                    if let Ok(val) = num_str.parse::<f64>() {
+                        if val.is_finite() && (1.0..=1000.0).contains(&val) {
+                            return Some((val, u));
+                        }
+                    }
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+fn parse_metric_weight_from_text(text: &str) -> Option<(f64, &'static str)> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let (Some(open), Some(close)) = (trimmed.find('('), trimmed.rfind(')')) {
+        if close > open + 1 {
+            if let Some(found) = parse_metric_weight_in_slice(&trimmed[open + 1..close]) {
+                return Some(found);
+            }
+        }
+    }
+    parse_metric_weight_in_slice(trimmed)
+}
+
+fn is_indian_off_product(p: &Value, code: &str) -> bool {
+    if is_indian_barcode(code) {
+        return true;
+    }
+    if let Some(tags) = p.get("countries_tags").and_then(|v| v.as_array()) {
+        if tags.iter().any(|t| {
+            let s = t.as_str().unwrap_or("").trim().to_ascii_lowercase();
+            s == "en:india" || s == "in:india" || s == "india" || s.ends_with(":india")
+        }) {
+            return true;
+        }
+    }
+    let countries = val_to_str(p.get("countries")).to_ascii_lowercase();
+    countries
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .any(|w| w == "india")
+}
+
 pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) -> Value {
     let empty_obj = json!({});
     let p = if product.is_object() {
@@ -837,40 +1083,96 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         &empty_obj
     };
     let n = p.get("nutriments").unwrap_or(&empty_obj);
-    let per_100 = |key: &str| off_number(n, &format!("{}_100g", key));
-
-    let mut kcal = per_100("energy-kcal");
-    if kcal.is_none() {
-        if let Some(kj) = per_100("energy") {
-            kcal = Some(kj / 4.184);
-        }
-    }
 
     let raw_name = [
         val_to_str(p.get("product_name")),
         val_to_str(p.get("product_name_en")),
+        val_to_str(p.get("product_name_hi")),
+        val_to_str(p.get("abbreviated_product_name")),
+        val_to_str(p.get("generic_name_en")),
         val_to_str(p.get("generic_name")),
     ]
     .into_iter()
-    .find(|s| !s.is_empty())
+    .find(|s| !s.trim().is_empty())
     .unwrap_or_default();
-    let name = raw_name.trim().to_string();
+    let name = title_case_if_shouting(raw_name.trim());
 
     let brands = val_to_str(p.get("brands"));
-    let brand = brands.split(',').next().unwrap_or("").trim().to_string();
+    let brand_first = brands.split(',').next().unwrap_or("").trim();
+    let brand = title_case_if_shouting(brand_first);
 
-    let unit = if val_to_str(p.get("serving_quantity_unit"))
-        .trim()
-        .eq_ignore_ascii_case("ml")
+    let serving_size_raw = val_to_str(p.get("serving_size")).trim().to_string();
+    let quantity_raw = val_to_str(p.get("quantity")).trim().to_string();
+    let explicit_serving_qty = val_to_f64(p.get("serving_quantity")).filter(|&x| x > 0.0);
+    let parsed_serving = parse_metric_weight_from_text(&serving_size_raw);
+    let parsed_pack = parse_metric_weight_from_text(&quantity_raw)
+        .filter(|&(q, _)| (10.0..=250.0).contains(&q));
+
+    let serving_qty = explicit_serving_qty
+        .or_else(|| parsed_serving.map(|(q, _)| q))
+        .or_else(|| parsed_pack.map(|(q, _)| q))
+        .unwrap_or(0.0);
+
+    let explicit_unit = val_to_str(p.get("serving_quantity_unit"));
+    let unit = if explicit_unit.trim().eq_ignore_ascii_case("ml") {
+        "ml"
+    } else if explicit_unit.trim().eq_ignore_ascii_case("g") {
+        "g"
+    } else if parsed_serving.map(|(_, u)| u) == Some("ml") {
+        "ml"
+    } else if serving_size_raw.is_empty() && parsed_pack.map(|(_, u)| u) == Some("ml") {
+        "ml"
+    } else if serving_size_raw.is_empty()
+        && val_to_str(p.get("product_quantity_unit"))
+            .trim()
+            .eq_ignore_ascii_case("ml")
     {
         "ml"
     } else {
         "g"
     };
 
-    let serving_qty = val_to_f64(p.get("serving_quantity"))
-        .filter(|&x| x > 0.0)
-        .unwrap_or(0.0);
+    let serving_label = if !serving_size_raw.is_empty() {
+        serving_size_raw
+    } else if explicit_serving_qty.is_none() && parsed_pack.is_some() {
+        quantity_raw
+    } else {
+        String::new()
+    };
+
+    let per_100 = |key: &str| -> Option<f64> {
+        if let Some(v) = off_number(n, &format!("{}_100g", key)) {
+            return Some(v);
+        }
+        if serving_qty > 0.0 {
+            if let Some(sv) = off_number(n, &format!("{}_serving", key)) {
+                return Some(sv * 100.0 / serving_qty);
+            }
+        }
+        None
+    };
+
+    let raw_protein = per_100("proteins");
+    let raw_carbs = per_100("carbohydrates");
+    let raw_fats = per_100("fat");
+
+    let mut kcal = off_number(n, "energy-kcal_100g")
+        .or_else(|| off_number(n, "energy-kj_100g").map(|kj| kj / 4.184))
+        .or_else(|| off_number(n, "energy_100g").map(|kj| kj / 4.184));
+    if kcal.is_none() && serving_qty > 0.0 {
+        kcal = off_number(n, "energy-kcal_serving")
+            .or_else(|| off_number(n, "energy-kj_serving").map(|kj| kj / 4.184))
+            .or_else(|| off_number(n, "energy_serving").map(|kj| kj / 4.184))
+            .map(|k| k * 100.0 / serving_qty);
+    }
+    if kcal.is_none() {
+        let p_val = raw_protein.unwrap_or(0.0).max(0.0);
+        let c_val = raw_carbs.unwrap_or(0.0).max(0.0);
+        let f_val = raw_fats.unwrap_or(0.0).max(0.0);
+        if p_val > 0.0 || c_val > 0.0 || f_val > 0.0 {
+            kcal = Some(4.0 * p_val + 4.0 * c_val + 9.0 * f_val);
+        }
+    }
 
     let code = {
         let c = val_to_str(p.get("code"));
@@ -880,6 +1182,7 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
             scanned_code.to_string()
         }
     };
+    let is_indian = is_indian_off_product(p, &code);
 
     let image_url = [
         val_to_str(p.get("image_front_small_url")),
@@ -891,22 +1194,27 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     .unwrap_or_default();
 
     let p_code = val_to_str(p.get("code"));
-    let source_url = if !p_code.is_empty() {
-        format!("https://world.openfoodfacts.org/product/{}", p_code)
+    let url_code = if !p_code.is_empty() { p_code } else { code.clone() };
+    let source_url = if !url_code.is_empty() {
+        if is_indian {
+            format!("https://in.openfoodfacts.org/product/{}", url_code)
+        } else {
+            format!("https://world.openfoodfacts.org/product/{}", url_code)
+        }
     } else {
         String::new()
     };
 
-    let protein = round1(per_100("proteins").unwrap_or(0.0));
-    let carbs = round1(per_100("carbohydrates").unwrap_or(0.0));
-    let fats = round1(per_100("fat").unwrap_or(0.0));
+    let protein = round1(raw_protein.unwrap_or(0.0));
+    let carbs = round1(raw_carbs.unwrap_or(0.0));
+    let fats = round1(raw_fats.unwrap_or(0.0));
     let fiber = round1(per_100("fiber").unwrap_or(0.0));
     let sugar = round1(per_100("sugars").unwrap_or(0.0));
     let added_sugar = round1(per_100("added-sugars").unwrap_or(0.0));
     let saturated_fat = round1(per_100("saturated-fat").unwrap_or(0.0));
     let net_carbs = round1((carbs - fiber).max(0.0));
 
-    json!({
+    let mut out = json!({
         "name": if !name.is_empty() { name.clone() } else { format!("Product {}", code) },
         "brand": brand.clone(),
         "store": if !brand.is_empty() { brand } else { "Open Food Facts".to_string() },
@@ -924,13 +1232,20 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         "servingSize": 100,
         "servingUnit": unit,
         "servingQuantity": serving_qty,
-        "servingLabel": val_to_str(p.get("serving_size")).trim(),
+        "servingLabel": serving_label,
         "imageUrl": image_url,
         "sourceUrl": source_url,
         "micros": off_micros_per_100(n),
         "missingNutrition": kcal.is_none(),
         "hasName": !name.is_empty()
-    })
+    });
+    if is_indian {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert("region".to_string(), json!("Indian"));
+            obj.insert("cuisine".to_string(), json!("Indian"));
+        }
+    }
+    out
 }
 
 pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
@@ -953,16 +1268,23 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
         None
     };
 
-    let kcal = num(r.get("calories"));
+    let mut kcal = num(r.get("calories").or_else(|| r.get("energyKcal")));
+    if kcal == 0.0 {
+        let kj = num(r.get("energyKj"));
+        if kj > 0.0 {
+            kcal = kj / 4.184;
+        }
+    }
     let protein = num(r.get("protein"));
-    let carbs = num(r.get("carbs"));
-    let fats = num(r.get("fats"));
-    let fiber = opt_num(&["fiber", "fiberG", "dietaryFiber"]);
-    let sugar = opt_num(&["sugar", "sugarG", "sugars"]);
+    let carbs = num(r.get("carbs").or_else(|| r.get("carbohydrates")));
+    let fats = num(r.get("fats").or_else(|| r.get("totalFat")));
+    let fiber = opt_num(&["fiber", "fiberG", "dietaryFiber", "fibre", "dietaryFibre"]);
+    let sugar = opt_num(&["sugar", "sugarG", "sugars", "totalSugars"]);
     let added_sugar = opt_num(&["addedSugar", "addedSugarG", "addedSugars"]);
     let saturated_fat = opt_num(&["saturatedFat", "saturatedFatG"]);
 
-    let unit = if val_to_str(r.get("servingUnit")) == "ml" || val_to_str(r.get("basis")) == "100ml"
+    let unit = if val_to_str(r.get("servingUnit")).trim().eq_ignore_ascii_case("ml")
+        || val_to_str(r.get("basis")).trim().eq_ignore_ascii_case("100ml")
     {
         "ml".to_string()
     } else {
@@ -1990,5 +2312,188 @@ mod tests {
         assert_eq!(food_icon(&json!({ "name": "Dal Tadka" })), ["fa-carrot", "veg"]);
         assert_eq!(food_icon(&json!({ "name": "Gulab Jamun" })), ["fa-cookie", "sweet"]);
         assert_eq!(food_icon(&json!({ "name": "Pho Bo" })), ["fa-bowl-food", "meal"]);
+    }
+
+    #[test]
+    fn indian_off_parser_handles_missing_kcal_serving_strings_and_auto_tags_india() {
+        // Real Pintola Organic Peanut Butter (8908010900087): OFF India has P/C/F but missing energy
+        let pintola = food_from_open_food_facts_product(
+            &json!({
+                "code": "8908010900087",
+                "product_name": "PINTOLA ORGANIC PEANUT BUTTER",
+                "brands": "PINTOLA",
+                "serving_size": "2 tbsp (32g)",
+                "nutriments": {
+                    "proteins_100g": 30.0,
+                    "carbohydrates_100g": 18.0,
+                    "fat_100g": 49.0,
+                    "fiber_100g": 9.0,
+                    "sugars_100g": 3.0,
+                    "saturated-fat_100g": 7.0
+                }
+            }),
+            "8908010900087",
+        );
+        assert_eq!(pintola.get("missingNutrition"), Some(&json!(false)));
+        assert_eq!(pintola.get("calories"), Some(&json!(633))); // 4*30 + 4*18 + 9*49
+        assert_eq!(pintola.get("name"), Some(&json!("Pintola Organic Peanut Butter")));
+        assert_eq!(pintola.get("brand"), Some(&json!("Pintola")));
+        assert_eq!(pintola.get("servingQuantity"), Some(&json!(32.0)));
+        assert_eq!(pintola.get("region"), Some(&json!("Indian")));
+        assert_eq!(pintola.get("cuisine"), Some(&json!("Indian")));
+        assert_eq!(
+            pintola.get("sourceUrl"),
+            Some(&json!("https://in.openfoodfacts.org/product/8908010900087"))
+        );
+
+        // Serving-only Indian product (only _serving nutriments + ml serving_size string)
+        let lassi = food_from_open_food_facts_product(
+            &json!({
+                "code": "8901262153607",
+                "product_name": "Amul High Protein Plain Lassi",
+                "brands": "Amul",
+                "serving_size": "1 pack (200 ml)",
+                "nutriments": {
+                    "energy-kcal_serving": 108.0,
+                    "proteins_serving": 15.0,
+                    "carbohydrates_serving": 9.0,
+                    "fat_serving": 1.2
+                }
+            }),
+            "8901262153607",
+        );
+        assert_eq!(lassi.get("missingNutrition"), Some(&json!(false)));
+        assert_eq!(lassi.get("calories"), Some(&json!(54))); // 108 / 2
+        assert_eq!(lassi.get("protein"), Some(&json!(7.5)));
+        assert_eq!(lassi.get("servingUnit"), Some(&json!("ml")));
+        assert_eq!(lassi.get("servingQuantity"), Some(&json!(200.0)));
+
+        // Single-serve pack fallback from `quantity` ("45gm") when `serving_size` is empty
+        let parle = food_from_open_food_facts_product(
+            &json!({
+                "code": "8901719134845",
+                "product_name": "Parle-G Biscuit",
+                "brands": "Parle",
+                "quantity": "45gm",
+                "nutriments": {
+                    "energy-kj_100g": 1882.8,
+                    "proteins_100g": 7.0,
+                    "carbohydrates_100g": 78.4,
+                    "fat_100g": 11.8
+                }
+            }),
+            "8901719134845",
+        );
+        assert_eq!(parle.get("calories"), Some(&json!(450)));
+        assert_eq!(parle.get("servingQuantity"), Some(&json!(45.0)));
+        assert_eq!(parle.get("servingLabel"), Some(&json!("45gm")));
+
+        // Empty nutriments still reports missingNutrition: true
+        let empty = food_from_open_food_facts_product(
+            &json!({
+                "code": "8904043926315",
+                "product_name": "Unpolished Moong Dal",
+                "brands": "Tata Sampann",
+                "nutriments": {}
+            }),
+            "8904043926315",
+        );
+        assert_eq!(empty.get("missingNutrition"), Some(&json!(true)));
+        assert_eq!(empty.get("region"), Some(&json!("Indian")));
+    }
+
+    #[test]
+    fn indian_household_portions_apply_to_indian_foods_without_affecting_non_indian_foods() {
+        // Non-Indian Nutella keeps exact 3 options
+        let nutella_opts = build_portion_options(&json!({
+            "name": "Nutella",
+            "servingSize": 100,
+            "servingUnit": "g",
+            "servingQuantity": 15,
+            "servingLabel": "15 g"
+        }));
+        assert_eq!(
+            nutella_opts.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(),
+            vec!["serving", "unit", "oz"]
+        );
+
+        // Indian curry ("Butter Chicken") gets katori & bowl, NOT tbsp/tsp!
+        let butter_chicken_opts = build_portion_options(&json!({
+            "name": "Butter Chicken (Murgh Makhani)",
+            "type": "Mixed Dish",
+            "region": "Indian",
+            "cuisine": "Indian",
+            "servingSize": 100,
+            "servingUnit": "g"
+        }));
+        let bc_ids: Vec<&str> = butter_chicken_opts.iter().map(|o| o.id.as_str()).collect();
+        assert!(bc_ids.contains(&"katori"));
+        assert!(bc_ids.contains(&"bowl"));
+        assert!(!bc_ids.contains(&"tbsp"));
+
+        // Indian flatbread with servingLabel "1 roti (35 g)" stays piece-focused (no katori)
+        let roti_opts = build_portion_options(&json!({
+            "name": "Roti / Chapati",
+            "type": "Grain",
+            "region": "Indian",
+            "cuisine": "Indian",
+            "servingSize": 100,
+            "servingUnit": "g",
+            "servingQuantity": 35,
+            "servingLabel": "1 roti (35 g)"
+        }));
+        let roti_ids: Vec<&str> = roti_opts.iter().map(|o| o.id.as_str()).collect();
+        assert!(!roti_ids.contains(&"katori"));
+
+        // Indian fat/condiment (Ghee) gets tbsp & tsp
+        let ghee_opts = build_portion_options(&json!({
+            "name": "Desi Ghee",
+            "type": "Fats/Oils",
+            "region": "Indian",
+            "cuisine": "Indian",
+            "servingSize": 100,
+            "servingUnit": "g"
+        }));
+        let ghee_ids: Vec<&str> = ghee_opts.iter().map(|o| o.id.as_str()).collect();
+        assert!(ghee_ids.contains(&"tbsp"));
+        assert!(ghee_ids.contains(&"tsp"));
+
+        // Indian beverage (ml) gets glass & cup
+        let milk_opts = build_portion_options(&json!({
+            "name": "Amul Taaza Toned Milk",
+            "type": "Dairy/Eggs",
+            "region": "Indian",
+            "cuisine": "Indian",
+            "servingSize": 100,
+            "servingUnit": "ml",
+            "servingQuantity": 180,
+            "servingLabel": "1 pack (180 ml)"
+        }));
+        let milk_ids: Vec<&str> = milk_opts.iter().map(|o| o.id.as_str()).collect();
+        assert!(milk_ids.contains(&"glass"));
+        assert!(milk_ids.contains(&"cup"));
+    }
+
+    #[test]
+    fn fssai_label_reading_supports_kj_and_british_fibre_spelling() {
+        let reading = check_label_reading(&json!({
+            "readable": true,
+            "name": "Aashirvaad Shudh Chakki Atta",
+            "brand": "ITC",
+            "basis": "100g",
+            "servingSize": 100,
+            "servingUnit": "g",
+            "energyKj": 1544.0,
+            "protein": 10.8,
+            "carbohydrates": 77.4,
+            "totalFat": 1.8,
+            "dietaryFibre": 11.1,
+            "totalSugars": 5.6
+        }))
+        .unwrap();
+        assert_eq!(reading.prefill.calories, 369);
+        assert_eq!(reading.prefill.fiber, Some(11.1));
+        assert_eq!(reading.prefill.sugar, Some(5.6));
+        assert!(reading.warnings.is_empty());
     }
 }

@@ -311,6 +311,18 @@ function searchLocalUnified(
         prioritizedFoods.push(...rustWasm.localFuzzyMatches(normQuery, cachedFoods));
     }
 
+    // 4b. Verified Offline Indian Packaged Barcodes (triggered ONLY by barcode digits or Indian brand names)
+    if (
+        includeStaples &&
+        (!hasCuisineFilter || cuisineLower === 'indian') &&
+        typeof searchBuiltinIndianPackaged === 'function'
+    ) {
+        const packagedHits: FoodItem[] = searchBuiltinIndianPackaged(rawTrimmed, 12);
+        if (packagedHits.length > 0) {
+            prioritizedFoods.push(...packagedHits);
+        }
+    }
+
     // 5. Built-in Staples
     if (includeStaples) {
         if (hasCuisineFilter) {
@@ -438,6 +450,14 @@ function barcodeCandidates(raw: string): string[] {
 
 function formatBarcode(code: string): string {
     return rustWasm.formatBarcode(code);
+}
+
+function isIndianBarcode(raw: string): boolean {
+    return rustWasm.isIndianBarcode(raw);
+}
+
+function isLikelyFssaiLicense(raw: string): boolean {
+    return rustWasm.isLikelyFssaiLicense(raw);
 }
 
 function usdaGtinSpellings(rawCode: string): string[] {

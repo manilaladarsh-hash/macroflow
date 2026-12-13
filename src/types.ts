@@ -517,11 +517,18 @@ interface LabelReadingInput {
     servingUnit?: string;
     servingLabel?: string;
     calories?: number;
+    energyKcal?: number | null;
+    energyKj?: number | null;
     protein?: number;
     carbs?: number;
+    carbohydrates?: number | null;
     fats?: number;
+    totalFat?: number | null;
     fiber?: number | null;
+    fibre?: number | null;
+    dietaryFibre?: number | null;
     sugar?: number | null;
+    totalSugars?: number | null;
     addedSugar?: number | null;
     saturatedFat?: number | null;
     sodiumMg?: number | null;
@@ -1048,6 +1055,8 @@ interface RustWasmApi {
     isAcceptableBarcode(rawCode: string, format?: string): boolean;
     barcodeCandidates(rawCode: string): string[];
     formatBarcode(code: string): string;
+    isIndianBarcode(rawCode: string): boolean;
+    isLikelyFssaiLicense(rawCode: string): boolean;
     usdaGtinSpellings(rawCode: string): string[];
     titleCaseIfShouting(text: string): string;
     pickIosCloseUpCameraIndex(labels: string[]): number;

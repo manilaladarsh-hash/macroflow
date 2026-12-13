@@ -16,6 +16,8 @@ interface MacroFlowWasmExports {
     wasm_is_acceptable_barcode(rawPtr: number, rawLen: number, fmtPtr: number, fmtLen: number): number;
     wasm_barcode_candidates(ptr: number, len: number): number;
     wasm_format_barcode(ptr: number, len: number): number;
+    wasm_is_indian_barcode(ptr: number, len: number): number;
+    wasm_is_likely_fssai_license(ptr: number, len: number): number;
     wasm_usda_gtin_spellings(ptr: number, len: number): number;
     wasm_title_case_if_shouting(ptr: number, len: number): number;
     wasm_pick_ios_close_up_camera_index(ptr: number, len: number): number;
@@ -263,6 +265,12 @@ const rustWasm: RustWasmApi = ((): RustWasmApi => {
         formatBarcode(code: string): string {
             withStr(code, (p, l) => raw.wasm_format_barcode(p, l));
             return readResultString();
+        },
+        isIndianBarcode(rawCode: string): boolean {
+            return withStr(rawCode, (p, l) => raw.wasm_is_indian_barcode(p, l) === 1);
+        },
+        isLikelyFssaiLicense(rawCode: string): boolean {
+            return withStr(rawCode, (p, l) => raw.wasm_is_likely_fssai_license(p, l) === 1);
         },
         usdaGtinSpellings(rawCode: string): string[] {
             withStr(rawCode, (p, l) => raw.wasm_usda_gtin_spellings(p, l));

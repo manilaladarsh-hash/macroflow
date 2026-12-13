@@ -137,6 +137,33 @@ pub fn format_barcode(code: &str) -> String {
     }
 }
 
+/// Returns true for GS1 India retail barcodes (EAN-13 starting with `890` or GTIN-14 `0890`).
+pub fn is_indian_barcode(raw: &str) -> bool {
+    let c = clean_barcode(raw);
+    if !is_valid_gtin(&c) {
+        return false;
+    }
+    (c.len() == 13 && c.starts_with("890")) || (c.len() == 14 && c.starts_with("0890"))
+}
+
+/// Detects India's mandatory 14-digit FSSAI License / Registration Number printed on packaged foods
+/// (digit 1 = `1` license or `2` registration, digits 2-3 = state/central code `00..=38`,
+/// digits 4-5 = registration year `06..=35`) so users aren't confused when typing or scanning it
+/// instead of the 13-digit `890...` barcode.
+pub fn is_likely_fssai_license(raw: &str) -> bool {
+    let c = clean_barcode(raw);
+    if c.len() != 14 || !c.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let bytes = c.as_bytes();
+    if bytes[0] != b'1' && bytes[0] != b'2' {
+        return false;
+    }
+    let state = ((bytes[1] - b'0') as u32) * 10 + ((bytes[2] - b'0') as u32);
+    let year = ((bytes[3] - b'0') as u32) * 10 + ((bytes[4] - b'0') as u32);
+    state <= 38 && (6..=35).contains(&year)
+}
+
 pub fn usda_gtin_spellings(raw_code: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for c in barcode_candidates(raw_code) {
@@ -322,5 +349,23 @@ mod tests {
 
         let plain = vec!["Front Camera".to_string(), "Back Camera".to_string()];
         assert_eq!(pick_ios_close_up_camera_index(&plain), None);
+    }
+
+    #[test]
+    fn detects_indian_gs1_barcodes_and_fssai_licenses() {
+        assert!(is_indian_barcode("8901058000290")); // Maggi 2-Minute Masala Noodles
+        assert!(is_indian_barcode("890 126201 0320")); // Amul Butter with spaces
+        assert!(is_indian_barcode("08901058000290")); // GTIN-14 zero-padded Indian EAN-13
+        assert!(!is_indian_barcode("8901058000291")); // invalid check digit
+        assert!(!is_indian_barcode("3017620422003")); // Nutella (France)
+        assert!(!is_indian_barcode("036000291452")); // US UPC-A
+
+        assert!(is_likely_fssai_license("10012011000168")); // Central FSSAI license (year 12)
+        assert!(is_likely_fssai_license("11521001000452")); // Maharashtra state license (year 21)
+        assert!(is_likely_fssai_license("21523012000999")); // State registration (year 23)
+        assert!(!is_likely_fssai_license("08901058000290")); // GTIN-14 starting with 0
+        assert!(!is_likely_fssai_license("8901058000290")); // 13 digits
+        assert!(!is_likely_fssai_license("19912011000168")); // invalid state code 99
+        assert!(!is_likely_fssai_license("10099011000168")); // invalid year 99
     }
 }
