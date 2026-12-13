@@ -106,8 +106,8 @@
     --radius: 16px;
     --radius-lg: 20px;
     --radius-sm: 10px;
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
     --nav-h: 62px;
 
     /* Precision Local Typography Stacks */

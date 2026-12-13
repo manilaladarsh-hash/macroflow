@@ -277,4 +277,43 @@ test('Play Store compliance files (privacy.html, capacitor.config.json, Manifest
     assert.match(varsGradle, /minSdkVersion\s*=\s*26/);
     assert.match(varsGradle, /compileSdkVersion\s*=\s*36/);
     assert.match(varsGradle, /targetSdkVersion\s*=\s*36/);
+
+    // Regression guard: Android 12+ Theme.SplashScreen inherits android:Theme.DeviceDefault.DayNight
+    // (which has a native ActionBar titled "MacroFlow") unless explicitly disabled and switched to
+    // AppTheme.NoActionBar before DecorView creation / EdgeToEdge.enable().
+    const lightStyles = fs.readFileSync(
+        path.join(ROOT, 'android/app/src/main/res/values/styles.xml'),
+        'utf8'
+    );
+    const nightStyles = fs.readFileSync(
+        path.join(ROOT, 'android/app/src/main/res/values-night/styles.xml'),
+        'utf8'
+    );
+    for (const [label, xml] of [
+        ['values/styles.xml', lightStyles],
+        ['values-night/styles.xml', nightStyles]
+    ]) {
+        const launchBlock = xml.match(/<style name="AppTheme\.NoActionBarLaunch"[\s\S]*?<\/style>/);
+        assert.ok(launchBlock, `${label} missing AppTheme.NoActionBarLaunch`);
+        assert.match(launchBlock[0], /name="android:windowActionBar">false</, `${label} launch theme must disable android:windowActionBar`);
+        assert.match(launchBlock[0], /name="android:windowNoTitle">true</, `${label} launch theme must set android:windowNoTitle`);
+        assert.match(launchBlock[0], /name="windowActionBar">false</, `${label} launch theme must disable windowActionBar`);
+        assert.match(launchBlock[0], /name="windowNoTitle">true</, `${label} launch theme must set windowNoTitle`);
+    }
+
+    const mainActivity = fs.readFileSync(
+        path.join(ROOT, 'android/app/src/main/java/com/macroflow/nutrition/MainActivity.java'),
+        'utf8'
+    );
+    const splashIdx = mainActivity.indexOf('SplashScreen.installSplashScreen(this)');
+    const themeIdx = mainActivity.indexOf('setTheme(R.style.AppTheme_NoActionBar)');
+    const superIdx = mainActivity.indexOf('super.onCreate(savedInstanceState)');
+    const edgeIdx = mainActivity.indexOf('EdgeToEdge.enable(this)');
+    assert.ok(splashIdx !== -1 && themeIdx !== -1 && superIdx !== -1 && edgeIdx !== -1, 'MainActivity lifecycle calls missing');
+    assert.ok(splashIdx < superIdx && themeIdx < superIdx, 'MainActivity must swap out of Theme.SplashScreen before super.onCreate()');
+    assert.ok(edgeIdx > superIdx, 'MainActivity must call EdgeToEdge.enable() AFTER super.onCreate() so DecorView is never inflated with a native ActionBar');
+
+    const css = fs.readFileSync(path.join(ROOT, 'styles/app.css'), 'utf8');
+    assert.match(css, /--safe-top:\s*max\(env\(safe-area-inset-top,\s*0px\),\s*var\(--safe-area-inset-top,\s*0px\)\)/);
+    assert.match(css, /--safe-bottom:\s*max\(env\(safe-area-inset-bottom,\s*0px\),\s*var\(--safe-area-inset-bottom,\s*0px\)\)/);
 });
