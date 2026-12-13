@@ -139,6 +139,175 @@ function decodeBase64ToBytes(b64: string): Uint8Array {
     return bytes;
 }
 
+interface HuffmanTable {
+    counts: number[];
+    symbols: number[];
+    maxBits: number;
+}
+
+function buildHuffmanTable(lengths: number[], count: number): HuffmanTable {
+    const counts: number[] = new Array(16).fill(0);
+    let maxBits = 0;
+    for (let i = 0; i < count; i++) {
+        const len = lengths[i] || 0;
+        if (len > 0) {
+            counts[len]++;
+            if (len > maxBits) maxBits = len;
+        }
+    }
+    const offsets: number[] = new Array(16).fill(0);
+    let total = 0;
+    for (let bits = 1; bits <= 15; bits++) {
+        offsets[bits] = total;
+        total += counts[bits];
+    }
+    const symbols: number[] = new Array(total).fill(0);
+    for (let sym = 0; sym < count; sym++) {
+        const len = lengths[sym] || 0;
+        if (len > 0) {
+            symbols[offsets[len]++] = sym;
+        }
+    }
+    return { counts, symbols, maxBits };
+}
+
+function inflateRawBytes(src: Uint8Array, expectedLen: number = 0): Uint8Array {
+    let bitPos = 0;
+    const readBits = (n: number): number => {
+        let val = 0;
+        for (let i = 0; i < n; i++) {
+            val |= ((src[bitPos >> 3] >> (bitPos & 7)) & 1) << i;
+            bitPos++;
+        }
+        return val;
+    };
+    const decodeSym = (tbl: HuffmanTable): number => {
+        let code = 0;
+        let first = 0;
+        let idx = 0;
+        const counts = tbl.counts;
+        const syms = tbl.symbols;
+        for (let len = 1; len <= tbl.maxBits; len++) {
+            code |= (src[bitPos >> 3] >> (bitPos & 7)) & 1;
+            bitPos++;
+            const c = counts[len];
+            if (code - c < first) {
+                return syms[idx + (code - first)];
+            }
+            idx += c;
+            first = (first + c) << 1;
+            code <<= 1;
+        }
+        throw new Error('Invalid deflate Huffman code');
+    };
+
+    const lenBase = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    const lenExtra = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const distBase = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    const distExtra = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+    const clOrder = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+    let fixedLitTbl: HuffmanTable | null = null;
+    let fixedDistTbl: HuffmanTable | null = null;
+
+    let out = new Uint8Array(expectedLen > 0 ? expectedLen : Math.max(256, src.length * 3));
+    let outPos = 0;
+    const ensureCap = (need: number): void => {
+        if (outPos + need <= out.length) return;
+        let nextLen = out.length * 2;
+        while (nextLen < outPos + need) nextLen *= 2;
+        const grown = new Uint8Array(nextLen);
+        grown.set(out.subarray(0, outPos));
+        out = grown;
+    };
+
+    let bfinal = 0;
+    while (!bfinal) {
+        bfinal = readBits(1);
+        const btype = readBits(2);
+        if (btype === 0) {
+            if (bitPos & 7) bitPos = (bitPos + 7) & ~7;
+            const byteIdx = bitPos >> 3;
+            const len = src[byteIdx] | (src[byteIdx + 1] << 8);
+            const nlen = src[byteIdx + 2] | (src[byteIdx + 3] << 8);
+            if ((len ^ 0xffff) !== nlen) throw new Error('Corrupt stored deflate block');
+            bitPos += 32;
+            const start = bitPos >> 3;
+            ensureCap(len);
+            out.set(src.subarray(start, start + len), outPos);
+            outPos += len;
+            bitPos += len << 3;
+        } else if (btype === 1 || btype === 2) {
+            let litTbl: HuffmanTable;
+            let distTbl: HuffmanTable;
+            if (btype === 1) {
+                if (!fixedLitTbl) {
+                    const ll: number[] = new Array(288);
+                    for (let i = 0; i <= 143; i++) ll[i] = 8;
+                    for (let i = 144; i <= 255; i++) ll[i] = 9;
+                    for (let i = 256; i <= 279; i++) ll[i] = 7;
+                    for (let i = 280; i <= 287; i++) ll[i] = 8;
+                    fixedLitTbl = buildHuffmanTable(ll, 288);
+                    fixedDistTbl = buildHuffmanTable(new Array(32).fill(5), 32);
+                }
+                litTbl = fixedLitTbl;
+                distTbl = fixedDistTbl as HuffmanTable;
+            } else {
+                const hlit = readBits(5) + 257;
+                const hdist = readBits(5) + 1;
+                const hclen = readBits(4) + 4;
+                const clLens: number[] = new Array(19).fill(0);
+                for (let i = 0; i < hclen; i++) clLens[clOrder[i]] = readBits(3);
+                const clTbl = buildHuffmanTable(clLens, 19);
+                const totalCodes = hlit + hdist;
+                const lens: number[] = new Array(totalCodes).fill(0);
+                let i = 0;
+                while (i < totalCodes) {
+                    const sym = decodeSym(clTbl);
+                    if (sym < 16) {
+                        lens[i++] = sym;
+                    } else if (sym === 16) {
+                        const rep = readBits(2) + 3;
+                        const prev = i > 0 ? lens[i - 1] : 0;
+                        for (let r = 0; r < rep; r++) lens[i++] = prev;
+                    } else if (sym === 17) {
+                        const rep = readBits(3) + 3;
+                        for (let r = 0; r < rep; r++) lens[i++] = 0;
+                    } else {
+                        const rep = readBits(7) + 11;
+                        for (let r = 0; r < rep; r++) lens[i++] = 0;
+                    }
+                }
+                litTbl = buildHuffmanTable(lens.slice(0, hlit), hlit);
+                distTbl = buildHuffmanTable(lens.slice(hlit), hdist);
+            }
+
+            while (true) {
+                const sym = decodeSym(litTbl);
+                if (sym < 256) {
+                    ensureCap(1);
+                    out[outPos++] = sym;
+                } else if (sym === 256) {
+                    break;
+                } else {
+                    const li = sym - 257;
+                    const matchLen = lenBase[li] + readBits(lenExtra[li]);
+                    const di = decodeSym(distTbl);
+                    const dist = distBase[di] + readBits(distExtra[di]);
+                    ensureCap(matchLen);
+                    let srcIdx = outPos - dist;
+                    for (let k = 0; k < matchLen; k++) {
+                        out[outPos++] = out[srcIdx++];
+                    }
+                }
+            }
+        } else {
+            throw new Error('Invalid deflate block type');
+        }
+    }
+    return outPos === out.length ? out : out.subarray(0, outPos);
+}
+
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
 const utf8Decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { ignoreBOM: true }) : null;
 
@@ -191,7 +360,19 @@ function decodeUtf8(bytes: Uint8Array): string {
 const rustWasm: RustWasmApi = ((): RustWasmApi => {
     let raw: MacroFlowWasmExports;
     try {
-        const wasmBytes = decodeBase64ToBytes(MACROFLOW_WASM_BASE64);
+        const decoded = decodeBase64ToBytes(MACROFLOW_WASM_BASE64);
+        const isRawWasm =
+            decoded.length >= 4 &&
+            decoded[0] === 0x00 &&
+            decoded[1] === 0x61 &&
+            decoded[2] === 0x73 &&
+            decoded[3] === 0x6d;
+        const wasmBytes = isRawWasm
+            ? decoded
+            : inflateRawBytes(
+                  decoded,
+                  typeof MACROFLOW_WASM_RAW_LEN === 'number' ? MACROFLOW_WASM_RAW_LEN : 0
+              );
         const wasmModule = new WebAssembly.Module(wasmBytes as BufferSource);
         const wasmInstance = new WebAssembly.Instance(wasmModule, {});
         raw = wasmInstance.exports as unknown as MacroFlowWasmExports;

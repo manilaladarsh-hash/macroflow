@@ -141,7 +141,7 @@ pub fn resolve_indian_alias(key: &str) -> Option<&'static str> {
         }
         "appam" | "palappam" => Some("Appam (Fermented Rice & Coconut Hopper)"),
         "puttu" | "kerala puttu" => Some("Puttu (Steamed Rice & Coconut Cylinder)"),
-        "malabar parotta" | "kerala parotta" | "porotta" => {
+        "malabar parotta" | "kerala parotta" | "porotta" | "porottas" => {
             Some("Malabar Parotta (Flaky Layered Flatbread)")
         }
         "curd rice" | "thayir sadam" => Some("Curd Rice (Thayir Sadam / Yogurt Rice)"),
@@ -342,7 +342,7 @@ mod tests {
         "pongal", "ven pongal", "khara pongal",
         "appam", "palappam",
         "puttu", "kerala puttu",
-        "malabar parotta", "kerala parotta", "porotta",
+        "malabar parotta", "kerala parotta", "porotta", "porottas",
         "curd rice", "thayir sadam",
         "lemon rice", "chitranna",
         "tamarind rice", "puliyogare", "pulihora",
@@ -473,7 +473,8 @@ mod tests {
 
         let total_indian = all_staple_specs().filter(|s| s.region == "Indian").count();
         assert_eq!(crate::staples::INDIAN_EXTENDED_STAPLE_FOODS.len(), 484);
-        assert_eq!(total_indian, 670);
+        assert_eq!(crate::staples::KERALA_STAPLE_FOODS.len(), 196);
+        assert_eq!(total_indian, 866);
     }
 
     #[test]

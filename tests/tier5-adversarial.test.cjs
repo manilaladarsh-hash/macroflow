@@ -1506,9 +1506,9 @@ test('T5-C2-GAP-15: Empty-query searchLocalUnified skips redundant rustWasm.dedu
         };
     })()`));
     assert.equal(res.callsNoCustom, 0, 'Empty-query browse without custom/mutated entries must make 0 dedupeFoods calls');
-    assert.equal(res.len1, 670);
+    assert.equal(res.len1, 866);
     assert.equal(res.callsWithCustom, 1, 'With Indian custom pack, dedupeFoods must run once');
-    assert.equal(res.len2, 671);
+    assert.equal(res.len2, 867);
     assert.equal(res.first2, 'Homemade Paneer Bhurji');
 });
 

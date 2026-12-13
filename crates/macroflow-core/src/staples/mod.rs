@@ -733,6 +733,7 @@ pub mod core;
 pub mod indian;
 pub mod indian_aliases;
 pub mod indian_extended;
+pub mod kerala;
 pub mod world;
 pub mod world_aliases;
 
@@ -740,6 +741,7 @@ pub use core::{EXTENDED_STAPLE_FOODS, INITIAL_STAPLE_FOODS};
 pub use indian::INDIAN_STAPLE_FOODS;
 pub use indian_aliases::resolve_indian_alias;
 pub use indian_extended::INDIAN_EXTENDED_STAPLE_FOODS;
+pub use kerala::KERALA_STAPLE_FOODS;
 pub use world::WORLD_STAPLE_FOODS;
 pub use world_aliases::resolve_world_alias;
 
@@ -750,6 +752,7 @@ pub fn all_staple_specs() -> impl Iterator<Item = &'static StapleFoodSpec> {
         .chain(INDIAN_STAPLE_FOODS.iter())
         .chain(WORLD_STAPLE_FOODS.iter())
         .chain(INDIAN_EXTENDED_STAPLE_FOODS.iter())
+        .chain(KERALA_STAPLE_FOODS.iter())
 }
 
 pub fn full_staple_foods_count() -> usize {
@@ -758,6 +761,7 @@ pub fn full_staple_foods_count() -> usize {
         + INDIAN_STAPLE_FOODS.len()
         + WORLD_STAPLE_FOODS.len()
         + INDIAN_EXTENDED_STAPLE_FOODS.len()
+        + KERALA_STAPLE_FOODS.len()
 }
 
 pub fn initial_staple_foods_value() -> Value {

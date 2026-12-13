@@ -35,9 +35,9 @@ const UNKNOWN_SA_EAN = makeValidEan13('628999912345');
 const INSTORE_DELI_EAN = makeValidEan13('210012345678'); // 2100123456789
 
 // ============================================================================
-// 1. All 427 Verified Offline Global Barcodes + 202 Indian = 629 Total (WASM + Strict-CSP)
+// 1. All 427 Verified Offline Global Barcodes + 321 Indian/Kerala = 748 Total (WASM + Strict-CSP)
 // ============================================================================
-test('Global catalog: all 427 built-in global barcodes (629 combined with 202 Indian) are GTIN-valid and resolve offline in 0ms', async () => {
+test('Global catalog: all 427 built-in global barcodes (748 combined with 321 Indian/Kerala) are GTIN-valid and resolve offline in 0ms', async () => {
     for (const { label, a } of createApps()) {
         a.context.fetch = async url => {
             throw new Error(`[${label}] Unexpected network call during offline global lookup: ${url}`);
@@ -46,7 +46,7 @@ test('Global catalog: all 427 built-in global barcodes (629 combined with 202 In
         const globalCodes = plain(a.run('Array.from(getGlobalBarcodeIndex().keys())'));
         const indianCodes = plain(a.run('Array.from(getIndianBarcodeIndex().keys())'));
         assert.equal(globalCodes.length, 427, `[${label}] Expected 427 global barcodes, got ${globalCodes.length}`);
-        assert.equal(indianCodes.length, 202, `[${label}] Expected 202 Indian barcodes unchanged`);
+        assert.equal(indianCodes.length, 321, `[${label}] Expected 321 Indian/Kerala barcodes`);
         assert.equal(new Set(globalCodes).size, 427, `[${label}] Duplicate barcode in global catalog`);
 
         const regionCounts = {};
@@ -177,7 +177,7 @@ test('GS1 global prefix classifier & in-store variable-weight deli/bakery guard 
         const resultHtml = a.document.getElementById('scanner-result').innerHTML;
         assert.match(statusTxt, /Store-weighed|deli|bakery/i, `[${label}] Missing variable-weight title`);
         assert.match(hintTxt, /variable-weight|in-store/i, `[${label}] Missing variable-weight explanation`);
-        assert.match(resultHtml, /Browse 1066 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
+        assert.match(resultHtml, /Browse 1262 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
 
         // Direct barcode paste in Food Search shows variable-weight explanation note & banner
         a.run('openFoodSearchModal("lunch")');
@@ -521,9 +521,9 @@ test('Food Search supports offline global packaged brands, direct global barcode
         assert.match(bcRes.foods[0].name, /Glico Pocky/i);
 
         // Frozen generic cuisine counts remain 100% unpolluted!
-        assert.equal(plain(a.run(`searchLocalUnified('chicken', { cuisine: 'Indian', limit: 500 })`)).foods.length, 64);
+        assert.equal(plain(a.run(`searchLocalUnified('chicken', { cuisine: 'Indian', limit: 500 })`)).foods.length, 83);
         assert.equal(plain(a.run(`searchLocalUnified('rice', { cuisine: 'East Asian', limit: 500 })`)).foods.length, 10);
-        assert.equal(plain(a.run(`searchLocalUnified('curry', { cuisine: 'Indian', limit: 500 })`)).foods.length, 105);
+        assert.equal(plain(a.run(`searchLocalUnified('curry', { cuisine: 'Indian', limit: 500 })`)).foods.length, 135);
 
         // Regional online OFF search works under non-Indian regional cuisine chips (e.g., East Asian, European)
         a.document.getElementById('source-toggle-off').checked = true;

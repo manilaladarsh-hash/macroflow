@@ -10,14 +10,14 @@ const { app } = require('./harness.cjs');
 const plain = value => JSON.parse(JSON.stringify(value));
 const json = value => JSON.stringify(value);
 
-test('Indian Encyclopedia: 670 Indian foods (1,066 total) with 100% WASM === Strict-CSP byte-identical parity', () => {
+test('Indian Encyclopedia: 866 Indian foods (1,262 total) with 100% WASM === Strict-CSP byte-identical parity', () => {
     const a = app();
     a.run('var __fb = createMacroFlowJsFallback();');
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1066);
-    assert.equal(fFull.length, 1066);
+    assert.equal(wFull.length, 1262);
+    assert.equal(fFull.length, 1262);
 
     for (let i = 0; i < wFull.length; i++) {
         assert.equal(
@@ -27,9 +27,9 @@ test('Indian Encyclopedia: 670 Indian foods (1,066 total) with 100% WASM === Str
         );
     }
 
-    const wInd = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 1000)"));
-    const fInd = plain(a.run("__fb.searchStaplesByCuisine('', 'Indian', 1000)"));
-    assert.equal(wInd.length, 670);
+    const wInd = plain(a.run("rustWasm.searchStaplesByCuisine('', 'Indian', 2000)"));
+    const fInd = plain(a.run("__fb.searchStaplesByCuisine('', 'Indian', 2000)"));
+    assert.equal(wInd.length, 866);
     assert.deepEqual(fInd.map(f => f.name), wInd.map(f => f.name));
 
     const bySub = {};
@@ -38,16 +38,19 @@ test('Indian Encyclopedia: 670 Indian foods (1,066 total) with 100% WASM === Str
     }
     assert.deepEqual(bySub, {
         'North Indian': 168,
-        'South Indian': 132,
+        'South Indian': 328,
         'West Indian': 98,
         'East Indian': 85,
         'Indian': 187
     });
 
-    // All 484 extended Indian foods are chained after index 582 so baseline indices 0..582 are untouched
-    const extIndian = wFull.slice(582);
+    // All 484 extended Indian foods (582..1066) + 196 Kerala foods (1066..1262) are chained after baseline 0..582
+    const extIndian = wFull.slice(582, 1066);
     assert.equal(extIndian.length, 484);
     assert.ok(extIndian.every(f => f.region === 'Indian'));
+    const keralaExt = wFull.slice(1066);
+    assert.equal(keralaExt.length, 196);
+    assert.ok(keralaExt.every(f => f.region === 'Indian' && f.cuisine === 'South Indian'));
 });
 
 test('Indian Encyclopedia: 141 regional dishes across all 28 states rank #1 with warm search < 1.0 ms/query', () => {
@@ -181,10 +184,10 @@ test('Indian Encyclopedia: all 484 extended Indian foods pass DQ, 1-decimal, rou
     }
     assert.deepEqual(others, [], `Smart Grocery "other" tail must be empty, found: ${others.join(', ')}`);
 
-    // 2. All 484 extended foods: 1-decimal macros, defaultPortionFood + scaleFoodPortion round-trip parity, tbsp density, buildPortionOptions parity
+    // 2. All 680 extended Indian + Kerala foods: 1-decimal macros, defaultPortionFood + scaleFoodPortion round-trip parity, tbsp density, buildPortionOptions parity
     const macroFields = ['protein', 'carbs', 'fats', 'fiber', 'sugar', 'addedSugar', 'saturatedFat'];
     const extFoods = wFull.slice(582);
-    assert.equal(extFoods.length, 484);
+    assert.equal(extFoods.length, 680);
 
     for (const ef of extFoods) {
         for (const k of macroFields) {

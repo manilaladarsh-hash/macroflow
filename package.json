@@ -1,6 +1,6 @@
 {
   "name": "macroflow",
-  "version": "3.9.1",
+  "version": "3.10.0",
   "private": true,
   "description": "MacroFlow — Privacy-first offline nutrition & macro tracker powered by Rust (WebAssembly) and TypeScript",
   "scripts": {

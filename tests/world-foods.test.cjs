@@ -124,7 +124,7 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
     assert.equal(wFull.length, fFull.length);
     assert.ok(wFull.length >= 1000, `expected >= 1000 built-in staples, got ${wFull.length}`);
-    assert.equal(wFull.length, 1066);
+    assert.equal(wFull.length, 1262);
 
     // Zero case-insensitive duplicates across entire built-in catalog
     const lowerNames = wFull.map(f => f.name.toLowerCase());
@@ -136,7 +136,7 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     assert.deepEqual(fCuisines, wCuisines);
     assert.equal(wCuisines.length, 10, `expected all 10 canonical regions populated, got ${wCuisines.length}`);
     assert.equal(wCuisines[0].id, 'Indian');
-    assert.equal(wCuisines[0].count, 670);
+    assert.equal(wCuisines[0].count, 866);
     assert.equal(
         wCuisines.reduce((sum, c) => sum + c.count, 0),
         wFull.length

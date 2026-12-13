@@ -496,8 +496,8 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         (!isDishOrSnack && [
                             'peanut butter', 'almond butter', 'amul butter', 'white butter', 'makkhan',
                             'desi ghee', 'cow ghee', 'pure ghee', 'honey', 'ketchup', 'chutney',
-                            'pickle', 'achar', 'jam', 'horlicks', 'bournvita', 'jaggery',
-                            'mustard oil', 'coconut oil', 'cooking oil'
+                            'pickle', 'achar', 'jam', 'horlicks', 'bournvita', 'boost', 'chammanthi',
+                            'jaggery', 'sharkara', 'karupatti', 'mustard oil', 'coconut oil', 'cooking oil'
                         ].some(kw => nameLower.includes(kw))) ||
                         nameLower === 'ghee' ||
                         nameLower === 'butter';
@@ -510,12 +510,14 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         }
                     } else {
                         const isCountable = [
-                            'roti', 'chapati', 'phulka', 'paratha', 'parotta', 'naan', 'kulcha',
-                            'poori', 'puri', 'bhatura', 'thepla', 'bhakri', 'idli', 'dosa', 'vada',
-                            'uttapam', 'appam', 'samosa', 'kachori', 'pakora', 'dhokla', 'biscuit',
-                            'cookie', 'slice', 'bar', 'cube', 'piece', 'pc', 'egg', 'ladoo', 'laddu',
-                            'jamun', 'rasgulla', 'barfi', 'jalebi', 'papad', 'tikki', 'pav', 'momo',
-                            'roll', 'kebab', 'skewer', 'patty'
+                            'roti', 'chapati', 'phulka', 'paratha', 'parotta', 'porotta', 'pathiri',
+                            'orotti', 'kutty', 'naan', 'kulcha', 'poori', 'puri', 'bhatura', 'thepla',
+                            'bhakri', 'idli', 'dosa', 'vada', 'uttapam', 'appam', 'samosa', 'kachori',
+                            'pakora', 'bajji', 'bonda', 'dhokla', 'biscuit', 'cookie', 'rusk', 'slice',
+                            'bar', 'cube', 'piece', 'pc', 'egg', 'ladoo', 'laddu', 'jamun', 'rasgulla',
+                            'barfi', 'jalebi', 'peda', 'papad', 'pappadam', 'puff', 'cutlet', 'tikki',
+                            'pav', 'bun', 'momo', 'roll', 'kebab', 'skewer', 'patty', 'ada', 'cone',
+                            'shell', 'banana', 'plantain', 'steak', 'fillet', 'fish', 'sardine', 'mussel'
                         ].some(kw => lblLower.includes(kw));
                         if (!isCountable) {
                             if (!lblLower.includes('katori')) {
@@ -1479,14 +1481,17 @@ function createMacroFlowJsFallback(): RustWasmApi {
         'can', 'cans', 'tin', 'tins', 'scoop', 'scoops', 'whites',
         'bowl', 'bowls', 'plate', 'plates',
         'roti', 'rotis', 'chapati', 'chapatis', 'phulka', 'phulkas',
-        'paratha', 'parathas', 'parotta', 'parottas', 'naan', 'naans',
-        'kulcha', 'kulchas', 'bhatura', 'bhaturas', 'bhature',
+        'paratha', 'parathas', 'parotta', 'parottas', 'porotta', 'porottas',
+        'pathiri', 'pathiris', 'orotti', 'orottis', 'kutty', 'kutties',
+        'naan', 'naans', 'kulcha', 'kulchas', 'bhatura', 'bhaturas', 'bhature',
         'poori', 'pooris', 'puri', 'puris', 'thepla', 'theplas',
         'bhakri', 'bhakris', 'luchi', 'luchis', 'appam', 'appams',
         'idli', 'idlis', 'dosa', 'dosas', 'vada', 'vadas', 'uttapam', 'uttapams',
         'samosa', 'samosas', 'kachori', 'kachoris', 'pakora', 'pakoras',
+        'bajji', 'bajjis', 'bonda', 'bondas', 'puff', 'puffs', 'cutlet', 'cutlets',
+        'ada', 'adas', 'peda', 'pedas',
         'ladoo', 'ladoos', 'laddu', 'laddus', 'barfi', 'jalebi', 'jalebis',
-        'jamun', 'jamuns', 'rasgulla', 'rasgullas', 'papad', 'papads',
+        'jamun', 'jamuns', 'rasgulla', 'rasgullas', 'papad', 'papads', 'pappadam', 'pappadams',
         'dhokla', 'dhoklas', 'tikki', 'tikkis', 'pav', 'litti', 'chilla', 'chillas',
         'katori', 'katoris', 'vati', 'vatis', 'thali', 'ladle', 'karchhi',
         'momo', 'momos', 'dumpling', 'dumplings', 'gyoza', 'bao', 'bun', 'buns',

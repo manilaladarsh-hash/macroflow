@@ -927,7 +927,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 85.0, lbl: "1 parotta (85 g)",
         kind: "Mixed Dish", store: "IFCT (Indian)",
         cuisine: "South Indian", region: "Indian",
-        aliases: "kerala parotta,porotta,barotta",
+        aliases: "kerala parotta,porotta,porottas,barotta",
         micros: &[
             ("vite", 1.95), ("iron", 1.78), ("calcium", 28.0), ("magnesium", 22.0),
             ("phosphorus", 82.0), ("potassium", 96.0), ("sodium", 395.0),
@@ -1753,7 +1753,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 150.0, lbl: "1 katori (150 g)",
         kind: "Grain", store: "IFCT (Indian)",
         cuisine: "Indian", region: "Indian",
-        aliases: "sona masuri,ponni rice,matta rice,sadam",
+        aliases: "sona masuri,ponni rice,sadam",
         micros: &[
             ("manganese", 0.42), ("phosphorus", 46.0), ("magnesium", 14.0),
             ("potassium", 52.0), ("niacin", 1.48), ("thiamin", 0.08), ("iron", 0.38),

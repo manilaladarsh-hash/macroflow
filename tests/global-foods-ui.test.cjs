@@ -554,7 +554,7 @@ test('F17: composable cuisine + density + query filtering works in every order w
     // (a) Cuisine 'Indian' -> Density 'high_protein'
     a.run('setSearchCuisineFilter("Indian"); setSearchDensityFilter("high_protein");');
     const indianPro = plain(a.run('lastSearchResults'));
-    assert.equal(indianPro.length, 395, 'Expected 395 high-protein Indian foods');
+    assert.equal(indianPro.length, 493, 'Expected 493 high-protein Indian foods');
     assert.ok(indianPro.every(f => f.region === 'Indian' && (f.protein || 0) >= 5));
     const ratioFirst = indianPro[0].protein / Math.max(1, indianPro[0].calories);
     const ratioLast = indianPro[indianPro.length - 1].protein / Math.max(1, indianPro[indianPro.length - 1].calories);
@@ -565,7 +565,7 @@ test('F17: composable cuisine + density + query filtering works in every order w
     const fibThenIndian = plain(a.run('lastSearchResults')).map(f => f.name);
     a.run('setSearchDensityFilter("all"); setSearchCuisineFilter("Indian"); setSearchDensityFilter("high_fiber");');
     const indianThenFib = plain(a.run('lastSearchResults')).map(f => f.name);
-    assert.equal(fibThenIndian.length, 341, 'Expected 341 high-fiber Indian foods');
+    assert.equal(fibThenIndian.length, 401, 'Expected 401 high-fiber Indian foods');
     assert.deepEqual(fibThenIndian, indianThenFib, 'Filter order must not change result set');
     assert.ok(plain(a.run('lastSearchResults')).every(f => f.region === 'Indian' && (f.fiber || 0) >= 2.5));
 
@@ -619,8 +619,8 @@ test('F17: composable cuisine + density + query filtering works in every order w
     const unhydrated = createApp({ bootstrapStaples: false });
     assert.equal(unhydrated.run('localFoodDatabase.length'), 44);
     unhydrated.run('openFoodSearchModal("lunch"); setSearchCuisineFilter("Indian");');
-    assert.equal(unhydrated.run('lastSearchResults.length'), 670,
-        'Unhydrated VM must still return all 670 Indian foods via searchStaplesByCuisine fallback');
+    assert.equal(unhydrated.run('lastSearchResults.length'), 866,
+        'Unhydrated VM must still return all 866 Indian foods via searchStaplesByCuisine fallback');
 
     // (i) Async stale-fetch race: switching to empty-query cuisine browse or reopening modal invalidates in-flight online fetch
     a.run('appState.customPacks = []; openFoodSearchModal("lunch");');
@@ -636,7 +636,7 @@ test('F17: composable cuisine + density + query filtering works in every order w
     const pendingSearch = a.run('triggerMainSearch()');
     a.document.getElementById('food-search-input').value = '';
     a.run('setSearchCuisineFilter("Indian")');
-    assert.equal(a.run('lastSearchResults.length'), 670);
+    assert.equal(a.run('lastSearchResults.length'), 866);
     resolveStaleFetch({
         ok: true,
         status: 200,
@@ -658,7 +658,7 @@ test('F17: composable cuisine + density + query filtering works in every order w
     });
     await pendingSearch;
     const afterStale = plain(a.run('lastSearchResults'));
-    assert.equal(afterStale.length, 670, 'Stale online fetch must NOT clobber empty-query Indian browse');
+    assert.equal(afterStale.length, 866, 'Stale online fetch must NOT clobber empty-query Indian browse');
     assert.ok(afterStale.every(f => f.region === 'Indian'));
     assert.equal(
         a.document.getElementById('search-results-container').children.some(c =>
@@ -712,11 +712,11 @@ test('F17: empty-query cuisine pagination steps by 30, updates remaining count, 
     a.run('setSearchCuisineFilter("Indian")');
 
     const container = a.document.getElementById('search-results-container');
-    assert.equal(a.run('lastSearchResults.length'), 670);
+    assert.equal(a.run('lastSearchResults.length'), 866);
 
     const expectedSteps = [];
-    for (let shown = 30; shown < 670; shown += 30) {
-        expectedSteps.push([shown, 670 - shown]);
+    for (let shown = 30; shown < 866; shown += 30) {
+        expectedSteps.push([shown, 866 - shown]);
     }
 
     for (const [rowsExpected, remExpected] of expectedSteps) {
@@ -734,13 +734,13 @@ test('F17: empty-query cuisine pagination steps by 30, updates remaining count, 
         moreBtns[0].onclick();
     }
 
-    // Final page: all 670 rows visible and Show more button gone
-    assert.equal(container.querySelectorAll('.result').length, 670);
+    // Final page: all 866 rows visible and Show more button gone
+    assert.equal(container.querySelectorAll('.result').length, 866);
     assert.equal(container.querySelectorAll('.show-more-btn').length, 0);
 
     // Extra call when already exhausted is a safe no-op
     a.run('loadMoreSearchResults()');
-    assert.equal(container.querySelectorAll('.result').length, 670);
+    assert.equal(container.querySelectorAll('.result').length, 866);
 
     // Exact +2 boundary: Southeast Asian (32 items)
     a.run('setSearchCuisineFilter("Southeast Asian")');
@@ -822,15 +822,15 @@ test('F17: cuisine-scoped text queries bypass global 25-item cap and re-query wh
     a.document.getElementById('source-toggle-usda').checked = false;
     a.document.getElementById('source-toggle-ai').checked = false;
 
-    // 'chicken' in Indian -> 64 matches (global top-25 only contains a subset)
+    // 'chicken' in Indian -> 83 matches (global top-25 only contains a subset)
     a.document.getElementById('food-search-input').value = 'chicken';
     a.run('setSearchCuisineFilter("Indian")');
     await a.run('triggerMainSearch()');
     const indianChicken = plain(a.run('lastSearchResults'));
-    assert.equal(indianChicken.length, 64, `Expected 64 Indian chicken dishes, got ${indianChicken.length}`);
+    assert.equal(indianChicken.length, 83, `Expected 83 Indian chicken dishes, got ${indianChicken.length}`);
     assert.ok(indianChicken.every(f => f.region === 'Indian'));
 
-    // Switching cuisine while query stays non-empty re-queries full 1,066-food index
+    // Switching cuisine while query stays non-empty re-queries full 1,262-food index
     a.run('setSearchCuisineFilter("East Asian")');
     const eaChicken = plain(a.run('lastSearchResults'));
     assert.ok(eaChicken.length >= 3, `Expected >=3 East Asian chicken dishes, got ${eaChicken.length}`);
@@ -849,12 +849,12 @@ test('F17: cuisine-scoped text queries bypass global 25-item cap and re-query wh
     assert.equal(eaRice.length, 10, `Expected 10 East Asian rice dishes, got ${eaRice.length}`);
     assert.ok(eaRice.every(f => f.region === 'East Asian'));
 
-    // 'curry' in Indian -> 105 matches
+    // 'curry' in Indian -> 135 matches
     a.document.getElementById('food-search-input').value = 'curry';
     a.run('setSearchCuisineFilter("Indian")');
     await a.run('triggerMainSearch()');
     const indianCurry = plain(a.run('lastSearchResults'));
-    assert.equal(indianCurry.length, 105, `Expected 105 Indian curries, got ${indianCurry.length}`);
+    assert.equal(indianCurry.length, 135, `Expected 135 Indian curries, got ${indianCurry.length}`);
     assert.ok(indianCurry.every(f => f.region === 'Indian'));
 });
 
@@ -919,7 +919,7 @@ test('F17: <span class="badge cuisine"> renders on regional foods, omits Global 
 test('F17: zero NDB/generic store strings leak across #review-brand, Diary rows, or #label-food-brand while commercial brands stay intact', () => {
     const a = createApp();
     const allFoods = plain(a.run('localFoodDatabase'));
-    assert.equal(allFoods.length, 1066);
+    assert.equal(allFoods.length, 1262);
 
     // Collect 1 representative food for every distinct built-in store
     const byStore = new Map();
@@ -1377,7 +1377,7 @@ test('F17-F19: strict-CSP JS fallback (WebAssembly undefined & CompileError) mai
         const fb = createApp({ wasmMode: mode });
         assert.notEqual(fb.run('typeof rustWasm.raw?.wasm_alloc'), 'function',
             `Expected pure-TS fallback engine in wasmMode=${mode}`);
-        assert.equal(fb.run('localFoodDatabase.length'), 1066);
+        assert.equal(fb.run('localFoodDatabase.length'), 1262);
 
         fb.run('openFoodSearchModal("lunch")');
         const chips = fb.document.getElementById('search-cuisine-chips').querySelectorAll('button[data-cuisine]');
@@ -1392,7 +1392,7 @@ test('F17-F19: strict-CSP JS fallback (WebAssembly undefined & CompileError) mai
         const container = fb.document.getElementById('search-results-container');
         assert.equal(container.querySelectorAll('.result').length, 30);
         const fbMoreBtn = container.querySelector('.show-more-btn');
-        assert.match(fbMoreBtn.textContent, /640 remaining/);
+        assert.match(fbMoreBtn.textContent, /836 remaining/);
         assert.equal(fbMoreBtn.getAttribute('onclick'), null);
         assert.equal(typeof fbMoreBtn.onclick, 'function');
         fb.context.__testBtn = fbMoreBtn;
@@ -1401,7 +1401,7 @@ test('F17-F19: strict-CSP JS fallback (WebAssembly undefined & CompileError) mai
         assert.equal(typeof fbMoreBtn.onclick, 'function');
         fbMoreBtn.onclick();
         assert.equal(container.querySelectorAll('.result').length, 60);
-        assert.match(container.querySelector('.show-more-btn').textContent, /610 remaining/);
+        assert.match(container.querySelector('.show-more-btn').textContent, /806 remaining/);
 
         // Composable Indian + high_protein exact name-list parity
         fb.run('setSearchDensityFilter("high_protein")');
@@ -1567,7 +1567,7 @@ test('F17-F19: cuisine browsing, Indian Describe Meal logging, Diary subtitles &
 
         // Cuisine browse
         a.run('openFoodSearchModal("lunch"); setSearchCuisineFilter("Indian");');
-        assert.equal(a.run('lastSearchResults.length'), 670);
+        assert.equal(a.run('lastSearchResults.length'), 866);
 
         // Log Indian thali via Describe Meal
         a.run('openDescribeModal("lunch"); fillDescribeExample("2 rotis, 1 katori dal tadka, 100g paneer"); logDescribeOfflineMeal();');

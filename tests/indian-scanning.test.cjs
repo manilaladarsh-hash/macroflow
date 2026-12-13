@@ -31,9 +31,9 @@ function makeValidIndianEan13(body12) {
 const UNKNOWN_INDIAN_EAN = makeValidIndianEan13('890999912345'); // 890999912345x
 
 // ============================================================================
-// 1. All 202 Verified Offline Indian & Diaspora Barcodes (WASM + Strict-CSP)
+// 1. All 321 Verified Offline Indian, Kerala & Diaspora Barcodes (WASM + Strict-CSP)
 // ============================================================================
-test('Indian catalog: all 202 built-in Indian & diaspora barcodes are GTIN-13 valid and resolve offline in 0ms', async () => {
+test('Indian catalog: all 321 built-in Indian, Kerala & diaspora barcodes are GTIN-13 valid and resolve offline in 0ms', async () => {
     for (const { label, a } of createApps()) {
         // Hard-fail if any network fetch is attempted during offline resolution
         a.context.fetch = async url => {
@@ -41,13 +41,13 @@ test('Indian catalog: all 202 built-in Indian & diaspora barcodes are GTIN-13 va
         };
 
         const codes = plain(a.run('Array.from(getIndianBarcodeIndex().keys())'));
-        assert.equal(codes.length, 202, `[${label}] Expected exactly 202 built-in barcodes, got ${codes.length}`);
-        assert.equal(new Set(codes).size, 202, `[${label}] Duplicate barcode detected in Indian catalog`);
+        assert.equal(codes.length, 321, `[${label}] Expected exactly 321 built-in barcodes, got ${codes.length}`);
+        assert.equal(new Set(codes).size, 321, `[${label}] Duplicate barcode detected in Indian catalog`);
 
         const gs1IndiaCount = codes.filter(c => c.startsWith('890')).length;
         const diasporaCount = codes.filter(c => !c.startsWith('890')).length;
-        assert.equal(gs1IndiaCount, 195, `[${label}] Expected 195 GS1 India 890 barcodes`);
-        assert.equal(diasporaCount, 7, `[${label}] Expected 7 diaspora Indian grocery barcodes`);
+        assert.equal(gs1IndiaCount, 297, `[${label}] Expected 297 GS1 India 890 barcodes`);
+        assert.equal(diasporaCount, 24, `[${label}] Expected 24 diaspora Indian/Kerala grocery barcodes`);
 
         for (const code of codes) {
             assert.equal(code.length, 13, `[${label}] Expected 13-digit EAN-13 for ${code}`);
@@ -318,7 +318,7 @@ test('lookupBarcode routes unknown 890 codes to in.openfoodfacts.org first with 
         const noKeyHtml = a.document.getElementById('scanner-result').innerHTML;
         assert.match(noKeyHtml, /scan-suggestions/, `[${label}] Expected .scan-suggestions panel in miss UI`);
         assert.match(noKeyHtml, /P 7\.\dg/, `[${label}] Miss suggestion must show portion-scaled protein (~7.2g for 30g), not per-100g protein`);
-        assert.match(noKeyHtml, /Browse 670 Indian foods/i, `[${label}] Expected Indian browse CTA on Indian barcode miss`);
+        assert.match(noKeyHtml, /Browse 866 Indian foods/i, `[${label}] Expected Indian browse CTA on Indian barcode miss`);
         assert.match(noKeyHtml, /btn-primary[^>]*onclick="createFoodFromScan\(\)"/i, `[${label}] Without Gemini key, Type it in should be primary CTA`);
         assert.match(noKeyHtml, /btn-soft[^>]*onclick="startLabelCapture\(\)"/i, `[${label}] Without Gemini key, AI label scan should be secondary btn-soft`);
         const prefill = plain(a.run('missPrefill()'));
@@ -335,10 +335,10 @@ test('lookupBarcode routes unknown 890 codes to in.openfoodfacts.org first with 
         assert.equal(a.run("isOverlayOpen('modal-food-review')"), true, `[${label}] pickScannerSuggestion(0) must open Food Review`);
         assert.match(a.document.getElementById('review-name').innerText, /Moong Dal/i);
 
-        // openIndianBrowseFromScanner switches directly to Indian filter (670 foods)
+        // openIndianBrowseFromScanner switches directly to Indian filter (866 foods)
         a.run("showOverlay('modal-scanner'); openIndianBrowseFromScanner();");
         assert.equal(a.run('activeSearchCuisineFilter'), 'Indian');
-        assert.equal(a.run('lastSearchResults.length'), 670);
+        assert.equal(a.run('lastSearchResults.length'), 866);
 
         // Direct label scan mode & meal photo handoff from scanner modal
         a.run("localStorage.setItem('macroflow_gemini_key', 'test-key'); showOverlay('modal-scanner'); startDirectLabelScan();");

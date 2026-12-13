@@ -79,13 +79,13 @@ let labelCapture: ScannerLabelCaptureState | null = null;
 let scannerMissSuggestions: FoodItem[] = [];
 
 // ============================================================================
-// Verified Offline Indian & Diaspora Packaged Barcode Catalog (202 real SKUs)
+// Verified Offline Indian, Kerala & Diaspora Packaged Barcode Catalog (321 SKUs)
 // ============================================================================
 // Compact tuple schema (all macros per 100 g or per 100 ml, grounded in FSSAI /
-// North American Indian grocery labels & Open Food Facts; every barcode passes
-// GTIN-13 validation: 195 GS1 India 890 SKUs + 7 Canada/US/UK diaspora SKUs):
+// Kerala retail / diaspora labels & Open Food Facts; every barcode passes
+// GTIN-13 validation: 297 GS1 India 890 SKUs + 24 Canada/US/UK diaspora SKUs):
 // [codes, name, brand, typeCode, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel]
-type IndianTypeCode = 'D' | 'G' | 'S' | 'B' | 'F' | 'N' | 'L' | 'C' | 'M';
+type IndianTypeCode = 'D' | 'G' | 'S' | 'B' | 'F' | 'N' | 'L' | 'C' | 'M' | 'E' | 'W';
 
 const INDIAN_TYPE_MAP: Readonly<Record<IndianTypeCode, string>> = {
     D: 'Dairy/Eggs',
@@ -96,7 +96,9 @@ const INDIAN_TYPE_MAP: Readonly<Record<IndianTypeCode, string>> = {
     N: 'Nuts/Seeds',
     L: 'Legume',
     C: 'Condiment',
-    M: 'Mixed Dish'
+    M: 'Mixed Dish',
+    E: 'Seafood',
+    W: 'Sweet'
 };
 
 type IndianPackagedSpec = readonly [
@@ -161,7 +163,7 @@ const INDIAN_PACKAGED_SPECS: readonly IndianPackagedSpec[] = [
     [['8901088704625'], 'Saffola Multigrain Oats', 'Saffola', 'G', 385, 12.5, 70, 6.5, 10.5, 1.5, 1.4, 12, 'g', 40, '1 bowl (40 g)'],
     [['8901088759533', '8901088129800', '8901088065559', '8901088068741', '8901088068789', '8901088194839', '8901088118330', '8901088068772'], 'Saffola Classic Masala Oats', 'Saffola', 'G', 392, 9.2, 69.5, 8.2, 9, 3.5, 2.5, 1150, 'g', 38, '1 sachet (38 g)'],
     [['8906020580541'], 'iD Fresh Idly & Dosa Batter', 'iD Fresh', 'G', 142, 4.5, 29.5, 0.5, 2, 0, 0.1, 210, 'g', 100, '2 idlis / 1 dosa (100 g)'],
-    [['8906020582743'], 'iD Fresh Protein Idly & Dosa Batter', 'iD Fresh', 'G', 186, 15.2, 30.5, 0.3, 2.9, 0, 0.2, 164, 'g', 100, '2 idlis / 1 dosa (100 g)'],
+    [['8906020582743', '8906020581494'], 'iD Fresh Protein Idly & Dosa Batter', 'iD Fresh', 'G', 186, 15.2, 30.5, 0.3, 2.9, 0, 0.2, 164, 'g', 100, '2 idlis / 1 dosa (100 g)'],
     [['8901042967325'], 'MTR 3-Minute Breakfast Poha Mix', 'MTR', 'G', 415, 7.5, 72, 10.5, 3.5, 4.5, 3, 860, 'g', 60, '1 packet (60 g)'],
 
     // Instant Noodles, Atta, Dal, Rice & Pantry Staples
@@ -219,7 +221,104 @@ const INDIAN_PACKAGED_SPECS: readonly IndianPackagedSpec[] = [
     [['0797677709502'], 'Nanak Gulab Jamun', 'Nanak', 'S', 300, 5, 52, 8, 0.5, 35, 2.5, 50, 'g', 50, '1 piece (50 g)'],
     [['0011433115117'], 'Deep Indian Kitchen Chicken Tikka Saag', 'Deep Indian Kitchen', 'M', 130, 10.6, 7.5, 6.5, 0.8, 2.5, 2.5, 251, 'g', 255, '1 tray (255 g)'],
     [['0069276380018'], "Patak's Tikka Masala Simmer Sauce", "Patak's", 'C', 82, 1.6, 8.8, 4.5, 1.6, 4, 0.8, 305, 'g', 125, '1/2 cup (125 g)'],
-    [['0051179996656'], 'Swad Naan Bread', 'Swad', 'G', 348, 8.4, 57, 9.4, 2.6, 1.9, 3.3, 601, 'g', 90, '1 naan (90 g)']
+    [['0051179996656'], 'Swad Naan Bread', 'Swad', 'G', 348, 8.4, 57, 9.4, 2.6, 1.9, 3.3, 601, 'g', 90, '1 naan (90 g)'],
+
+    // Kerala Retail Brands — Milma Dairy, Puttu/Matta Rice/Flours, Spices, Tasty Nibbles, Coconut Oil, Elite Bakery, Chips, Parotta & Tea/Coffee (118 GTIN-13 SKUs)
+    [['8906137050036'], 'Milma Pride Toned Milk', 'Milma', 'D', 59, 3.1, 4.8, 3, 0, 4.8, 2, 45, 'ml', 200, '1 glass (200 ml)'],
+    [['8906137050029'], 'Milma Homogenised Toned Milk', 'Milma', 'D', 59, 3.1, 4.8, 3, 0, 4.8, 2, 45, 'ml', 200, '1 glass (200 ml)'],
+    [['8906137053242'], 'Milma Probiotic Curd (Dahi)', 'Milma', 'D', 61, 3.8, 4.6, 3, 0, 4.6, 2, 50, 'g', 100, '1 cup (100 g)'],
+    [['8906137050869'], 'Milma Skimmed Milk Curd', 'Milma', 'D', 42, 3.6, 4.8, 0.8, 0, 4.6, 0.5, 48, 'g', 100, '1 cup (100 g)'],
+    [['8906137050258'], 'Milma Elite Toned Milk Curd', 'Milma', 'D', 62, 3.6, 4.7, 3.1, 0, 4.6, 2, 50, 'g', 100, '1 cup (100 g)'],
+    [['8906029780218', '8906033400058', '8906137050111'], 'Milma Pure Cow Ghee', 'Milma', 'F', 890, 0, 0, 99.7, 0, 0, 64, 0, 'g', 5, '1 tsp (5 g)'],
+    [['8904083300434'], 'Milma Fresh Paneer', 'Milma', 'D', 308, 19.5, 4.2, 23.8, 0, 1.8, 15.2, 42, 'g', 50, '1 portion (50 g)'],
+    [['8906137052580'], 'Milma Milk Peda', 'Milma', 'W', 368, 9.2, 56.4, 11.8, 0, 44, 7.6, 110, 'g', 25, '1 peda (25 g)'],
+    [['8906137051637'], 'Milma Instant Palada Payasam Mix', 'Milma', 'W', 392, 4.8, 84.6, 3.8, 1.2, 54, 2.2, 48, 'g', 50, '1 dry serving (50 g)'],
+    [['8904010698887'], 'Nirapara Oats Puttu Podi', 'Nirapara', 'G', 364, 9.6, 72.4, 3.8, 5.8, 1, 0.8, 12, 'g', 60, '1 kutty dry (60 g)'],
+    [['8904011503487'], 'Double Horse Jaya Rice (Dry)', 'Double Horse', 'G', 352, 7.2, 78.4, 0.8, 1.8, 0.4, 0.2, 6, 'g', 60, '1 dry portion (60 g)'],
+    [['8904011508093'], 'Double Horse Roasted Rava (Semolina)', 'Double Horse', 'G', 358, 9, 75.8, 1.4, 2, 0.6, 0.3, 8, 'g', 50, '1 dry bowl (50 g)'],
+    [['8904011505818'], 'Double Horse Roasted Vermicelli (Semiya)', 'Double Horse', 'G', 362, 10.2, 76.4, 1.2, 2.4, 1, 0.3, 12, 'g', 50, '1 dry cup (50 g)'],
+    [['8901440100973'], 'Eastern Roasted Rice Powder (Pathiri & Idiyappam Podi)', 'Eastern', 'G', 354, 8, 77.2, 1.2, 6, 0.4, 0.3, 10, 'g', 50, '2 pathiris dry (50 g)'],
+    [['8901440001294'], 'Eastern Palakkadan Matta Rice (Dry)', 'Eastern', 'G', 352, 7.4, 76.2, 1.6, 4.4, 0.5, 0.4, 8, 'g', 60, '1 dry portion (60 g)'],
+    [['8906014080071'], 'Brahmins Chemba Puttu Podi (Red Rice)', 'Brahmins', 'G', 367, 7.2, 83.3, 1, 3.3, 0.4, 0.3, 10, 'g', 60, '1 kutty dry (60 g)'],
+    [['8906014085601'], 'Brahmins Appam & Palappam Powder', 'Brahmins', 'G', 356, 7, 79.8, 0.8, 1.8, 0.4, 0.2, 12, 'g', 50, '2 appams dry (50 g)'],
+    [['8908006779000'], 'Ajmi Steam Puttu Podi', 'Ajmi', 'G', 354, 7.2, 79.4, 0.8, 1.6, 0.4, 0.2, 10, 'g', 60, '1 kutty dry (60 g)'],
+    [['8908006779024'], 'Ajmi Roasted Rice Powder (Pathiri / Idiyappam)', 'Ajmi', 'G', 355, 7.1, 79.6, 0.9, 1.8, 0.4, 0.2, 10, 'g', 50, '2 pathiris dry (50 g)'],
+    [['8906001210269', '8906001210276'], 'Pavizham Palakkadan Matta Rice (Dry)', 'Pavizham', 'G', 352, 7.2, 76.5, 1.6, 4.6, 0.5, 0.4, 8, 'g', 60, '1 dry portion (60 g)'],
+    [['8906004654534'], 'Pavizham Kerala Jaggery Powder (Sharkara)', 'Pavizham', 'C', 380, 0.5, 94.6, 0.1, 0, 88, 0, 28, 'g', 15, '1 tbsp (15 g)'],
+    [['8901779902248'], 'Kerala White Steam Puttu Podi', 'Kerala Food', 'G', 348, 6.8, 79, 0.7, 1.5, 0.4, 0.2, 10, 'g', 60, '1 kutty dry (60 g)'],
+    [['8901743062008'], 'Melam Instant Idli Mix', 'Melam', 'G', 356, 11.4, 74.2, 1.4, 3.8, 1.2, 0.3, 620, 'g', 50, '2 idlis dry (50 g)'],
+    [['8904010690034', '8904010636483'], 'Nirapara Kerala Chicken Masala', 'Nirapara', 'C', 374, 14.7, 62.2, 7.4, 20.9, 2, 1.4, 1692, 'g', 10, '2 tsp (10 g)'],
+    [['8901440013136', '8901440011156'], 'Eastern Kerala Fish Masala', 'Eastern', 'C', 358, 12.6, 54.8, 9.8, 22.4, 2.4, 1.8, 1240, 'g', 10, '2 tsp (10 g)'],
+    [['8901440013099'], 'Eastern Kerala Chicken Masala', 'Eastern', 'C', 368, 13.4, 58.6, 8.8, 20.2, 2.2, 1.6, 1380, 'g', 10, '2 tsp (10 g)'],
+    [['8901440013280'], 'Eastern Kerala Meat Masala', 'Eastern', 'C', 364, 13.2, 57.4, 9.2, 21, 2, 1.6, 1320, 'g', 10, '2 tsp (10 g)'],
+    [['8902850011644'], 'Eastern Sambar & Chicken Masala Pack', 'Eastern', 'C', 362, 13, 58, 8.6, 20.4, 2, 1.5, 1280, 'g', 10, '2 tsp (10 g)'],
+    [['8901440023395'], 'Eastern Kerala Chilli Powder', 'Eastern', 'C', 318, 13.4, 49.8, 12.4, 28.6, 4.2, 2.2, 85, 'g', 5, '1 tsp (5 g)'],
+    [['8901440023739'], 'Eastern Kashmiri Chilli Powder', 'Eastern', 'C', 314, 13.2, 50.4, 11.8, 27.8, 4.6, 2, 75, 'g', 5, '1 tsp (5 g)'],
+    [['8901440023098'], 'Eastern Coriander Powder (Malli Podi)', 'Eastern', 'C', 308, 12.4, 54.2, 16.8, 38.4, 1.4, 1.2, 42, 'g', 5, '1 tsp (5 g)'],
+    [['8901440031017'], 'Eastern Kerala Mango Pickle (Manga Achar)', 'Eastern', 'C', 136, 1.6, 10.8, 9.6, 2.4, 2.6, 1.6, 2280, 'g', 15, '1 tbsp (15 g)'],
+    [['8904011506693'], 'Double Horse Kerala Dates Pickle', 'Double Horse', 'C', 196, 1.8, 35.6, 5.2, 3.8, 28.4, 0.9, 1480, 'g', 15, '1 tbsp (15 g)'],
+    [['8906014080514', '8906014080101'], 'Brahmins Kerala Sambar Powder', 'Brahmins', 'C', 362, 14.2, 58.4, 8.2, 19.6, 2.4, 1.4, 260, 'g', 10, '2 tsp (10 g)'],
+    [['8906014080309'], 'Brahmins Kerala Rasam Powder', 'Brahmins', 'C', 348, 13.6, 56.8, 7.6, 21.2, 2.2, 1.3, 240, 'g', 5, '1 tsp (5 g)'],
+    [['8908003032139'], 'Kitchen Treasures Turmeric Powder (Manjal Podi)', 'Kitchen Treasures', 'C', 342, 7.8, 64.8, 9.6, 21, 3.2, 2.8, 38, 'g', 5, '1 tsp (5 g)'],
+    [['8908004896013'], 'Guruvayoor Pepper Pappadam (Dry)', 'Guruvayoor', 'S', 332, 20.4, 58.2, 1.8, 7.2, 1.4, 0.4, 1680, 'g', 14, '1 pappadam (14 g)'],
+    [['8908004896129'], 'Guruvayoor Aanamark Kerala Pappadam (Dry)', 'Guruvayoor', 'S', 330, 20.6, 58.6, 1.6, 7.4, 1.4, 0.3, 1640, 'g', 14, '1 pappadam (14 g)'],
+    [['8906021122597', '8906021128551'], 'Aachi South Indian Sambar Powder', 'Aachi', 'C', 358, 13.8, 57.6, 8, 19.8, 2.4, 1.4, 280, 'g', 10, '2 tsp (10 g)'],
+    [['8904209303813'], 'Aachi Mixed Vegetable Pickle', 'Aachi', 'C', 132, 1.5, 10.4, 9.4, 2.4, 2.4, 1.5, 2240, 'g', 15, '1 tbsp (15 g)'],
+    [['8906002080328'], 'Sakthi Sambar Powder', 'Sakthi', 'C', 360, 14, 58.2, 8.2, 19.4, 2.4, 1.4, 270, 'g', 10, '2 tsp (10 g)'],
+    [['8906002082445'], 'Sakthi Bajji Bonda Flour Mix', 'Sakthi', 'G', 364, 14.8, 67.2, 4, 7.4, 2.2, 0.7, 940, 'g', 50, '1 dry serving (50 g)'],
+    [['8906002081615'], 'Sakthi Biryani Masala', 'Sakthi', 'C', 366, 12.8, 56.4, 9.8, 22, 2.2, 1.8, 1180, 'g', 10, '2 tsp (10 g)'],
+    [['8907093005399'], 'Tasty Nibbles Kerala Fish Curry (Ready-to-Eat)', 'Tasty Nibbles', 'M', 200, 22.4, 6.4, 8.2, 1.2, 1.6, 5.8, 540, 'g', 150, '1 serving (150 g)'],
+    [['8907093010287'], 'Tasty Nibbles Kerala Buffalo Meat Fry (Ready-to-Eat)', 'Tasty Nibbles', 'M', 306, 20.6, 4, 24, 1.2, 1.2, 15, 580, 'g', 100, '1 serving (100 g)'],
+    [['8907093004354'], 'Tasty Nibbles Light Meat Tuna Chunks in Olive Oil', 'Tasty Nibbles', 'E', 198, 24.6, 0.4, 10.8, 0, 0, 1.8, 390, 'g', 130, '1 drained tin (130 g)'],
+    [['8906002661404'], 'KLF Nirmal Cold Pressed Virgin Coconut Oil', 'KLF Nirmal', 'F', 884, 0, 0, 99.8, 0, 0, 86.5, 0, 'ml', 14, '1 tbsp (14 ml)'],
+    [['8905082000752'], 'KLF Coconad 100% Pure Coconut Oil', 'KLF Coconad', 'F', 884, 0, 0, 99.8, 0, 0, 86.5, 0, 'ml', 14, '1 tbsp (14 ml)'],
+    [['8906002666041'], 'KLF Coconad Desiccated Coconut', 'KLF Coconad', 'N', 660, 6.8, 23.6, 64.5, 16.3, 7.4, 57.2, 37, 'g', 15, '2 tbsp (15 g)'],
+    [['8901088050586', '8901088102872'], 'Parachute 100% Pure Edible Coconut Oil', 'Parachute', 'F', 884, 0, 0, 99.8, 0, 0, 86.5, 0, 'ml', 14, '1 tbsp (14 ml)'],
+    [['8906009993072'], "La' Elite Premium Kerala Plum Cake", 'Elite', 'W', 348, 4, 48, 16, 2, 36, 8, 220, 'g', 50, '1 slice (50 g)'],
+    [['8906016492223'], 'Elite Elaichi Cardamom Rusk', 'Elite', 'S', 424, 9.2, 74.6, 9.8, 2.8, 20.4, 4.6, 310, 'g', 30, '2 rusks (30 g)'],
+    [['8906016491370'], 'Elite Whole Wheat Rusk', 'Elite', 'S', 412, 10.4, 72.2, 9, 5.4, 14.2, 4, 320, 'g', 30, '2 rusks (30 g)'],
+    [['8906009993997'], 'Elite Kerala Sweet Bread', 'Elite', 'G', 226, 5.9, 46.4, 1.5, 1.8, 10.4, 0.6, 360, 'g', 50, '2 slices (50 g)'],
+    [['8906009991061'], 'Elite Family Wonder Bread', 'Elite', 'G', 252, 7.6, 49.4, 2.4, 2.2, 5.4, 0.9, 410, 'g', 50, '2 slices (50 g)'],
+    [['8906009993171', '8906009993188'], 'Elite Dreams Vanilla Bar Cake', 'Elite', 'W', 386, 5.4, 52.8, 17, 0.8, 32, 7.4, 290, 'g', 45, '1 slice (45 g)'],
+    [['8906016490915'], 'Elite Instant Palada Payasam Mix', 'Elite', 'W', 390, 4.6, 84.8, 3.6, 1.2, 54, 2, 46, 'g', 50, '1 dry serving (50 g)'],
+    [['8901440211969'], 'Eastern Gothambu Payasam Ready Mix', 'Eastern', 'W', 376, 6.2, 81.4, 2.8, 4.6, 48, 1.2, 42, 'g', 50, '1 dry serving (50 g)'],
+    [['8903666002765'], 'UniTaste Kerala Palada Payasam Mix', 'UniTaste', 'W', 390, 4.8, 84.4, 3.6, 1.2, 53, 2, 48, 'g', 50, '1 dry serving (50 g)'],
+    [['8906012892065'], 'Bakers Instant Payasam Mix', 'Bakers', 'W', 388, 5, 84.2, 3.4, 1.4, 52, 1.8, 45, 'g', 50, '1 dry serving (50 g)'],
+    [['8908023145062', '8908023145284', '0793591862453', '0793591862460', '0796548411414'], 'Beyond Snack Kerala Banana Chips (Original Style)', 'Beyond Snack', 'S', 538, 2.6, 62.4, 31.2, 4.2, 2.4, 25.8, 310, 'g', 30, '1 handful (30 g)'],
+    [['0794712831686'], 'Beyond Snack Kerala Banana Chips (Salt & Black Pepper)', 'Beyond Snack', 'S', 536, 2.8, 62, 31, 4.4, 2.4, 25.4, 360, 'g', 30, '1 handful (30 g)'],
+    [['0754590964760'], 'Beyond Snack Kerala Banana Chips (Desi Masala)', 'Beyond Snack', 'S', 534, 3, 61.8, 30.8, 4.4, 3.2, 25.2, 440, 'g', 30, '1 handful (30 g)'],
+    [['8906169990157', '8906169994438', '8906169996234'], 'Sweet Karam Coffee Kerala Nendran Banana Chips', 'Sweet Karam Coffee', 'S', 540, 2.4, 62, 31.6, 4.2, 2.2, 26.2, 320, 'g', 30, '1 handful (30 g)'],
+    [['8906169990430'], 'Sweet Karam Coffee Kerala Tapioca Chips', 'Sweet Karam Coffee', 'S', 518, 1.6, 66.8, 27.4, 3.6, 1.8, 21.8, 460, 'g', 30, '1 handful (30 g)'],
+    [['8908019822243'], 'Flavours of Calicut Kerala Jackfruit Chips', 'Flavours of Calicut', 'S', 512, 3.2, 62.4, 28.2, 5.4, 4.2, 22.8, 340, 'g', 30, '1 handful (30 g)'],
+    [['8904063206336'], "Haldiram's Kerala Style Banana Chips", "Haldiram's", 'S', 542, 2.4, 61.6, 32, 4, 2.2, 16.4, 380, 'g', 30, '1 handful (30 g)'],
+    [['8906134671593'], 'Ajmi Kerala Garlic Murukku', 'Ajmi', 'S', 508, 7.6, 61.4, 26, 3.6, 1.2, 11.4, 640, 'g', 30, '1 handful (30 g)'],
+    [['0665244043833'], 'Delicious Delights Kerala Murukku', 'Delicious Delights', 'S', 510, 7.8, 61, 26.2, 3.6, 1.2, 11.6, 620, 'g', 30, '1 handful (30 g)'],
+    [['8909081009839'], 'Aashirvaad Malabar Paratha', 'Aashirvaad', 'M', 322, 7.2, 48.4, 11.2, 2.2, 2.4, 4.6, 460, 'g', 80, '1 parotta (80 g)'],
+    [['8906020588233', '8906020588608'], 'iD Fresh Homestyle Whole Wheat Paratha', 'iD Fresh', 'G', 306, 8.2, 49.6, 8.4, 5.2, 2, 3.2, 410, 'g', 65, '1 paratha (65 g)'],
+    [['8906020582804'], 'iD Fresh Ajwain Whole Wheat Paratha', 'iD Fresh', 'G', 308, 8.2, 49.4, 8.6, 5.4, 2, 3.2, 425, 'g', 65, '1 paratha (65 g)'],
+    [['8906020580916'], 'iD Fresh Instant Filter Coffee Liquid (Bold)', 'iD Fresh', 'B', 28, 1.2, 5.6, 0.1, 0.2, 0.4, 0, 18, 'ml', 20, '1 tbsp decoction (20 ml)'],
+    [['8906069491433'], 'Nitya Kerala Malabar Parotta', 'Nitya', 'M', 326, 7.4, 49, 11.4, 1.8, 2.2, 4.8, 445, 'g', 80, '1 parotta (80 g)'],
+    [['0664648220697'], 'Daily Delight Kerala Malabar Porotta', 'Daily Delight', 'M', 310, 7.2, 53, 8, 2, 2.4, 3.6, 440, 'g', 80, '1 porotta (80 g)'],
+    [['0664648221663'], 'Daily Delight Layered Wheat Porotta', 'Daily Delight', 'G', 298, 8.4, 50.4, 7.2, 4.8, 2, 3, 420, 'g', 80, '1 porotta (80 g)'],
+    [['0664648320410'], 'Daily Delight Kerala White Puttu', 'Daily Delight', 'G', 358, 5.8, 78.3, 1.3, 2.5, 0.8, 0.8, 180, 'g', 100, '1 serving (100 g)'],
+    [['0664648120058'], 'Daily Delight Kerala Elayada (Ela Ada)', 'Daily Delight', 'W', 224, 2.8, 42.6, 4.8, 2.4, 18.2, 3.8, 85, 'g', 85, '1 ada (85 g)'],
+    [['0664648620015'], 'Daily Delight Kerala Fish Curry', 'Daily Delight', 'M', 148, 15.8, 4.8, 7.2, 1.2, 1.4, 4.4, 490, 'g', 160, '1 serving (160 g)'],
+    [['0725765111982'], 'Thanima Kerala Malabar Parotta', 'Thanima', 'M', 324, 7.4, 48.8, 11.2, 1.8, 2.2, 4.6, 450, 'g', 80, '1 parotta (80 g)'],
+    [['0878776002845', '0878776002852', '0878776007017'], 'Anand Kerala Parotta', 'Anand', 'M', 322, 7.2, 49.2, 10.8, 1.8, 2, 4.5, 440, 'g', 80, '1 parotta (80 g)'],
+    [['0814801010614'], 'Aman Kerala Porotta', 'Aman', 'M', 324, 7.4, 48.6, 11.2, 1.8, 2.2, 4.6, 450, 'g', 80, '1 porotta (80 g)'],
+    [['8901052003372'], 'Tata Kannan Devan Classic Kerala Tea (Dry)', 'Kannan Devan', 'B', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea dust (2 g)'],
+    [['8901052011643'], 'Tata Kannan Devan Strong Tea (Dry)', 'Kannan Devan', 'B', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea dust (2 g)'],
+    [['8902042113439'], 'AVT Premium Kerala Tea (Dry)', 'AVT', 'B', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea dust (2 g)'],
+    [['8902042302123'], 'AVT Instant Tea Premix', 'AVT', 'B', 412, 8.2, 76.4, 8.2, 0, 58, 5.4, 160, 'g', 14, '1 sachet (14 g)'],
+    [['8901030985812', '8901030985577'], 'Brooke Bond 3 Roses Dust Tea (Dry)', 'Brooke Bond', 'B', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea dust (2 g)'],
+    [['8901030658761', '8901030624230', '8901030681547'], 'Brooke Bond Taj Mahal Tea (Dry)', 'Brooke Bond', 'B', 100, 20, 4, 0, 0, 0, 0, 5, 'g', 2, '1 tsp tea dust (2 g)'],
+    [['8901030535895', '8901030519017', '8909106013919'], 'Bru Instant Coffee-Chicory Powder', 'Bru', 'B', 292, 12.2, 60.4, 0.2, 0, 4, 0, 38, 'g', 2, '1 tsp (2 g)'],
+    [['8901058815900'], 'Nescafe Sunrise Extra Coffee-Chicory', 'Nescafe', 'B', 296, 11.8, 61.8, 0.2, 0, 4.2, 0, 36, 'g', 2, '1 tsp (2 g)'],
+    [['8901571000043'], 'Boost Chocolate Malt Energy Drink Mix', 'Boost', 'B', 386, 7.4, 83.2, 2.6, 2, 38, 1.4, 240, 'g', 20, '2 tbsp (20 g)'],
+    [['8901042971865'], 'MTR Badam Drink (Ready-to-Drink)', 'MTR', 'B', 92, 2.8, 13.8, 2.8, 0.4, 11.8, 1.6, 48, 'ml', 180, '1 bottle (180 ml)'],
+    [['8901042970486'], 'MTR Badam Drink Mix', 'MTR', 'B', 412, 7.6, 82.4, 5.8, 1.8, 72, 1.4, 65, 'g', 20, '2 tbsp (20 g)'],
+    [['0081612954530'], 'MTR Instant Rava Dosa Mix', 'MTR', 'G', 358, 8.8, 76.2, 2, 2.8, 1.2, 0.4, 840, 'g', 50, '2 dosas dry (50 g)'],
+    [['8904063211859'], "Haldiram's Ready-to-Eat Sambar", "Haldiram's", 'M', 78, 3, 11.2, 2.4, 2.6, 2, 0.5, 420, 'g', 180, '1 bowl (180 g)']
 ];
 
 let indianBarcodeIndex: Map<string, FoodItem> | null = null;
@@ -288,7 +387,7 @@ function lookupBuiltinIndianBarcode(candidates: string[]): FoodItem | null {
 }
 
 const INDIAN_PACKAGED_BRAND_TRIGGER_RE =
-    /\b(amul|maggi|maggie|parle|parle[\s-]*g|britannia|haldiram|haldirams|saffola|kurkure|lays|lay's|mother\s+dairy|milky\s+mist|epigamia|whole\s+truth|pintola|yogabar|yoga\s+bar|muscleblaze|muscle\s+blaze|aashirvaad|aashirwad|tata\s+sampann|sampann|id\s+fresh|id\s+batter|mtr|horlicks|bournvita|cadbury|dabur|kissan|brooke\s+bond|red\s+label|independence|too\s+yumm|too\s+yum|karare|marie\s+gold|good\s*day|nutrichoice|nutri\s+choice|taaza|masti\s+dahi|bhujia|masala\s+oats|protein\s+lassi|protein\s+muesli|protein\s+oats|nutrela|ritebite|rite\s+bite|max\s+protein|alpino|myfitness|my\s+fitness|yippee|ching|chings|ching's|fortune|bikaji|bingo|mad\s+angles|tedhe\s+medhe|paper\s+boat|frooti|real\s+fruit|patanjali|sunfeast|dark\s+fantasy|little\s+hearts|milk\s+bikis|bourbon|krackjack|monaco|hide\s*(?:&|and)\s*seek|soan\s+papdi|khatta\s+meetha|aloo\s+bhujia|brar|brars|brar's|nanak|deep\s+indian|patak|pataks|patak's|swad|chikki)\b/i;
+    /\b(amul|maggi|maggie|parle|parle[\s-]*g|britannia|haldiram|haldirams|saffola|kurkure|lays|lay's|mother\s+dairy|milky\s+mist|epigamia|whole\s+truth|pintola|yogabar|yoga\s+bar|muscleblaze|muscle\s+blaze|aashirvaad|aashirwad|tata\s+sampann|sampann|id\s+fresh|id\s+batter|mtr|horlicks|bournvita|boost|cadbury|dabur|kissan|brooke\s+bond|red\s+label|3\s*roses|three\s+roses|taj\s+mahal|bru\b|nescafe\s+sunrise|independence|too\s+yumm|too\s+yum|karare|marie\s+gold|good\s*day|nutrichoice|nutri\s+choice|taaza|masti\s+dahi|bhujia|masala\s+oats|protein\s+lassi|protein\s+muesli|protein\s+oats|nutrela|ritebite|rite\s+bite|max\s+protein|alpino|myfitness|my\s+fitness|yippee|ching|chings|ching's|fortune|bikaji|bingo|mad\s+angles|tedhe\s+medhe|paper\s+boat|frooti|real\s+fruit|patanjali|sunfeast|dark\s+fantasy|little\s+hearts|milk\s+bikis|bourbon|krackjack|monaco|hide\s*(?:&|and)\s*seek|soan\s+papdi|khatta\s+meetha|aloo\s+bhujia|brar|brars|brar's|nanak|deep\s+indian|patak|pataks|patak's|swad|chikki|milma|nirapara|double\s+horse|eastern\s+(?:masala|fish|chicken|meat|chilli|chili|coriander|mango|matta|rice|sambar|gothambu|payasam|powder|podi|pickle|kashmiri|spices)|brahmins|ajmi|pavizham|melam|kitchen\s+treasures|guruvayoor|aachi|sakthi|tasty\s+nibbles|klf|coconad|nirmal\s+coconut|parachute|elite\s+(?:plum|rusk|bread|cake|dreams|palada|payasam|elaichi|wheat|sweet|family|vanilla)|la'?\s*elite|unitaste|bakers\s+(?:instant\s+)?payasam|beyond\s+snack|sweet\s+karam|flavours\s+of\s+calicut|delicious\s+delights|daily\s+delight|thanima|nitya\s+(?:kerala|malabar|parotta|porotta)|anand\s+(?:kerala|parotta|porotta)|aman\s+(?:kerala|parotta|porotta)|kannan\s+devan|avt\s+(?:tea|premium|instant)|puttu\s+podi|palada\s+payasam\s+mix|payasam\s+mix)\b/i;
 
 function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodItem[] {
     const raw = String(query || '').trim();
@@ -313,7 +412,7 @@ function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodIte
         .toLowerCase()
         .replace(/['’]/g, '')
         .split(/[^a-z0-9]+/)
-        .filter(w => w.length >= 2);
+        .filter(w => w.length >= 2 || w === '3');
     const scored: { food: FoodItem; score: number }[] = [];
     for (const food of list) {
         const hay = `${food.name} ${food.brand || ''} ${food.barcode || ''}`
@@ -327,7 +426,11 @@ function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodIte
                 hayCompact.includes(w) ||
                 (w === 'maggie' && hay.includes('maggi')) ||
                 (w === 'aashirwad' && hay.includes('aashirvaad')) ||
-                (w === 'yum' && hay.includes('yumm'))
+                (w === 'yum' && hay.includes('yumm')) ||
+                ((w === 'porotta' || w === 'parotta' || w === 'paratha') &&
+                    (hay.includes('parotta') || hay.includes('porotta') || hay.includes('paratha'))) ||
+                (w === 'three' && hay.includes('3 roses')) ||
+                (w === 'chili' && hay.includes('chilli'))
             ) {
                 hits++;
             }
@@ -345,6 +448,7 @@ function searchBuiltinIndianPackaged(query: string, limit: number = 15): FoodIte
 const INDIAN_NLP_PRODUCT_KEYS: readonly string[] = [
     'bournvita',
     'horlicks',
+    'boost',
     'yippee',
     'chikki',
     'bhujia',
@@ -365,7 +469,22 @@ const INDIAN_NLP_PRODUCT_KEYS: readonly string[] = [
     'masala oats',
     'masti dahi',
     'red label',
-    'milk bikis'
+    '3 roses',
+    'taj mahal',
+    'milk bikis',
+    'kannan devan',
+    'puttu podi',
+    'palada payasam mix',
+    'coconad',
+    'nirmal',
+    'beyond snack',
+    'tasty nibbles',
+    'daily delight',
+    'double horse',
+    'sweet karam',
+    'guruvayoor',
+    'kitchen treasures',
+    'flavours of calicut'
 ];
 
 function getIndianPackagedFoodsForNlp(text: string): FoodItem[] {
@@ -391,6 +510,12 @@ function getIndianPackagedFoodsForNlp(text: string): FoodItem[] {
     if (tokens.has('sampann')) tokens.add('tata');
     if (tokens.has('chings')) tokens.add('secret');
     if (tokens.has('deep') && tokens.has('indian')) tokens.add('kitchen');
+    if (tokens.has('coconad')) tokens.add('klf');
+    if (tokens.has('nirmal')) tokens.add('klf');
+    if (tokens.has('sweet') && tokens.has('karam')) tokens.add('coffee');
+    if (tokens.has('three') && tokens.has('roses')) tokens.add('brooke');
+    if (tokens.has('taj') && tokens.has('mahal')) tokens.add('brooke');
+    if (tokens.has('sunrise') && tokens.has('nescafe')) tokens.add('nescafe');
 
     const matched: FoodItem[] = [];
     for (const food of list) {
@@ -409,8 +534,8 @@ function getIndianPackagedFoodsForNlp(text: string): FoodItem[] {
 }
 
 // ============================================================================
-// Verified Offline Global Packaged Barcode Catalog (388 real SKUs across 8 regions)
-// Combined with 202 Indian & Diaspora SKUs = 590 verified offline retail barcodes.
+// Verified Offline Global Packaged Barcode Catalog (427 real SKUs across 8 regions)
+// Combined with 321 Indian, Kerala & Diaspora SKUs = 748 verified offline barcodes.
 // ============================================================================
 // Tuple schema (all macros per 100 g or per 100 ml, every barcode GTIN-validated
 // against live Open Food Facts retail products; zero overlap with Indian catalog

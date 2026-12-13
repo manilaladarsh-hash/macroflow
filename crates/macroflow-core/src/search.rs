@@ -568,9 +568,51 @@ fn alnum_ascii_mask(s: &str) -> u32 {
     mask
 }
 
+#[inline]
+fn word_bigram_mask(s: &str) -> u64 {
+    let bytes = s.as_bytes();
+    if bytes.len() < 2 {
+        return 0;
+    }
+    let mut mask = 0u64;
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        let a = bytes[i];
+        let b = bytes[i + 1];
+        if a >= 0x80 || b >= 0x80 {
+            return 0;
+        }
+        let h = ((a as u32).wrapping_mul(31).wrapping_add(b as u32)) & 63;
+        mask |= 1u64 << h;
+        i += 1;
+    }
+    mask
+}
+
+#[inline]
+fn word_len_bit(len: usize) -> u32 {
+    1u32 << len.min(31)
+}
+
+#[inline]
+fn word_len_range_mask(lo: usize, hi: usize) -> u32 {
+    let a = lo.min(31);
+    let b = hi.min(31);
+    if a > b {
+        return 0;
+    }
+    let width = b - a + 1;
+    if width >= 32 {
+        u32::MAX
+    } else {
+        (((1u64 << width) - 1) << a) as u32
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct WordMeta {
     mask: u32,
+    bigram_mask: u64,
     char_len: u16,
     first_byte: u8, // ASCII byte (< 0x80), or 0xFF if non-ASCII
     is_stop: bool,
@@ -582,8 +624,15 @@ impl WordMeta {
             Some(&b) if b < 0x80 => b,
             _ => 0xFF,
         };
+        let mask = word_ascii_mask(w);
+        let bigram_mask = if (mask & NON_ASCII_BIT) == 0 {
+            word_bigram_mask(w)
+        } else {
+            0
+        };
         Self {
-            mask: word_ascii_mask(w),
+            mask,
+            bigram_mask,
             char_len: str_char_len(w).min(u16::MAX as usize) as u16,
             first_byte,
             is_stop: is_fuzzy_stop_word(w),
@@ -599,19 +648,27 @@ fn push_unique(vec: &mut Vec<String>, s: String) {
 
 pub(crate) struct CandidateFields {
     pub(crate) name_folded: String,
+    name_str_bigram_mask: u64,
     pub(crate) name_words: Vec<String>,
     name_word_meta: Vec<WordMeta>,
     name_first_mask: u32,
     name_all_mask: u32,
+    name_bigram_mask: u64,
+    name_len_mask: u32,
     pub(crate) aliases_folded: Vec<String>,
     max_alias_byte_len: usize,
     alias_str_mask: u32,
+    alias_str_bigram_mask: u64,
     pub(crate) alias_words: Vec<String>,
     alias_word_meta: Vec<WordMeta>,
     alias_first_mask: u32,
     alias_all_mask: u32,
+    alias_bigram_mask: u64,
+    alias_len_mask: u32,
     pub(crate) meta_words: Vec<String>,
     meta_first_mask: u32,
+    meta_all_mask: u32,
+    meta_bigram_mask: u64,
     pub(crate) cuisine_folded: String,
     pub(crate) region_folded: String,
     pub(crate) name_char_len: usize,
@@ -634,10 +691,19 @@ impl CandidateFields {
         let mut name_word_meta = Vec::with_capacity(name_words.len());
         let mut name_first_mask = 0u32;
         let mut name_all_mask = alnum_ascii_mask(&name_folded);
+        let name_str_bigram_mask = if (name_all_mask & NON_ASCII_BIT) == 0 {
+            word_bigram_mask(&name_folded)
+        } else {
+            0
+        };
+        let mut name_bigram_mask = 0u64;
+        let mut name_len_mask = 0u32;
         for w in &name_words {
             let wm = WordMeta::from_word(w);
             name_first_mask |= first_char_bit(w);
             name_all_mask |= wm.mask;
+            name_bigram_mask |= wm.bigram_mask;
+            name_len_mask |= word_len_bit(wm.char_len as usize);
             name_word_meta.push(wm);
         }
         let cuisine_folded = fold_diacritics(cuisine.trim());
@@ -682,24 +748,40 @@ impl CandidateFields {
         let mut alias_word_meta = Vec::with_capacity(alias_words.len());
         let mut alias_first_mask = 0u32;
         let mut alias_all_mask = 0u32;
+        let mut alias_bigram_mask = 0u64;
+        let mut alias_len_mask = 0u32;
         for w in &alias_words {
             let wm = WordMeta::from_word(w);
             alias_first_mask |= first_char_bit(w);
             alias_all_mask |= wm.mask;
+            alias_bigram_mask |= wm.bigram_mask;
+            alias_len_mask |= word_len_bit(wm.char_len as usize);
             alias_word_meta.push(wm);
         }
         let mut alias_str_mask = 0u32;
+        let mut alias_str_bigram_mask = 0u64;
         for a in &aliases_folded {
-            alias_str_mask |= alnum_ascii_mask(a);
+            let am = alnum_ascii_mask(a);
+            alias_str_mask |= am;
+            if (am & NON_ASCII_BIT) == 0 {
+                alias_str_bigram_mask |= word_bigram_mask(a);
+            }
         }
 
         let mut meta_words = Vec::new();
         let mut meta_first_mask = 0u32;
+        let mut meta_all_mask = 0u32;
+        let mut meta_bigram_mask = 0u64;
         for src in [brand, store, food_type, cuisine, region] {
             if !src.trim().is_empty() {
                 let folded = fold_diacritics(src.trim());
                 for w in tokenize_words(&folded) {
                     meta_first_mask |= first_char_bit(&w);
+                    let wm = word_ascii_mask(&w);
+                    meta_all_mask |= wm;
+                    if (wm & NON_ASCII_BIT) == 0 {
+                        meta_bigram_mask |= word_bigram_mask(&w);
+                    }
                     push_unique(&mut meta_words, w);
                 }
             }
@@ -710,19 +792,27 @@ impl CandidateFields {
 
         Self {
             name_folded,
+            name_str_bigram_mask,
             name_words,
             name_word_meta,
             name_first_mask,
             name_all_mask,
+            name_bigram_mask,
+            name_len_mask,
             aliases_folded,
             max_alias_byte_len,
             alias_str_mask,
+            alias_str_bigram_mask,
             alias_words,
             alias_word_meta,
             alias_first_mask,
             alias_all_mask,
+            alias_bigram_mask,
+            alias_len_mask,
             meta_words,
             meta_first_mask,
+            meta_all_mask,
+            meta_bigram_mask,
             cuisine_folded,
             region_folded,
             name_char_len,
@@ -754,6 +844,12 @@ pub(crate) struct PreparedWord<'a> {
     char_len: usize,
     first_bit: u32,
     mask: u32,
+    bigram_mask: u64,
+    prefix_len_mask: u32,
+    edit_len_mask: u32,
+    dice_len_mask: u32,
+    unique_bigrams: bool,
+    dice_min_shared: u32,
     pure_ascii: bool,
     first_byte: u8,
     first_char: Option<char>,
@@ -766,6 +862,7 @@ pub(crate) struct PreparedQuery<'a> {
     q_folded_has_space: bool,
     q_folded_first_bit: u32,
     q_folded_alnum_mask: u32,
+    q_folded_bigram_mask: u64,
     q_folded_alnum_ascii: bool,
     q_folded_first_byte: Option<u8>,
     q_folded_first_char: Option<char>,
@@ -778,6 +875,11 @@ impl<'a> PreparedQuery<'a> {
         let q_folded_has_space = q_folded.as_bytes().contains(&b' ');
         let q_folded_alnum_mask = alnum_ascii_mask(q_folded);
         let q_folded_alnum_ascii = (q_folded_alnum_mask & NON_ASCII_BIT) == 0;
+        let q_folded_bigram_mask = if q_folded_alnum_ascii {
+            word_bigram_mask(q_folded)
+        } else {
+            0
+        };
         let q_folded_len = if q_folded_alnum_ascii {
             q_folded.len()
         } else if q_folded.len() > 512 {
@@ -816,11 +918,41 @@ impl<'a> PreparedQuery<'a> {
             } else {
                 text.chars().next()
             };
+            let bigram_mask = if pure_ascii { word_bigram_mask(text) } else { 0 };
+            let prefix_len_mask = word_len_range_mask(char_len.min(31), 31);
+            let max_ed = if char_len >= 7 { 2 } else { 1 };
+            let edit_len_mask = word_len_range_mask(
+                char_len.saturating_sub(max_ed + 1).max(3).min(31),
+                (char_len + max_ed + 1).min(31),
+            );
+            let dice_min_len = ((2 * char_len + 2) / 3).max(4);
+            let dice_max_len = (3 * char_len) / 2;
+            let dice_len_mask = if char_len >= 4 {
+                word_len_range_mask(dice_min_len.min(31), dice_max_len.min(31))
+            } else {
+                0
+            };
+            let unique_bigrams = pure_ascii
+                && char_len >= 2
+                && (bigram_mask.count_ones() as usize) == (char_len - 1);
+            let dice_min_shared = if unique_bigrams && char_len >= 4 {
+                let na = char_len - 1;
+                let min_nb = dice_min_len - 1;
+                ((619 * (na + min_nb)) / 2000) as u32
+            } else {
+                0
+            };
             words.push(PreparedWord {
                 text,
                 char_len,
                 first_bit,
                 mask,
+                bigram_mask,
+                prefix_len_mask,
+                edit_len_mask,
+                dice_len_mask,
+                unique_bigrams,
+                dice_min_shared,
                 pure_ascii,
                 first_byte,
                 first_char,
@@ -834,6 +966,7 @@ impl<'a> PreparedQuery<'a> {
             q_folded_has_space,
             q_folded_first_bit,
             q_folded_alnum_mask,
+            q_folded_bigram_mask,
             q_folded_alnum_ascii,
             q_folded_first_byte,
             q_folded_first_char,
@@ -853,8 +986,11 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
     let q_folded_has_space = pq.q_folded_has_space;
     let q_folded_first_bit = pq.q_folded_first_bit;
     let q_folded_alnum_mask = pq.q_folded_alnum_mask;
+    let q_folded_bigram_mask = pq.q_folded_bigram_mask;
     let q_folded_alnum_ascii = pq.q_folded_alnum_ascii;
     let cand_name_alnum_ascii = (cand.name_all_mask & NON_ASCII_BIT) == 0;
+    let cand_alias_alnum_ascii = (cand.alias_all_mask & NON_ASCII_BIT) == 0;
+    let cand_meta_alnum_ascii = (cand.meta_all_mask & NON_ASCII_BIT) == 0;
 
     let mut score: i32 = 0;
     let mut whole_query_hit = false;
@@ -863,7 +999,12 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
     let mut name_whole = 0i32;
     let name_first_matches_q =
         pq.q_folded_first_byte == cand.name_folded.as_bytes().first().copied();
-    if q_folded.len() <= cand.name_folded.len() {
+    if q_folded.len() <= cand.name_folded.len()
+        && (!q_folded_alnum_ascii
+            || !cand_name_alnum_ascii
+            || ((q_folded_alnum_mask & !cand.name_all_mask) == 0
+                && (q_folded_bigram_mask & !cand.name_str_bigram_mask) == 0))
+    {
         if name_first_matches_q {
             if cand.name_folded == q_folded {
                 name_whole = 200;
@@ -874,7 +1015,12 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         if name_whole == 0 {
             let mut word_exact = false;
             let mut word_prefix = false;
-            if !q_folded_has_space && (cand.name_first_mask & q_folded_first_bit) != 0 {
+            if !q_folded_has_space
+                && (cand.name_first_mask & q_folded_first_bit) != 0
+                && (!q_folded_alnum_ascii
+                    || !cand_name_alnum_ascii
+                    || (q_folded_bigram_mask & !cand.name_bigram_mask) == 0)
+            {
                 for w in &cand.name_words {
                     if w == q_folded {
                         word_exact = true;
@@ -892,9 +1038,6 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
             } else if word_prefix {
                 name_whole = 50;
             } else if (q_folded_has_space || q_folded_len >= 4)
-                && (!q_folded_alnum_ascii
-                    || !cand_name_alnum_ascii
-                    || (q_folded_alnum_mask & !cand.name_all_mask) == 0)
                 && cand.name_folded.contains(q_folded)
                 && (q_folded_has_space
                     || q_folded_len >= 6
@@ -910,7 +1053,8 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         && q_folded.len() <= cand.max_alias_byte_len
         && (!q_folded_alnum_ascii
             || (cand.alias_str_mask & NON_ASCII_BIT) != 0
-            || (q_folded_alnum_mask & !cand.alias_str_mask) == 0)
+            || ((q_folded_alnum_mask & !cand.alias_str_mask) == 0
+                && (q_folded_bigram_mask & !cand.alias_str_bigram_mask) == 0))
     {
         let mut exact_a = false;
         let mut wb_prefix_a = false;
@@ -958,6 +1102,8 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         let qlen = pw.char_len;
         let qw_first_bit = pw.first_bit;
         let qw_mask = pw.mask;
+        let qw_bigram_mask = pw.bigram_mask;
+        let qw_edit_len_mask = pw.edit_len_mask;
         let qw_pure_ascii = pw.pure_ascii;
         let qw_first_byte = pw.first_byte;
 
@@ -965,7 +1111,13 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         let mut name_prefix = false;
         let mut alias_prefix = false;
 
-        if (cand.name_first_mask & qw_first_bit) != 0 {
+        if (cand.name_first_mask & qw_first_bit) != 0
+            && (cand.name_len_mask & pw.prefix_len_mask) != 0
+            && (!qw_pure_ascii
+                || !cand_name_alnum_ascii
+                || ((qw_mask & !cand.name_all_mask) == 0
+                    && (qw_bigram_mask & !cand.name_bigram_mask) == 0))
+        {
             for (nw, wm) in cand.name_words.iter().zip(cand.name_word_meta.iter()) {
                 if qw_first_byte < 0x80 && wm.first_byte != qw_first_byte {
                     continue;
@@ -984,7 +1136,14 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                 }
             }
         }
-        if word_score == 0 && (cand.alias_first_mask & qw_first_bit) != 0 {
+        if word_score == 0
+            && (cand.alias_first_mask & qw_first_bit) != 0
+            && (cand.alias_len_mask & pw.prefix_len_mask) != 0
+            && (!qw_pure_ascii
+                || !cand_alias_alnum_ascii
+                || ((qw_mask & !cand.alias_all_mask) == 0
+                    && (qw_bigram_mask & !cand.alias_bigram_mask) == 0))
+        {
             for (aw, wm) in cand.alias_words.iter().zip(cand.alias_word_meta.iter()) {
                 if qw_first_byte < 0x80 && wm.first_byte != qw_first_byte {
                     continue;
@@ -1012,12 +1171,18 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                 && qw.len() <= cand.name_folded.len()
                 && (!qw_pure_ascii
                     || !cand_name_alnum_ascii
-                    || (qw_mask & !cand.name_all_mask) == 0)
+                    || ((qw_mask & !cand.name_all_mask) == 0
+                        && (qw_bigram_mask & !cand.name_str_bigram_mask) == 0))
                 && ((qlen >= 6 && cand.name_folded.contains(qw))
                     || cand.name_words.iter().any(|nw| nw.ends_with(qw)))
             {
                 word_score = 30;
-            } else if (cand.meta_first_mask & qw_first_bit) != 0 {
+            } else if (cand.meta_first_mask & qw_first_bit) != 0
+                && (!qw_pure_ascii
+                    || !cand_meta_alnum_ascii
+                    || ((qw_mask & !cand.meta_all_mask) == 0
+                        && (qw_bigram_mask & !cand.meta_bigram_mask) == 0))
+            {
                 let mut meta_prefix = false;
                 for mw in &cand.meta_words {
                     if mw == qw {
@@ -1035,18 +1200,19 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         }
 
         if word_score == 0 && qlen >= 4 {
-            // Typo fallback: bounded Levenshtein + guarded Dice with exact candidate & word ASCII bitmask prefilters
+            // Typo fallback: bounded Levenshtein + guarded Dice with lossless length & 64-bit bigram bitmask prefilters
             let max_edits = if qlen >= 7 { 2 } else { 1 };
+            let max_lost_bigrams = (2 * max_edits) as u32;
             let require_same_first = qlen <= 5;
             let qw_first_char = pw.first_char;
 
-            let name_cand_can_match = if require_same_first {
-                (cand.name_first_mask & qw_first_bit) != 0
-            } else {
-                !qw_pure_ascii
+            let name_cand_can_match = (cand.name_len_mask & qw_edit_len_mask) != 0
+                && (!require_same_first || (cand.name_first_mask & qw_first_bit) != 0)
+                && (!qw_pure_ascii
                     || !cand_name_alnum_ascii
-                    || (qw_mask & !cand.name_all_mask).count_ones() <= max_edits as u32
-            };
+                    || ((qw_mask & !cand.name_all_mask).count_ones() <= max_edits as u32
+                        && (qw_bigram_mask & !cand.name_bigram_mask).count_ones()
+                            <= max_lost_bigrams));
 
             if name_cand_can_match {
                 let mut best_name_edit: Option<usize> = None;
@@ -1066,7 +1232,10 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                     }
                     let w_mask = wm.mask;
                     let both_pure_ascii = qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0;
-                    if both_pure_ascii && (qw_mask & !w_mask).count_ones() > max_edits as u32 {
+                    if both_pure_ascii
+                        && ((qw_mask & !w_mask).count_ones() > max_edits as u32
+                            || (qw_bigram_mask & !wm.bigram_mask).count_ones() > max_lost_bigrams)
+                    {
                         continue;
                     }
                     if nlen.abs_diff(qlen) <= max_edits
@@ -1100,13 +1269,13 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
             }
 
             if word_score < 34 && !cand.alias_words.is_empty() {
-                let alias_cand_can_match = if require_same_first {
-                    (cand.alias_first_mask & qw_first_bit) != 0
-                } else {
-                    !qw_pure_ascii
-                        || (cand.alias_all_mask & NON_ASCII_BIT) != 0
-                        || (qw_mask & !cand.alias_all_mask).count_ones() <= max_edits as u32
-                };
+                let alias_cand_can_match = (cand.alias_len_mask & qw_edit_len_mask) != 0
+                    && (!require_same_first || (cand.alias_first_mask & qw_first_bit) != 0)
+                    && (!qw_pure_ascii
+                        || !cand_alias_alnum_ascii
+                        || ((qw_mask & !cand.alias_all_mask).count_ones() <= max_edits as u32
+                            && (qw_bigram_mask & !cand.alias_bigram_mask).count_ones()
+                                <= max_lost_bigrams));
 
                 if alias_cand_can_match {
                     let mut best_alias_edit: Option<usize> = None;
@@ -1126,7 +1295,11 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                         }
                         let w_mask = wm.mask;
                         let both_pure_ascii = qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0;
-                        if both_pure_ascii && (qw_mask & !w_mask).count_ones() > max_edits as u32 {
+                        if both_pure_ascii
+                            && ((qw_mask & !w_mask).count_ones() > max_edits as u32
+                                || (qw_bigram_mask & !wm.bigram_mask).count_ones()
+                                    > max_lost_bigrams)
+                        {
                             continue;
                         }
                         if alen.abs_diff(qlen) <= max_edits
@@ -1164,7 +1337,13 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
 
             if word_score == 0 && qlen <= 64 && !pw.is_stop {
                 let mut best_name_dice = 0.0_f64;
-                if (cand.name_first_mask & qw_first_bit) != 0 {
+                if (cand.name_first_mask & qw_first_bit) != 0
+                    && (cand.name_len_mask & pw.dice_len_mask) != 0
+                    && (!pw.unique_bigrams
+                        || !cand_name_alnum_ascii
+                        || (qw_bigram_mask & cand.name_bigram_mask).count_ones()
+                            >= pw.dice_min_shared)
+                {
                     for (nw, wm) in cand.name_words.iter().zip(cand.name_word_meta.iter()) {
                         let nlen = wm.char_len as usize;
                         if nlen < 4
@@ -1182,6 +1361,12 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                         }
                         let w_mask = wm.mask;
                         if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 {
+                            if pw.unique_bigrams
+                                && (qw_bigram_mask & wm.bigram_mask).count_ones()
+                                    < ((619 * (qlen + nlen - 2)) / 2000) as u32
+                            {
+                                continue;
+                            }
                             let ka = (qw_mask & !w_mask).count_ones() as usize;
                             let kb = (w_mask & !qw_mask).count_ones() as usize;
                             let max_inter = (qlen - 1)
@@ -1199,7 +1384,14 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                 }
                 if best_name_dice >= 0.62 {
                     word_score = (best_name_dice * 34.0).round() as i32;
-                } else if !cand.alias_words.is_empty() && (cand.alias_first_mask & qw_first_bit) != 0 {
+                } else if !cand.alias_words.is_empty()
+                    && (cand.alias_first_mask & qw_first_bit) != 0
+                    && (cand.alias_len_mask & pw.dice_len_mask) != 0
+                    && (!pw.unique_bigrams
+                        || !cand_alias_alnum_ascii
+                        || (qw_bigram_mask & cand.alias_bigram_mask).count_ones()
+                            >= pw.dice_min_shared)
+                {
                     let mut best_alias_dice = 0.0_f64;
                     for (aw, wm) in cand.alias_words.iter().zip(cand.alias_word_meta.iter()) {
                         let alen = wm.char_len as usize;
@@ -1218,6 +1410,12 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                         }
                         let w_mask = wm.mask;
                         if qw_pure_ascii && (w_mask & NON_ASCII_BIT) == 0 {
+                            if pw.unique_bigrams
+                                && (qw_bigram_mask & wm.bigram_mask).count_ones()
+                                    < ((619 * (qlen + alen - 2)) / 2000) as u32
+                            {
+                                continue;
+                            }
                             let ka = (qw_mask & !w_mask).count_ones() as usize;
                             let kb = (w_mask & !qw_mask).count_ones() as usize;
                             let max_inter = (qlen - 1)
