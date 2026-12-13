@@ -122,7 +122,7 @@ fd.text((136, 76), "MacroFlow", fill=(241, 245, 249), font=f_brand)
 fd.text((56, 162), "Precision Nutrition.", fill=(255, 255, 255), font=f_title)
 fd.text((56, 214), "100% On-Device.", fill=(52, 199, 89), font=f_title)
 fd.text((56, 282), "Macros, 26 micronutrients & adaptive TDEE coaching", fill=(148, 163, 184), font=f_sub)
-fd.text((56, 310), "with barcode scanner & 2-way Android Health Connect.", fill=(148, 163, 184), font=f_sub)
+fd.text((56, 310), "582 Indian & world foods · 2-way Health Connect.", fill=(148, 163, 184), font=f_sub)
 
 # Feature pills cleanly contained inside x=56..590
 pills = ["ZERO ADS", "OFFLINE-FIRST", "HEALTH CONNECT", "TABLET READY"]
@@ -319,8 +319,12 @@ with sync_playwright() as p:
     page.evaluate("openHealthSync('guide');")
     page.wait_for_timeout(250)
     page.screenshot(path=os.path.join(SHOTS, "phone-5-health-connect.png"))
+
+    page.evaluate("closeHealthSync(); switchTab('today'); openFoodSearchModal('lunch'); setSearchCuisineFilter('Indian');")
+    page.wait_for_timeout(300)
+    page.screenshot(path=os.path.join(SHOTS, "phone-6-global-foods.png"))
     ctx_phone.close()
-    print("[play:assets] Captured 5 Phone (1170x2082) screenshots", flush=True)
+    print("[play:assets] Captured 6 Phone (1170x2082) screenshots", flush=True)
 
     # 7-inch Android Tablet portrait (600x960 @ 2x DPR = 1200x1920)
     ctx_tab7 = browser.new_context(viewport={"width": 600, "height": 960}, device_scale_factor=2)
