@@ -1218,13 +1218,14 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search 1,000+ Indian &amp; world foods (roti, ramen, tacos…)" aria-label="Search foods">
+                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 1,500+ offline Indian &amp; world foods (puttu, roti, ramen…)" aria-label="Search foods">
                 <button class="btn btn-primary btn-sm" type="submit">Search</button>
             </form>
 
             <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
                 <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>
                 <button type="button" class="filter-chip" data-filter="usuals" onclick="setSearchDensityFilter('usuals')">Usuals</button>
+                <button type="button" class="filter-chip" data-filter="packaged" onclick="setSearchDensityFilter('packaged')">Packaged</button>
                 <button type="button" class="filter-chip" data-filter="high_protein" onclick="setSearchDensityFilter('high_protein')">High protein / kcal</button>
                 <button type="button" class="filter-chip" data-filter="high_fiber" onclick="setSearchDensityFilter('high_fiber')">High fiber</button>
                 <button type="button" class="filter-chip" data-filter="low_carb" onclick="setSearchDensityFilter('low_carb')">Low carb</button>

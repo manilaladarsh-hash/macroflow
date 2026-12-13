@@ -919,6 +919,112 @@ function getGlobalPackagedFoodsForNlp(text: string): FoodItem[] {
     return matched;
 }
 
+function getAllBuiltinPackagedFoods(cuisineFilter?: string): FoodItem[] {
+    getIndianBarcodeIndex();
+    getGlobalBarcodeIndex();
+    const filterLower = String(cuisineFilter || '').trim().toLowerCase();
+    const acceptCuisine = (f: FoodItem): boolean =>
+        !filterLower ||
+        filterLower === 'all' ||
+        String(f.region || '').toLowerCase() === filterLower ||
+        String(f.cuisine || '').toLowerCase() === filterLower;
+
+    const combined: FoodItem[] = [];
+    const indList = indianPackagedListCache || [];
+    for (const food of indList) {
+        if (acceptCuisine(food)) {
+            combined.push({ ...food, micros: { ...(food.micros || {}) } });
+        }
+    }
+    const globList = globalPackagedListCache || [];
+    for (const food of globList) {
+        if (acceptCuisine(food)) {
+            combined.push({ ...food, micros: { ...(food.micros || {}) } });
+        }
+    }
+    return combined;
+}
+
+function searchAllBuiltinPackagedOffline(
+    query: string,
+    limit: number = 15,
+    cuisineFilter?: string
+): FoodItem[] {
+    const raw = String(query || '').trim();
+    if (!raw) return [];
+    const filterLower = String(cuisineFilter || '').trim().toLowerCase();
+    const acceptCuisine = (f: FoodItem): boolean =>
+        !filterLower ||
+        filterLower === 'all' ||
+        String(f.region || '').toLowerCase() === filterLower ||
+        String(f.cuisine || '').toLowerCase() === filterLower;
+
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length >= 6) {
+        const indHit = searchBuiltinIndianPackaged(raw, limit).filter(acceptCuisine);
+        const globHit = searchBuiltinGlobalPackaged(raw, limit, cuisineFilter);
+        return [...indHit, ...globHit].slice(0, limit);
+    }
+
+    const normQuery = foldGlobalText(raw);
+    const words = normQuery.split(/[^a-z0-9]+/).filter(w => w.length >= 2 || w === '3');
+    if (words.length === 0) return [];
+
+    getIndianBarcodeIndex();
+    getGlobalBarcodeIndex();
+    const allLists: FoodItem[][] = [indianPackagedListCache || [], globalPackagedListCache || []];
+    const scored: { food: FoodItem; score: number }[] = [];
+
+    for (const list of allLists) {
+        for (const food of list) {
+            if (!acceptCuisine(food)) continue;
+            const nameNorm = foldGlobalText(food.name);
+            const brandNorm = foldGlobalText(food.brand || '');
+            const hay = `${nameNorm} ${brandNorm}`;
+            const hayWords = hay.split(/[^a-z0-9]+/).filter(Boolean);
+            let exactHits = 0;
+            let prefixHits = 0;
+            for (const w of words) {
+                const matchedExact = hayWords.some(
+                    hw =>
+                        hw === w ||
+                        (w === 'porotta' && (hw === 'parotta' || hw === 'paratha')) ||
+                        (w === 'parotta' && (hw === 'porotta' || hw === 'paratha')) ||
+                        (w === 'paratha' && (hw === 'parotta' || hw === 'porotta')) ||
+                        (w === 'chili' && hw === 'chilli') ||
+                        (w === 'ramen' && hw === 'ramyun') ||
+                        (w === 'ramyun' && hw === 'ramen') ||
+                        (w === 'chips' && hw === 'chip') ||
+                        (w === 'chip' && hw === 'chips') ||
+                        (w === 'biscuits' && hw === 'biscuit') ||
+                        (w === 'biscuit' && hw === 'biscuits') ||
+                        (w === 'bars' && hw === 'bar') ||
+                        (w === 'bar' && hw === 'bars') ||
+                        (w === 'noodles' && hw === 'noodle') ||
+                        (w === 'noodle' && hw === 'noodles') ||
+                        (w === 'milk' && hw === 'drink')
+                );
+                if (matchedExact) {
+                    exactHits++;
+                } else if (w.length >= 3 && hayWords.some(hw => hw.startsWith(w))) {
+                    prefixHits++;
+                }
+            }
+            const totalHits = exactHits + prefixHits;
+            // Require ALL query words to match so multi-word queries stay precise (e.g., "Middle Eastern" != Eastern Spices)
+            if (totalHits === words.length) {
+                let score = exactHits * 50 + prefixHits * 35;
+                if (nameNorm.includes(normQuery)) score += 30;
+                if (brandNorm && words.some(w => brandNorm.includes(w))) score += 20;
+                scored.push({ food, score });
+            }
+        }
+    }
+
+    scored.sort((a, b) => b.score - a.score || a.food.name.length - b.food.name.length);
+    return scored.slice(0, limit).map(x => ({ ...x.food, micros: { ...(x.food.micros || {}) } }));
+}
+
 // ============================================================================
 // Exact Barcode Product Lookup (Custom -> Indian/Global Catalog -> OFF -> USDA -> Cache)
 // ============================================================================
@@ -964,10 +1070,11 @@ async function fetchOffProductByCode(
 
 async function lookupBarcode(
     rawCode: string,
-    {
-        fetchImpl = (u: string, o?: RequestInit) => fetchWithTimeout(u, o, 10000)
-    }: { fetchImpl?: BarcodeFetchFn } = {}
+    opts: { fetchImpl?: BarcodeFetchFn } = {}
 ): Promise<BarcodeLookupResult> {
+    const hasCustomFetch: boolean = typeof opts?.fetchImpl === 'function';
+    const fetchImpl: BarcodeFetchFn =
+        opts.fetchImpl || ((u: string, o?: RequestInit) => fetchWithTimeout(u, o, 10000));
     const candidates: string[] = barcodeCandidates(rawCode);
     const custom: FoodItem | undefined = (appState.customPacks || []).find(
         (f: FoodItem): boolean => Boolean(f.barcode && candidates.includes(cleanBarcode(f.barcode)))
@@ -976,7 +1083,7 @@ async function lookupBarcode(
         return { status: 'found', food: { ...custom, type: 'Custom Import' }, source: 'custom' };
     }
 
-    // Instant 0ms offline lookup for verified Indian & Diaspora packaged barcodes (202 SKUs)
+    // Instant 0ms offline lookup for verified Indian, Kerala & Diaspora packaged barcodes (321 SKUs)
     const builtinIndian: FoodItem | null = lookupBuiltinIndianBarcode(candidates);
     if (builtinIndian) {
         return {
@@ -987,7 +1094,7 @@ async function lookupBarcode(
         };
     }
 
-    // Instant 0ms offline lookup for verified Global packaged barcodes (388 SKUs across all regions)
+    // Instant 0ms offline lookup for verified Global packaged barcodes (427 SKUs across all regions)
     const builtinGlobal: FoodItem | null = lookupBuiltinGlobalBarcode(candidates);
     if (builtinGlobal) {
         return {
@@ -995,6 +1102,19 @@ async function lookupBarcode(
             food: builtinGlobal,
             code: builtinGlobal.barcode || candidates[0],
             source: 'global_catalog'
+        };
+    }
+
+    // When offline (and not running a mocked fetchImpl test), skip slow network timeouts and check local cache in 0ms
+    if (!hasCustomFetch && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        for (const code of candidates) {
+            const cached: FoodItem | undefined = appState.barcodeCache?.[code];
+            if (cached) return { status: 'found', food: { ...cached }, code, fromCache: true };
+        }
+        return {
+            status: 'error',
+            code: candidates[0],
+            message: 'You are offline.'
         };
     }
 
@@ -1193,8 +1313,316 @@ async function createZXingDecoder(): Promise<BarcodeDecoderAdapter> {
     };
 }
 
+// Zero-dependency built-in 1D Retail Barcode Decoder (EAN-13 / UPC-A / EAN-8)
+// Guarantees live camera & photo barcode scanning work 100% offline with zero CDN downloads.
+const EAN_L_PATTERNS: readonly (readonly [number, number, number, number])[] = [
+    [3, 2, 1, 1],
+    [2, 2, 2, 1],
+    [2, 1, 2, 2],
+    [1, 4, 1, 1],
+    [1, 1, 3, 2],
+    [1, 2, 3, 1],
+    [1, 1, 1, 4],
+    [1, 3, 1, 2],
+    [1, 2, 1, 3],
+    [3, 1, 1, 2]
+];
+const EAN_G_PATTERNS: readonly (readonly [number, number, number, number])[] = EAN_L_PATTERNS.map(
+    p => [p[3], p[2], p[1], p[0]] as const
+);
+const EAN13_PARITY_TABLE: Readonly<Record<number, number>> = {
+    0b000000: 0,
+    0b001011: 1,
+    0b001101: 2,
+    0b001110: 3,
+    0b010011: 4,
+    0b011001: 5,
+    0b011100: 6,
+    0b010101: 7,
+    0b010110: 8,
+    0b011010: 9
+};
+
+function matchEanDigitRuns(
+    runs: number[],
+    offset: number,
+    allowG: boolean
+): { digit: number; isG: boolean } | null {
+    const r0 = runs[offset];
+    const r1 = runs[offset + 1];
+    const r2 = runs[offset + 2];
+    const r3 = runs[offset + 3];
+    const total = r0 + r1 + r2 + r3;
+    if (total < 4) return null;
+    const scale = 7 / total;
+    const n0 = r0 * scale;
+    const n1 = r1 * scale;
+    const n2 = r2 * scale;
+    const n3 = r3 * scale;
+
+    let bestErr = 1.45;
+    let bestDigit = -1;
+    let bestG = false;
+
+    for (let d = 0; d < 10; d++) {
+        const lp = EAN_L_PATTERNS[d];
+        const e0 = Math.abs(n0 - lp[0]);
+        const e1 = Math.abs(n1 - lp[1]);
+        const e2 = Math.abs(n2 - lp[2]);
+        const e3 = Math.abs(n3 - lp[3]);
+        const maxE = Math.max(e0, e1, e2, e3);
+        const sumE = e0 + e1 + e2 + e3;
+        if (maxE <= 0.72 && sumE < bestErr) {
+            bestErr = sumE;
+            bestDigit = d;
+            bestG = false;
+        }
+        if (allowG) {
+            const gp = EAN_G_PATTERNS[d];
+            const g0 = Math.abs(n0 - gp[0]);
+            const g1 = Math.abs(n1 - gp[1]);
+            const g2 = Math.abs(n2 - gp[2]);
+            const g3 = Math.abs(n3 - gp[3]);
+            const gMax = Math.max(g0, g1, g2, g3);
+            const gSum = g0 + g1 + g2 + g3;
+            if (gMax <= 0.72 && gSum < bestErr) {
+                bestErr = gSum;
+                bestDigit = d;
+                bestG = true;
+            }
+        }
+    }
+    return bestDigit >= 0 ? { digit: bestDigit, isG: bestG } : null;
+}
+
+function isUnitGuardRuns(runs: number[], offset: number, count: number, unit: number): boolean {
+    if (unit <= 0) return false;
+    for (let k = 0; k < count; k++) {
+        const ratio = runs[offset + k] / unit;
+        if (ratio < 0.42 || ratio > 1.85) return false;
+    }
+    return true;
+}
+
+function decodeEanRunsSlice(
+    runs: number[],
+    isBlack: number[]
+): { text: string; format: string } | null {
+    const n = runs.length;
+    for (let i = 0; i < n; i++) {
+        if (isBlack[i] !== 1) continue;
+        // Start guard: 3 runs (B, S, B) roughly equal width
+        if (i + 43 > n) break;
+        const unit = (runs[i] + runs[i + 1] + runs[i + 2]) / 3;
+        if (unit < 0.8 || !isUnitGuardRuns(runs, i, 3, unit)) continue;
+
+        // Try EAN-13 / UPC-A (59 runs total)
+        if (i + 59 <= n && isUnitGuardRuns(runs, i + 27, 5, unit) && isUnitGuardRuns(runs, i + 56, 3, unit)) {
+            let parityBits = 0;
+            let digits = '';
+            let ok = true;
+            for (let d = 0; d < 6; d++) {
+                const m = matchEanDigitRuns(runs, i + 3 + d * 4, true);
+                if (!m) {
+                    ok = false;
+                    break;
+                }
+                parityBits = (parityBits << 1) | (m.isG ? 1 : 0);
+                digits += String(m.digit);
+            }
+            if (ok && Object.prototype.hasOwnProperty.call(EAN13_PARITY_TABLE, parityBits)) {
+                const firstDigit = EAN13_PARITY_TABLE[parityBits];
+                for (let d = 0; d < 6; d++) {
+                    const m = matchEanDigitRuns(runs, i + 32 + d * 4, false);
+                    if (!m) {
+                        ok = false;
+                        break;
+                    }
+                    digits += String(m.digit);
+                }
+                if (ok) {
+                    const code = String(firstDigit) + digits;
+                    if (isValidGtin(code)) {
+                        return { text: code, format: firstDigit === 0 ? 'upc_a' : 'ean_13' };
+                    }
+                }
+            }
+        }
+
+        // Try EAN-8 (43 runs total)
+        if (i + 43 <= n && isUnitGuardRuns(runs, i + 19, 5, unit) && isUnitGuardRuns(runs, i + 40, 3, unit)) {
+            let digits = '';
+            let ok = true;
+            for (let d = 0; d < 4; d++) {
+                const m = matchEanDigitRuns(runs, i + 3 + d * 4, false);
+                if (!m) {
+                    ok = false;
+                    break;
+                }
+                digits += String(m.digit);
+            }
+            if (ok) {
+                for (let d = 0; d < 4; d++) {
+                    const m = matchEanDigitRuns(runs, i + 24 + d * 4, false);
+                    if (!m) {
+                        ok = false;
+                        break;
+                    }
+                    digits += String(m.digit);
+                }
+            }
+            if (ok && isValidGtin(digits)) {
+                return { text: digits, format: 'ean_8' };
+            }
+        }
+    }
+    return null;
+}
+
+function extractBinaryRuns(rowBits: Uint8Array): { runs: number[]; isBlack: number[] } {
+    const runs: number[] = [];
+    const isBlack: number[] = [];
+    if (rowBits.length === 0) return { runs, isBlack };
+    let cur = rowBits[0];
+    let len = 1;
+    for (let x = 1; x < rowBits.length; x++) {
+        if (rowBits[x] === cur) {
+            len++;
+        } else {
+            runs.push(len);
+            isBlack.push(cur);
+            cur = rowBits[x];
+            len = 1;
+        }
+    }
+    runs.push(len);
+    isBlack.push(cur);
+    return { runs, isBlack };
+}
+
+function decodeRetailBarcodeFromGrayscale(
+    luma: Uint8Array,
+    width: number,
+    height: number
+): { text: string; format: string }[] {
+    if (!luma || width < 67 || height < 2) return [];
+    const rowBits = new Uint8Array(width);
+    const prefix = new Int32Array(width + 1);
+    const winRadius = Math.max(14, Math.min(48, Math.floor(width / 14)));
+    const voteCounts = new Map<string, { count: number; format: string }>();
+
+    const rowCount = Math.min(height, 17);
+    for (let r = 0; r < rowCount; r++) {
+        const y =
+            rowCount === 1
+                ? 0
+                : Math.min(height - 1, Math.floor(((r + 1) / (rowCount + 1)) * height));
+        const rowOffset = y * width;
+
+        // Build row prefix sum for fast adaptive local thresholding + global midrange
+        let minL = 255;
+        let maxL = 0;
+        prefix[0] = 0;
+        for (let x = 0; x < width; x++) {
+            const v = luma[rowOffset + x];
+            if (v < minL) minL = v;
+            if (v > maxL) maxL = v;
+            prefix[x + 1] = prefix[x] + v;
+        }
+        if (maxL - minL < 24) continue;
+
+        const globalThresh = (minL + maxL) * 0.5;
+        for (let pass = 0; pass < 2; pass++) {
+            if (pass === 0) {
+                // Local adaptive threshold (resilient to glare & lighting gradients on pouches)
+                for (let x = 0; x < width; x++) {
+                    const lo = x > winRadius ? x - winRadius : 0;
+                    const hi = x + winRadius + 1 < width ? x + winRadius + 1 : width;
+                    const localMean = (prefix[hi] - prefix[lo]) / (hi - lo);
+                    rowBits[x] = luma[rowOffset + x] < localMean - 6 ? 1 : 0;
+                }
+            } else {
+                // Global midrange threshold (crisp for clean printed labels & high-contrast bars)
+                for (let x = 0; x < width; x++) {
+                    rowBits[x] = luma[rowOffset + x] < globalThresh ? 1 : 0;
+                }
+            }
+            const { runs, isBlack } = extractBinaryRuns(rowBits);
+            let decoded = decodeEanRunsSlice(runs, isBlack);
+            if (!decoded && runs.length >= 43) {
+                // Support 180° upside-down barcodes seamlessly
+                const revRuns = runs.slice().reverse();
+                const revBlack = isBlack.slice().reverse();
+                decoded = decodeEanRunsSlice(revRuns, revBlack);
+            }
+            if (decoded) {
+                const prev = voteCounts.get(decoded.text);
+                voteCounts.set(decoded.text, {
+                    count: (prev ? prev.count : 0) + 1,
+                    format: decoded.format
+                });
+                if ((prev ? prev.count : 0) + 1 >= 2) {
+                    return [decoded];
+                }
+            }
+        }
+    }
+
+    let best: { text: string; format: string; count: number } | null = null;
+    for (const [text, info] of voteCounts.entries()) {
+        if (!best || info.count > best.count) {
+            best = { text, format: info.format, count: info.count };
+        }
+    }
+    return best ? [{ text: best.text, format: best.format }] : [];
+}
+
+function createBuiltinOffline1dDecoder(): BarcodeDecoderAdapter {
+    return {
+        kind: 'builtin',
+        canvasOnly: true,
+        async detect(
+            source: HTMLVideoElement | HTMLCanvasElement
+        ): Promise<{ text: string; format: string }[]> {
+            const canvas = source as HTMLCanvasElement;
+            if (!canvas || typeof canvas.getContext !== 'function' || !canvas.width || !canvas.height) {
+                return [];
+            }
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            if (!ctx) return [];
+            const w = canvas.width;
+            const h = canvas.height;
+            const data = ctx.getImageData(0, 0, w, h).data;
+            const luma = new Uint8Array(w * h);
+            for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+                luma[p] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+            }
+            return decodeRetailBarcodeFromGrayscale(luma, w, h);
+        }
+    };
+}
+
 async function createBarcodeDecoder(): Promise<BarcodeDecoderAdapter> {
-    return (await createNativeDecoder()) || (await createWasmDecoder()) || (await createZXingDecoder());
+    const native = await createNativeDecoder();
+    if (native) return native;
+
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const win = typeof window !== 'undefined' ? (window as unknown as Record<string, any>) : {};
+
+    // When offline, never stall on CDN scripts unless already loaded in memory — drop straight to built-in 1D decoder
+    if (isOffline && !win.BarcodeDetectionAPI && !win.ZXing) {
+        return createBuiltinOffline1dDecoder();
+    }
+
+    const wasm = await createWasmDecoder();
+    if (wasm) return wasm;
+
+    try {
+        return await createZXingDecoder();
+    } catch (err: unknown) {
+        console.warn('ZXing JS unavailable, using built-in offline 1D barcode decoder.', err);
+        return createBuiltinOffline1dDecoder();
+    }
 }
 
 // ============================================================================

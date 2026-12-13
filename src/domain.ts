@@ -334,6 +334,7 @@ function searchLocalUnified(
     }
 
     // 5. Built-in Staples
+    let stapleHitsCount: number = 0;
     if (includeStaples) {
         if (hasCuisineFilter) {
             const indexed: FoodItem[] = rustWasm.searchStaplesByCuisine(
@@ -345,12 +346,39 @@ function searchLocalUnified(
             if (extras.length > 0) {
                 const extraHits: FoodItem[] =
                     normQuery.length >= 2 ? rustWasm.localFuzzyMatches(normQuery, extras) : extras;
+                stapleHitsCount = extraHits.length + indexed.length;
                 prioritizedFoods.push(...extraHits, ...indexed);
             } else {
+                stapleHitsCount = indexed.length;
                 prioritizedFoods.push(...indexed);
             }
         } else {
-            prioritizedFoods.push(...localFuzzyMatches(normQuery, explicitLimit ?? 25));
+            const stapleHits: FoodItem[] = localFuzzyMatches(normQuery, explicitLimit ?? 25);
+            stapleHitsCount = stapleHits.length;
+            prioritizedFoods.push(...stapleHits);
+        }
+
+        // 5b. Generic offline packaged product matches (all 290 distinct verified SKUs / 748 barcodes)
+        // Placed cleanly after the top 8 staples when searching across all cuisines so staples keep #1-#8
+        // while packaged matches always surface on Page 1 (never truncated by explicitLimit), or when
+        // cuisine staple matches are sparse (< 3).
+        if (
+            typeof searchAllBuiltinPackagedOffline === 'function' &&
+            (!hasCuisineFilter || stapleHitsCount < 3)
+        ) {
+            const offlinePackagedHits: FoodItem[] = searchAllBuiltinPackagedOffline(
+                normQuery,
+                12,
+                hasCuisineFilter ? rawCuisine : undefined
+            );
+            if (offlinePackagedHits.length > 0) {
+                if (!hasCuisineFilter && stapleHitsCount > 8) {
+                    const insertAt: number = prioritizedFoods.length - (stapleHitsCount - 8);
+                    prioritizedFoods.splice(insertAt, 0, ...offlinePackagedHits);
+                } else {
+                    prioritizedFoods.push(...offlinePackagedHits);
+                }
+            }
         }
     }
 

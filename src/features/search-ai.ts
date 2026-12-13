@@ -848,6 +848,22 @@ function renderOftenLoggedSection(
         localFoodDatabase
             .slice(0, 6)
             .forEach((food: FoodItem): void => renderFoodResultRow(food, list));
+        const totalOfflineCount: number =
+            localFoodDatabase.length > 44
+                ? localFoodDatabase.length
+                : rustWasm.listCuisines().reduce((acc: number, c: { count?: number }): number => acc + (c.count || 0), 0);
+        const browseBtn: any = document.createElement('button');
+        browseBtn.type = 'button';
+        browseBtn.id = 'browse-all-offline-btn';
+        browseBtn.className = 'btn btn-soft show-more-btn';
+        const browseLabel: string = `Browse all ${totalOfflineCount.toLocaleString()} offline foods`;
+        browseBtn.innerText = browseLabel;
+        browseBtn.textContent = browseLabel;
+        browseBtn.innerHTML = escapeHTML(browseLabel);
+        browseBtn.onclick = (): void => {
+            browseAllOfflineFoods();
+        };
+        list.appendChild(browseBtn);
         return;
     }
 
@@ -949,8 +965,22 @@ function loadMoreSearchResults(): void {
     });
 }
 
-type SearchDensityFilter = 'all' | 'usuals' | 'high_protein' | 'high_fiber' | 'low_carb' | 'custom';
+type SearchDensityFilter =
+    | 'all'
+    | 'usuals'
+    | 'packaged'
+    | 'high_protein'
+    | 'high_fiber'
+    | 'low_carb'
+    | 'custom';
 let activeSearchDensityFilter: SearchDensityFilter = 'all';
+
+function isBuiltinPackagedFood(food: FoodItem): boolean {
+    if (!food) return false;
+    if (food.barcode && String(food.barcode).trim().length >= 8) return true;
+    const src: string = String(food.source || '');
+    return /Verified (?:Indian|Global)/i.test(src);
+}
 
 function applyDensityFilterAndSort(foods: FoodItem[]): FoodItem[] {
     const mode: SearchDensityFilter = activeSearchDensityFilter;
@@ -971,6 +1001,9 @@ function applyDensityFilterAndSort(foods: FoodItem[]): FoodItem[] {
                 const cb: number = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(b) : 0;
                 return cb - ca;
             });
+    }
+    if (mode === 'packaged') {
+        return list.filter((f: FoodItem): boolean => isBuiltinPackagedFood(f));
     }
     if (mode === 'custom') {
         return list.filter((f: FoodItem): boolean => isCustomPackFood(f));
@@ -1005,6 +1038,30 @@ function applyDensityFilterAndSort(foods: FoodItem[]): FoodItem[] {
             });
     }
     return list;
+}
+
+function browseAllOfflineFoods(): void {
+    searchRequestId++;
+    lastSearchQueryText = '';
+    lastSearchSourceKey = '';
+    visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+    const aiBox: any = domEl('search-ai-results');
+    if (aiBox) aiBox.innerHTML = '';
+    domEl('smart-search-debug')?.classList?.add('hidden');
+    domEl('often-logged-panel')?.classList?.add('hidden');
+    lastMatchedMeals = [];
+    const wantCustom: boolean = Boolean(domEl('source-toggle-custom')?.checked ?? true);
+    const wantStaples: boolean = Boolean(domEl('source-toggle-staples')?.checked ?? true);
+    const customList: FoodItem[] = wantCustom ? (appState.customPacks || []).slice().reverse() : [];
+    const staplesList: FoodItem[] = wantStaples
+        ? localFoodDatabase.length > 44
+            ? localFoodDatabase
+            : rustWasm.fullStapleFoods()
+        : [];
+    const pool: FoodItem[] =
+        customList.length === 0 ? staplesList : fastDedupeFoodList([...customList, ...staplesList]);
+    lastSearchResults = pool;
+    renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
 }
 
 function refreshEmptyQuerySearchResults(): void {
@@ -1042,6 +1099,16 @@ function refreshEmptyQuerySearchResults(): void {
         lastSearchResults = hasCuisine
             ? usuals.filter((f: FoodItem): boolean => matchesFoodCuisineFilter(f, cuisineLower))
             : usuals;
+        renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+        return;
+    }
+
+    if (activeSearchDensityFilter === 'packaged') {
+        const packaged: FoodItem[] =
+            typeof getAllBuiltinPackagedFoods === 'function'
+                ? getAllBuiltinPackagedFoods(hasCuisine ? activeSearchCuisineFilter : undefined)
+                : [];
+        lastSearchResults = packaged;
         renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
         return;
     }
@@ -1103,7 +1170,15 @@ function setSearchCuisineFilter(regionId: string): void {
 }
 
 function setSearchDensityFilter(rawMode: string): void {
-    const valid: SearchDensityFilter[] = ['all', 'usuals', 'high_protein', 'high_fiber', 'low_carb', 'custom'];
+    const valid: SearchDensityFilter[] = [
+        'all',
+        'usuals',
+        'packaged',
+        'high_protein',
+        'high_fiber',
+        'low_carb',
+        'custom'
+    ];
     activeSearchDensityFilter = valid.includes(rawMode as SearchDensityFilter)
         ? (rawMode as SearchDensityFilter)
         : 'all';
@@ -1115,6 +1190,17 @@ function setSearchDensityFilter(rawMode: string): void {
         refreshEmptyQuerySearchResults();
     } else if (q !== lastSearchQueryText || currentSearchSourceKey() !== lastSearchSourceKey) {
         void triggerMainSearch();
+    } else if (activeSearchDensityFilter === 'packaged') {
+        const hasCuisine: boolean = activeSearchCuisineFilter !== 'all';
+        const packagedHits: FoodItem[] =
+            typeof searchAllBuiltinPackagedOffline === 'function'
+                ? searchAllBuiltinPackagedOffline(q, 60, hasCuisine ? activeSearchCuisineFilter : undefined)
+                : [];
+        const merged: FoodItem[] = dedupeFoods([
+            ...applyDensityFilterAndSort(lastSearchResults),
+            ...packagedHits
+        ]);
+        renderSearchResults(merged, { pending: false, matchedMeals: [] });
     } else {
         renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
             pending: lastRenderedPending,
@@ -1124,6 +1210,82 @@ function setSearchDensityFilter(rawMode: string): void {
                     : []
         });
     }
+}
+
+function onFoodSearchInput(inputEl: { value?: string } | null): void {
+    const q: string = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '').trim();
+    const aiBox: any = domEl('search-ai-results');
+    if (aiBox) aiBox.innerHTML = '';
+
+    if (!q) {
+        refreshEmptyQuerySearchResults();
+        return;
+    }
+
+    const digitOnly: string = q.replace(/[\s-]/g, '');
+    const isBarcodeQuery: boolean = /^\d{8,14}$/.test(digitOnly);
+    if (q.length < 2 && digitOnly.length < 6) return;
+
+    searchRequestId++;
+    visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+    domEl('often-logged-panel')?.classList?.add('hidden');
+
+    const isFssaiQuery: boolean =
+        isBarcodeQuery &&
+        typeof isLikelyFssaiLicense === 'function' &&
+        isLikelyFssaiLicense(digitOnly) &&
+        !isValidGtin(digitOnly);
+    const isInstoreQuery: boolean =
+        isBarcodeQuery &&
+        typeof isInstoreVariableBarcode === 'function' &&
+        isInstoreVariableBarcode(digitOnly);
+    const debugBox: any = domEl('smart-search-debug');
+    if (debugBox) {
+        if (isFssaiQuery) {
+            debugBox.classList.remove('hidden');
+            debugBox.innerHTML =
+                'That looks like a 14-digit <b style="color:var(--text)">FSSAI Lic. No.</b> — scan or enter the 13-digit <b style="color:var(--text)">890…</b> barcode instead.';
+        } else if (isInstoreQuery) {
+            debugBox.classList.remove('hidden');
+            debugBox.innerHTML =
+                'That looks like a store-weighed <b style="color:var(--text)">deli / bakery variable-weight barcode</b> — search the food by name or tap Scan to read its label.';
+        } else {
+            debugBox.classList.add('hidden');
+        }
+    }
+
+    const wantCustom: boolean = Boolean(domEl('source-toggle-custom')?.checked ?? true);
+    const wantStaples: boolean = Boolean(domEl('source-toggle-staples')?.checked ?? true);
+    const hasCuisine: boolean = activeSearchCuisineFilter !== 'all';
+
+    if (activeSearchDensityFilter === 'packaged') {
+        const packagedHits: FoodItem[] =
+            typeof searchAllBuiltinPackagedOffline === 'function'
+                ? searchAllBuiltinPackagedOffline(q, 60, hasCuisine ? activeSearchCuisineFilter : undefined)
+                : [];
+        lastSearchQueryText = q;
+        lastSearchSourceKey = currentSearchSourceKey();
+        lastMatchedMeals = [];
+        lastSearchResults = packagedHits;
+        renderSearchResults(packagedHits, { pending: false, matchedMeals: [] });
+        return;
+    }
+
+    // 100% instant offline live search (0 network calls while typing)
+    const unified = searchLocalUnified(q, {
+        includeStaples: wantStaples,
+        includeCustom: wantCustom,
+        cuisine: hasCuisine ? activeSearchCuisineFilter : undefined,
+        limit: hasCuisine ? 2000 : 100
+    });
+    lastSearchQueryText = q;
+    lastSearchSourceKey = currentSearchSourceKey();
+    lastMatchedMeals = hasCuisine ? [] : unified.meals;
+    lastSearchResults = unified.foods;
+    renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+        pending: false,
+        matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
+    });
 }
 
 async function triggerMainSearch(): Promise<void> {
@@ -1191,10 +1353,17 @@ async function triggerMainSearch(): Promise<void> {
         cuisine: hasCuisine ? activeSearchCuisineFilter : undefined,
         limit: hasCuisine ? 2000 : 100
     });
+    const extraPackaged: FoodItem[] =
+        activeSearchDensityFilter === 'packaged' &&
+        wantStaples &&
+        typeof searchAllBuiltinPackagedOffline === 'function'
+            ? searchAllBuiltinPackagedOffline(q, 60, hasCuisine ? activeSearchCuisineFilter : undefined)
+            : [];
     lastSearchQueryText = q;
     lastSearchSourceKey = currentSearchSourceKey();
     lastMatchedMeals = hasCuisine ? [] : unified.meals;
-    lastSearchResults = unified.foods;
+    lastSearchResults =
+        extraPackaged.length > 0 ? dedupeFoods([...unified.foods, ...extraPackaged]) : unified.foods;
 
     const hasExactBarcodeMatch: boolean =
         isBarcodeQuery &&

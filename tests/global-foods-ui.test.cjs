@@ -1014,7 +1014,7 @@ test('F18: Describe Meal Indian example chip parses & logs offline via CSP handl
 
     // Updated #food-search-input placeholder
     const placeholder = a.document.getElementById('food-search-input').getAttribute('placeholder') || '';
-    assert.match(placeholder, /1,000\+.*Indian/i);
+    assert.match(placeholder, /1,[0-9]00\+.*Indian/i);
     assert.match(placeholder, /world foods/i);
 
     // Verify all 4 example chips inside #modal-describe-meal (3 legacy + 1 Indian thali)

@@ -856,7 +856,7 @@ interface BarcodeLookupResult {
 }
 
 interface BarcodeDecoderAdapter {
-    kind: 'native' | 'wasm' | 'zxing';
+    kind: 'native' | 'wasm' | 'zxing' | 'builtin';
     canvasOnly?: boolean;
     detect(source: HTMLVideoElement | HTMLCanvasElement): Promise<{ text: string; format: string }[]>;
 }

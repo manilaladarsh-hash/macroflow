@@ -7298,13 +7298,14 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" enterkeyhint="search" autocomplete="off" placeholder="Search 1,000+ Indian &amp; world foods (roti, ramen, tacos…)" aria-label="Search foods">
+                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 1,500+ offline Indian &amp; world foods (puttu, roti, ramen…)" aria-label="Search foods">
                 <button class="btn btn-primary btn-sm" type="submit">Search</button>
             </form>
 
             <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
                 <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>
                 <button type="button" class="filter-chip" data-filter="usuals" onclick="setSearchDensityFilter('usuals')">Usuals</button>
+                <button type="button" class="filter-chip" data-filter="packaged" onclick="setSearchDensityFilter('packaged')">Packaged</button>
                 <button type="button" class="filter-chip" data-filter="high_protein" onclick="setSearchDensityFilter('high_protein')">High protein / kcal</button>
                 <button type="button" class="filter-chip" data-filter="high_fiber" onclick="setSearchDensityFilter('high_fiber')">High fiber</button>
                 <button type="button" class="filter-chip" data-filter="low_carb" onclick="setSearchDensityFilter('low_carb')">Low carb</button>
@@ -10817,20 +10818,38 @@ if (globalPackagedHits.length > 0) {
 prioritizedFoods.push(...globalPackagedHits);
 }
 }
+let stapleHitsCount = 0;
 if (includeStaples) {
 if (hasCuisineFilter) {
 const indexed = rustWasm.searchStaplesByCuisine(normQuery, rawCuisine, explicitLimit ?? 60);
 const extras = getExtraMutatedStapleEntries().filter(acceptCuisine);
 if (extras.length > 0) {
 const extraHits = normQuery.length >= 2 ? rustWasm.localFuzzyMatches(normQuery, extras) : extras;
+stapleHitsCount = extraHits.length + indexed.length;
 prioritizedFoods.push(...extraHits, ...indexed);
 }
 else {
+stapleHitsCount = indexed.length;
 prioritizedFoods.push(...indexed);
 }
 }
 else {
-prioritizedFoods.push(...localFuzzyMatches(normQuery, explicitLimit ?? 25));
+const stapleHits = localFuzzyMatches(normQuery, explicitLimit ?? 25);
+stapleHitsCount = stapleHits.length;
+prioritizedFoods.push(...stapleHits);
+}
+if (typeof searchAllBuiltinPackagedOffline === 'function' &&
+(!hasCuisineFilter || stapleHitsCount < 3)) {
+const offlinePackagedHits = searchAllBuiltinPackagedOffline(normQuery, 12, hasCuisineFilter ? rawCuisine : undefined);
+if (offlinePackagedHits.length > 0) {
+if (!hasCuisineFilter && stapleHitsCount > 8) {
+const insertAt = prioritizedFoods.length - (stapleHitsCount - 8);
+prioritizedFoods.splice(insertAt, 0, ...offlinePackagedHits);
+}
+else {
+prioritizedFoods.push(...offlinePackagedHits);
+}
+}
 }
 }
 const deduped = dedupeFoods(prioritizedFoods);
@@ -14131,6 +14150,21 @@ header.innerText = 'Popular basics';
 localFoodDatabase
 .slice(0, 6)
 .forEach((food) => renderFoodResultRow(food, list));
+const totalOfflineCount = localFoodDatabase.length > 44
+? localFoodDatabase.length
+: rustWasm.listCuisines().reduce((acc, c) => acc + (c.count || 0), 0);
+const browseBtn = document.createElement('button');
+browseBtn.type = 'button';
+browseBtn.id = 'browse-all-offline-btn';
+browseBtn.className = 'btn btn-soft show-more-btn';
+const browseLabel = `Browse all ${totalOfflineCount.toLocaleString()} offline foods`;
+browseBtn.innerText = browseLabel;
+browseBtn.textContent = browseLabel;
+browseBtn.innerHTML = escapeHTML(browseLabel);
+browseBtn.onclick = () => {
+browseAllOfflineFoods();
+};
+list.appendChild(browseBtn);
 return;
 }
 if (foods.length > 0) {
@@ -14218,6 +14252,14 @@ matchedMeals: lastRenderedMatchedMeals
 });
 }
 let activeSearchDensityFilter = 'all';
+function isBuiltinPackagedFood(food) {
+if (!food)
+return false;
+if (food.barcode && String(food.barcode).trim().length >= 8)
+return true;
+const src = String(food.source || '');
+return /Verified (?:Indian|Global)/i.test(src);
+}
 function applyDensityFilterAndSort(foods) {
 const mode = activeSearchDensityFilter;
 if (mode === 'all')
@@ -14236,6 +14278,9 @@ const ca = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(a
 const cb = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(b) : 0;
 return cb - ca;
 });
+}
+if (mode === 'packaged') {
+return list.filter((f) => isBuiltinPackagedFood(f));
 }
 if (mode === 'custom') {
 return list.filter((f) => isCustomPackFood(f));
@@ -14272,6 +14317,29 @@ return (Number(b.protein) || 0) - (Number(a.protein) || 0);
 }
 return list;
 }
+function browseAllOfflineFoods() {
+searchRequestId++;
+lastSearchQueryText = '';
+lastSearchSourceKey = '';
+visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+const aiBox = domEl('search-ai-results');
+if (aiBox)
+aiBox.innerHTML = '';
+domEl('smart-search-debug')?.classList?.add('hidden');
+domEl('often-logged-panel')?.classList?.add('hidden');
+lastMatchedMeals = [];
+const wantCustom = Boolean(domEl('source-toggle-custom')?.checked ?? true);
+const wantStaples = Boolean(domEl('source-toggle-staples')?.checked ?? true);
+const customList = wantCustom ? (appState.customPacks || []).slice().reverse() : [];
+const staplesList = wantStaples
+? localFoodDatabase.length > 44
+? localFoodDatabase
+: rustWasm.fullStapleFoods()
+: [];
+const pool = customList.length === 0 ? staplesList : fastDedupeFoodList([...customList, ...staplesList]);
+lastSearchResults = pool;
+renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+}
 function refreshEmptyQuerySearchResults() {
 searchRequestId++;
 lastSearchQueryText = '';
@@ -14304,6 +14372,14 @@ const usuals = typeof getMostUsualFoods === 'function'
 lastSearchResults = hasCuisine
 ? usuals.filter((f) => matchesFoodCuisineFilter(f, cuisineLower))
 : usuals;
+renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+return;
+}
+if (activeSearchDensityFilter === 'packaged') {
+const packaged = typeof getAllBuiltinPackagedFoods === 'function'
+? getAllBuiltinPackagedFoods(hasCuisine ? activeSearchCuisineFilter : undefined)
+: [];
+lastSearchResults = packaged;
 renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
 return;
 }
@@ -14358,7 +14434,15 @@ void triggerMainSearch();
 }
 }
 function setSearchDensityFilter(rawMode) {
-const valid = ['all', 'usuals', 'high_protein', 'high_fiber', 'low_carb', 'custom'];
+const valid = [
+'all',
+'usuals',
+'packaged',
+'high_protein',
+'high_fiber',
+'low_carb',
+'custom'
+];
 activeSearchDensityFilter = valid.includes(rawMode)
 ? rawMode
 : 'all';
@@ -14371,6 +14455,17 @@ refreshEmptyQuerySearchResults();
 else if (q !== lastSearchQueryText || currentSearchSourceKey() !== lastSearchSourceKey) {
 void triggerMainSearch();
 }
+else if (activeSearchDensityFilter === 'packaged') {
+const hasCuisine = activeSearchCuisineFilter !== 'all';
+const packagedHits = typeof searchAllBuiltinPackagedOffline === 'function'
+? searchAllBuiltinPackagedOffline(q, 60, hasCuisine ? activeSearchCuisineFilter : undefined)
+: [];
+const merged = dedupeFoods([
+...applyDensityFilterAndSort(lastSearchResults),
+...packagedHits
+]);
+renderSearchResults(merged, { pending: false, matchedMeals: [] });
+}
 else {
 renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
 pending: lastRenderedPending,
@@ -14379,6 +14474,74 @@ matchedMeals: activeSearchDensityFilter === 'all' && activeSearchCuisineFilter =
 : []
 });
 }
+}
+function onFoodSearchInput(inputEl) {
+const q = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '').trim();
+const aiBox = domEl('search-ai-results');
+if (aiBox)
+aiBox.innerHTML = '';
+if (!q) {
+refreshEmptyQuerySearchResults();
+return;
+}
+const digitOnly = q.replace(/[\s-]/g, '');
+const isBarcodeQuery = /^\d{8,14}$/.test(digitOnly);
+if (q.length < 2 && digitOnly.length < 6)
+return;
+searchRequestId++;
+visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+domEl('often-logged-panel')?.classList?.add('hidden');
+const isFssaiQuery = isBarcodeQuery &&
+typeof isLikelyFssaiLicense === 'function' &&
+isLikelyFssaiLicense(digitOnly) &&
+!isValidGtin(digitOnly);
+const isInstoreQuery = isBarcodeQuery &&
+typeof isInstoreVariableBarcode === 'function' &&
+isInstoreVariableBarcode(digitOnly);
+const debugBox = domEl('smart-search-debug');
+if (debugBox) {
+if (isFssaiQuery) {
+debugBox.classList.remove('hidden');
+debugBox.innerHTML =
+'That looks like a 14-digit <b style="color:var(--text)">FSSAI Lic. No.</b> — scan or enter the 13-digit <b style="color:var(--text)">890…</b> barcode instead.';
+}
+else if (isInstoreQuery) {
+debugBox.classList.remove('hidden');
+debugBox.innerHTML =
+'That looks like a store-weighed <b style="color:var(--text)">deli / bakery variable-weight barcode</b> — search the food by name or tap Scan to read its label.';
+}
+else {
+debugBox.classList.add('hidden');
+}
+}
+const wantCustom = Boolean(domEl('source-toggle-custom')?.checked ?? true);
+const wantStaples = Boolean(domEl('source-toggle-staples')?.checked ?? true);
+const hasCuisine = activeSearchCuisineFilter !== 'all';
+if (activeSearchDensityFilter === 'packaged') {
+const packagedHits = typeof searchAllBuiltinPackagedOffline === 'function'
+? searchAllBuiltinPackagedOffline(q, 60, hasCuisine ? activeSearchCuisineFilter : undefined)
+: [];
+lastSearchQueryText = q;
+lastSearchSourceKey = currentSearchSourceKey();
+lastMatchedMeals = [];
+lastSearchResults = packagedHits;
+renderSearchResults(packagedHits, { pending: false, matchedMeals: [] });
+return;
+}
+const unified = searchLocalUnified(q, {
+includeStaples: wantStaples,
+includeCustom: wantCustom,
+cuisine: hasCuisine ? activeSearchCuisineFilter : undefined,
+limit: hasCuisine ? 2000 : 100
+});
+lastSearchQueryText = q;
+lastSearchSourceKey = currentSearchSourceKey();
+lastMatchedMeals = hasCuisine ? [] : unified.meals;
+lastSearchResults = unified.foods;
+renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+pending: false,
+matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
+});
 }
 async function triggerMainSearch() {
 const input = domEl('food-search-input');
@@ -14441,10 +14604,16 @@ includeCustom: wantCustom,
 cuisine: hasCuisine ? activeSearchCuisineFilter : undefined,
 limit: hasCuisine ? 2000 : 100
 });
+const extraPackaged = activeSearchDensityFilter === 'packaged' &&
+wantStaples &&
+typeof searchAllBuiltinPackagedOffline === 'function'
+? searchAllBuiltinPackagedOffline(q, 60, hasCuisine ? activeSearchCuisineFilter : undefined)
+: [];
 lastSearchQueryText = q;
 lastSearchSourceKey = currentSearchSourceKey();
 lastMatchedMeals = hasCuisine ? [] : unified.meals;
-lastSearchResults = unified.foods;
+lastSearchResults =
+extraPackaged.length > 0 ? dedupeFoods([...unified.foods, ...extraPackaged]) : unified.foods;
 const hasExactBarcodeMatch = isBarcodeQuery &&
 unified.foods.some((f) => String(f.barcode || '').replace(/\D/g, '') === digitOnly);
 const isOnlineBarcodeLookup = isBarcodeQuery &&
@@ -20389,6 +20558,100 @@ matched.push({ ...food, micros: { ...(food.micros || {}) } });
 }
 return matched;
 }
+function getAllBuiltinPackagedFoods(cuisineFilter) {
+getIndianBarcodeIndex();
+getGlobalBarcodeIndex();
+const filterLower = String(cuisineFilter || '').trim().toLowerCase();
+const acceptCuisine = (f) => !filterLower ||
+filterLower === 'all' ||
+String(f.region || '').toLowerCase() === filterLower ||
+String(f.cuisine || '').toLowerCase() === filterLower;
+const combined = [];
+const indList = indianPackagedListCache || [];
+for (const food of indList) {
+if (acceptCuisine(food)) {
+combined.push({ ...food, micros: { ...(food.micros || {}) } });
+}
+}
+const globList = globalPackagedListCache || [];
+for (const food of globList) {
+if (acceptCuisine(food)) {
+combined.push({ ...food, micros: { ...(food.micros || {}) } });
+}
+}
+return combined;
+}
+function searchAllBuiltinPackagedOffline(query, limit = 15, cuisineFilter) {
+const raw = String(query || '').trim();
+if (!raw)
+return [];
+const filterLower = String(cuisineFilter || '').trim().toLowerCase();
+const acceptCuisine = (f) => !filterLower ||
+filterLower === 'all' ||
+String(f.region || '').toLowerCase() === filterLower ||
+String(f.cuisine || '').toLowerCase() === filterLower;
+const digits = raw.replace(/\D/g, '');
+if (digits.length >= 6) {
+const indHit = searchBuiltinIndianPackaged(raw, limit).filter(acceptCuisine);
+const globHit = searchBuiltinGlobalPackaged(raw, limit, cuisineFilter);
+return [...indHit, ...globHit].slice(0, limit);
+}
+const normQuery = foldGlobalText(raw);
+const words = normQuery.split(/[^a-z0-9]+/).filter(w => w.length >= 2 || w === '3');
+if (words.length === 0)
+return [];
+getIndianBarcodeIndex();
+getGlobalBarcodeIndex();
+const allLists = [indianPackagedListCache || [], globalPackagedListCache || []];
+const scored = [];
+for (const list of allLists) {
+for (const food of list) {
+if (!acceptCuisine(food))
+continue;
+const nameNorm = foldGlobalText(food.name);
+const brandNorm = foldGlobalText(food.brand || '');
+const hay = `${nameNorm} ${brandNorm}`;
+const hayWords = hay.split(/[^a-z0-9]+/).filter(Boolean);
+let exactHits = 0;
+let prefixHits = 0;
+for (const w of words) {
+const matchedExact = hayWords.some(hw => hw === w ||
+(w === 'porotta' && (hw === 'parotta' || hw === 'paratha')) ||
+(w === 'parotta' && (hw === 'porotta' || hw === 'paratha')) ||
+(w === 'paratha' && (hw === 'parotta' || hw === 'porotta')) ||
+(w === 'chili' && hw === 'chilli') ||
+(w === 'ramen' && hw === 'ramyun') ||
+(w === 'ramyun' && hw === 'ramen') ||
+(w === 'chips' && hw === 'chip') ||
+(w === 'chip' && hw === 'chips') ||
+(w === 'biscuits' && hw === 'biscuit') ||
+(w === 'biscuit' && hw === 'biscuits') ||
+(w === 'bars' && hw === 'bar') ||
+(w === 'bar' && hw === 'bars') ||
+(w === 'noodles' && hw === 'noodle') ||
+(w === 'noodle' && hw === 'noodles') ||
+(w === 'milk' && hw === 'drink'));
+if (matchedExact) {
+exactHits++;
+}
+else if (w.length >= 3 && hayWords.some(hw => hw.startsWith(w))) {
+prefixHits++;
+}
+}
+const totalHits = exactHits + prefixHits;
+if (totalHits === words.length) {
+let score = exactHits * 50 + prefixHits * 35;
+if (nameNorm.includes(normQuery))
+score += 30;
+if (brandNorm && words.some(w => brandNorm.includes(w)))
+score += 20;
+scored.push({ food, score });
+}
+}
+}
+scored.sort((a, b) => b.score - a.score || a.food.name.length - b.food.name.length);
+return scored.slice(0, limit).map(x => ({ ...x.food, micros: { ...(x.food.micros || {}) } }));
+}
 const OFF_PRODUCT_FIELDS = 'code,product_name,product_name_en,product_name_fr,product_name_de,product_name_es,product_name_pt,product_name_it,product_name_nl,product_name_pl,product_name_hi,product_name_ja,product_name_ko,product_name_zh,product_name_th,product_name_ar,abbreviated_product_name,generic_name,generic_name_en,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,image_front_small_url,image_small_url,quantity,countries_tags';
 async function lookupUsdaBarcode(rawCode, fetchImpl) {
 const spellings = usdaGtinSpellings(rawCode);
@@ -20409,7 +20672,9 @@ return hit ? foodFromUsdaBranded(hit, cleanBarcode(rawCode)) : null;
 async function fetchOffProductByCode(code, host, fetchImpl) {
 return fetchImpl(`https://${host}.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_PRODUCT_FIELDS}`, { headers: { Accept: 'application/json' } });
 }
-async function lookupBarcode(rawCode, { fetchImpl = (u, o) => fetchWithTimeout(u, o, 10000) } = {}) {
+async function lookupBarcode(rawCode, opts = {}) {
+const hasCustomFetch = typeof opts?.fetchImpl === 'function';
+const fetchImpl = opts.fetchImpl || ((u, o) => fetchWithTimeout(u, o, 10000));
 const candidates = barcodeCandidates(rawCode);
 const custom = (appState.customPacks || []).find((f) => Boolean(f.barcode && candidates.includes(cleanBarcode(f.barcode))));
 if (custom) {
@@ -20431,6 +20696,18 @@ status: 'found',
 food: builtinGlobal,
 code: builtinGlobal.barcode || candidates[0],
 source: 'global_catalog'
+};
+}
+if (!hasCustomFetch && typeof navigator !== 'undefined' && navigator.onLine === false) {
+for (const code of candidates) {
+const cached = appState.barcodeCache?.[code];
+if (cached)
+return { status: 'found', food: { ...cached }, code, fromCache: true };
+}
+return {
+status: 'error',
+code: candidates[0],
+message: 'You are offline.'
 };
 }
 let networkError = null;
@@ -20610,8 +20887,288 @@ reader.reset();
 }
 };
 }
+const EAN_L_PATTERNS = [
+[3, 2, 1, 1],
+[2, 2, 2, 1],
+[2, 1, 2, 2],
+[1, 4, 1, 1],
+[1, 1, 3, 2],
+[1, 2, 3, 1],
+[1, 1, 1, 4],
+[1, 3, 1, 2],
+[1, 2, 1, 3],
+[3, 1, 1, 2]
+];
+const EAN_G_PATTERNS = EAN_L_PATTERNS.map(p => [p[3], p[2], p[1], p[0]]);
+const EAN13_PARITY_TABLE = {
+0b000000: 0,
+0b001011: 1,
+0b001101: 2,
+0b001110: 3,
+0b010011: 4,
+0b011001: 5,
+0b011100: 6,
+0b010101: 7,
+0b010110: 8,
+0b011010: 9
+};
+function matchEanDigitRuns(runs, offset, allowG) {
+const r0 = runs[offset];
+const r1 = runs[offset + 1];
+const r2 = runs[offset + 2];
+const r3 = runs[offset + 3];
+const total = r0 + r1 + r2 + r3;
+if (total < 4)
+return null;
+const scale = 7 / total;
+const n0 = r0 * scale;
+const n1 = r1 * scale;
+const n2 = r2 * scale;
+const n3 = r3 * scale;
+let bestErr = 1.45;
+let bestDigit = -1;
+let bestG = false;
+for (let d = 0; d < 10; d++) {
+const lp = EAN_L_PATTERNS[d];
+const e0 = Math.abs(n0 - lp[0]);
+const e1 = Math.abs(n1 - lp[1]);
+const e2 = Math.abs(n2 - lp[2]);
+const e3 = Math.abs(n3 - lp[3]);
+const maxE = Math.max(e0, e1, e2, e3);
+const sumE = e0 + e1 + e2 + e3;
+if (maxE <= 0.72 && sumE < bestErr) {
+bestErr = sumE;
+bestDigit = d;
+bestG = false;
+}
+if (allowG) {
+const gp = EAN_G_PATTERNS[d];
+const g0 = Math.abs(n0 - gp[0]);
+const g1 = Math.abs(n1 - gp[1]);
+const g2 = Math.abs(n2 - gp[2]);
+const g3 = Math.abs(n3 - gp[3]);
+const gMax = Math.max(g0, g1, g2, g3);
+const gSum = g0 + g1 + g2 + g3;
+if (gMax <= 0.72 && gSum < bestErr) {
+bestErr = gSum;
+bestDigit = d;
+bestG = true;
+}
+}
+}
+return bestDigit >= 0 ? { digit: bestDigit, isG: bestG } : null;
+}
+function isUnitGuardRuns(runs, offset, count, unit) {
+if (unit <= 0)
+return false;
+for (let k = 0; k < count; k++) {
+const ratio = runs[offset + k] / unit;
+if (ratio < 0.42 || ratio > 1.85)
+return false;
+}
+return true;
+}
+function decodeEanRunsSlice(runs, isBlack) {
+const n = runs.length;
+for (let i = 0; i < n; i++) {
+if (isBlack[i] !== 1)
+continue;
+if (i + 43 > n)
+break;
+const unit = (runs[i] + runs[i + 1] + runs[i + 2]) / 3;
+if (unit < 0.8 || !isUnitGuardRuns(runs, i, 3, unit))
+continue;
+if (i + 59 <= n && isUnitGuardRuns(runs, i + 27, 5, unit) && isUnitGuardRuns(runs, i + 56, 3, unit)) {
+let parityBits = 0;
+let digits = '';
+let ok = true;
+for (let d = 0; d < 6; d++) {
+const m = matchEanDigitRuns(runs, i + 3 + d * 4, true);
+if (!m) {
+ok = false;
+break;
+}
+parityBits = (parityBits << 1) | (m.isG ? 1 : 0);
+digits += String(m.digit);
+}
+if (ok && Object.prototype.hasOwnProperty.call(EAN13_PARITY_TABLE, parityBits)) {
+const firstDigit = EAN13_PARITY_TABLE[parityBits];
+for (let d = 0; d < 6; d++) {
+const m = matchEanDigitRuns(runs, i + 32 + d * 4, false);
+if (!m) {
+ok = false;
+break;
+}
+digits += String(m.digit);
+}
+if (ok) {
+const code = String(firstDigit) + digits;
+if (isValidGtin(code)) {
+return { text: code, format: firstDigit === 0 ? 'upc_a' : 'ean_13' };
+}
+}
+}
+}
+if (i + 43 <= n && isUnitGuardRuns(runs, i + 19, 5, unit) && isUnitGuardRuns(runs, i + 40, 3, unit)) {
+let digits = '';
+let ok = true;
+for (let d = 0; d < 4; d++) {
+const m = matchEanDigitRuns(runs, i + 3 + d * 4, false);
+if (!m) {
+ok = false;
+break;
+}
+digits += String(m.digit);
+}
+if (ok) {
+for (let d = 0; d < 4; d++) {
+const m = matchEanDigitRuns(runs, i + 24 + d * 4, false);
+if (!m) {
+ok = false;
+break;
+}
+digits += String(m.digit);
+}
+}
+if (ok && isValidGtin(digits)) {
+return { text: digits, format: 'ean_8' };
+}
+}
+}
+return null;
+}
+function extractBinaryRuns(rowBits) {
+const runs = [];
+const isBlack = [];
+if (rowBits.length === 0)
+return { runs, isBlack };
+let cur = rowBits[0];
+let len = 1;
+for (let x = 1; x < rowBits.length; x++) {
+if (rowBits[x] === cur) {
+len++;
+}
+else {
+runs.push(len);
+isBlack.push(cur);
+cur = rowBits[x];
+len = 1;
+}
+}
+runs.push(len);
+isBlack.push(cur);
+return { runs, isBlack };
+}
+function decodeRetailBarcodeFromGrayscale(luma, width, height) {
+if (!luma || width < 67 || height < 2)
+return [];
+const rowBits = new Uint8Array(width);
+const prefix = new Int32Array(width + 1);
+const winRadius = Math.max(14, Math.min(48, Math.floor(width / 14)));
+const voteCounts = new Map();
+const rowCount = Math.min(height, 17);
+for (let r = 0; r < rowCount; r++) {
+const y = rowCount === 1
+? 0
+: Math.min(height - 1, Math.floor(((r + 1) / (rowCount + 1)) * height));
+const rowOffset = y * width;
+let minL = 255;
+let maxL = 0;
+prefix[0] = 0;
+for (let x = 0; x < width; x++) {
+const v = luma[rowOffset + x];
+if (v < minL)
+minL = v;
+if (v > maxL)
+maxL = v;
+prefix[x + 1] = prefix[x] + v;
+}
+if (maxL - minL < 24)
+continue;
+const globalThresh = (minL + maxL) * 0.5;
+for (let pass = 0; pass < 2; pass++) {
+if (pass === 0) {
+for (let x = 0; x < width; x++) {
+const lo = x > winRadius ? x - winRadius : 0;
+const hi = x + winRadius + 1 < width ? x + winRadius + 1 : width;
+const localMean = (prefix[hi] - prefix[lo]) / (hi - lo);
+rowBits[x] = luma[rowOffset + x] < localMean - 6 ? 1 : 0;
+}
+}
+else {
+for (let x = 0; x < width; x++) {
+rowBits[x] = luma[rowOffset + x] < globalThresh ? 1 : 0;
+}
+}
+const { runs, isBlack } = extractBinaryRuns(rowBits);
+let decoded = decodeEanRunsSlice(runs, isBlack);
+if (!decoded && runs.length >= 43) {
+const revRuns = runs.slice().reverse();
+const revBlack = isBlack.slice().reverse();
+decoded = decodeEanRunsSlice(revRuns, revBlack);
+}
+if (decoded) {
+const prev = voteCounts.get(decoded.text);
+voteCounts.set(decoded.text, {
+count: (prev ? prev.count : 0) + 1,
+format: decoded.format
+});
+if ((prev ? prev.count : 0) + 1 >= 2) {
+return [decoded];
+}
+}
+}
+}
+let best = null;
+for (const [text, info] of voteCounts.entries()) {
+if (!best || info.count > best.count) {
+best = { text, format: info.format, count: info.count };
+}
+}
+return best ? [{ text: best.text, format: best.format }] : [];
+}
+function createBuiltinOffline1dDecoder() {
+return {
+kind: 'builtin',
+canvasOnly: true,
+async detect(source) {
+const canvas = source;
+if (!canvas || typeof canvas.getContext !== 'function' || !canvas.width || !canvas.height) {
+return [];
+}
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+if (!ctx)
+return [];
+const w = canvas.width;
+const h = canvas.height;
+const data = ctx.getImageData(0, 0, w, h).data;
+const luma = new Uint8Array(w * h);
+for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+luma[p] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+}
+return decodeRetailBarcodeFromGrayscale(luma, w, h);
+}
+};
+}
 async function createBarcodeDecoder() {
-return (await createNativeDecoder()) || (await createWasmDecoder()) || (await createZXingDecoder());
+const native = await createNativeDecoder();
+if (native)
+return native;
+const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+const win = typeof window !== 'undefined' ? window : {};
+if (isOffline && !win.BarcodeDetectionAPI && !win.ZXing) {
+return createBuiltinOffline1dDecoder();
+}
+const wasm = await createWasmDecoder();
+if (wasm)
+return wasm;
+try {
+return await createZXingDecoder();
+}
+catch (err) {
+console.warn('ZXing JS unavailable, using built-in offline 1D barcode decoder.', err);
+return createBuiltinOffline1dDecoder();
+}
 }
 function setScannerStatus(text, state = 'idle', hint = null) {
 const statusText = domEl('scanner-status-text');
@@ -28346,7 +28903,7 @@ void startScannerCamera();
 });
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-window.addEventListener('offline', () => showToast("You're offline. Logging still works; search, barcode lookups and AI need a connection.", true));
+window.addEventListener('offline', () => showToast("You're offline — all 1,552 built-in foods, 748 barcodes, search & logging still work offline.", false));
 window.addEventListener('online', () => showToast('Back online.'));
 }
 function applyInitialUI() {
