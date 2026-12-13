@@ -2760,7 +2760,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 105.0, lbl: "1 taco (105 g)",
         kind: "Mixed Dish", store: "USDA (Mexican)",
         cuisine: "Mexican", region: "Latin American & Caribbean",
-        aliases: "taco,tacos,street taco,al pastor,carnitas,barbacoa",
+        aliases: "taco,tacos,street taco,beef taco,beef tacos,al pastor,carnitas,barbacoa",
         micros: &[
             ("zinc", 2.95), ("vitb12", 1.18), ("niacin", 3.45), ("iron", 1.62),
             ("calcium", 58.0), ("potassium", 242.0), ("vitc", 9.8), ("sodium", 442.0),

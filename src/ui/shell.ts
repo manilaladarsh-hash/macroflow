@@ -1473,7 +1473,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div class="field"><label for="custom-food-name">Name *</label><input type="text" id="custom-food-name" placeholder="e.g. Mom's Dal Tadka or Amul Protein Lassi" class="input" required></div>
             <div class="grid-2">
                 <div class="field"><label for="custom-food-brand">Brand</label><input type="text" id="custom-food-brand" placeholder="Optional" class="input"></div>
-                <div class="field"><label for="custom-food-barcode">Barcode</label><input type="text" id="custom-food-barcode" inputmode="numeric" placeholder="Optional (e.g. 890…)" class="input mono"></div>
+                <div class="field"><label for="custom-food-barcode">Barcode</label><input type="text" id="custom-food-barcode" inputmode="numeric" placeholder="Optional (EAN / UPC / JAN)" class="input mono"></div>
                 <div class="field"><label for="custom-food-size">Serving size *</label><input type="number" id="custom-food-size" value="100" step="any" min="0" inputmode="decimal" class="input"></div>
                 <div class="field"><label for="custom-food-unit">Unit</label>
                     <select id="custom-food-unit" class="select">
@@ -1484,6 +1484,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <option value="bowl">bowl</option>
                         <option value="cup">cup</option>
                         <option value="packet">packet</option>
+                        <option value="can">can</option>
+                        <option value="bottle">bottle</option>
                         <option value="tablet">tablet(s)</option>
                         <option value="pcs">pieces</option>
                         <option value="serving">serving</option>
@@ -2070,7 +2072,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" class="btn btn-soft" onclick="scanMealPhotoFromScanner()">${svgIcon('camera')}<span>Meal plate</span></button>
             </div>
             <form id="manual-barcode-form" class="hidden flex gap-2 mt-3" onsubmit="event.preventDefault(); processManualBarcodeSearch()">
-                <input type="text" id="manual-barcode-input" inputmode="numeric" autocomplete="off" placeholder="Digits under barcode (e.g. 890…)" class="input mono flex-1" aria-label="Barcode number">
+                <input type="text" id="manual-barcode-input" inputmode="numeric" autocomplete="off" placeholder="EAN / UPC / JAN (8–14)" class="input mono flex-1" aria-label="Barcode number">
                 <button class="btn btn-primary" type="submit">Look up</button>
             </form>
             <label class="check batch-toggle"><input type="checkbox" id="scanner-batch" onchange="toggleBatchMode(this.checked)">Scan several products in a row</label>

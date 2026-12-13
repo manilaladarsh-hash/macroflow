@@ -158,6 +158,18 @@ pub unsafe extern "C" fn wasm_is_likely_fssai_license(ptr: *const u8, len: usize
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn wasm_is_instore_variable_barcode(ptr: *const u8, len: usize) -> u32 {
+    let s = unsafe { str_from_raw(ptr, len) };
+    u32::from(barcode::is_instore_variable_barcode(s))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_classify_barcode_region(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    set_result(barcode::classify_barcode_region(s).to_string())
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn wasm_usda_gtin_spellings(ptr: *const u8, len: usize) -> usize {
     let s = unsafe { str_from_raw(ptr, len) };
     set_json_result(barcode::usda_gtin_spellings(s))

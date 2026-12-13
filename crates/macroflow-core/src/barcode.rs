@@ -164,6 +164,123 @@ pub fn is_likely_fssai_license(raw: &str) -> bool {
     state <= 38 && (6..=35).contains(&year)
 }
 
+/// Detects GS1 Restricted Circulation / in-store variable-weight barcodes used on supermarket
+/// deli, bakery, butcher, fish counter, and weighed produce stickers (EAN-13 `20–29`,
+/// UPC-A `2…`, zero-padded `02…`, or GTIN-14 `020–029` / `002…`).
+pub fn is_instore_variable_barcode(raw: &str) -> bool {
+    let c = clean_barcode(raw);
+    if !is_valid_gtin(&c) {
+        return false;
+    }
+    let bytes = c.as_bytes();
+    match bytes.len() {
+        12 => bytes[0] == b'2',
+        13 => bytes[0] == b'2' || (bytes[0] == b'0' && bytes[1] == b'2'),
+        14 => {
+            (bytes[0] == b'0' && bytes[1] == b'2')
+                || (bytes[0] == b'0' && bytes[1] == b'0' && bytes[2] == b'2')
+        }
+        _ => false,
+    }
+}
+
+/// Maps a valid GS1 retail barcode (EAN-13, EAN-8, UPC-A, UPC-E, JAN, GTIN-14) to MacroFlow's
+/// canonical cuisine region name, or `""` when the code is invalid, non-regional, or an in-store
+/// variable-weight sticker.
+pub fn classify_barcode_region(raw: &str) -> &'static str {
+    let c = clean_barcode(raw);
+    if c.is_empty() || !c.bytes().all(|b| b.is_ascii_digit()) {
+        return "";
+    }
+    if is_instore_variable_barcode(&c) {
+        return "";
+    }
+    let prefix3: Option<u16> = match c.len() {
+        8 => {
+            if expand_upc_e(&c).is_some() {
+                return "North American & Oceanian";
+            }
+            if !is_valid_gtin(&c) {
+                return "";
+            }
+            c[0..3].parse::<u16>().ok()
+        }
+        12 => {
+            if !is_valid_gtin(&c) {
+                return "";
+            }
+            return "North American & Oceanian";
+        }
+        13 => {
+            if !is_valid_gtin(&c) {
+                return "";
+            }
+            c[0..3].parse::<u16>().ok()
+        }
+        14 => {
+            if !is_valid_gtin(&c) {
+                return "";
+            }
+            c[1..4].parse::<u16>().ok()
+        }
+        _ => None,
+    };
+
+    let Some(p) = prefix3 else {
+        return "";
+    };
+    match p {
+        890 => "Indian",
+        0..=139 | 754..=755 | 930..=939 | 940..=949 => "North American & Oceanian",
+        450..=459 | 471 | 489 | 490..=499 | 690..=699 | 880 => "East Asian",
+        480 | 885 | 888 | 893 | 899 | 955 => "Southeast Asian",
+        479 | 894 | 896 => "South Asian",
+        528 | 621..=622 | 625..=629 | 729 | 868..=869 => "Middle Eastern",
+        600..=601 | 603..=604 | 609 | 611 | 613 | 615..=616 | 618..=620 | 624 => "African",
+        740..=746
+        | 750
+        | 759
+        | 770..=771
+        | 773
+        | 775
+        | 777
+        | 779..=780
+        | 784
+        | 786
+        | 789..=790 => "Latin American & Caribbean",
+        300..=379
+        | 380
+        | 383
+        | 385
+        | 387
+        | 400..=440
+        | 460..=469
+        | 474..=477
+        | 482
+        | 500..=509
+        | 520..=521
+        | 529..=531
+        | 535
+        | 539
+        | 540..=549
+        | 560
+        | 569
+        | 570..=579
+        | 590
+        | 594
+        | 599
+        | 640..=649
+        | 700..=709
+        | 730..=739
+        | 760..=769
+        | 800..=849
+        | 858..=860
+        | 870..=879
+        | 900..=919 => "European",
+        _ => "",
+    }
+}
+
 pub fn usda_gtin_spellings(raw_code: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for c in barcode_candidates(raw_code) {
@@ -367,5 +484,35 @@ mod tests {
         assert!(!is_likely_fssai_license("8901058000290")); // 13 digits
         assert!(!is_likely_fssai_license("19912011000168")); // invalid state code 99
         assert!(!is_likely_fssai_license("10099011000168")); // invalid year 99
+    }
+
+    #[test]
+    fn classifies_global_gs1_regions_and_instore_variable_barcodes() {
+        assert_eq!(classify_barcode_region("8901058000290"), "Indian");
+        assert_eq!(classify_barcode_region("036000291452"), "North American & Oceanian");
+        assert_eq!(classify_barcode_region("04252614"), "North American & Oceanian"); // UPC-E
+        assert_eq!(classify_barcode_region("9352042003831"), "North American & Oceanian"); // Vegemite AU
+        assert_eq!(classify_barcode_region("3017620422003"), "European"); // Nutella FR
+        assert_eq!(classify_barcode_region("5010029000092"), "European"); // Weetabix UK
+        assert_eq!(classify_barcode_region("90453533"), "European"); // Red Bull AT EAN-8
+        assert_eq!(classify_barcode_region("4901005561106"), "East Asian"); // Pocky JP
+        assert_eq!(classify_barcode_region("8801043061674"), "East Asian"); // Shin Ramyun KR
+        assert_eq!(classify_barcode_region("6921804700795"), "East Asian"); // Lao Gan Ma CN
+        assert_eq!(classify_barcode_region("8850987128547"), "Southeast Asian"); // MAMA TH
+        assert_eq!(classify_barcode_region("8994963003920"), "Southeast Asian"); // Indomie ID
+        assert_eq!(classify_barcode_region("9556001317834"), "Southeast Asian"); // Milo MY
+        assert_eq!(classify_barcode_region("6281007120906"), "Middle Eastern"); // Almarai SA
+        assert_eq!(classify_barcode_region("8683508143800"), "Middle Eastern"); // Ulker TR
+        assert_eq!(classify_barcode_region("7501000111466"), "Latin American & Caribbean"); // Bimbo MX
+        assert_eq!(classify_barcode_region("7891991014861"), "Latin American & Caribbean"); // Guarana BR
+        assert_eq!(classify_barcode_region("6003770000953"), "African"); // Nando's ZA
+        assert_eq!(classify_barcode_region("6151100038005"), "African"); // Milo NG
+        assert_eq!(classify_barcode_region("8901058000291"), ""); // invalid check digit
+
+        assert!(is_instore_variable_barcode("2000001234563"));
+        assert!(is_instore_variable_barcode("2100123456789"));
+        assert_eq!(classify_barcode_region("2000001234563"), "");
+        assert!(!is_instore_variable_barcode("3017620422003"));
+        assert!(!is_instore_variable_barcode("2000001234564")); // invalid check digit
     }
 }

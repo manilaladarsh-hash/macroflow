@@ -82,13 +82,14 @@ async function searchOpenFoodFacts(
     { retries = 1, country = '' }: { retries?: number; country?: string } = {}
 ): Promise<FoodItem[]> {
     try {
-        const isIndia: boolean = country.trim().toLowerCase() === 'india';
+        const normCountry: string = country.trim().toLowerCase();
+        const isIndia: boolean = normCountry === 'india';
         const host: string = isIndia ? 'in.openfoodfacts.org' : 'world.openfoodfacts.org';
-        const countryParams: string = isIndia
-            ? '&tagtype_0=countries&tag_contains_0=contains&tag_0=india'
+        const countryParams: string = normCountry
+            ? `&tagtype_0=countries&tag_contains_0=contains&tag_0=${encodeURIComponent(normCountry)}`
             : '';
         const fields: string =
-            'code,product_name,product_name_en,product_name_hi,abbreviated_product_name,generic_name,generic_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,serving_size,quantity,image_front_small_url,countries_tags';
+            'code,product_name,product_name_en,product_name_fr,product_name_de,product_name_es,product_name_pt,product_name_it,product_name_nl,product_name_pl,product_name_hi,product_name_ja,product_name_ko,product_name_zh,product_name_th,product_name_ar,abbreviated_product_name,generic_name,generic_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,serving_size,quantity,image_front_small_url,countries_tags';
         const url = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15${countryParams}&fields=${fields}`;
         const res: Response = await fetchWithTimeout(url);
         if (!res.ok) throw new Error(`Open Food Facts search returned ${res.status}`);
@@ -110,7 +111,7 @@ async function searchOpenFoodFacts(
                 ...f,
                 name: f.brand ? `${f.name} (${f.brand})` : f.name
             }));
-        if (isIndia && parsed.length === 0) {
+        if (normCountry && parsed.length === 0) {
             return searchOpenFoodFacts(query, { retries: 0, country: '' }).catch((): FoodItem[] => []);
         }
         return parsed;
@@ -220,11 +221,11 @@ const AI_FOOD_SCHEMA: string =
     '{"name": string, "calories": number, "protein": number, "carbs": number, "fats": number, "fiber": number, "sugar": number, "addedSugar": number, "saturatedFat": number, "servingSize": number, "servingUnit": "g" | "ml" | "serving", "micros": {"vita": number, "vitd": number, "vite": number, "vitk": number, "vitc": number, "thiamin": number, "riboflavin": number, "niacin": number, "pantothenic": number, "vitb6": number, "biotin": number, "folate": number, "vitb12": number, "calcium": number, "iron": number, "magnesium": number, "phosphorus": number, "zinc": number, "copper": number, "manganese": number, "selenium": number, "iodine": number, "chromium": number, "molybdenum": number, "potassium": number, "sodium": number}}';
 
 const AI_UNITS_NOTE: string =
-    'Secondary macros (fiber, sugar, addedSugar, saturatedFat) in grams. Micronutrient units: vita, vitd, vitk, biotin, folate, vitb12, selenium, iodine, chromium, molybdenum in micrograms; all other micros in milligrams. All nutrition values are totals for the stated servingSize.';
+    'Secondary macros (fiber, sugar, addedSugar, saturatedFat) in grams. Always report carbs as TOTAL carbohydrates (including fiber). Micronutrient units: vita, vitd, vitk, biotin, folate, vitb12, selenium, iodine, chromium, molybdenum in micrograms; all other micros in milligrams. All nutrition values are totals for the stated servingSize.';
 
 async function queryGeminiGroundedSearch(query: string): Promise<FoodItem[]> {
-    const prompt = `You are a nutrition database. The user searched for: ${JSON.stringify(query)}.
-Return a JSON array of up to 5 plausible matching foods (generic or branded, including Indian FSSAI/IFCT dishes if relevant) with typical nutrition per common serving. Each item must match: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Return only the JSON array.`;
+    const prompt = `You are a global nutrition database grounded in USDA, CIQUAL, McCance & Widdowson, MEXT Japan, KFDA Korea, CFCD China, FSANZ, and IFCT India. The user searched for: ${JSON.stringify(query)}.
+Return a JSON array of up to 5 plausible matching foods (generic dishes or regional packaged brands worldwide) with typical nutrition per common serving. Each item must match: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Return only the JSON array.`;
     const list: unknown = await callGemini([{ text: prompt }], { timeoutMs: 25000 });
     return (Array.isArray(list) ? list : []).map(
         (item: Record<string, unknown>): FoodItem => ({
@@ -236,8 +237,8 @@ Return a JSON array of up to 5 plausible matching foods (generic or branded, inc
 }
 
 async function queryGeminiMealDescription(description: string): Promise<FoodItem[]> {
-    const prompt = `You are a careful dietitian experienced with Indian (IFCT) and global cuisines. Split this meal description into separate foods and estimate each portion's nutrition: ${JSON.stringify(description)}.
-Use the quantities the user gives (1 medium steel katori ≈ 150 g, 1 phulka/roti ≈ 35 g, 1 stuffed paratha ≈ 85 g, 1 idli ≈ 45 g, 1 masala dosa ≈ 150 g); otherwise assume typical portions including realistic cooking oil/ghee/tadka. Return a JSON array where each item matches: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Use a short, specific name including the portion (e.g. "Roti / Chapati, 2 pcs", "Dal Tadka, 1 katori"). Return only the JSON array.`;
+    const prompt = `You are a careful dietitian experienced with global cuisines (East/Southeast/South Asian, Indian IFCT, Middle Eastern, European, African, Latin American & Caribbean, North American & Oceanian). Split this meal description into separate foods and estimate each portion's nutrition: ${JSON.stringify(description)}.
+Use the quantities the user gives and realistic household weights (1 rice bowl ≈ 180–200 g, 1 medium steel katori ≈ 150 g, 1 phulka/roti ≈ 35 g, 1 taco ≈ 90 g, 1 dumpling/gyoza ≈ 28 g, 1 sushi nigiri ≈ 30 g, 1 onigiri ≈ 110 g, 1 croissant ≈ 60 g, 1 falafel ≈ 25 g, 1 idli ≈ 45 g, 1 masala dosa ≈ 150 g); otherwise assume typical portions including realistic cooking oil/sauce/butter/ghee. Return a JSON array where each item matches: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Use a short, specific name including the portion (e.g. "Tonkotsu Ramen, 1 bowl", "Chicken Tacos, 2 pcs", "Dal Tadka, 1 katori"). Return only the JSON array.`;
     const list: unknown = await callGemini([{ text: prompt }]);
     if (!Array.isArray(list) || list.length === 0) {
         throw new Error('The AI could not identify any foods. Try adding more detail.');
@@ -256,9 +257,9 @@ async function queryGeminiVisionItems(
     mimeType: string = 'image/jpeg',
     context: string = ''
 ): Promise<FoodItem[]> {
-    const prompt = `You are a careful dietitian estimating the nutrition of the meal in this photo (including Indian thalis, South/North Indian plates, curries, flatbreads, snacks, and global meals).
-Identify EACH distinct visible dish or food item separately (for example, split a thali into separate entries like "Roti / Chapati, 2 pcs", "Dal Tadka, 1 katori", "Paneer Sabzi, 1 katori", "Steamed Rice, 1 katori", "Curd / Dahi, 1 small katori").
-Use visual cues and standard Indian/global household references when relevant (1 phulka/roti ≈ 35 g, 1 stuffed paratha ≈ 85 g, 1 medium steel katori ≈ 150 g, 1 idli ≈ 45 g, 1 dosa ≈ 130–160 g, and account for realistic home tadka/ghee vs restaurant oil/cream).${context ? ` The user adds: ${JSON.stringify(context)} — trust these details over visual guesses.` : ''}
+    const prompt = `You are a careful dietitian estimating the nutrition of the meal in this photo across ALL world cuisines (Japanese bento/teishoku/sushi/ramen, Korean banchan/bibimbap, Chinese dim sum/stir-fry, Southeast Asian noodles/curries, Indian thalis & flatbreads, Middle Eastern mezze/shawarma, European tapas/breakfast/pasta, African jollof/suya/injera, Latin American tacos/empanadas/bowls, and Western plates).
+Identify EACH distinct visible dish or food item separately (for example, split a Japanese bento, Korean banchan spread, mezze platter, taco plate, or Indian thali into separate items with clear counts/portions like "Salmon Nigiri, 4 pcs", "Miso Soup, 1 bowl", "Carne Asada Tacos, 2 pcs", "Roti / Chapati, 2 pcs", "Dal Tadka, 1 katori").
+Use visual cues and standard global household references when relevant (1 rice bowl ≈ 180–200 g, 1 medium katori ≈ 150 g, 1 phulka/roti ≈ 35 g, 1 taco ≈ 90 g, 1 dumpling/gyoza ≈ 28 g, 1 sushi nigiri ≈ 30 g, 1 croissant ≈ 60 g, 1 falafel ≈ 25 g, and account for realistic cooking oil/butter/ghee/sauces).${context ? ` The user adds: ${JSON.stringify(context)} — trust these details over visual guesses.` : ''}
 Return a JSON array of 1 to 10 items, each matching: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Set each item's "name" to a clear dish name with household count/portion, "servingSize" to its estimated weight in grams (or ml for drinks), and "servingUnit" to "g" or "ml". If the photo does not show food, return [].`;
     const result: unknown = await callGemini(
         [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Image } }],
@@ -335,15 +336,15 @@ const LABEL_SCHEMA: Record<string, unknown> = {
 async function queryGeminiNutritionLabel(
     images: { base64: string; mimeType: string }[]
 ): Promise<LabelReadingInput> {
-    const prompt = `You transcribe nutrition labels from photos of packaged food, including Indian FSSAI nutrition panels. Photo 1 is the nutrition facts panel${images.length > 1 ? '; photo 2 is the front of the pack' : ''}.
-Copy the numbers exactly as printed — never estimate or use typical values.
-- IMPORTANT FOR INDIAN FSSAI LABELS: Many Indian tables print a "% RDA" or "% Contribution to RDA" column right next to the "Per 100g" or "Per Serve" column. NEVER read "% RDA" percentages as grams, mg, or kcal!
-- If the label has a per-serving (Per Serve / per portion) column with a gram or ml amount, use it: basis "serving", servingSize = that amount, servingUnit "g" or "ml", servingLabel = the household measure as printed (e.g. "1 packet (70g)", "2 biscuits (18.6g)", "2/3 cup (55g)").
-- Otherwise use the Per 100 g / Per 100 ml column: basis "100g" or "100ml", servingSize 100, servingLabel "" (or if "Serve size" / "Net Wt" is printed for a single-serve pack, put it in servingLabel while keeping basis "100g"/"100ml" and servingSize 100 to match the column read).
-- calories in kcal ("Energy (Kcal)"; if only kJ is printed, divide by 4.184). carbs = total carbohydrate as printed. fats = total fat.
-- fiber ("Dietary Fibre" / "Dietary Fiber"), sugar ("Total Sugars"), addedSugar ("Added Sugars"), saturatedFat ("Saturated Fat" / "Saturated Fatty Acids") in grams when printed, otherwise null.
-- sodiumMg in mg; if only salt is printed, sodiumMg = salt in grams × 400. potassiumMg, calciumMg, ironMg in mg and vitaminDMcg in mcg when printed, otherwise null.
-- name: the product name from the front of the pack or label, or "" if not visible. brand: the brand if visible, else "".
+    const prompt = `You transcribe international nutrition labels from photos of packaged food across ALL world regulatory standards: US FDA, Canada CFIA (bilingual EN/FR), EU Reg 1169/2011 & UK, Australia/NZ FSANZ, China GB 28050, Japan, Korea, Latin America (Mexico NOM-051 / Brazil ANVISA), Middle East (SFDA/GSO), South Africa, and India FSSAI. Photo 1 is the nutrition facts panel${images.length > 1 ? '; photo 2 is the front of the pack' : ''}.
+Copy the numbers exactly as printed — never estimate or invent values.
+- IGNORE PERCENTAGE COLUMNS: Never read "% DV", "% Daily Value", "% VQ", "% RI", "% RDA", "NRV%", "%VD", or "% 1일 영양성분 기준치" as grams, mg, or kcal!
+- EU / UK / AUSTRALIA / NZ / SOUTH AFRICA AVAILABLE CARBS: On EU, UK, Australian/NZ, and South African labels, "Carbohydrate / Glucides / Kohlenhydrate / Hidratos de carbono" lists AVAILABLE carbs (excluding Fibre/Ballaststoffe/Fibres). For those labels, set carbs = printed available carbohydrate + printed fiber so carbs represents TOTAL carbohydrates (matching US/Canada/Japan/India). For US FDA, Canada CFIA, Japan, Korea, China, Brazil, Mexico, and India labels, carbohydrate already includes fiber — copy as printed.
+- ENERGY / KILOJOULES: Return calories in kcal. If only kJ is printed (common in China GB 28050 能量 kJ, Australia/NZ FSANZ, or some EU labels), divide kJ by 4.184.
+- SALT TO SODIUM: Return sodiumMg in mg. If only Salt / Sel / Salz / Sal / 食塩相当量 is printed in grams, set sodiumMg = salt (g) × 400. (On Korean 나트륨, Chinese 钠, US/CA Sodium labels printed in mg, copy mg directly.)
+- SERVING VS PER 100g/100ml: If the label has a per-serving (Per Serve / Par portion / 1食あたり / 1회 제공량 / Por porción) column with a gram or ml amount, use it: basis "serving", servingSize = that amount, servingUnit "g" or "ml", servingLabel = the household measure (e.g. "1 packet (70 g)", "2 biscuits (38 g)", "1 can (330 ml)"). Otherwise use the Per 100 g / Per 100 ml column: basis "100g" or "100ml", servingSize 100, servingLabel "" (or Net Wt for single-serve packs while keeping servingSize 100 to match the column read).
+- fats = total fat (Fett / Matières grasses / Grasas / Gorduras / 脂質 / 지방 / 脂肪). fiber, sugar, addedSugar, saturatedFat in grams when printed, else null. potassiumMg, calciumMg, ironMg in mg and vitaminDMcg in mcg when printed, else null.
+- name: product name (in English/Latin script if shown, or original script) from front of pack or label, or "" if not visible. brand: brand if visible, else "".
 - readable: false if photo 1 does not show a legible nutrition label; then set numbers to 0.`;
     const parts: Record<string, unknown>[] = [
         { text: prompt },
@@ -359,7 +360,7 @@ async function queryGeminiBarcodeDigits(image: {
     base64: string;
     mimeType: string;
 }): Promise<{ digits: string; readable: boolean }> {
-    const prompt = `This photo shows a retail product barcode (EAN-13, EAN-8, UPC-A or UPC-E). Read the human-readable digits printed directly under or beside the vertical black-and-white bars, left to right, including the small digits at the far left and right edges. On Indian packages, IGNORE the 14-digit FSSAI Lic. No. and read only the 13-digit barcode (typically starting with 890) printed beneath the bars. Return only digits in "digits" (no spaces). If any digit is unreadable, set readable to false and give your best reading.`;
+    const prompt = `This photo shows a retail product barcode from anywhere in the world (EAN-13, EAN-8, UPC-A, UPC-E, Japan JAN-13/JAN-8, or GTIN-14). Read the human-readable digits printed directly under or beside the vertical black-and-white bars, left to right, including the small digits at the far left and right edges. IGNORE non-barcode numbers such as India's 14-digit FSSAI Lic. No., batch/lot numbers, production/expiry dates, or phone numbers. Return only digits in "digits" (no spaces). If any digit is unreadable, set readable to false and give your best reading.`;
     const schema: Record<string, unknown> = {
         type: 'OBJECT',
         properties: { digits: { type: 'STRING' }, readable: { type: 'BOOLEAN' } },
@@ -1079,6 +1080,10 @@ async function triggerMainSearch(): Promise<void> {
         typeof isLikelyFssaiLicense === 'function' &&
         isLikelyFssaiLicense(digitOnly) &&
         !isValidGtin(digitOnly);
+    const isInstoreQuery: boolean =
+        isBarcodeQuery &&
+        typeof isInstoreVariableBarcode === 'function' &&
+        isInstoreVariableBarcode(digitOnly);
 
     const info: SmartSearchQuery = normalizeSmartSearchQuery(q);
     const debugBox: any = domEl('smart-search-debug');
@@ -1087,6 +1092,10 @@ async function triggerMainSearch(): Promise<void> {
             debugBox.classList.remove('hidden');
             debugBox.innerHTML =
                 'That looks like a 14-digit <b style="color:var(--text)">FSSAI Lic. No.</b> — scan or enter the 13-digit <b style="color:var(--text)">890…</b> barcode instead.';
+        } else if (isInstoreQuery) {
+            debugBox.classList.remove('hidden');
+            debugBox.innerHTML =
+                'That looks like a store-weighed <b style="color:var(--text)">deli / bakery variable-weight barcode</b> — search the food by name or tap Scan to read its label.';
         } else if (info.normalized.toLowerCase() !== q.toLowerCase()) {
             debugBox.classList.remove('hidden');
             debugBox.innerHTML = `Showing results for <b style="color:var(--text)">${escapeHTML(info.normalized)}</b>`;
@@ -1134,11 +1143,11 @@ async function triggerMainSearch(): Promise<void> {
         isAcceptableBarcode(digitOnly) &&
         typeof lookupBarcode === 'function';
 
-    const runIndianOnlineOff: boolean =
-        !isBarcodeQuery && isIndianCuisine && isOnline && hasFetch && wantOff;
+    const runRegionalOnlineOff: boolean =
+        !isBarcodeQuery && hasCuisine && isOnline && hasFetch && wantOff;
     const runGlobalOnline: boolean =
         !isBarcodeQuery && !hasCuisine && isOnline && hasFetch && (wantOff || wantUsda);
-    const runOnline: boolean = isOnlineBarcodeLookup || runIndianOnlineOff || runGlobalOnline;
+    const runOnline: boolean = isOnlineBarcodeLookup || runRegionalOnlineOff || runGlobalOnline;
 
     renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
         pending: runOnline,
@@ -1158,20 +1167,25 @@ async function triggerMainSearch(): Promise<void> {
             res.status === 'found' && res.food
                 ? [res.food]
                 : res.status === 'no_nutrition' &&
-                    typeof findClosestIndianMatchesForMiss === 'function'
-                  ? findClosestIndianMatchesForMiss(res, digitOnly)
+                    typeof findClosestMatchesForMiss === 'function'
+                  ? findClosestMatchesForMiss(res, digitOnly)
                   : [];
         lastSearchResults = dedupeFoods([...foundItems, ...unified.foods]);
         renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
             matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
         });
         if (res.status !== 'found') {
+            const isInstore: boolean =
+                typeof isInstoreVariableBarcode === 'function' &&
+                isInstoreVariableBarcode(digitOnly);
             const noteText: string =
                 res.status === 'no_nutrition' && res.food?.hasName
                     ? `"${res.food.name}" is listed without nutrition facts.${foundItems.length ? ' Showing closest verified matches below — or tap Scan to read its label.' : ' Tap Scan to read its nutrition label directly.'}`
-                    : res.status === 'error' && res.message
-                      ? res.message
-                      : 'Barcode not found online yet. Tap Scan to read its nutrition label or create it once.';
+                    : res.status === 'not_found' && isInstore
+                      ? 'That looks like a store-weighed deli, meat, or bakery sticker (variable-weight barcode). Search the food by name or tap Scan to read its nutrition label.'
+                      : res.status === 'error' && res.message
+                        ? res.message
+                        : 'Barcode not found online yet. Tap Scan to read its nutrition label or create it once.';
             const note: any = document.createElement('div');
             note.className = 'note info mt-3';
             note.innerHTML = `${svgIcon('circle-info')}<span>${escapeHTML(noteText)}</span>`;
@@ -1182,10 +1196,10 @@ async function triggerMainSearch(): Promise<void> {
 
     const promises: Promise<FoodItem[]>[] = [];
     let usdaStandIn = false;
-    if (runIndianOnlineOff) {
+    if (runRegionalOnlineOff) {
         promises.push(
             searchOpenFoodFacts(info.normalized, {
-                country: 'india',
+                country: isIndianCuisine ? 'india' : '',
                 retries: unified.foods.length > 0 ? 0 : 1
             }).catch((err: unknown): FoodItem[] => {
                 if (unified.foods.length > 0) return [];
@@ -1338,7 +1352,7 @@ function isCountableReviewOption(option: PortionOption): boolean {
     }
     if (id !== 'serving' && id !== 'unit') return false;
     const text: string = `${option.label || ''} ${option.unit || ''}`.toLowerCase();
-    return /\b(roti|rotis|chapati|phulka|paratha|parotta|naan|kulcha|poori|puri|thepla|bhakri|bhatura|idli|idlis|dosa|vada|uttapam|appam|samosa|kachori|pakora|dhokla|momo|momos|egg|eggs|biscuit|biscuits|cookie|cookies|rusk|slice|slices|piece|pieces|pc|pcs|bar|cube|cubes|ladoo|laddu|jamun|rasgulla|barfi|jalebi|katori|bowl|cup|glass|packet|pack|sachet|scoop|tbsp|tsp|stick|pouch|serving)\b/.test(
+    return /\b(roti|rotis|chapati|phulka|paratha|parotta|naan|kulcha|poori|puri|thepla|bhakri|bhatura|idli|idlis|dosa|vada|uttapam|appam|samosa|kachori|pakora|dhokla|momo|momos|egg|eggs|biscuit|biscuits|cookie|cookies|rusk|rusks|slice|slices|piece|pieces|pc|pcs|bar|bars|cube|cubes|ladoo|laddu|jamun|rasgulla|barfi|jalebi|katori|bowl|cup|glass|packet|pack|sachet|scoop|tbsp|tsp|stick|sticks|pouch|serving|taco|tacos|burrito|burritos|dumpling|dumplings|gyoza|bao|sushi|nigiri|onigiri|roll|rolls|empanada|empanadas|arepa|arepas|pupusa|pupusas|tamale|tamales|croissant|croissants|bagel|bagels|muffin|muffins|waffle|waffles|pancake|pancakes|falafel|falafels|pita|pitas|skewer|skewers|kebab|kebabs|sausage|sausages|cracker|crackers|crispbread|wafer|wafers|mochi|churro|churros|pierogi|tortilla|tortillas|wrap|wraps|bun|buns|can|cans|bottle|bottles|shake|shakes|square|squares|triangle|triangles|wheel|tray|crisp|crisps)\b/.test(
         text
     );
 }
@@ -2156,7 +2170,9 @@ function normalizeCustomUnitOption(rawUnit: string | undefined): string {
         u === 'katori' ||
         u === 'bowl' ||
         u === 'cup' ||
-        u === 'packet'
+        u === 'packet' ||
+        u === 'can' ||
+        u === 'bottle'
     ) {
         return u;
     }

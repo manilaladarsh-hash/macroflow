@@ -669,14 +669,17 @@ fn classify_unit_word(u: &str) -> Option<ParsedUnit> {
         "scoop" | "scoops" => Some(ParsedUnit::Scoop),
         "slice" | "slices" => Some(ParsedUnit::Slice),
         "serving" | "servings" | "packet" | "packets" | "pack" | "packs" | "pkt" | "pkts"
-        | "sachet" | "sachets" | "pouch" | "pouches" | "bar" | "bars" => Some(ParsedUnit::Serving),
+        | "sachet" | "sachets" | "pouch" | "pouches" | "bar" | "bars" | "bottle" | "bottles"
+        | "box" | "boxes" | "tub" | "tubs" | "jar" | "jars" | "carton" | "cartons" | "tray"
+        | "trays" => Some(ParsedUnit::Serving),
         "katori" | "katoris" | "vati" | "vatis" => Some(ParsedUnit::Katori),
         "bowl" | "bowls" | "bowlful" => Some(ParsedUnit::Bowl),
         "plate" | "plates" | "thali" | "thalis" => Some(ParsedUnit::Plate),
         "glass" | "glasses" | "mug" | "mugs" => Some(ParsedUnit::Glass),
         "ladle" | "ladles" | "karchhi" => Some(ParsedUnit::Ladle),
         "piece" | "pieces" | "pc" | "pcs" | "can" | "cans" | "tin" | "tins" | "clove"
-        | "cloves" | "skewer" | "skewers" | "roll" | "rolls" | "dumpling" | "dumplings" => {
+        | "cloves" | "skewer" | "skewers" | "roll" | "rolls" | "dumpling" | "dumplings"
+        | "stick" | "sticks" | "square" | "squares" | "cube" | "cubes" => {
             Some(ParsedUnit::Piece(PieceSize::Default))
         }
         "small" | "sm" => Some(ParsedUnit::Piece(PieceSize::Small)),
@@ -1809,6 +1812,10 @@ const COUNTABLE_KWS: &[&str] = &[
     "skewer", "skewers", "kebab", "kebabs", "sausage", "sausages",
     "link", "links", "plantain", "plantains", "egg", "eggs",
     "glass", "glasses", "mug", "mugs",
+    "bottle", "bottles", "bar", "bars", "packet", "packets", "pack", "packs",
+    "stick", "sticks", "square", "squares", "cube", "cubes", "cookie", "cookies",
+    "crispbread", "rusk", "rusks", "box", "boxes", "tub", "tubs", "jar", "jars",
+    "carton", "cartons", "tray", "trays",
 ];
 
 fn resolve_portion_amount(parsed: &ClauseParsed, food: &Value) -> (f64, String) {

@@ -1,4 +1,4 @@
-use crate::barcode::{is_indian_barcode, title_case_if_shouting};
+use crate::barcode::{classify_barcode_region, is_indian_barcode, title_case_if_shouting};
 use crate::json::{Map, Value};
 use crate::types::{LabelCheckOutput, LabelPrefill, PortionOption, TargetInput, TargetOutput};
 use std::collections::BTreeMap;
@@ -463,6 +463,180 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
                     });
                 }
             }
+        } else {
+            let region_str = val_to_str(food.get("region"));
+            let type_lower = val_to_str(food.get("type")).to_ascii_lowercase();
+            let is_external_db =
+                type_lower == "open food facts" || type_lower == "usda branded";
+            if !region_str.trim().is_empty() && !is_external_db {
+                let lbl_lower = serving_label.to_ascii_lowercase();
+                let name_lower = val_to_str(food.get("name")).to_ascii_lowercase();
+                if unit == "g" {
+                    let is_dish_or_snack = matches!(
+                        type_lower.as_str(),
+                        "mixed dish" | "grain" | "snack" | "sweet" | "meat" | "seafood" | "vegetable"
+                    );
+                    let is_spoon_item = type_lower == "fats/oils"
+                        || type_lower == "condiment"
+                        || (!is_dish_or_snack
+                            && [
+                                "peanut butter",
+                                "almond butter",
+                                "hazelnut spread",
+                                "nutella",
+                                "vegemite",
+                                "marmite",
+                                "mayonnaise",
+                                "mayo",
+                                "kewpie",
+                                "sriracha",
+                                "chili crisp",
+                                "ketchup",
+                                "soy sauce",
+                                "kecap",
+                                "hummus",
+                                "tahini",
+                                "cream cheese",
+                                "butter",
+                                "honey",
+                                "jam",
+                                "conserve",
+                                "pesto",
+                                "miso",
+                                "olive oil",
+                                "sesame oil",
+                                "milo",
+                            ]
+                            .iter()
+                            .any(|kw| name_lower.contains(kw)));
+                    if is_spoon_item {
+                        if !lbl_lower.contains("tbsp") && !lbl_lower.contains("tablespoon") {
+                            options.push(PortionOption {
+                                id: "tbsp".to_string(),
+                                label: "tbsp (15 g)".to_string(),
+                                size: 15.0,
+                                step: 0.5,
+                                default_amount: 1.0,
+                            });
+                        }
+                        if !lbl_lower.contains("tsp") && !lbl_lower.contains("teaspoon") {
+                            options.push(PortionOption {
+                                id: "tsp".to_string(),
+                                label: "tsp (5 g)".to_string(),
+                                size: 5.0,
+                                step: 0.5,
+                                default_amount: 1.0,
+                            });
+                        }
+                    } else if matches!(
+                        type_lower.as_str(),
+                        "mixed dish" | "grain" | "legume" | "dairy/eggs" | "vegetable" | "fruit"
+                    ) {
+                        let is_countable = [
+                            "slice",
+                            "piece",
+                            "pc",
+                            "bar",
+                            "cookie",
+                            "biscuit",
+                            "cracker",
+                            "crispbread",
+                            "rusk",
+                            "taco",
+                            "burrito",
+                            "wrap",
+                            "tortilla",
+                            "dumpling",
+                            "gyoza",
+                            "momo",
+                            "bao",
+                            "bun",
+                            "roll",
+                            "onigiri",
+                            "nigiri",
+                            "sushi",
+                            "croissant",
+                            "bagel",
+                            "muffin",
+                            "waffle",
+                            "pancake",
+                            "falafel",
+                            "pita",
+                            "skewer",
+                            "kebab",
+                            "sausage",
+                            "empanada",
+                            "arepa",
+                            "pupusa",
+                            "tamale",
+                            "churro",
+                            "pierogi",
+                            "egg",
+                            "stick",
+                            "cube",
+                            "square",
+                            "patty",
+                            "fillet",
+                            "breast",
+                            "steak",
+                            "roti",
+                            "naan",
+                            "idli",
+                            "dosa",
+                            "samosa",
+                            "can",
+                            "bottle",
+                            "packet",
+                            "pack",
+                            "pouch",
+                            "sachet",
+                            "tray",
+                            "tub",
+                        ]
+                        .iter()
+                        .any(|kw| lbl_lower.contains(kw));
+                        if !is_countable {
+                            if !lbl_lower.contains("bowl") {
+                                options.push(PortionOption {
+                                    id: "bowl".to_string(),
+                                    label: "bowl (250 g)".to_string(),
+                                    size: 250.0,
+                                    step: 0.5,
+                                    default_amount: 1.0,
+                                });
+                            }
+                            if !lbl_lower.contains("cup") {
+                                options.push(PortionOption {
+                                    id: "cup".to_string(),
+                                    label: "cup (200 g)".to_string(),
+                                    size: 200.0,
+                                    step: 0.5,
+                                    default_amount: 1.0,
+                                });
+                            }
+                        }
+                    }
+                } else if unit == "ml" {
+                    if !lbl_lower.contains("glass") {
+                        options.push(PortionOption {
+                            id: "glass".to_string(),
+                            label: "glass (250 ml)".to_string(),
+                            size: 250.0,
+                            step: 0.5,
+                            default_amount: 1.0,
+                        });
+                    }
+                    if !lbl_lower.contains("cup") {
+                        options.push(PortionOption {
+                            id: "cup".to_string(),
+                            label: "cup (240 ml)".to_string(),
+                            size: 240.0,
+                            step: 0.5,
+                            default_amount: 1.0,
+                        });
+                    }
+                }
+            }
         }
     } else {
         options.push(PortionOption {
@@ -905,8 +1079,12 @@ pub fn off_number(nutriments: &Value, key: &str) -> Option<f64> {
             let t = s.trim();
             if t.is_empty() {
                 None
+            } else if let Ok(n) = t.parse::<f64>() {
+                n.is_finite().then_some(n)
+            } else if t.contains(',') && !t.contains('.') && t.matches(',').count() == 1 {
+                t.replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite())
             } else {
-                t.parse::<f64>().ok().filter(|x| x.is_finite())
+                None
             }
         }
         _ => None,
@@ -991,25 +1169,28 @@ fn parse_metric_weight_in_slice(slice: &str) -> Option<(f64, &'static str)> {
         if bytes[i].is_ascii_digit() {
             // Skip digits glued to letters before them (e.g., "B12g")
             if i > 0 && bytes[i - 1].is_ascii_alphabetic() {
-                while i < len && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
+                while i < len && (bytes[i].is_ascii_digit() || bytes[i] == b'.' || bytes[i] == b',') {
                     i += 1;
                 }
                 continue;
             }
             let start = i;
-            let mut saw_dot = false;
+            let mut saw_dec = false;
             while i < len {
                 if bytes[i].is_ascii_digit() {
                     i += 1;
-                } else if bytes[i] == b'.' && !saw_dot && i + 1 < len && bytes[i + 1].is_ascii_digit()
+                } else if (bytes[i] == b'.' || bytes[i] == b',')
+                    && !saw_dec
+                    && i + 1 < len
+                    && bytes[i + 1].is_ascii_digit()
                 {
-                    saw_dot = true;
+                    saw_dec = true;
                     i += 1;
                 } else {
                     break;
                 }
             }
-            let num_str = &slice[start..i];
+            let num_slice = &slice[start..i];
             let mut u_start = i;
             while u_start < len && bytes[u_start].is_ascii_whitespace() {
                 u_start += 1;
@@ -1020,15 +1201,48 @@ fn parse_metric_weight_in_slice(slice: &str) -> Option<(f64, &'static str)> {
             }
             if u_end > u_start {
                 let unit_word = slice[u_start..u_end].to_ascii_lowercase();
-                let unit: Option<&'static str> = match unit_word.as_str() {
-                    "g" | "gm" | "gms" | "gram" | "grams" => Some("g"),
+                let mut conv: Option<(f64, &'static str, bool)> = match unit_word.as_str() {
+                    "g" | "gm" | "gms" | "gram" | "grams" => Some((1.0, "g", false)),
                     "ml" | "mls" | "millilitre" | "millilitres" | "milliliter" | "milliliters" => {
-                        Some("ml")
+                        Some((1.0, "ml", false))
                     }
+                    "cl" => Some((10.0, "ml", true)),
+                    "l" | "liter" | "liters" | "litre" | "litres" => Some((1000.0, "ml", true)),
+                    "oz" | "ounce" | "ounces" => Some((28.3495, "g", true)),
+                    "floz" => Some((29.5735, "ml", true)),
                     _ => None,
                 };
-                if let Some(u) = unit {
-                    if let Ok(val) = num_str.parse::<f64>() {
+                if conv.is_none() && (unit_word == "fl" || unit_word == "fluid") {
+                    let mut p = u_end;
+                    if p < len && bytes[p] == b'.' {
+                        p += 1;
+                    }
+                    while p < len && bytes[p].is_ascii_whitespace() {
+                        p += 1;
+                    }
+                    let w2_start = p;
+                    while p < len && bytes[p].is_ascii_alphabetic() {
+                        p += 1;
+                    }
+                    if p > w2_start {
+                        let w2 = slice[w2_start..p].to_ascii_lowercase();
+                        if matches!(w2.as_str(), "oz" | "ounce" | "ounces") {
+                            conv = Some((29.5735, "ml", true));
+                        }
+                    }
+                }
+                if let Some((mult, u, should_round)) = conv {
+                    let parsed = if num_slice.contains(',') {
+                        num_slice.replace(',', ".").parse::<f64>()
+                    } else {
+                        num_slice.parse::<f64>()
+                    };
+                    if let Ok(raw_val) = parsed {
+                        let val = if should_round {
+                            round1(raw_val * mult)
+                        } else {
+                            raw_val * mult
+                        };
                         if val.is_finite() && (1.0..=1000.0).contains(&val) {
                             return Some((val, u));
                         }
@@ -1057,6 +1271,10 @@ fn parse_metric_weight_from_text(text: &str) -> Option<(f64, &'static str)> {
     parse_metric_weight_in_slice(trimmed)
 }
 
+fn has_latin_letters(s: &str) -> bool {
+    s.bytes().filter(|b| b.is_ascii_alphabetic()).count() >= 2
+}
+
 fn is_indian_off_product(p: &Value, code: &str) -> bool {
     if is_indian_barcode(code) {
         return true;
@@ -1075,6 +1293,78 @@ fn is_indian_off_product(p: &Value, code: &str) -> bool {
         .any(|w| w == "india")
 }
 
+fn region_from_country_slug(slug: &str) -> Option<&'static str> {
+    match slug {
+        "india" => Some("Indian"),
+        "japan" | "south-korea" | "korea" | "china" | "taiwan" | "hong-kong" => Some("East Asian"),
+        "thailand" | "indonesia" | "malaysia" | "singapore" | "vietnam" | "philippines" => {
+            Some("Southeast Asian")
+        }
+        "pakistan" | "bangladesh" | "sri-lanka" | "nepal" => Some("South Asian"),
+        "saudi-arabia"
+        | "united-arab-emirates"
+        | "uae"
+        | "turkey"
+        | "egypt"
+        | "lebanon"
+        | "israel"
+        | "jordan"
+        | "qatar"
+        | "kuwait"
+        | "bahrain"
+        | "oman" => Some("Middle Eastern"),
+        "south-africa" | "nigeria" | "kenya" | "morocco" | "ghana" | "ethiopia" | "tunisia"
+        | "algeria" => Some("African"),
+        "mexico"
+        | "brazil"
+        | "colombia"
+        | "argentina"
+        | "chile"
+        | "peru"
+        | "jamaica"
+        | "venezuela"
+        | "ecuador"
+        | "dominican-republic"
+        | "costa-rica" => Some("Latin American & Caribbean"),
+        "united-states" | "usa" | "canada" | "australia" | "new-zealand" => {
+            Some("North American & Oceanian")
+        }
+        "france" | "united-kingdom" | "uk" | "germany" | "italy" | "spain" | "netherlands"
+        | "belgium" | "switzerland" | "sweden" | "austria" | "ireland" | "poland" | "portugal"
+        | "greece" | "denmark" | "norway" | "finland" | "czech-republic" | "hungary" => {
+            Some("European")
+        }
+        _ => None,
+    }
+}
+
+fn detect_off_product_region(p: &Value, code: &str) -> &'static str {
+    if is_indian_off_product(p, code) {
+        return "Indian";
+    }
+    let from_gs1 = classify_barcode_region(code);
+    if !from_gs1.is_empty() {
+        return from_gs1;
+    }
+    if let Some(tags) = p.get("countries_tags").and_then(|v| v.as_array()) {
+        for t in tags {
+            let raw = t.as_str().unwrap_or("").trim().to_ascii_lowercase();
+            let slug = raw.rsplit(':').next().unwrap_or(raw.as_str());
+            if let Some(reg) = region_from_country_slug(slug) {
+                return reg;
+            }
+        }
+    }
+    let countries = val_to_str(p.get("countries")).to_ascii_lowercase();
+    for part in countries.split(',') {
+        let slug = part.trim().replace(' ', "-");
+        if let Some(reg) = region_from_country_slug(&slug) {
+            return reg;
+        }
+    }
+    ""
+}
+
 pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) -> Value {
     let empty_obj = json!({});
     let p = if product.is_object() {
@@ -1084,18 +1374,45 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     };
     let n = p.get("nutriments").unwrap_or(&empty_obj);
 
-    let raw_name = [
-        val_to_str(p.get("product_name")),
-        val_to_str(p.get("product_name_en")),
-        val_to_str(p.get("product_name_hi")),
-        val_to_str(p.get("abbreviated_product_name")),
-        val_to_str(p.get("generic_name_en")),
-        val_to_str(p.get("generic_name")),
-    ]
-    .into_iter()
-    .find(|s| !s.trim().is_empty())
-    .unwrap_or_default();
-    let name = title_case_if_shouting(raw_name.trim());
+    let p_main = val_to_str(p.get("product_name")).trim().to_string();
+    let p_en = val_to_str(p.get("product_name_en")).trim().to_string();
+    let name = if !p_main.is_empty()
+        && !has_latin_letters(&p_main)
+        && !p_en.is_empty()
+        && has_latin_letters(&p_en)
+    {
+        let en_clean = title_case_if_shouting(&p_en);
+        if en_clean.contains(&p_main) {
+            en_clean
+        } else {
+            format!("{} ({})", en_clean, p_main)
+        }
+    } else {
+        let raw_name = [
+            p_main,
+            p_en,
+            val_to_str(p.get("product_name_fr")),
+            val_to_str(p.get("product_name_de")),
+            val_to_str(p.get("product_name_es")),
+            val_to_str(p.get("product_name_pt")),
+            val_to_str(p.get("product_name_it")),
+            val_to_str(p.get("product_name_nl")),
+            val_to_str(p.get("product_name_pl")),
+            val_to_str(p.get("product_name_hi")),
+            val_to_str(p.get("product_name_ja")),
+            val_to_str(p.get("product_name_ko")),
+            val_to_str(p.get("product_name_zh")),
+            val_to_str(p.get("product_name_th")),
+            val_to_str(p.get("product_name_ar")),
+            val_to_str(p.get("abbreviated_product_name")),
+            val_to_str(p.get("generic_name_en")),
+            val_to_str(p.get("generic_name")),
+        ]
+        .into_iter()
+        .find(|s| !s.trim().is_empty())
+        .unwrap_or_default();
+        title_case_if_shouting(raw_name.trim())
+    };
 
     let brands = val_to_str(p.get("brands"));
     let brand_first = brands.split(',').next().unwrap_or("").trim();
@@ -1105,8 +1422,13 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     let quantity_raw = val_to_str(p.get("quantity")).trim().to_string();
     let explicit_serving_qty = val_to_f64(p.get("serving_quantity")).filter(|&x| x > 0.0);
     let parsed_serving = parse_metric_weight_from_text(&serving_size_raw);
-    let parsed_pack = parse_metric_weight_from_text(&quantity_raw)
-        .filter(|&(q, _)| (10.0..=250.0).contains(&q));
+    let parsed_pack = parse_metric_weight_from_text(&quantity_raw).filter(|&(q, u)| {
+        if u == "ml" {
+            (10.0..=500.0).contains(&q)
+        } else {
+            (10.0..=250.0).contains(&q)
+        }
+    });
 
     let serving_qty = explicit_serving_qty
         .or_else(|| parsed_serving.map(|(q, _)| q))
@@ -1182,7 +1504,8 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
             scanned_code.to_string()
         }
     };
-    let is_indian = is_indian_off_product(p, &code);
+    let detected_region = detect_off_product_region(p, &code);
+    let is_indian = detected_region == "Indian";
 
     let image_url = [
         val_to_str(p.get("image_front_small_url")),
@@ -1239,10 +1562,10 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         "missingNutrition": kcal.is_none(),
         "hasName": !name.is_empty()
     });
-    if is_indian {
+    if !detected_region.is_empty() {
         if let Some(obj) = out.as_object_mut() {
-            obj.insert("region".to_string(), json!("Indian"));
-            obj.insert("cuisine".to_string(), json!("Indian"));
+            obj.insert("region".to_string(), json!(detected_region));
+            obj.insert("cuisine".to_string(), json!(detected_region));
         }
     }
     out
@@ -1270,7 +1593,10 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
 
     let mut kcal = num(r.get("calories").or_else(|| r.get("energyKcal")));
     if kcal == 0.0 {
-        let kj = num(r.get("energyKj"));
+        let kj = num(r
+            .get("energyKj")
+            .or_else(|| r.get("kilojoules"))
+            .or_else(|| r.get("kj")));
         if kj > 0.0 {
             kcal = kj / 4.184;
         }
@@ -1320,7 +1646,7 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
     if let Some(fib) = fiber {
         if fib > carbs + 0.5 {
             warnings.push(format!(
-                "Dietary fiber ({} g) exceeds total carbs ({} g) \u{2014} check the label.",
+                "Dietary fiber ({} g) exceeds total carbs ({} g) \u{2014} check the label (on EU/UK/ANZ labels, fiber is listed separately from available carbs).",
                 format_amount(fib),
                 format_amount(carbs)
             ));
@@ -1339,6 +1665,12 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
     let mut micros = BTreeMap::new();
     if let Some(v) = r.get("sodiumMg").filter(|v| !v.is_null()) {
         micros.insert("sodium".to_string(), num(Some(v)));
+    } else if let Some(v) = r
+        .get("saltG")
+        .or_else(|| r.get("salt"))
+        .filter(|v| !v.is_null())
+    {
+        micros.insert("sodium".to_string(), round1(num(Some(v)) * 400.0));
     }
     if let Some(v) = r.get("potassiumMg").filter(|v| !v.is_null()) {
         micros.insert("potassium".to_string(), num(Some(v)));

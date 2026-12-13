@@ -10,7 +10,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
@@ -247,14 +251,75 @@ const MACROFLOW_FALLBACK_DATA: {
 fs.mkdirSync(path.join(rootDir, 'src'), { recursive: true });
 fs.writeFileSync(path.join(rootDir, 'src', 'wasm-bytes.ts'), wasmBytesTs, 'utf8');
 
+function compactBuiltJs(code) {
+    const sf = ts.createSourceFile('app.js', code, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS);
+    const literals = [];
+    function visit(node) {
+        if (
+            ts.isStringLiteral(node) ||
+            ts.isNoSubstitutionTemplateLiteral(node) ||
+            ts.isTemplateHead(node) ||
+            ts.isTemplateMiddle(node) ||
+            ts.isTemplateTail(node) ||
+            ts.isRegularExpressionLiteral(node)
+        ) {
+            literals.push([node.getStart(sf), node.getEnd()]);
+        }
+        ts.forEachChild(node, visit);
+    }
+    visit(sf);
+    literals.sort((a, b) => a[0] - b[0]);
+
+    const compactChunk = (chunk, isStart) => {
+        let out = chunk
+            .replace(/\/\*[\s\S]*?\*\//g, m => (m.includes('\n') ? '\n' : ' '))
+            .replace(/\/\/[^\n]*/g, '')
+            .replace(/[ \t]+\n/g, '\n')
+            .replace(/\n[ \t]+/g, '\n')
+            .replace(/\n{2,}/g, '\n')
+            .replace(/[ \t]{2,}/g, ' ');
+        if (isStart) out = out.replace(/^[ \t]+/, '');
+        return out;
+    };
+
+    const parts = [];
+    let pos = 0;
+    for (const [start, end] of literals) {
+        if (start > pos) {
+            parts.push(compactChunk(code.slice(pos, start), pos === 0));
+        }
+        if (end > pos) {
+            const litStart = Math.max(start, pos);
+            parts.push(code.slice(litStart, end));
+            pos = end;
+        }
+    }
+    if (pos < code.length) {
+        parts.push(compactChunk(code.slice(pos), pos === 0));
+    }
+    const compacted = parts.join('').trim() + '\n';
+    const check = ts.createSourceFile('app.min.js', compacted, ts.ScriptTarget.ES2022, false, ts.ScriptKind.JS);
+    if (Array.isArray(check.parseDiagnostics) && check.parseDiagnostics.length > 0) {
+        throw new Error(`Compacted dist/app.js failed JS syntax check (${check.parseDiagnostics.length} diagnostics)`);
+    }
+    return compacted;
+}
+
 if (!wasmOnly) {
     console.log('[3/4] Compiling TypeScript (src/**/*.ts -> dist/app.js, src/sw.ts -> sw.js)...');
     const tscBin = path.join(rootDir, 'node_modules', 'typescript', 'bin', 'tsc');
     execSync(`node "${tscBin}" -p tsconfig.json`, { cwd: rootDir, env, stdio: 'inherit' });
     execSync(`node "${tscBin}" -p tsconfig.sw.json`, { cwd: rootDir, env, stdio: 'inherit' });
 
-    console.log('[4/4] Pre-rendering APP_SHELL_HTML into index.html (#mf-root)...');
     const appJsPath = path.join(rootDir, 'dist', 'app.js');
+    const rawJs = fs.readFileSync(appJsPath, 'utf8');
+    const compactedJs = compactBuiltJs(rawJs);
+    fs.writeFileSync(appJsPath, compactedJs, 'utf8');
+    console.log(
+        `      Compacted dist/app.js (${Buffer.byteLength(rawJs, 'utf8')} -> ${Buffer.byteLength(compactedJs, 'utf8')} bytes)`
+    );
+
+    console.log('[4/4] Pre-rendering APP_SHELL_HTML into index.html (#mf-root)...');
     const indexHtmlPath = path.join(rootDir, 'index.html');
     const shellHtml = evaluateAppShellHtml(appJsPath);
     injectPrerenderedShell(indexHtmlPath, shellHtml);

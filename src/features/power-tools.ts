@@ -159,7 +159,7 @@ let omniboxMatchedMeals: SavedMeal[] = [];
 let omniboxLastParsed: NaturalMealParseOutput | null = null;
 
 const NATURAL_MEAL_UNIT_PATTERN: string =
-    '(?:g|gms?|grams?|kg|kgs?|kilograms?|oz|ounces?|lbs?|pounds?|ml|mls?|millilit(?:er|re)s?|l|lit(?:er|re)s?|fl\\.?\\s*oz|fluid\\s+ounces?|tbsp|tbsps?|tbs|tablespoons?|tsp|tsps?|teaspoons?|cups?|scoops?|slices?|servings?|pcs?|pieces?|cans?|tins?|cloves?|katoris?|vatis?|bowls?|bowlfuls?|plates?|thalis?|glass(?:es)?|mugs?|ladles?|karchh?is?|skewers?|rolls?|patt(?:y|ies)|rotis?|chapat(?:i|is|ti|tis)|phulkas?|parathas?|parottas?|naans?|kulchas?|pooris?|puris?|bhatur(?:a|as|e)|theplas?|bhakris?|luchis?|appams?|idl(?:i|is|y|ys)|dosas?|dosais?|vadas?|uttapams?|samosas?|kachoris?|pakoras?|dhoklas?|tikkis?|chillas?|papads?|ladoos?|laddus?|jalebis?|gulab\\s+jamuns?|jamuns?|rasgullas?|momos?|dumplings?|gyozas?|baos?|buns?|onigiris?|sushis?|wontons?|tacos?|burritos?|quesadillas?|tamales?|empanadas?|arepas?|pupusas?|enchiladas?|churros?|croissants?|pretzels?|pierogis?|pancakes?|crepes?|bagels?|muffins?|scones?|crumpets?|falafels?|pitas?|tortillas?|wraps?|kebabs?|kabobs?|kababs?|plantains?|eggs?)';
+    '(?:g|gms?|grams?|kg|kgs?|kilograms?|oz|ounces?|lbs?|pounds?|ml|mls?|millilit(?:er|re)s?|l|lit(?:er|re)s?|fl\\.?\\s*oz|fluid\\s+ounces?|tbsp|tbsps?|tbs|tablespoons?|tsp|tsps?|teaspoons?|cups?|scoops?|slices?|servings?|pcs?|pieces?|cans?|tins?|bottles?|packs?|packets?|box(?:es)?|tubs?|jars?|cartons?|trays?|sticks?|bars?|squares?|cubes?|biscuits?|cookies?|rusks?|cloves?|katoris?|vatis?|bowls?|bowlfuls?|plates?|thalis?|glass(?:es)?|mugs?|ladles?|karchh?is?|skewers?|rolls?|patt(?:y|ies)|rotis?|chapat(?:i|is|ti|tis)|phulkas?|parathas?|parottas?|naans?|kulchas?|pooris?|puris?|bhatur(?:a|as|e)|theplas?|bhakris?|luchis?|appams?|idl(?:i|is|y|ys)|dosas?|dosais?|vadas?|uttapams?|samosas?|kachoris?|pakoras?|dhoklas?|tikkis?|chillas?|papads?|ladoos?|laddus?|jalebis?|gulab\\s+jamuns?|jamuns?|rasgullas?|momos?|dumplings?|gyozas?|baos?|buns?|onigiris?|sushis?|wontons?|tacos?|burritos?|quesadillas?|tamales?|empanadas?|arepas?|pupusas?|enchiladas?|churros?|croissants?|pretzels?|pierogis?|pancakes?|crepes?|bagels?|muffins?|scones?|crumpets?|falafels?|pitas?|tortillas?|wraps?|kebabs?|kabobs?|kababs?|plantains?|eggs?)';
 
 const NATURAL_MEAL_QTY_UNIT_RE: RegExp = new RegExp(
     `(?:^|[\\s(])(?:(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+[½¼¾⅓⅔⅛⅜⅝⅞]|\\d+(?:\\.\\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞])\\s*|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|couple|half|quarter)\\s+)${NATURAL_MEAL_UNIT_PATTERN}\\b`,
@@ -167,7 +167,7 @@ const NATURAL_MEAL_QTY_UNIT_RE: RegExp = new RegExp(
 );
 
 const NATURAL_MEAL_VESSEL_OF_RE: RegExp =
-    /^(?:cups?|scoops?|slices?|servings?|tbsp|tsp|tablespoons?|teaspoons?|katoris?|vatis?|bowls?|plates?|thalis?|glass(?:es)?|mugs?|ladles?|karchh?is?)\s+of\s+\S/i;
+    /^(?:cups?|scoops?|slices?|servings?|tbsp|tsp|tablespoons?|teaspoons?|bottles?|cans?|packs?|packets?|box(?:es)?|tubs?|jars?|cartons?|trays?|katoris?|vatis?|bowls?|plates?|thalis?|glass(?:es)?|mugs?|ladles?|karchh?is?)\s+of\s+\S/i;
 
 const NATURAL_MEAL_COMPOUND_DISH_RE: RegExp =
     /\b(?:hot\s+and\s+sour(?:\s+soup)?|(?:jamaican\s+)?rice\s+and\s+peas|bangers\s+and\s+mash|(?:british\s+)?sausages\s+and\s+mash|beef\s+and\s+broccoli(?:\s+stir[\s-]?fry)?|(?:thai\s+)?green\s+curry\s+with\s+chicken|chicken\s+satay\s+with\s+peanut\s+sauce|steak\s+and\s+ale(?:\s+pie)?|fish\s+and\s+chips|mac(?:aroni)?\s+and\s+cheese|sweet\s+and\s+sour|peanut\s+butter\s+and\s+jelly|cookies\s+and\s+cream)\b/gi;

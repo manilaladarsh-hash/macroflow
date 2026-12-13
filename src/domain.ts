@@ -311,7 +311,7 @@ function searchLocalUnified(
         prioritizedFoods.push(...rustWasm.localFuzzyMatches(normQuery, cachedFoods));
     }
 
-    // 4b. Verified Offline Indian Packaged Barcodes (triggered ONLY by barcode digits or Indian brand names)
+    // 4b. Verified Offline Indian & Global Packaged Barcodes (triggered ONLY by barcode digits or brand names)
     if (
         includeStaples &&
         (!hasCuisineFilter || cuisineLower === 'indian') &&
@@ -320,6 +320,16 @@ function searchLocalUnified(
         const packagedHits: FoodItem[] = searchBuiltinIndianPackaged(rawTrimmed, 12);
         if (packagedHits.length > 0) {
             prioritizedFoods.push(...packagedHits);
+        }
+    }
+    if (includeStaples && typeof searchBuiltinGlobalPackaged === 'function') {
+        const globalPackagedHits: FoodItem[] = searchBuiltinGlobalPackaged(
+            rawTrimmed,
+            12,
+            hasCuisineFilter ? rawCuisine : undefined
+        );
+        if (globalPackagedHits.length > 0) {
+            prioritizedFoods.push(...globalPackagedHits);
         }
     }
 
@@ -458,6 +468,14 @@ function isIndianBarcode(raw: string): boolean {
 
 function isLikelyFssaiLicense(raw: string): boolean {
     return rustWasm.isLikelyFssaiLicense(raw);
+}
+
+function isInstoreVariableBarcode(raw: string): boolean {
+    return rustWasm.isInstoreVariableBarcode(raw);
+}
+
+function classifyBarcodeRegion(raw: string): string {
+    return rustWasm.classifyBarcodeRegion(raw);
 }
 
 function usdaGtinSpellings(rawCode: string): string[] {
@@ -880,6 +898,12 @@ function parseNaturalMeal(text: string, extraFoods?: FoodItem[]): NaturalMealPar
         const indianPackaged: FoodItem[] = getIndianPackagedFoodsForNlp(text);
         if (indianPackaged.length > 0) {
             extras.push(...indianPackaged);
+        }
+    }
+    if (typeof getGlobalPackagedFoodsForNlp === 'function') {
+        const globalPackaged: FoodItem[] = getGlobalPackagedFoodsForNlp(text);
+        if (globalPackaged.length > 0) {
+            extras.push(...globalPackaged);
         }
     }
     return rustWasm.parseNaturalMeal(text, extras);

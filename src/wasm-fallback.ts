@@ -236,6 +236,53 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return state <= 38 && year >= 6 && year <= 35;
     };
 
+    const isInstoreVariableBarcode = (raw: string): boolean => {
+        const c = cleanBarcode(raw);
+        if (!isValidGtin(c)) return false;
+        if (c.length === 12) return c[0] === '2';
+        if (c.length === 13) return c[0] === '2' || c.startsWith('02');
+        if (c.length === 14) return c.startsWith('02') || c.startsWith('002');
+        return false;
+    };
+
+    const classifyBarcodeRegion = (raw: string): string => {
+        const c = cleanBarcode(raw);
+        if (!c || !/^\d+$/.test(c) || isInstoreVariableBarcode(c)) return '';
+        let p = -1;
+        if (c.length === 8) {
+            if (expandUpcE(c) !== null) return 'North American & Oceanian';
+            if (!isValidGtin(c)) return '';
+            p = Number(c.slice(0, 3));
+        } else if (c.length === 12) {
+            return isValidGtin(c) ? 'North American & Oceanian' : '';
+        } else if (c.length === 13) {
+            if (!isValidGtin(c)) return '';
+            p = Number(c.slice(0, 3));
+        } else if (c.length === 14) {
+            if (!isValidGtin(c)) return '';
+            p = Number(c.slice(1, 4));
+        } else {
+            return '';
+        }
+        if (p === 890) return 'Indian';
+        if ((p >= 0 && p <= 139) || p === 754 || p === 755 || (p >= 930 && p <= 949)) return 'North American & Oceanian';
+        if ((p >= 450 && p <= 459) || p === 471 || p === 489 || (p >= 490 && p <= 499) || (p >= 690 && p <= 699) || p === 880) return 'East Asian';
+        if (p === 480 || p === 885 || p === 888 || p === 893 || p === 899 || p === 955) return 'Southeast Asian';
+        if (p === 479 || p === 894 || p === 896) return 'South Asian';
+        if (p === 528 || p === 621 || p === 622 || (p >= 625 && p <= 629) || p === 729 || p === 868 || p === 869) return 'Middle Eastern';
+        if (p === 600 || p === 601 || p === 603 || p === 604 || p === 609 || p === 611 || p === 613 || p === 615 || p === 616 || (p >= 618 && p <= 620) || p === 624) return 'African';
+        if ((p >= 740 && p <= 746) || p === 750 || p === 759 || p === 770 || p === 771 || p === 773 || p === 775 || p === 777 || p === 779 || p === 780 || p === 784 || p === 786 || p === 789 || p === 790) return 'Latin American & Caribbean';
+        if (
+            (p >= 300 && p <= 379) || p === 380 || p === 383 || p === 385 || p === 387 ||
+            (p >= 400 && p <= 440) || (p >= 460 && p <= 469) || (p >= 474 && p <= 477) || p === 482 ||
+            (p >= 500 && p <= 509) || p === 520 || p === 521 || (p >= 529 && p <= 531) || p === 535 || p === 539 ||
+            (p >= 540 && p <= 549) || p === 560 || p === 569 || (p >= 570 && p <= 579) || p === 590 || p === 594 || p === 599 ||
+            (p >= 640 && p <= 649) || (p >= 700 && p <= 709) || (p >= 730 && p <= 739) || (p >= 760 && p <= 769) ||
+            (p >= 800 && p <= 849) || (p >= 858 && p <= 860) || (p >= 870 && p <= 879) || (p >= 900 && p <= 919)
+        ) return 'European';
+        return '';
+    };
+
     const titleCaseIfShouting = (text: string): string => {
         const t = String(text ?? '').trim();
         if (!t || t !== t.toUpperCase()) return t;
@@ -485,6 +532,62 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     }
                     if (!lblLower.includes('cup')) {
                         options.push({ id: 'cup', label: 'cup (150 ml)', size: 150, step: 0.5, defaultAmount: 1 });
+                    }
+                }
+            } else {
+                const regionStr = valToStr(food?.region).trim();
+                const typeLower = valToStr(food?.type).toLowerCase();
+                const isExternalDb = typeLower === 'open food facts' || typeLower === 'usda branded';
+                if (regionStr && !isExternalDb) {
+                    const lblLower = servingLabel.toLowerCase();
+                    const nameLower = valToStr(food?.name).toLowerCase();
+                    if (unit === 'g') {
+                        const isDishOrSnack = [
+                            'mixed dish', 'grain', 'snack', 'sweet', 'meat', 'seafood', 'vegetable'
+                        ].includes(typeLower);
+                        const isSpoonItem =
+                            typeLower === 'fats/oils' ||
+                            typeLower === 'condiment' ||
+                            (!isDishOrSnack && [
+                                'peanut butter', 'almond butter', 'hazelnut spread', 'nutella',
+                                'vegemite', 'marmite', 'mayonnaise', 'mayo', 'kewpie', 'sriracha',
+                                'chili crisp', 'ketchup', 'soy sauce', 'kecap', 'hummus', 'tahini',
+                                'cream cheese', 'butter', 'honey', 'jam', 'conserve', 'pesto',
+                                'miso', 'olive oil', 'sesame oil', 'milo'
+                            ].some(kw => nameLower.includes(kw)));
+                        if (isSpoonItem) {
+                            if (!lblLower.includes('tbsp') && !lblLower.includes('tablespoon')) {
+                                options.push({ id: 'tbsp', label: 'tbsp (15 g)', size: 15, step: 0.5, defaultAmount: 1 });
+                            }
+                            if (!lblLower.includes('tsp') && !lblLower.includes('teaspoon')) {
+                                options.push({ id: 'tsp', label: 'tsp (5 g)', size: 5, step: 0.5, defaultAmount: 1 });
+                            }
+                        } else if (['mixed dish', 'grain', 'legume', 'dairy/eggs', 'vegetable', 'fruit'].includes(typeLower)) {
+                            const isCountable = [
+                                'slice', 'piece', 'pc', 'bar', 'cookie', 'biscuit', 'cracker', 'crispbread', 'rusk',
+                                'taco', 'burrito', 'wrap', 'tortilla', 'dumpling', 'gyoza', 'momo', 'bao', 'bun',
+                                'roll', 'onigiri', 'nigiri', 'sushi', 'croissant', 'bagel', 'muffin', 'waffle',
+                                'pancake', 'falafel', 'pita', 'skewer', 'kebab', 'sausage', 'empanada', 'arepa',
+                                'pupusa', 'tamale', 'churro', 'pierogi', 'egg', 'stick', 'cube', 'square', 'patty',
+                                'fillet', 'breast', 'steak', 'roti', 'naan', 'idli', 'dosa', 'samosa', 'can',
+                                'bottle', 'packet', 'pack', 'pouch', 'sachet', 'tray', 'tub'
+                            ].some(kw => lblLower.includes(kw));
+                            if (!isCountable) {
+                                if (!lblLower.includes('bowl')) {
+                                    options.push({ id: 'bowl', label: 'bowl (250 g)', size: 250, step: 0.5, defaultAmount: 1 });
+                                }
+                                if (!lblLower.includes('cup')) {
+                                    options.push({ id: 'cup', label: 'cup (200 g)', size: 200, step: 0.5, defaultAmount: 1 });
+                                }
+                            }
+                        }
+                    } else if (unit === 'ml') {
+                        if (!lblLower.includes('glass')) {
+                            options.push({ id: 'glass', label: 'glass (250 ml)', size: 250, step: 0.5, defaultAmount: 1 });
+                        }
+                        if (!lblLower.includes('cup')) {
+                            options.push({ id: 'cup', label: 'cup (240 ml)', size: 240, step: 0.5, defaultAmount: 1 });
+                        }
                     }
                 }
             }
@@ -1397,7 +1500,11 @@ function createMacroFlowJsFallback(): RustWasmApi {
         'falafel', 'falafels', 'pita', 'pitas', 'dolma', 'kibbeh', 'baklava',
         'skewer', 'skewers', 'kebab', 'kebabs', 'sausage', 'sausages',
         'link', 'links', 'plantain', 'plantains', 'egg', 'eggs',
-        'glass', 'glasses', 'mug', 'mugs'
+        'glass', 'glasses', 'mug', 'mugs',
+        'bottle', 'bottles', 'bar', 'bars', 'packet', 'packets', 'pack', 'packs',
+        'stick', 'sticks', 'square', 'squares', 'cube', 'cubes', 'cookie', 'cookies',
+        'crispbread', 'rusk', 'rusks', 'box', 'boxes', 'tub', 'tubs', 'jar', 'jars',
+        'carton', 'cartons', 'tray', 'trays'
     ]);
     const NLP_MEASURE_UNITS = new Set([
         'g', 'gm', 'gms', 'gram', 'grams', 'kg', 'ml', 'l', 'oz', 'fl', 'lb', 'lbs'
@@ -1944,6 +2051,8 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 case 'serving': case 'servings':
                 case 'packet': case 'packets': case 'pack': case 'packs': case 'pkt': case 'pkts':
                 case 'sachet': case 'sachets': case 'pouch': case 'pouches': case 'bar': case 'bars':
+                case 'bottle': case 'bottles': case 'box': case 'boxes': case 'tub': case 'tubs':
+                case 'jar': case 'jars': case 'carton': case 'cartons': case 'tray': case 'trays':
                     return { kind: 'serving' };
                 case 'katori': case 'katoris': case 'vati': case 'vatis': return { kind: 'katori' };
                 case 'bowl': case 'bowls': case 'bowlful': return { kind: 'bowl' };
@@ -1953,6 +2062,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 case 'piece': case 'pieces': case 'pc': case 'pcs': case 'can': case 'cans':
                 case 'tin': case 'tins': case 'clove': case 'cloves': case 'skewer': case 'skewers':
                 case 'roll': case 'rolls': case 'dumpling': case 'dumplings':
+                case 'stick': case 'sticks': case 'square': case 'squares': case 'cube': case 'cubes':
                     return { kind: 'piece', size: 'default' };
                 case 'small': case 'sm': return { kind: 'piece', size: 'small' };
                 case 'medium': case 'med': return { kind: 'piece', size: 'medium' };
@@ -3947,18 +4057,25 @@ function createMacroFlowJsFallback(): RustWasmApi {
         potassium: 'potassium', sodium: 'sodium', zinc: 'zinc', copper: 'copper', manganese: 'manganese',
         selenium: 'selenium', iodine: 'iodine', chromium: 'chromium', molybdenum: 'molybdenum'
     };
+    const parseOffNum = (raw: unknown): number | null => {
+        if (raw === null || raw === undefined) return null;
+        if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+        if (typeof raw === 'string') {
+            const t = raw.trim();
+            if (!t) return null;
+            const v = Number(t);
+            if (Number.isFinite(v)) return v;
+            if (t.includes(',') && !t.includes('.') && t.indexOf(',') === t.lastIndexOf(',')) {
+                const vc = Number(t.replace(',', '.'));
+                return Number.isFinite(vc) ? vc : null;
+            }
+        }
+        return null;
+    };
+
     const computeOffMicrosFallback = (nutriments: Record<string, unknown> | null | undefined): MicronutrientMap => {
         const n = asObj(nutriments);
-        const offNum = (k: string): number | null => {
-            const raw = n[k];
-            if (raw === null || raw === undefined) return null;
-            if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-            if (typeof raw === 'string' && raw.trim()) {
-                const v = Number(raw.trim());
-                return Number.isFinite(v) ? v : null;
-            }
-            return null;
-        };
+        const offNum = (k: string): number | null => parseOffNum(n[k]);
         const micros: MicronutrientMap = {};
         for (const spec of MACROFLOW_FALLBACK_DATA.micronutrients || []) {
             const mId = spec.id;
@@ -4009,6 +4126,8 @@ function createMacroFlowJsFallback(): RustWasmApi {
         formatBarcode,
         isIndianBarcode,
         isLikelyFssaiLicense,
+        isInstoreVariableBarcode,
+        classifyBarcodeRegion,
         usdaGtinSpellings,
         titleCaseIfShouting,
         pickIosCloseUpCameraIndex: (): number => -1,
@@ -4200,32 +4319,14 @@ function createMacroFlowJsFallback(): RustWasmApi {
         },
         offNumber: (n: Record<string, unknown> | null | undefined, key: string): number | null => {
             if (!n || typeof n !== 'object') return null;
-            const raw = n[key];
-            if (raw === null || raw === undefined) return null;
-            if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-            if (typeof raw === 'string') {
-                const t = raw.trim();
-                if (!t) return null;
-                const v = Number(t);
-                return Number.isFinite(v) ? v : null;
-            }
-            return null;
+            return parseOffNum(n[key]);
         },
         offMicrosPer100: (nutriments: Record<string, unknown> | null | undefined): MicronutrientMap =>
             computeOffMicrosFallback(nutriments),
         foodFromOpenFoodFactsProduct: (product: Record<string, unknown> | null | undefined, scannedCode = ''): FoodItem => {
             const p = asObj(product);
             const n = asObj(p.nutriments);
-            const offNum = (k: string): number | null => {
-                const raw = n[k];
-                if (raw === null || raw === undefined) return null;
-                if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-                if (typeof raw === 'string' && raw.trim()) {
-                    const v = Number(raw.trim());
-                    return Number.isFinite(v) ? v : null;
-                }
-                return null;
-            };
+            const offNum = (k: string): number | null => parseOffNum(n[k]);
             const parseWeight = (txt: string): [number, 'g' | 'ml'] | null => {
                 const tr = txt.trim();
                 if (!tr) return null;
@@ -4234,21 +4335,51 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 if (oi >= 0 && ci > oi + 1) slices.push(tr.slice(oi + 1, ci));
                 slices.push(tr);
                 for (const sl of slices) {
-                    const m = /(?:^|[^a-zA-Z])(\d+(?:\.\d+)?)\s*(ml|mls|millilitres?|milliliters?|gms?|grams?|g)(?![a-zA-Z])/i.exec(sl);
-                    if (m) {
-                        const v = Number(m[1]);
+                    const re = /(?:^|[^a-zA-Z])(\d+(?:[.,]\d+)?)\s*(fl\.?\s*(?:oz|ounces?)|fluid\s+(?:oz|ounces?)|floz|ml|mls|millilitres?|milliliters?|cl|litres?|liters?|l|gms?|grams?|g|ounces?|oz)(?![a-zA-Z])/gi;
+                    let m: RegExpExecArray | null;
+                    while ((m = re.exec(sl)) !== null) {
+                        const rawVal = Number(m[1].replace(',', '.'));
+                        const uw = m[2].toLowerCase().replace(/[\s.]+/g, '');
+                        let mult = 1;
+                        let u: 'g' | 'ml' = 'g';
+                        let shouldRound = false;
+                        if (uw === 'ml' || uw === 'mls' || uw.startsWith('millil')) {
+                            u = 'ml';
+                        } else if (uw === 'cl') {
+                            mult = 10; u = 'ml'; shouldRound = true;
+                        } else if (uw === 'l' || uw.startsWith('liter') || uw.startsWith('litre')) {
+                            mult = 1000; u = 'ml'; shouldRound = true;
+                        } else if (uw.startsWith('fl') || uw.startsWith('fluid')) {
+                            mult = 29.5735; u = 'ml'; shouldRound = true;
+                        } else if (uw === 'oz' || uw.startsWith('ounce')) {
+                            mult = 28.3495; u = 'g'; shouldRound = true;
+                        }
+                        const v = shouldRound ? round1(rawVal * mult) : rawVal * mult;
                         if (Number.isFinite(v) && v >= 1 && v <= 1000) {
-                            return [v, /^ml|^millil/i.test(m[2]) ? 'ml' : 'g'];
+                            return [v, u];
                         }
                     }
                 }
                 return null;
             };
-            const rawName = [
-                valToStr(p.product_name), valToStr(p.product_name_en), valToStr(p.product_name_hi),
-                valToStr(p.abbreviated_product_name), valToStr(p.generic_name_en), valToStr(p.generic_name)
-            ].find(s => s.trim().length > 0) || '';
-            const name = titleCaseIfShouting(rawName.trim());
+            const hasLatin = (s: string): boolean => (s.match(/[A-Za-z]/g)?.length ?? 0) >= 2;
+            const pMain = valToStr(p.product_name).trim();
+            const pEn = valToStr(p.product_name_en).trim();
+            let name = '';
+            if (pMain && !hasLatin(pMain) && pEn && hasLatin(pEn)) {
+                const enClean = titleCaseIfShouting(pEn);
+                name = enClean.includes(pMain) ? enClean : `${enClean} (${pMain})`;
+            } else {
+                const rawName = [
+                    pMain, pEn, valToStr(p.product_name_fr), valToStr(p.product_name_de),
+                    valToStr(p.product_name_es), valToStr(p.product_name_pt), valToStr(p.product_name_it),
+                    valToStr(p.product_name_nl), valToStr(p.product_name_pl), valToStr(p.product_name_hi),
+                    valToStr(p.product_name_ja), valToStr(p.product_name_ko), valToStr(p.product_name_zh),
+                    valToStr(p.product_name_th), valToStr(p.product_name_ar),
+                    valToStr(p.abbreviated_product_name), valToStr(p.generic_name_en), valToStr(p.generic_name)
+                ].find(s => s.trim().length > 0) || '';
+                name = titleCaseIfShouting(rawName.trim());
+            }
             const brand = titleCaseIfShouting(valToStr(p.brands).split(',')[0].trim());
             const servingSizeRaw = valToStr(p.serving_size).trim();
             const quantityRaw = valToStr(p.quantity).trim();
@@ -4256,7 +4387,10 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const hasExplicitQty = explicitQty !== null && explicitQty > 0;
             const parsedServing = parseWeight(servingSizeRaw);
             const parsedPackRaw = parseWeight(quantityRaw);
-            const parsedPack = parsedPackRaw && parsedPackRaw[0] >= 10 && parsedPackRaw[0] <= 250 ? parsedPackRaw : null;
+            const parsedPack =
+                parsedPackRaw && parsedPackRaw[0] >= 10 && parsedPackRaw[0] <= (parsedPackRaw[1] === 'ml' ? 500 : 250)
+                    ? parsedPackRaw
+                    : null;
             const servingQty = hasExplicitQty
                 ? explicitQty!
                 : parsedServing
@@ -4306,10 +4440,37 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const pCode = valToStr(p.code);
             const code = pCode || String(scannedCode || '');
             const tags = Array.isArray(p.countries_tags) ? p.countries_tags : [];
-            const isIndian =
+            const isIndianDirect =
                 isIndianBarcode(code) ||
                 tags.some(t => /(?:^|:)india$/i.test(String(t || '').trim())) ||
                 valToStr(p.countries).toLowerCase().split(/[^a-z]+/).includes('india');
+            const regionFromSlug = (slug: string): string => {
+                if (slug === 'india') return 'Indian';
+                if (['japan', 'south-korea', 'korea', 'china', 'taiwan', 'hong-kong'].includes(slug)) return 'East Asian';
+                if (['thailand', 'indonesia', 'malaysia', 'singapore', 'vietnam', 'philippines'].includes(slug)) return 'Southeast Asian';
+                if (['pakistan', 'bangladesh', 'sri-lanka', 'nepal'].includes(slug)) return 'South Asian';
+                if (['saudi-arabia', 'united-arab-emirates', 'uae', 'turkey', 'egypt', 'lebanon', 'israel', 'jordan', 'qatar', 'kuwait', 'bahrain', 'oman'].includes(slug)) return 'Middle Eastern';
+                if (['south-africa', 'nigeria', 'kenya', 'morocco', 'ghana', 'ethiopia', 'tunisia', 'algeria'].includes(slug)) return 'African';
+                if (['mexico', 'brazil', 'colombia', 'argentina', 'chile', 'peru', 'jamaica', 'venezuela', 'ecuador', 'dominican-republic', 'costa-rica'].includes(slug)) return 'Latin American & Caribbean';
+                if (['united-states', 'usa', 'canada', 'australia', 'new-zealand'].includes(slug)) return 'North American & Oceanian';
+                if (['france', 'united-kingdom', 'uk', 'germany', 'italy', 'spain', 'netherlands', 'belgium', 'switzerland', 'sweden', 'austria', 'ireland', 'poland', 'portugal', 'greece', 'denmark', 'norway', 'finland', 'czech-republic', 'hungary'].includes(slug)) return 'European';
+                return '';
+            };
+            let detectedRegion = isIndianDirect ? 'Indian' : classifyBarcodeRegion(code);
+            if (!detectedRegion) {
+                for (const t of tags) {
+                    const slug = String(t || '').trim().toLowerCase().split(':').pop() || '';
+                    const r = regionFromSlug(slug);
+                    if (r) { detectedRegion = r; break; }
+                }
+            }
+            if (!detectedRegion) {
+                for (const part of valToStr(p.countries).toLowerCase().split(',')) {
+                    const r = regionFromSlug(part.trim().replace(/\s+/g, '-'));
+                    if (r) { detectedRegion = r; break; }
+                }
+            }
+            const isIndian = detectedRegion === 'Indian';
             const imageUrl = [
                 valToStr(p.image_front_small_url), valToStr(p.image_small_url), valToStr(p.image_url)
             ].find(s => s.length > 0) || '';
@@ -4350,9 +4511,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 missingNutrition: kcal === null,
                 hasName: Boolean(name)
             };
-            if (isIndian) {
-                out.region = 'Indian';
-                out.cuisine = 'Indian';
+            if (detectedRegion) {
+                out.region = detectedRegion;
+                out.cuisine = detectedRegion;
             }
             return out;
         },
@@ -4376,7 +4537,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
             };
             let kcal = num(r.calories ?? r.energyKcal);
             if (kcal === 0) {
-                const kj = num(r.energyKj);
+                const kj = num(r.energyKj ?? r.kilojoules ?? r.kj);
                 if (kj > 0) kcal = kj / 4.184;
             }
             const protein = num(r.protein);
@@ -4409,13 +4570,17 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 warnings.push(`${Math.round(kcal)} kcal is more than ${formatAmount(size)} g of food can hold \u2014 check the serving size.`);
             }
             if (fiber !== undefined && fiber > carbs + 0.5) {
-                warnings.push(`Dietary fiber (${formatAmount(fiber)} g) exceeds total carbs (${formatAmount(carbs)} g) \u2014 check the label.`);
+                warnings.push(`Dietary fiber (${formatAmount(fiber)} g) exceeds total carbs (${formatAmount(carbs)} g) \u2014 check the label (on EU/UK/ANZ labels, fiber is listed separately from available carbs).`);
             }
             if (saturatedFat !== undefined && saturatedFat > fats + 0.5) {
                 warnings.push(`Saturated fat (${formatAmount(saturatedFat)} g) exceeds total fat (${formatAmount(fats)} g) \u2014 check the label.`);
             }
             const micros: MicronutrientMap = {};
-            if (r.sodiumMg !== null && r.sodiumMg !== undefined) micros.sodium = num(r.sodiumMg);
+            if (r.sodiumMg !== null && r.sodiumMg !== undefined) {
+                micros.sodium = num(r.sodiumMg);
+            } else if ((r.saltG !== null && r.saltG !== undefined) || (r.salt !== null && r.salt !== undefined)) {
+                micros.sodium = round1(num(r.saltG ?? r.salt) * 400);
+            }
             if (r.potassiumMg !== null && r.potassiumMg !== undefined) micros.potassium = num(r.potassiumMg);
             if (r.calciumMg !== null && r.calciumMg !== undefined) micros.calcium = num(r.calciumMg);
             if (r.ironMg !== null && r.ironMg !== undefined) micros.iron = num(r.ironMg);
