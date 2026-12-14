@@ -2334,11 +2334,89 @@ function saveDiaryPortion(): void {
     );
 }
 
+let labelMicrosExpanded = false;
+let activeLabelFood: FoodItem | null = null;
+
+const LABEL_KEY_MICRO_LIMIT = 4;
+const LABEL_PRIORITY_MICRO_IDS: ReadonlySet<string> = new Set<string>([
+    'sodium',
+    'potassium',
+    'iron',
+    'calcium',
+    'vitd',
+    'vitb12',
+    'vitc',
+    'folate',
+    'magnesium',
+    'zinc',
+    'vita',
+    'iodine'
+]);
+
+interface RankedLabelMicro {
+    def: MicronutrientDefinition;
+    val: number;
+    pct: number;
+    order: number;
+}
+
+function selectKeyLabelMicros(allEntries: RankedLabelMicro[]): RankedLabelMicro[] {
+    if (allEntries.length <= LABEL_KEY_MICRO_LIMIT) {
+        return allEntries;
+    }
+    const ranked = allEntries
+        .slice()
+        .sort((a: RankedLabelMicro, b: RankedLabelMicro): number => {
+            const aScore = a.pct + (LABEL_PRIORITY_MICRO_IDS.has(a.def.id) ? 8 : 0);
+            const bScore = b.pct + (LABEL_PRIORITY_MICRO_IDS.has(b.def.id) ? 8 : 0);
+            if (bScore !== aScore) return bScore - aScore;
+            return a.order - b.order;
+        });
+    const picked: RankedLabelMicro[] = ranked.slice(0, LABEL_KEY_MICRO_LIMIT);
+    // Always surface notable sodium (>= 15% daily target) in the key summary if not already included
+    const sodiumEntry = allEntries.find((x: RankedLabelMicro): boolean => x.def.id === 'sodium');
+    if (
+        sodiumEntry &&
+        sodiumEntry.pct >= 15 &&
+        !picked.some((x: RankedLabelMicro): boolean => x.def.id === 'sodium')
+    ) {
+        picked[picked.length - 1] = sodiumEntry;
+    }
+    return picked;
+}
+
+function toggleLabelMicros(): void {
+    labelMicrosExpanded = !labelMicrosExpanded;
+    if (activeLabelFood) {
+        renderNutritionLabel(activeLabelFood);
+    }
+    const scrollBody: any = domEl('label-scroll-body');
+    if (scrollBody) {
+        const targetTop: number = labelMicrosExpanded
+            ? Math.max(0, (domEl('label-micros-section')?.offsetTop || 0) + 1)
+            : 0;
+        if (typeof scrollBody.scrollTo === 'function') {
+            try {
+                scrollBody.scrollTo({ top: targetTop, behavior: 'smooth' });
+            } catch (_err) {
+                scrollBody.scrollTop = targetTop;
+            }
+        } else {
+            scrollBody.scrollTop = targetTop;
+        }
+    }
+}
+
 function openNutritionLabel(
     food: FoodItem,
     diaryContext: DiaryEntryContext | null = null
 ): void {
+    labelMicrosExpanded = false;
+    activeLabelFood = food;
     showOverlay('modal-nutrition-facts');
+
+    const scrollBody: any = domEl('label-scroll-body');
+    if (scrollBody) scrollBody.scrollTop = 0;
 
     if (diaryContext) {
         const cloned: FoodItem = JSON.parse(JSON.stringify(food)) as FoodItem;
@@ -2396,11 +2474,16 @@ function openNutritionLabel(
 
     renderNutritionLabel(food);
     if (activeDiaryPortion && prefersPointer()) {
-        domEl('label-portion-amount')?.focus?.();
+        try {
+            domEl('label-portion-amount')?.focus?.({ preventScroll: true });
+        } catch (_err) {
+            domEl('label-portion-amount')?.focus?.();
+        }
     }
 }
 
 function renderNutritionLabel(food: FoodItem): void {
+    activeLabelFood = food;
     const nameEl: any = domEl('label-food-name');
     if (nameEl) nameEl.innerText = food.name;
 
@@ -2443,25 +2526,62 @@ function renderNutritionLabel(food: FoodItem): void {
     const container: any = domEl('label-micros-panel');
     if (!container) return;
     container.innerHTML = '';
-    let shown = 0;
+
+    const allMicros: RankedLabelMicro[] = [];
     if (food.micros) {
-        micronutrients.forEach((m: MicronutrientDefinition): void => {
+        micronutrients.forEach((m: MicronutrientDefinition, order: number): void => {
             const val: number = Number(food.micros?.[m.id]) || 0;
             if (val > 0) {
-                shown++;
                 const pct: number = Math.round((val / (appState.targets[m.targetKey] || 1)) * 100);
-                const div: any = document.createElement('div');
-                div.className = 'row';
-                div.innerHTML = `<span>${escapeHTML(m.name)}</span><span>${val < 10 ? val.toFixed(2) : val.toFixed(1)} ${escapeHTML(m.unit)} <span class="faint">· ${pct}%</span></span>`;
-                container.appendChild(div);
+                allMicros.push({ def: m, val, pct, order });
             }
         });
     }
-    if (!shown) {
+
+    const totalCount: number = allMicros.length;
+    const hasMore: boolean = totalCount > LABEL_KEY_MICRO_LIMIT;
+    const visibleMicros: RankedLabelMicro[] =
+        labelMicrosExpanded || !hasMore ? allMicros : selectKeyLabelMicros(allMicros);
+
+    const headingEl: any = domEl('label-micros-heading');
+    if (headingEl) {
+        headingEl.innerText =
+            !totalCount || !hasMore || labelMicrosExpanded
+                ? 'Vitamins & minerals'
+                : 'Key nutrients';
+    }
+    const countEl: any = domEl('label-micros-count');
+    if (countEl) {
+        countEl.innerText = totalCount > 0 ? `${totalCount} tracked` : '';
+    }
+
+    if (visibleMicros.length > 0) {
+        visibleMicros.forEach((entry: RankedLabelMicro): void => {
+            const div: any = document.createElement('div');
+            div.className = 'row';
+            div.innerHTML = `<span>${escapeHTML(entry.def.name)}</span><span>${entry.val < 10 ? entry.val.toFixed(2) : entry.val.toFixed(1)} ${escapeHTML(entry.def.unit)} <span class="faint">· ${entry.pct}%</span></span>`;
+            container.appendChild(div);
+        });
+    } else {
         const p: any = document.createElement('p');
         p.className = 'small faint py-2';
         p.innerText = 'No vitamin or mineral data for this food.';
         container.appendChild(p);
+    }
+
+    const toggleBtn: any = domEl('label-micros-toggle');
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('hidden', !hasMore);
+        if (typeof toggleBtn.setAttribute === 'function') {
+            toggleBtn.setAttribute('aria-expanded', String(Boolean(hasMore && labelMicrosExpanded)));
+        }
+        toggleBtn.classList.toggle('is-expanded', Boolean(hasMore && labelMicrosExpanded));
+        const toggleText: any = domEl('label-micros-toggle-text');
+        if (toggleText) {
+            toggleText.innerText = labelMicrosExpanded
+                ? 'Show key nutrients only'
+                : `Show all ${totalCount} vitamins & minerals`;
+        }
     }
 }
 
@@ -2500,5 +2620,7 @@ function removeActiveDiaryEntry(): void {
 
 function closeNutritionFactsModal(): void {
     activeDiaryPortion = null;
+    activeLabelFood = null;
+    labelMicrosExpanded = false;
     hideOverlay('modal-nutrition-facts');
 }

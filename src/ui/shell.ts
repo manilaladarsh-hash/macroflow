@@ -1733,57 +1733,71 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 11. FOOD DETAILS / DIARY ENTRY EDITOR -->
 <div id="modal-nutrition-facts" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="label-food-name">
     <div class="overlay-backdrop" onclick="closeNutritionFactsModal()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div class="min-w-0">
-                <h3 id="label-food-name">Food</h3>
-                <p id="label-food-brand"></p>
-            </div>
-            <button type="button" class="icon-btn" onclick="closeNutritionFactsModal()" aria-label="Close">${svgIcon('xmark')}</button>
-        </div>
-
-        <form id="label-portion-controls" class="hidden field mb-4" onsubmit="event.preventDefault(); saveDiaryPortion()">
-            <label for="label-portion-amount">Amount eaten (<span id="label-portion-unit"></span>)</label>
-            <div class="amount-row">
-                <button type="button" class="stepper" onclick="stepDiaryPortion(-1)" aria-label="Decrease portion">−</button>
-                <input id="label-portion-amount" type="number" inputmode="decimal" min="0.01" step="any" required oninput="previewDiaryPortion()" class="input">
-                <select id="label-portion-unit-select" class="select" onchange="onDiaryUnitChange()" aria-label="Portion unit"></select>
-                <button type="button" class="stepper" onclick="stepDiaryPortion(1)" aria-label="Increase portion">+</button>
-            </div>
-            <p id="label-portion-error" role="status" class="small" style="color:var(--danger)"></p>
-        </form>
-
-        <div class="nutri-summary">
-            <div class="nutri kcal"><b id="label-calories">0</b><span>kcal</span></div>
-            <div class="nutri"><b id="label-protein">0</b><span>protein g</span></div>
-            <div class="nutri"><b id="label-carbs">0</b><span>carbs g</span></div>
-            <div class="nutri"><b id="label-fat">0</b><span>fat g</span></div>
-        </div>
-        <div class="nutri-sub-row">
-            <span>Fiber <b id="label-fiber">0</b>g</span>
-            <span>Sugar <b id="label-sugar">0</b>g</span>
-            <span>Sat fat <b id="label-satfat">0</b>g</span>
-        </div>
-        <p class="tiny faint mt-2"><span id="label-serving-display">100 g</span> · <span id="label-protein-pct">0</span>% of protein target · <span id="label-carbs-pct">0</span>% carbs · <span id="label-fat-pct">0</span>% fat</p>
-
-        <p class="list-label mt-5 mb-1">Vitamins &amp; minerals</p>
-        <div class="detail-list" id="label-micros-panel"></div>
-
-        <div id="label-meal-field" class="field mt-5 hidden">
-            <label>Meal</label>
-            <div class="seg" id="label-meal-seg" role="group" aria-label="Move to meal">
-                <button type="button" data-meal="breakfast" onclick="setEntryMeal('breakfast')">Breakfast</button>
-                <button type="button" data-meal="lunch" onclick="setEntryMeal('lunch')">Lunch</button>
-                <button type="button" data-meal="dinner" onclick="setEntryMeal('dinner')">Dinner</button>
-                <button type="button" data-meal="snacks" onclick="setEntryMeal('snacks')">Snacks</button>
+    <div class="sheet sheet-flex">
+        <div class="sheet-sticky-top">
+            <div class="grabber"></div>
+            <div class="sheet-head">
+                <div class="min-w-0 flex-1">
+                    <h3 id="label-food-name">Food</h3>
+                    <p id="label-food-brand"></p>
+                </div>
+                <button type="button" class="icon-btn shrink-0" onclick="closeNutritionFactsModal()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
         </div>
-        <div id="label-routine-bar" class="label-routine-bar hidden mt-3">
-            <button type="button" id="label-fav-btn" class="chip" onclick="toggleLabelFavorite()">${svgIcon('star')}<span>Pin usual</span></button>
-            <button type="button" id="label-recurring-btn" class="chip" onclick="toggleLabelRecurring()">${svgIcon('repeat')}<span>Repeat daily</span></button>
+
+        <div class="sheet-scroll-body" id="label-scroll-body">
+            <form id="label-portion-controls" class="hidden field mb-3" onsubmit="event.preventDefault(); saveDiaryPortion()">
+                <label for="label-portion-amount">Amount eaten (<span id="label-portion-unit"></span>)</label>
+                <div class="amount-row">
+                    <button type="button" class="stepper" onclick="stepDiaryPortion(-1)" aria-label="Decrease portion">−</button>
+                    <input id="label-portion-amount" type="number" inputmode="decimal" min="0.01" step="any" required oninput="previewDiaryPortion()" class="input">
+                    <select id="label-portion-unit-select" class="select" onchange="onDiaryUnitChange()" aria-label="Portion unit"></select>
+                    <button type="button" class="stepper" onclick="stepDiaryPortion(1)" aria-label="Increase portion">+</button>
+                </div>
+                <p id="label-portion-error" role="status" class="small" style="color:var(--danger)"></p>
+            </form>
+
+            <div class="nutri-summary">
+                <div class="nutri kcal"><b id="label-calories">0</b><span>kcal</span></div>
+                <div class="nutri"><b id="label-protein">0</b><span>protein g</span></div>
+                <div class="nutri"><b id="label-carbs">0</b><span>carbs g</span></div>
+                <div class="nutri"><b id="label-fat">0</b><span>fat g</span></div>
+            </div>
+            <div class="nutri-sub-row">
+                <span>Fiber <b id="label-fiber">0</b>g</span>
+                <span>Sugar <b id="label-sugar">0</b>g</span>
+                <span>Sat fat <b id="label-satfat">0</b>g</span>
+            </div>
+            <p class="tiny faint mt-2"><span id="label-serving-display">100 g</span> · <span id="label-protein-pct">0</span>% of protein target · <span id="label-carbs-pct">0</span>% carbs · <span id="label-fat-pct">0</span>% fat</p>
+
+            <div id="label-meal-field" class="field mt-4 hidden">
+                <label>Meal</label>
+                <div class="seg" id="label-meal-seg" role="group" aria-label="Move to meal">
+                    <button type="button" data-meal="breakfast" onclick="setEntryMeal('breakfast')">Breakfast</button>
+                    <button type="button" data-meal="lunch" onclick="setEntryMeal('lunch')">Lunch</button>
+                    <button type="button" data-meal="dinner" onclick="setEntryMeal('dinner')">Dinner</button>
+                    <button type="button" data-meal="snacks" onclick="setEntryMeal('snacks')">Snacks</button>
+                </div>
+            </div>
+            <div id="label-routine-bar" class="label-routine-bar hidden mt-3">
+                <button type="button" id="label-fav-btn" class="chip" onclick="toggleLabelFavorite()">${svgIcon('star')}<span>Pin usual</span></button>
+                <button type="button" id="label-recurring-btn" class="chip" onclick="toggleLabelRecurring()">${svgIcon('repeat')}<span>Repeat daily</span></button>
+            </div>
+
+            <div id="label-micros-section" class="label-micros-section mt-4">
+                <div class="label-micros-head">
+                    <p class="list-label" id="label-micros-heading">Key nutrients</p>
+                    <span class="tiny faint num" id="label-micros-count"></span>
+                </div>
+                <div class="detail-list label-micros-list" id="label-micros-panel"></div>
+                <button type="button" id="label-micros-toggle" class="btn btn-soft btn-sm btn-block label-micros-toggle hidden" onclick="toggleLabelMicros()" aria-expanded="false" aria-controls="label-micros-panel">
+                    <span id="label-micros-toggle-text">Show all vitamins &amp; minerals</span>
+                    <span class="chevron-wrap" id="label-micros-chevron">${svgIcon('chevron-down')}</span>
+                </button>
+            </div>
         </div>
-        <div id="label-entry-actions" class="sheet-actions hidden">
+
+        <div id="label-entry-actions" class="sheet-actions sheet-sticky-bottom hidden">
             <button type="button" class="btn btn-danger" style="flex:0 0 auto" onclick="removeActiveDiaryEntry()" aria-label="Remove entry">${svgIcon('trash-can')}</button>
             <button type="button" class="btn btn-soft" style="flex:0 0 auto" onclick="duplicateActiveDiaryEntry()">${svgIcon('clone')}<span>Log again</span></button>
             <button type="button" id="label-portion-save" class="btn btn-primary" onclick="saveDiaryPortion()">Save</button>

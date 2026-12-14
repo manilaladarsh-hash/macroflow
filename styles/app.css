@@ -2869,8 +2869,8 @@ div + .hs-word {
     position: relative;
     width: 100%;
     max-width: 540px;
-    max-height: 92vh;
-    max-height: 92dvh;
+    max-height: 90%;
+    max-height: min(90%, 90dvh);
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--surface);
@@ -2906,6 +2906,7 @@ div + .hs-word {
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
 }
 
 .sheet-head p {
@@ -2926,6 +2927,50 @@ div + .hs-word {
 
 .sheet-actions .btn {
     flex: 1;
+}
+
+.sheet.sheet-flex {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+}
+
+.sheet-sticky-top {
+    flex-shrink: 0;
+    padding: 10px 18px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+}
+
+.sheet-sticky-top .grabber {
+    margin-bottom: 10px;
+}
+
+.sheet-sticky-top .sheet-head {
+    margin-bottom: 0;
+}
+
+.sheet-scroll-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 18px 18px;
+}
+
+.sheet.sheet-flex:has(> .sheet-sticky-bottom.hidden) .sheet-scroll-body {
+    padding-bottom: calc(20px + var(--safe-bottom));
+}
+
+.sheet-sticky-bottom {
+    flex-shrink: 0;
+    margin-top: 0;
+    padding: 12px 18px calc(14px + var(--safe-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
 }
 
 .screen {
@@ -3652,6 +3697,49 @@ details.options .opts {
 
 .detail-list .row span:first-child {
     color: var(--muted);
+}
+
+.label-micros-section {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+
+.label-micros-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.label-micros-head .list-label {
+    margin: 0;
+}
+
+.label-micros-list {
+    font-size: 13px;
+}
+
+.label-micros-list .row {
+    padding: 6px 0;
+}
+
+.label-micros-toggle {
+    margin-top: 10px;
+    justify-content: center;
+    gap: 6px;
+    font-weight: 600;
+}
+
+.label-micros-toggle .chevron-wrap {
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted);
+    transition: transform 0.18s ease;
+}
+
+.label-micros-toggle.is-expanded .chevron-wrap {
+    transform: rotate(180deg);
 }
 
 /* ---------- Global ⌘K Command & Omnibox Palette (#modal-omnibox) ---------- */
@@ -7833,9 +7921,13 @@ body {
     border-radius: var(--r-xs) !important;
 }
 
-.sheet,
+.sheet {
+    border-radius: 22px 22px 0 0 !important;
+}
+
+.overlay.center .sheet,
 .omnibox-palette {
-    border-radius: 16px !important;
+    border-radius: 18px !important;
 }
 
 .btn {
@@ -11329,12 +11421,20 @@ html.is-android-native body {
     html:not(.is-native-app) .scanner {
         inset: 0 !important;
         width: 100% !important;
+        height: 100% !important;
         max-width: none !important;
+        max-height: 100% !important;
         transform: none !important;
     }
     html:not(.is-native-app) .overlay .sheet,
     html:not(.is-native-app) .overlay .sheet.sheet-wide {
         max-width: 100% !important;
+        max-height: calc(100% - 28px) !important;
+        border-radius: 22px 22px 0 0 !important;
+    }
+    html:not(.is-native-app) .overlay.center .sheet {
+        max-height: calc(100% - 32px) !important;
+        border-radius: 20px !important;
     }
     html:not(.is-native-app) #toast-container {
         left: 12px !important;
