@@ -738,6 +738,7 @@ pub mod uk;
 pub mod usda;
 pub mod world;
 pub mod world_aliases;
+pub mod world_expanded;
 
 pub use core::{EXTENDED_STAPLE_FOODS, INITIAL_STAPLE_FOODS};
 pub use indian::INDIAN_STAPLE_FOODS;
@@ -748,6 +749,7 @@ pub use uk::UK_STAPLE_FOODS;
 pub use usda::USDA_STAPLE_FOODS;
 pub use world::WORLD_STAPLE_FOODS;
 pub use world_aliases::resolve_world_alias;
+pub use world_expanded::WORLD_EXPANDED_STAPLE_FOODS;
 
 pub fn all_staple_specs() -> impl Iterator<Item = &'static StapleFoodSpec> {
     INITIAL_STAPLE_FOODS
@@ -759,6 +761,7 @@ pub fn all_staple_specs() -> impl Iterator<Item = &'static StapleFoodSpec> {
         .chain(KERALA_STAPLE_FOODS.iter())
         .chain(UK_STAPLE_FOODS.iter())
         .chain(USDA_STAPLE_FOODS.iter())
+        .chain(WORLD_EXPANDED_STAPLE_FOODS.iter())
 }
 
 pub fn full_staple_foods_count() -> usize {
@@ -770,6 +773,7 @@ pub fn full_staple_foods_count() -> usize {
         + KERALA_STAPLE_FOODS.len()
         + UK_STAPLE_FOODS.len()
         + USDA_STAPLE_FOODS.len()
+        + WORLD_EXPANDED_STAPLE_FOODS.len()
 }
 
 pub fn initial_staple_foods_value() -> Value {

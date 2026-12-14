@@ -1659,10 +1659,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <section class="settings-section">
                 <h3>${svgIcon('barcode')}<span>Food databases</span></h3>
                 <div class="flex items-center justify-between gap-3">
-                    <span class="small muted">USDA FoodData Central</span>
+                    <span class="small muted">World &amp; USDA databases</span>
                     <span id="usda-status-badge" class="status-pill on" style="white-space:nowrap">No key needed</span>
                 </div>
-                <p class="small muted">All <b class="text-strong">12,299</b> official USDA FoodData Central foods (Foundation, SR Legacy &amp; FNDDS with micronutrients), <b class="text-strong">1,574</b> global &amp; regional staples, and <b class="text-strong">1,172</b> retail barcodes are built in and work offline with <b class="text-strong">zero API key</b>. Online barcode &amp; product search uses Open Food Facts for free — no account or key required.</p>
+                <p class="small muted">Over <b class="text-strong">63,000</b> foods work built-in offline with <b class="text-strong">zero API key</b>: <b class="text-strong">30,083</b> official lab foods (USDA, Canada CNF, UK CoFID, EU CIQUAL, Australia FSANZ, India IFCT/INDB, FAO Africa &amp; Brazil TACO), <b class="text-strong">1,729</b> global staples, and <b class="text-strong">32,987</b> retail barcodes across 55 countries. Online barcode &amp; product search uses Open Food Facts for free — no account or key required.</p>
                 <details class="options">
                     <summary><span>${svgIcon('sliders', 'mr-2')}Optional personal USDA API key (not required)</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
                     <div class="mt-2 flex flex-col gap-2">

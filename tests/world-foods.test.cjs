@@ -14,14 +14,14 @@ const VALID_CSS_TONES = new Set([
 ]);
 
 const WORLD_REGIONS = [
-    ['East Asian', 54, 40],
-    ['Southeast Asian', 32, 30],
-    ['South Asian', 16, 12],
-    ['Middle Eastern', 30, 22],
-    ['European', 255, 45],
-    ['African', 30, 22],
-    ['Latin American & Caribbean', 41, 35],
-    ['North American & Oceanian', 67, 20]
+    ['East Asian', 76, 40],
+    ['Southeast Asian', 50, 30],
+    ['South Asian', 28, 12],
+    ['Middle Eastern', 48, 22],
+    ['European', 283, 45],
+    ['African', 46, 22],
+    ['Latin American & Caribbean', 59, 35],
+    ['North American & Oceanian', 90, 20]
 ];
 
 const WORLD_ONLY_CUISINES = [
@@ -124,7 +124,7 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
     assert.equal(wFull.length, fFull.length);
     assert.ok(wFull.length >= 1000, `expected >= 1000 built-in staples, got ${wFull.length}`);
-    assert.equal(wFull.length, 1574);
+    assert.equal(wFull.length, 1729);
 
     // Zero case-insensitive duplicates across entire built-in catalog
     const lowerNames = wFull.map(f => f.name.toLowerCase());

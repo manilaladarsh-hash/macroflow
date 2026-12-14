@@ -12,6 +12,8 @@ const SHELL: string[] = [
     'config.js',
     'dist/app.js',
     'data/usda-fdc.json',
+    'data/world-nutrients.json',
+    'data/global-barcodes.json',
     'manifest.webmanifest',
     'icons/icon.svg',
     'icons/icon-192.png',

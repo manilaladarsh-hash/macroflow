@@ -28,6 +28,8 @@ const filesToCopy = [
     'manifest.webmanifest',
     path.join('dist', 'app.js'),
     path.join('data', 'usda-fdc.json'),
+    path.join('data', 'world-nutrients.json'),
+    path.join('data', 'global-barcodes.json'),
     path.join('styles', 'app.css'),
     path.join('icons', 'icon.svg'),
     path.join('icons', 'icon-192.png'),

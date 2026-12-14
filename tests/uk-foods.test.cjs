@@ -28,8 +28,8 @@ test('UK Encyclopedia: 201 new UK foods (208 British / 255 European / 1,574 tota
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1574);
-    assert.equal(fFull.length, 1574);
+    assert.equal(wFull.length, 1729);
+    assert.equal(fFull.length, 1729);
 
     const ukNew = wFull.slice(1262, 1463);
     assert.equal(ukNew.length, 201);
@@ -46,7 +46,7 @@ test('UK Encyclopedia: 201 new UK foods (208 British / 255 European / 1,574 tota
     const allBritish = wFull.filter(f => f.cuisine === 'British');
     assert.equal(allBritish.length, 208, `Expected 208 total British foods, got ${allBritish.length}`);
     const allEuropean = wFull.filter(f => f.region === 'European');
-    assert.equal(allEuropean.length, 255, `Expected 255 total European foods, got ${allEuropean.length}`);
+    assert.equal(allEuropean.length, 283, `Expected 283 total European foods, got ${allEuropean.length}`);
 
     // 1-decimal macros, tbsp density, Dual-Atwater, defaultPortionFood, buildPortionOptions, foodIcon parity
     const macroFields = ['protein', 'carbs', 'fats', 'fiber', 'sugar', 'addedSugar', 'saturatedFat'];

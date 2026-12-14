@@ -28,12 +28,12 @@ test('USDA Core Staples: 111 official USDA staples (1,574 total) with 100% WASM 
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1574);
-    assert.equal(fFull.length, 1574);
+    assert.equal(wFull.length, 1729);
+    assert.equal(fFull.length, 1729);
 
-    const usdaNew = wFull.slice(1463);
+    const usdaNew = wFull.slice(1463, 1574);
     assert.equal(usdaNew.length, 111);
-    for (let i = 1463; i < wFull.length; i++) {
+    for (let i = 1463; i < 1574; i++) {
         assert.equal(
             JSON.stringify(fFull[i]),
             JSON.stringify(wFull[i]),
