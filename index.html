@@ -1287,7 +1287,7 @@
                     <label class="check"><input type="checkbox" id="source-toggle-staples" onchange="onSearchSourceToggleChange()" checked>Built-in foods</label>
                     <label class="check"><input type="checkbox" id="source-toggle-custom" onchange="onSearchSourceToggleChange()" checked>My foods</label>
                     <label class="check"><input type="checkbox" id="source-toggle-off" onchange="onSearchSourceToggleChange()" checked>Open Food Facts</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA (needs key)</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA FoodData Central</label>
                     <label class="check"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
                     <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
                 </div>
@@ -1708,14 +1708,20 @@
                 <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg><span>Food databases</span></h3>
                 <div class="flex items-center justify-between gap-3">
                     <span class="small muted">USDA FoodData Central</span>
-                    <span id="usda-status-badge" class="status-pill off">Shared demo key</span>
+                    <span id="usda-status-badge" class="status-pill on" style="white-space:nowrap">No key needed</span>
                 </div>
-                <p class="small muted">Barcodes are looked up in Open Food Facts, then in USDA's database of US branded foods. USDA's shared demo key allows only a few lookups an hour; a free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">api.data.gov</a> removes that limit and adds USDA results to search.</p>
-                <form class="flex gap-2" onsubmit="event.preventDefault(); saveUsdaKeyFromSettings()">
-                    <input type="password" id="settings-usda-key" class="input flex-1 mono" placeholder="Paste USDA API key" autocomplete="off" aria-label="USDA API key">
-                    <button class="btn btn-soft" type="submit">Save</button>
-                </form>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="removeUsdaKey()" id="usda-remove-btn"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Remove USDA key</span></button>
+                <p class="small muted">All <b class="text-strong">12,299</b> official USDA FoodData Central foods (Foundation, SR Legacy &amp; FNDDS with micronutrients), <b class="text-strong">1,574</b> global &amp; regional staples, and <b class="text-strong">1,172</b> retail barcodes are built in and work offline with <b class="text-strong">zero API key</b>. Online barcode &amp; product search uses Open Food Facts for free — no account or key required.</p>
+                <details class="options">
+                    <summary><span><svg class="mf-svg-icon mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>Optional personal USDA API key (not required)</span><span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+                    <div class="mt-2 flex flex-col gap-2">
+                        <p class="small muted">Only needed if you also want live online queries against USDA's US Branded API (<a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">api.data.gov</a>). Everything built in already works without a key.</p>
+                        <form class="flex gap-2" onsubmit="event.preventDefault(); saveUsdaKeyFromSettings()">
+                            <input type="password" id="settings-usda-key" class="input flex-1 mono" placeholder="Optional USDA API key" autocomplete="off" aria-label="USDA API key">
+                            <button class="btn btn-soft" type="submit">Save</button>
+                        </form>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="removeUsdaKey()" id="usda-remove-btn"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Remove USDA key</span></button>
+                    </div>
+                </details>
             </section>
 
             <section class="settings-section">

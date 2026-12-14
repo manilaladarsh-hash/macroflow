@@ -22,18 +22,18 @@ function createEnvs() {
 //    (255 European / 1,463 total), 100% WASM === Strict-CSP byte-identical parity,
 //    DQ hygiene, cosine < 0.992, Advisor Lock, Smart Grocery 0-"other", <= 2.90 MB
 // ============================================================================
-test('UK Encyclopedia: 201 new UK foods (208 British / 255 European / 1,463 total) with 100% WASM === Strict-CSP parity, DQ, cosine < 0.992, Advisor Lock & Smart Grocery 0-"other"', () => {
+test('UK Encyclopedia: 201 new UK foods (208 British / 255 European / 1,574 total) with 100% WASM === Strict-CSP parity, DQ, cosine < 0.992, Advisor Lock & Smart Grocery 0-"other"', () => {
     const a = app();
     a.run('var __fb = createMacroFlowJsFallback();');
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1463);
-    assert.equal(fFull.length, 1463);
+    assert.equal(wFull.length, 1574);
+    assert.equal(fFull.length, 1574);
 
-    const ukNew = wFull.slice(1262);
+    const ukNew = wFull.slice(1262, 1463);
     assert.equal(ukNew.length, 201);
-    for (let i = 1262; i < wFull.length; i++) {
+    for (let i = 1262; i < 1463; i++) {
         assert.equal(
             JSON.stringify(fFull[i]),
             JSON.stringify(wFull[i]),
@@ -87,11 +87,11 @@ test('UK Encyclopedia: 201 new UK foods (208 British / 255 European / 1,463 tota
     assert.deepEqual(plain(a.run(`rustWasm.foodIcon(${json(buildersTea)})`)), ['fa-mug-hot', 'drink']);
     assert.deepEqual(plain(a.run(`rustWasm.foodIcon(${json(blackcurrantSquash)})`)), ['fa-glass-water', 'drink']);
 
-    // Smart Grocery 0 / 1,463 staples AND 0 / 508 packaged products in "other"
+    // Smart Grocery 0 / 1,574 staples AND 0 / 675 packaged products in "other"
     const otherStaples = wFull.filter(f => a.run(`categorizeGroceryFood(${json(f)})`) === 'other').map(f => f.name);
     assert.deepEqual(otherStaples, [], `Smart Grocery staple "other" tail must be empty: ${otherStaples.join(', ')}`);
     const allPackaged = plain(a.run('getAllBuiltinPackagedFoods()'));
-    assert.equal(allPackaged.length, 508, `Expected 508 total offline packaged products, got ${allPackaged.length}`);
+    assert.equal(allPackaged.length, 675, `Expected 675 total offline packaged products, got ${allPackaged.length}`);
     const otherPackaged = allPackaged.filter(f => a.run(`categorizeGroceryFood(${json(f)})`) === 'other').map(f => f.name);
     assert.deepEqual(otherPackaged, [], `Smart Grocery packaged "other" tail must be empty: ${otherPackaged.join(', ')}`);
 

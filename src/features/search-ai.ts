@@ -597,6 +597,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
     syncCuisineChipsUI();
     updateMultiAddBar();
     setSearchMeal(currentSearchMealSlot);
+    if (typeof preloadOfflineUsdaArchive === 'function') preloadOfflineUsdaArchive();
     if (prefersPointer()) searchInput?.focus?.();
 }
 
@@ -1256,6 +1257,7 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
 
     const wantCustom: boolean = Boolean(domEl('source-toggle-custom')?.checked ?? true);
     const wantStaples: boolean = Boolean(domEl('source-toggle-staples')?.checked ?? true);
+    const wantUsdaOffline: boolean = Boolean(domEl('source-toggle-usda')?.checked ?? true);
     const hasCuisine: boolean = activeSearchCuisineFilter !== 'all';
 
     if (activeSearchDensityFilter === 'packaged') {
@@ -1271,21 +1273,96 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
         return;
     }
 
-    // 100% instant offline live search (0 network calls while typing)
+    // 100% instant offline live search (core staples + 12,299 built-in USDA FoodData Central archive, 0 API key)
     const unified = searchLocalUnified(q, {
         includeStaples: wantStaples,
         includeCustom: wantCustom,
         cuisine: hasCuisine ? activeSearchCuisineFilter : undefined,
         limit: hasCuisine ? 2000 : 100
     });
+    const usdaOfflineHits: FoodItem[] =
+        wantUsdaOffline &&
+        !isBarcodeQuery &&
+        typeof searchOfflineUsdaArchive === 'function' &&
+        isOfflineUsdaArchiveReady()
+            ? searchOfflineUsdaArchive(q, 25, hasCuisine ? activeSearchCuisineFilter : undefined)
+            : [];
     lastSearchQueryText = q;
     lastSearchSourceKey = currentSearchSourceKey();
     lastMatchedMeals = hasCuisine ? [] : unified.meals;
-    lastSearchResults = unified.foods;
+    lastSearchResults = mergeLocalAndOfflineUsda(unified.foods, usdaOfflineHits, q);
     renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
         pending: false,
         matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
     });
+
+    // If running in browser/WebView and offline USDA archive is still warming up, hydrate once and append seamlessly
+    if (
+        wantUsdaOffline &&
+        !isBarcodeQuery &&
+        typeof isOfflineUsdaArchiveReady === 'function' &&
+        !isOfflineUsdaArchiveReady() &&
+        typeof canLoadOfflineUsdaArchive === 'function' &&
+        canLoadOfflineUsdaArchive()
+    ) {
+        const liveReqId: number = searchRequestId;
+        void loadOfflineUsdaArchive().then((loaded: boolean): void => {
+            if (!loaded || liveReqId !== searchRequestId) return;
+            const lateHits: FoodItem[] = searchOfflineUsdaArchive(
+                q,
+                25,
+                hasCuisine ? activeSearchCuisineFilter : undefined
+            );
+            if (!lateHits.length) return;
+            lastSearchResults = mergeLocalAndOfflineUsda(lastSearchResults, lateHits, q);
+            renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
+                pending: false,
+                matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
+            });
+        });
+    }
+}
+
+function mergeLocalAndOfflineUsda(
+    localFoods: FoodItem[],
+    usdaHits: FoodItem[],
+    query: string
+): FoodItem[] {
+    if (!usdaHits.length) return localFoods;
+    if (!localFoods.length) return usdaHits;
+    const normQ: string =
+        typeof foldUsdaSearchText === 'function'
+            ? foldUsdaSearchText(query)
+            : String(query || '').toLowerCase().trim();
+    const qTokens: string[] = normQ.split(/\s+/).filter((w: string): boolean => w.length >= 2);
+    if (qTokens.length <= 1) {
+        return dedupeFoods([...localFoods, ...usdaHits]);
+    }
+    const matchesAll = (food: FoodItem, includeAliases: boolean): boolean => {
+        const rawText = includeAliases
+            ? `${food.name || ''} ${food.brand || ''} ${Array.isArray(food.aliases) ? food.aliases.join(' ') : ''}`
+            : `${food.name || ''}`;
+        const hay =
+            typeof foldUsdaSearchText === 'function'
+                ? foldUsdaSearchText(rawText)
+                : rawText.toLowerCase();
+        if (hay.includes(normQ)) return true;
+        const hayWords = new Set<string>(hay.split(/\s+/).filter(Boolean));
+        return qTokens.every((t: string): boolean => hayWords.has(t));
+    };
+    const strongLocal: FoodItem[] = [];
+    const weakLocal: FoodItem[] = [];
+    for (let i = 0; i < localFoods.length; i++) {
+        if (matchesAll(localFoods[i], true)) strongLocal.push(localFoods[i]);
+        else weakLocal.push(localFoods[i]);
+    }
+    const strongUsda: FoodItem[] = [];
+    const weakUsda: FoodItem[] = [];
+    for (let i = 0; i < usdaHits.length; i++) {
+        if (matchesAll(usdaHits[i], false)) strongUsda.push(usdaHits[i]);
+        else weakUsda.push(usdaHits[i]);
+    }
+    return dedupeFoods([...strongLocal, ...strongUsda, ...weakLocal, ...weakUsda]);
 }
 
 async function triggerMainSearch(): Promise<void> {
@@ -1359,11 +1436,42 @@ async function triggerMainSearch(): Promise<void> {
         typeof searchAllBuiltinPackagedOffline === 'function'
             ? searchAllBuiltinPackagedOffline(q, 60, hasCuisine ? activeSearchCuisineFilter : undefined)
             : [];
+
+    // Built-in offline USDA FoodData Central archive (12,299 official foods, zero API key, works offline!)
+    const wantUsdaArchive: boolean =
+        usdaToggleChecked &&
+        !isBarcodeQuery &&
+        activeSearchDensityFilter !== 'packaged' &&
+        typeof searchOfflineUsdaArchive === 'function';
+    if (
+        wantUsdaArchive &&
+        !isOfflineUsdaArchiveReady() &&
+        typeof canLoadOfflineUsdaArchive === 'function' &&
+        canLoadOfflineUsdaArchive()
+    ) {
+        await loadOfflineUsdaArchive();
+        if (reqId !== searchRequestId) return;
+    }
+    const usdaOfflineHits: FoodItem[] =
+        wantUsdaArchive && isOfflineUsdaArchiveReady()
+            ? searchOfflineUsdaArchive(
+                  info.normalized,
+                  40,
+                  hasCuisine ? activeSearchCuisineFilter : undefined
+              )
+            : [];
+
+    const localWithPackaged: FoodItem[] =
+        extraPackaged.length > 0 ? dedupeFoods([...unified.foods, ...extraPackaged]) : unified.foods;
+    const baseLocalFoods: FoodItem[] = mergeLocalAndOfflineUsda(
+        localWithPackaged,
+        usdaOfflineHits,
+        info.normalized
+    );
     lastSearchQueryText = q;
     lastSearchSourceKey = currentSearchSourceKey();
     lastMatchedMeals = hasCuisine ? [] : unified.meals;
-    lastSearchResults =
-        extraPackaged.length > 0 ? dedupeFoods([...unified.foods, ...extraPackaged]) : unified.foods;
+    lastSearchResults = baseLocalFoods;
 
     const hasExactBarcodeMatch: boolean =
         isBarcodeQuery &&
@@ -1448,6 +1556,7 @@ async function triggerMainSearch(): Promise<void> {
         if (wantOff) {
             promises.push(
                 searchOpenFoodFacts(info.normalized).catch(async (err: unknown): Promise<FoodItem[]> => {
+                    if (usdaOfflineHits.length > 0 || baseLocalFoods.length > 0) return [];
                     if (wantUsda || !usdaToggleChecked) throw err;
                     const foods: FoodItem[] = await queryUSDAFDC(info.normalized, { allowDemo: true });
                     if (!foods.length) throw err;
@@ -1478,7 +1587,7 @@ async function triggerMainSearch(): Promise<void> {
         }
     });
 
-    lastSearchResults = dedupeFoods([...unified.foods, ...online]);
+    lastSearchResults = dedupeFoods([...baseLocalFoods, ...online]);
     renderSearchResults(applyDensityFilterAndSort(lastSearchResults), {
         matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
     });

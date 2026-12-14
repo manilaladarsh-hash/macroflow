@@ -35,9 +35,9 @@ const UNKNOWN_SA_EAN = makeValidEan13('628999912345');
 const INSTORE_DELI_EAN = makeValidEan13('210012345678'); // 2100123456789
 
 // ============================================================================
-// 1. All 684 Verified Offline Global & UK Barcodes + 321 Indian/Kerala = 1,005 Total (WASM + Strict-CSP)
+// 1. All 851 Verified Offline Global, UK & US/CA Barcodes + 321 Indian/Kerala = 1,172 Total (WASM + Strict-CSP)
 // ============================================================================
-test('Global catalog: all 684 built-in global & UK barcodes (1,005 combined with 321 Indian/Kerala) are GTIN-valid and resolve offline in 0ms', async () => {
+test('Global catalog: all 851 built-in global, UK & US/CA barcodes (1,172 combined with 321 Indian/Kerala) are GTIN-valid and resolve offline in 0ms', async () => {
     for (const { label, a } of createApps()) {
         a.context.fetch = async url => {
             throw new Error(`[${label}] Unexpected network call during offline global lookup: ${url}`);
@@ -45,9 +45,9 @@ test('Global catalog: all 684 built-in global & UK barcodes (1,005 combined with
 
         const globalCodes = plain(a.run('Array.from(getGlobalBarcodeIndex().keys())'));
         const indianCodes = plain(a.run('Array.from(getIndianBarcodeIndex().keys())'));
-        assert.equal(globalCodes.length, 684, `[${label}] Expected 684 global & UK barcodes, got ${globalCodes.length}`);
+        assert.equal(globalCodes.length, 851, `[${label}] Expected 851 global/UK/US/CA barcodes, got ${globalCodes.length}`);
         assert.equal(indianCodes.length, 321, `[${label}] Expected 321 Indian/Kerala barcodes`);
-        assert.equal(new Set(globalCodes).size, 684, `[${label}] Duplicate barcode in global catalog`);
+        assert.equal(new Set(globalCodes).size, 851, `[${label}] Duplicate barcode in global catalog`);
 
         const regionCounts = {};
         const indianSet = new Set(indianCodes);
@@ -177,7 +177,7 @@ test('GS1 global prefix classifier & in-store variable-weight deli/bakery guard 
         const resultHtml = a.document.getElementById('scanner-result').innerHTML;
         assert.match(statusTxt, /Store-weighed|deli|bakery/i, `[${label}] Missing variable-weight title`);
         assert.match(hintTxt, /variable-weight|in-store/i, `[${label}] Missing variable-weight explanation`);
-        assert.match(resultHtml, /Browse 1463 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
+        assert.match(resultHtml, /Browse 1574 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
 
         // Direct barcode paste in Food Search shows variable-weight explanation note & banner
         a.run('openFoodSearchModal("lunch")');

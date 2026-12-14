@@ -10,6 +10,7 @@ const SHELL = [
     'styles/app.css',
     'config.js',
     'dist/app.js',
+    'data/usda-fdc.json',
     'manifest.webmanifest',
     'icons/icon.svg',
     'icons/icon-192.png',

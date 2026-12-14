@@ -77,7 +77,7 @@ const EXERCISE_TYPES: readonly [string, number][] = [
 ];
 
 const HIDDEN_GENERIC_OR_NDB_STORE_RE: RegExp =
-    /^(?:Generic(?:\s+Staple)?|Open\s+Food\s+Facts|Manual\s+Entry|Custom|Quick\s+Log|AI(?:\s+(?:photo\s+)?estimate|\s+label)?|(?:IFCT|IFCDB|USDA|MEXT|CFCD|K-FCT|ASEAN|FAO|TBCA|CIQUAL|CREA|CoFID|NEVO|NUTTAB|AFCD|CNF|BLS|BEDCA|INFOODS|FSANZ)(?:\s*\([^)]*\)|\s+(?:FDC|Branded|SR|Foundation|NDB|\d{4}))?|TACO\s*\([^)]*\)|[A-Za-z][A-Za-z\s-]{1,24}\s+NDB)$/i;
+    /^(?:Generic(?:\s+Staple)?|Open\s+Food\s+Facts|Manual\s+Entry|Custom|Quick\s+Log|AI(?:\s+(?:photo\s+)?estimate|\s+label)?|(?:IFCT|IFCDB|USDA|MEXT|CFCD|K-FCT|ASEAN|FAO|TBCA|CIQUAL|CREA|CoFID|NEVO|NUTTAB|AFCD|CNF|BLS|BEDCA|INFOODS|FSANZ)(?:\s*\([^)]*\)|\s+(?:FDC|Branded|SR(?:\s+Legacy)?|Foundation|FNDDS|FoodData\s+Central|NDB|\d{4}))?|TACO\s*\([^)]*\)|[A-Za-z][A-Za-z\s-]{1,24}\s+NDB)$/i;
 
 function isHiddenGenericOrNdbStore(store: string | null | undefined): boolean {
     const s: string = String(store || '').trim();

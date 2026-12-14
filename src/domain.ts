@@ -446,7 +446,13 @@ function isAiFood(food: FoodItem | null | undefined): boolean {
 
 function sourceBadge(food: FoodItem | null | undefined): string {
     const raw: string = rustWasm.sourceBadge(food);
-    if (!raw || !raw.includes('<i ')) return raw;
+    if (!raw) {
+        if (food && /^USDA\b/i.test(String(food.source || ''))) {
+            return '<span class="badge">USDA</span>';
+        }
+        return '';
+    }
+    if (!raw.includes('<i ')) return raw;
     return raw.replace(/<i class="([^"]+)"><\/i>/g, (_m: string, cls: string): string => svgIcon(cls));
 }
 

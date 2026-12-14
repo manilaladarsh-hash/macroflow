@@ -19,6 +19,7 @@
     "src/state/store.ts",
     "src/domain.ts",
     "src/features/diary.ts",
+    "src/features/usda-offline.ts",
     "src/features/search-ai.ts",
     "src/features/coaching-insights.ts",
     "src/features/progress-health.ts",

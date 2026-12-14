@@ -514,7 +514,7 @@ test('F17: all 11 #search-cuisine-chips render in index.html and dispatch cleanl
 
     a.run(`runCspSafeHandler("setSearchCuisineFilter('North American &amp; Oceanian')", {}, { preventDefault() {}, stopPropagation() {} })`);
     assert.equal(a.run('activeSearchCuisineFilter'), 'North American & Oceanian');
-    assert.equal(a.run('lastSearchResults.length'), 21);
+    assert.equal(a.run('lastSearchResults.length'), 67);
 
     // Invalid / empty / null / null-prototype cuisine normalizes back to 'all' and restores #often-logged-panel
     for (const bad of ["'Martian'", "''", 'null', 'undefined', 'Object.create(null)']) {
@@ -919,7 +919,7 @@ test('F17: <span class="badge cuisine"> renders on regional foods, omits Global 
 test('F17: zero NDB/generic store strings leak across #review-brand, Diary rows, or #label-food-brand while commercial brands stay intact', () => {
     const a = createApp();
     const allFoods = plain(a.run('localFoodDatabase'));
-    assert.equal(allFoods.length, 1463);
+    assert.equal(allFoods.length, 1574);
 
     // Collect 1 representative food for every distinct built-in store
     const byStore = new Map();
@@ -1377,7 +1377,7 @@ test('F17-F19: strict-CSP JS fallback (WebAssembly undefined & CompileError) mai
         const fb = createApp({ wasmMode: mode });
         assert.notEqual(fb.run('typeof rustWasm.raw?.wasm_alloc'), 'function',
             `Expected pure-TS fallback engine in wasmMode=${mode}`);
-        assert.equal(fb.run('localFoodDatabase.length'), 1463);
+        assert.equal(fb.run('localFoodDatabase.length'), 1574);
 
         fb.run('openFoodSearchModal("lunch")');
         const chips = fb.document.getElementById('search-cuisine-chips').querySelectorAll('button[data-cuisine]');

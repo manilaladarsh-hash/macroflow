@@ -1264,7 +1264,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <label class="check"><input type="checkbox" id="source-toggle-staples" onchange="onSearchSourceToggleChange()" checked>Built-in foods</label>
                     <label class="check"><input type="checkbox" id="source-toggle-custom" onchange="onSearchSourceToggleChange()" checked>My foods</label>
                     <label class="check"><input type="checkbox" id="source-toggle-off" onchange="onSearchSourceToggleChange()" checked>Open Food Facts</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA (needs key)</label>
+                    <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA FoodData Central</label>
                     <label class="check"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
                     <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
                 </div>
@@ -1660,14 +1660,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <h3>${svgIcon('barcode')}<span>Food databases</span></h3>
                 <div class="flex items-center justify-between gap-3">
                     <span class="small muted">USDA FoodData Central</span>
-                    <span id="usda-status-badge" class="status-pill off">Shared demo key</span>
+                    <span id="usda-status-badge" class="status-pill on" style="white-space:nowrap">No key needed</span>
                 </div>
-                <p class="small muted">Barcodes are looked up in Open Food Facts, then in USDA's database of US branded foods. USDA's shared demo key allows only a few lookups an hour; a free personal key from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">api.data.gov</a> removes that limit and adds USDA results to search.</p>
-                <form class="flex gap-2" onsubmit="event.preventDefault(); saveUsdaKeyFromSettings()">
-                    <input type="password" id="settings-usda-key" class="input flex-1 mono" placeholder="Paste USDA API key" autocomplete="off" aria-label="USDA API key">
-                    <button class="btn btn-soft" type="submit">Save</button>
-                </form>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="removeUsdaKey()" id="usda-remove-btn">${svgIcon('trash-can')}<span>Remove USDA key</span></button>
+                <p class="small muted">All <b class="text-strong">12,299</b> official USDA FoodData Central foods (Foundation, SR Legacy &amp; FNDDS with micronutrients), <b class="text-strong">1,574</b> global &amp; regional staples, and <b class="text-strong">1,172</b> retail barcodes are built in and work offline with <b class="text-strong">zero API key</b>. Online barcode &amp; product search uses Open Food Facts for free — no account or key required.</p>
+                <details class="options">
+                    <summary><span>${svgIcon('sliders', 'mr-2')}Optional personal USDA API key (not required)</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
+                    <div class="mt-2 flex flex-col gap-2">
+                        <p class="small muted">Only needed if you also want live online queries against USDA's US Branded API (<a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">api.data.gov</a>). Everything built in already works without a key.</p>
+                        <form class="flex gap-2" onsubmit="event.preventDefault(); saveUsdaKeyFromSettings()">
+                            <input type="password" id="settings-usda-key" class="input flex-1 mono" placeholder="Optional USDA API key" autocomplete="off" aria-label="USDA API key">
+                            <button class="btn btn-soft" type="submit">Save</button>
+                        </form>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="removeUsdaKey()" id="usda-remove-btn">${svgIcon('trash-can')}<span>Remove USDA key</span></button>
+                    </div>
+                </details>
             </section>
 
             <section class="settings-section">

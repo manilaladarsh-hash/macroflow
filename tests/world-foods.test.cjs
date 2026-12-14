@@ -21,7 +21,7 @@ const WORLD_REGIONS = [
     ['European', 255, 45],
     ['African', 30, 22],
     ['Latin American & Caribbean', 41, 35],
-    ['North American & Oceanian', 21, 20]
+    ['North American & Oceanian', 67, 20]
 ];
 
 const WORLD_ONLY_CUISINES = [
@@ -124,7 +124,7 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
     assert.equal(wFull.length, fFull.length);
     assert.ok(wFull.length >= 1000, `expected >= 1000 built-in staples, got ${wFull.length}`);
-    assert.equal(wFull.length, 1463);
+    assert.equal(wFull.length, 1574);
 
     // Zero case-insensitive duplicates across entire built-in catalog
     const lowerNames = wFull.map(f => f.name.toLowerCase());

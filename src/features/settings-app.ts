@@ -334,8 +334,8 @@ function refreshGeminiStatus(): void {
     const usda = domEl('usda-status-badge');
     const usdaKey: string = getUsdaKey();
     if (usda) {
-        usda.innerText = usdaKey ? 'Your key' : 'Shared demo key';
-        usda.className = `status-pill ${usdaKey ? 'on' : 'off'}`;
+        usda.innerText = usdaKey ? 'Built-in + key' : 'No key needed';
+        usda.className = 'status-pill on';
     }
 
     const usdaOnDevice: boolean = Boolean(safeStorageGet(USDA_KEY_STORAGE));
@@ -1507,7 +1507,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('offline', (): void =>
         showToast(
-            "You're offline — all 1,971 built-in foods, 1,005 barcodes, search & logging still work offline.",
+            "You're offline — all 14,500+ built-in USDA & global foods, 1,172 barcodes, search & logging still work offline.",
             false
         )
     );

@@ -67,19 +67,19 @@ test('Offline Direct Access: instant live type-ahead, generic packaged search, P
 
         a.run(`openFoodSearchModal('lunch')`);
 
-        // 1. Popular basics shows 1-tap Browse All Offline Foods button -> opens all 1,463 built-in foods directly
+        // 1. Popular basics shows 1-tap Browse All Offline Foods button -> opens all 1,574 built-in foods directly
         const oftenList = a.document.getElementById('often-logged-list');
         const browseBtn = (oftenList.children || []).find(c => c.id === 'browse-all-offline-btn');
         assert.ok(browseBtn, `strictCsp=${strictCsp}: missing #browse-all-offline-btn`);
-        assert.match(browseBtn.textContent, /1,463 offline foods/);
+        assert.match(browseBtn.textContent, /1,574 offline foods/);
         browseBtn.onclick();
-        assert.equal(a.run('lastSearchResults.length'), 1463);
+        assert.equal(a.run('lastSearchResults.length'), 1574);
         assert.equal(a.run('lastRenderedPending'), false);
 
-        // 2. Packaged chip browses ALL 508 built-in verified offline packaged products (1,005 barcodes) and composes with cuisines
+        // 2. Packaged chip browses ALL 675 built-in verified offline packaged products (1,172 barcodes) and composes with cuisines
         a.run(`openFoodSearchModal('lunch'); setSearchDensityFilter('packaged');`);
         const allPackaged = plain(a.run('lastSearchResults'));
-        assert.equal(allPackaged.length, 508, `Expected 508 built-in packaged products, got ${allPackaged.length}`);
+        assert.equal(allPackaged.length, 675, `Expected 675 built-in packaged products, got ${allPackaged.length}`);
         assert.ok(allPackaged.some(f => /Milma/i.test(f.name)));
         assert.ok(allPackaged.some(f => /Tasty Nibbles/i.test(f.name)));
         assert.ok(allPackaged.some(f => /Shin Ramyun/i.test(f.name)));
