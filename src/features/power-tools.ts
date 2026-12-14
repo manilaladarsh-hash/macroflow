@@ -1732,6 +1732,7 @@ function renderWeeklyCalorieBank(): void {
 function loadSampleWeekDemo(): void {
     const todayKey: string = localDateKey();
     appState.onboarded = true;
+    if (typeof closeWelcome === 'function') closeWelcome();
     appState.bodyProfile = {
         sex: 'male',
         age: 29,

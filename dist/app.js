@@ -7170,7 +7170,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
     <div class="sheet">
         <div class="grabber"></div>
         <div class="sheet-head">
-            <div><h3 id="welcome-title">Your daily targets</h3><p>Change any of this later in Settings.</p></div>
+            <div><h3 id="welcome-title">Welcome to MacroFlow</h3><p>Set your height, weight &amp; goal in 20 seconds — editable anytime in Profile.</p></div>
             <button type="button" class="icon-btn" onclick="closeWelcome()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="sheet-body" oninput="renderWelcomePreview()" onchange="renderWelcomePreview()">
@@ -7191,23 +7191,26 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 <div class="field"><label for="welcome-height-in">&nbsp;</label><div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div></div>
                 <div class="field"><label for="welcome-weight-lb">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div></div>
             </div>
-            <div class="field"><label for="welcome-activity">How active are you?</label><select id="welcome-activity" class="select">
-                <option value="sedentary">Sedentary (desk job, little exercise)</option>
-                <option value="light">Light (exercise 1–3 days/week)</option>
-                <option value="moderate">Moderate (exercise 3–5 days/week)</option>
-                <option value="very">Very active (hard exercise 6–7 days/week)</option>
-                <option value="extreme">Extreme (physical job + training)</option>
-            </select></div>
+            <div class="grid-2">
+                <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><span id="welcome-goal-weight-unit">kg</span></div></div>
+                <div class="field"><label for="welcome-activity">Activity level</label><select id="welcome-activity" class="select">
+                    <option value="sedentary">Sedentary</option>
+                    <option value="light">Light (1–3 d)</option>
+                    <option value="moderate">Moderate (3–5 d)</option>
+                    <option value="very">Very active</option>
+                    <option value="extreme">Athlete</option>
+                </select></div>
+            </div>
             <div class="grid-2">
                 <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
-                    <option value="aggressive">Lose fat — faster (−25%)</option>
-                    <option value="moderate_loss">Lose fat — steady (−20%)</option>
-                    <option value="recomp">Body recomposition (−15%)</option>
+                    <option value="aggressive">Lose fat (−25%)</option>
+                    <option value="moderate_loss">Lose fat (−20%)</option>
+                    <option value="recomp">Recomp (−15%)</option>
                     <option value="maintenance">Maintain weight</option>
-                    <option value="lean_bulk">Build muscle — lean bulk (+10%)</option>
+                    <option value="lean_bulk">Lean bulk (+10%)</option>
                 </select></div>
                 <div class="field"><label for="welcome-diet-style">Diet preference</label><select id="welcome-diet-style" class="select">
-                    <option value="balanced" selected>Balanced (standard)</option>
+                    <option value="balanced" selected>Balanced</option>
                     <option value="high_protein">High protein</option>
                     <option value="low_carb">Low carb</option>
                     <option value="keto">Keto</option>
@@ -7217,8 +7220,8 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
         </div>
         <div class="sheet-actions">
-            <button type="button" class="btn btn-ghost" onclick="skipWelcome()">Not now</button>
-            <button type="button" class="btn btn-primary" id="welcome-apply" onclick="applyWelcome()">Use these targets</button>
+            <button type="button" class="btn btn-ghost" onclick="skipWelcome()">Skip for now</button>
+            <button type="button" class="btn btn-primary" id="welcome-apply" onclick="applyWelcome()">Save &amp; start</button>
         </div>
     </div>
 </div>
@@ -8598,7 +8601,7 @@ document.addEventListener('keydown', handleOverlayFocusTrapKeydown);
 focusTrapInitialized = true;
 }
 }
-function showOverlay(id) {
+function showOverlay(id, options) {
 hideInteractiveChartTooltip();
 ensureOverlayFocusTrapInstalled();
 const el = document.getElementById(id);
@@ -8626,6 +8629,8 @@ if (document.body.style)
 document.body.style.overflow = 'hidden';
 }
 setBackgroundInert(true);
+const shouldFocus = options?.focus !== false;
+if (shouldFocus) {
 const focusables = getFocusableElementsInOverlay(el);
 if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
 focusables[0].focus();
@@ -8634,6 +8639,7 @@ else if (typeof el.focus === 'function') {
 if (typeof el.setAttribute === 'function')
 el.setAttribute('tabindex', '-1');
 el.focus();
+}
 }
 }
 function hideOverlay(id) {
@@ -23889,6 +23895,8 @@ subEl.innerText = `Week finished ${bankLeft >= 0 ? `${fmt(bankLeft)} kcal under`
 function loadSampleWeekDemo() {
 const todayKey = localDateKey();
 appState.onboarded = true;
+if (typeof closeWelcome === 'function')
+closeWelcome();
 appState.bodyProfile = {
 sex: 'male',
 age: 29,
@@ -28420,18 +28428,61 @@ appState.onboarded = true;
 saveStateToLocalStorage();
 renderSetupCard();
 }
-function setWelcomeUnits(units) {
-welcomeUnits = units === 'us' ? 'us' : 'metric';
+function setWelcomeUnits(units, { convertExisting = true } = {}) {
+const nextUnits = units === 'us' ? 'us' : 'metric';
+const prevUnits = welcomeUnits;
+if (convertExisting && nextUnits !== prevUnits) {
+const readNum = (id) => {
+const v = parseFloat(String(domEl(id)?.value ?? ''));
+return Number.isFinite(v) && v > 0 ? v : null;
+};
+const setVal = (id, val) => {
+const node = domEl(id);
+if (node)
+node.value = val;
+};
+if (prevUnits === 'metric' && nextUnits === 'us') {
+const cm = readNum('welcome-height-cm');
+if (cm !== null) {
+const totalIn = Math.round(cm / 2.54);
+setVal('welcome-height-ft', Math.floor(totalIn / 12));
+setVal('welcome-height-in', totalIn % 12);
+}
+const kg = readNum('welcome-weight-kg');
+if (kg !== null)
+setVal('welcome-weight-lb', Math.round(kg * LB_PER_KG * 10) / 10);
+const gw = readNum('welcome-goal-weight');
+if (gw !== null)
+setVal('welcome-goal-weight', Math.round(gw * LB_PER_KG * 10) / 10);
+}
+else if (prevUnits === 'us' && nextUnits === 'metric') {
+const ft = readNum('welcome-height-ft');
+if (ft !== null) {
+const inches = parseFloat(String(domEl('welcome-height-in')?.value ?? '0')) || 0;
+setVal('welcome-height-cm', Math.round((ft * 12 + inches) * 2.54));
+}
+const lb = readNum('welcome-weight-lb');
+if (lb !== null)
+setVal('welcome-weight-kg', Math.round((lb / LB_PER_KG) * 10) / 10);
+const gw = readNum('welcome-goal-weight');
+if (gw !== null)
+setVal('welcome-goal-weight', Math.round((gw / LB_PER_KG) * 10) / 10);
+}
+}
+welcomeUnits = nextUnits;
 setSegActive('welcome-unit-seg', welcomeUnits);
 const metricEl = domEl('welcome-metric-height');
 const usEl = domEl('welcome-us-height');
+const gwUnitEl = domEl('welcome-goal-weight-unit');
 if (metricEl)
 metricEl.classList.toggle('hidden', welcomeUnits !== 'metric');
 if (usEl)
 usEl.classList.toggle('hidden', welcomeUnits !== 'us');
+if (gwUnitEl)
+gwUnitEl.innerText = welcomeUnits === 'metric' ? 'kg' : 'lb';
 renderWelcomePreview();
 }
-function openWelcome() {
+function openWelcome({ autoFocus = true } = {}) {
 const p = appState.bodyProfile || {};
 const known = Boolean(appState.onboarded);
 const totalIn = (p.heightFt || 5) * 12 + (p.heightIn ?? 10);
@@ -28447,11 +28498,12 @@ setVal('welcome-weight-kg', known && p.weight ? Math.round((p.weight / LB_PER_KG
 setVal('welcome-height-ft', known ? p.heightFt || '' : '');
 setVal('welcome-height-in', known ? (p.heightIn ?? '') : '');
 setVal('welcome-weight-lb', known ? p.weight || '' : '');
+setVal('welcome-goal-weight', known && appState.goalWeight ? appState.goalWeight : '');
 setVal('welcome-activity', p.activityLevel || 'moderate');
 setVal('welcome-goal', p.goal || 'recomp');
 setVal('welcome-diet-style', p.dietStyle || 'balanced');
-setWelcomeUnits(p.unit === 'lbs' && known ? 'us' : 'metric');
-showOverlay('modal-welcome');
+setWelcomeUnits(p.unit === 'lbs' && known ? 'us' : 'metric', { convertExisting: false });
+showOverlay('modal-welcome', { focus: autoFocus });
 }
 function closeWelcome() {
 hideOverlay('modal-welcome');
@@ -28482,6 +28534,12 @@ weightLbs === null ||
 !(weightLbs >= 60 && weightLbs <= 700)) {
 return null;
 }
+const rawGoalW = num('welcome-goal-weight');
+const goalWeight = rawGoalW !== null &&
+((welcomeUnits === 'metric' && rawGoalW >= 27 && rawGoalW <= 320) ||
+(welcomeUnits === 'us' && rawGoalW >= 60 && rawGoalW <= 700))
+? Math.round(rawGoalW * 10) / 10
+: null;
 const totalIn = Math.round(heightCm / 2.54);
 const sex = domEl('welcome-sex')?.value === 'male' ? 'male' : 'female';
 const rawDiet = domEl('welcome-diet-style')?.value;
@@ -28496,7 +28554,8 @@ weightLbs: Math.round(weightLbs * 10) / 10,
 activity: String(domEl('welcome-activity')?.value || 'moderate'),
 goal: String(domEl('welcome-goal')?.value || 'recomp'),
 dietStyle,
-unit: welcomeUnits === 'metric' ? 'kg' : 'lbs'
+unit: welcomeUnits === 'metric' ? 'kg' : 'lbs',
+goalWeight
 };
 }
 function renderWelcomePreview() {
@@ -28508,7 +28567,7 @@ applyBtn.disabled = !answers;
 if (!answers) {
 if (box) {
 box.innerHTML =
-'<p class="small muted">Enter your age, height and weight to see your targets.</p>';
+'<p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>';
 }
 return null;
 }
@@ -28535,6 +28594,13 @@ if (r.sugarMax !== undefined)
 appState.targets.sugarMax = r.sugarMax;
 if (r.saturatedFatMax !== undefined)
 appState.targets.saturatedFatMax = r.saturatedFatMax;
+const rdaKey = `${answers.sex}_${answers.age >= 51 ? '51_plus' : '19_50'}`;
+const rdaVals = rdaProfiles[rdaKey];
+if (rdaVals) {
+micronutrients.forEach((m) => {
+appState.targets[m.targetKey] = rdaVals[m.targetKey] || 0;
+});
+}
 Object.assign(appState.bodyProfile, {
 sex: answers.sex,
 age: answers.age,
@@ -28547,6 +28613,9 @@ goal: answers.goal,
 dietStyle: answers.dietStyle,
 unit: answers.unit
 });
+if (answers.goalWeight !== null && answers.goalWeight !== undefined) {
+appState.goalWeight = answers.goalWeight;
+}
 if (!Array.isArray(appState.weightHistory)) {
 appState.weightHistory = [];
 }
@@ -29009,6 +29078,9 @@ switchTab(appState.activeTab);
 if (typeof consumeHealthSyncUrlIfPresent === 'function') {
 consumeHealthSyncUrlIfPresent();
 }
+if (!hadSavedState && !appState.onboarded && !isOverlayOpen('modal-welcome')) {
+openWelcome({ autoFocus: false });
+}
 initSwipeNavigation();
 registerServiceWorker();
 if (typeof initAndroidNativeRuntime === 'function') {
@@ -29019,6 +29091,9 @@ void recoverStateFromIndexedDBIfNeeded().then((recovered) => {
 if (recovered) {
 appState.currentDate = localDateKey();
 applyInitialUI();
+if (appState.onboarded && isOverlayOpen('modal-welcome')) {
+closeWelcome();
+}
 if (appState.activeTab && appState.activeTab !== 'nutrition') {
 switchTab(appState.activeTab);
 }

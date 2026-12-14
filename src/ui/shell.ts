@@ -1090,7 +1090,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
     <div class="sheet">
         <div class="grabber"></div>
         <div class="sheet-head">
-            <div><h3 id="welcome-title">Your daily targets</h3><p>Change any of this later in Settings.</p></div>
+            <div><h3 id="welcome-title">Welcome to MacroFlow</h3><p>Set your height, weight &amp; goal in 20 seconds — editable anytime in Profile.</p></div>
             <button type="button" class="icon-btn" onclick="closeWelcome()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="sheet-body" oninput="renderWelcomePreview()" onchange="renderWelcomePreview()">
@@ -1111,23 +1111,26 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div class="field"><label for="welcome-height-in">&nbsp;</label><div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div></div>
                 <div class="field"><label for="welcome-weight-lb">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div></div>
             </div>
-            <div class="field"><label for="welcome-activity">How active are you?</label><select id="welcome-activity" class="select">
-                <option value="sedentary">Sedentary (desk job, little exercise)</option>
-                <option value="light">Light (exercise 1–3 days/week)</option>
-                <option value="moderate">Moderate (exercise 3–5 days/week)</option>
-                <option value="very">Very active (hard exercise 6–7 days/week)</option>
-                <option value="extreme">Extreme (physical job + training)</option>
-            </select></div>
+            <div class="grid-2">
+                <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><span id="welcome-goal-weight-unit">kg</span></div></div>
+                <div class="field"><label for="welcome-activity">Activity level</label><select id="welcome-activity" class="select">
+                    <option value="sedentary">Sedentary</option>
+                    <option value="light">Light (1–3 d)</option>
+                    <option value="moderate">Moderate (3–5 d)</option>
+                    <option value="very">Very active</option>
+                    <option value="extreme">Athlete</option>
+                </select></div>
+            </div>
             <div class="grid-2">
                 <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
-                    <option value="aggressive">Lose fat — faster (−25%)</option>
-                    <option value="moderate_loss">Lose fat — steady (−20%)</option>
-                    <option value="recomp">Body recomposition (−15%)</option>
+                    <option value="aggressive">Lose fat (−25%)</option>
+                    <option value="moderate_loss">Lose fat (−20%)</option>
+                    <option value="recomp">Recomp (−15%)</option>
                     <option value="maintenance">Maintain weight</option>
-                    <option value="lean_bulk">Build muscle — lean bulk (+10%)</option>
+                    <option value="lean_bulk">Lean bulk (+10%)</option>
                 </select></div>
                 <div class="field"><label for="welcome-diet-style">Diet preference</label><select id="welcome-diet-style" class="select">
-                    <option value="balanced" selected>Balanced (standard)</option>
+                    <option value="balanced" selected>Balanced</option>
                     <option value="high_protein">High protein</option>
                     <option value="low_carb">Low carb</option>
                     <option value="keto">Keto</option>
@@ -1137,8 +1140,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
         </div>
         <div class="sheet-actions">
-            <button type="button" class="btn btn-ghost" onclick="skipWelcome()">Not now</button>
-            <button type="button" class="btn btn-primary" id="welcome-apply" onclick="applyWelcome()">Use these targets</button>
+            <button type="button" class="btn btn-ghost" onclick="skipWelcome()">Skip for now</button>
+            <button type="button" class="btn btn-primary" id="welcome-apply" onclick="applyWelcome()">Save &amp; start</button>
         </div>
     </div>
 </div>
@@ -2525,7 +2528,7 @@ function ensureOverlayFocusTrapInstalled(): void {
     }
 }
 
-function showOverlay(id: string): void {
+function showOverlay(id: string, options?: { focus?: boolean }): void {
     hideInteractiveChartTooltip();
     ensureOverlayFocusTrapInstalled();
     const el: HTMLElement | null = document.getElementById(id);
@@ -2555,12 +2558,15 @@ function showOverlay(id: string): void {
     }
     setBackgroundInert(true);
 
-    const focusables: HTMLElement[] = getFocusableElementsInOverlay(el);
-    if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
-        focusables[0].focus();
-    } else if (typeof el.focus === 'function') {
-        if (typeof el.setAttribute === 'function') el.setAttribute('tabindex', '-1');
-        el.focus();
+    const shouldFocus: boolean = options?.focus !== false;
+    if (shouldFocus) {
+        const focusables: HTMLElement[] = getFocusableElementsInOverlay(el);
+        if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
+            focusables[0].focus();
+        } else if (typeof el.focus === 'function') {
+            if (typeof el.setAttribute === 'function') el.setAttribute('tabindex', '-1');
+            el.focus();
+        }
     }
 }
 

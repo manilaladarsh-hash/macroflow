@@ -12,6 +12,7 @@ interface WelcomeProfileAnswers {
     goal: string;
     dietStyle: DietStyle;
     unit: WeightUnit;
+    goalWeight?: number | null;
 }
 
 const TAB_TITLES: Record<string, string> = {
@@ -907,17 +908,56 @@ function dismissSetupCard(): void {
     renderSetupCard();
 }
 
-function setWelcomeUnits(units: string): void {
-    welcomeUnits = units === 'us' ? 'us' : 'metric';
+function setWelcomeUnits(
+    units: string,
+    { convertExisting = true }: { convertExisting?: boolean } = {}
+): void {
+    const nextUnits: 'metric' | 'us' = units === 'us' ? 'us' : 'metric';
+    const prevUnits: 'metric' | 'us' = welcomeUnits;
+    if (convertExisting && nextUnits !== prevUnits) {
+        const readNum = (id: string): number | null => {
+            const v: number = parseFloat(String(domEl(id)?.value ?? ''));
+            return Number.isFinite(v) && v > 0 ? v : null;
+        };
+        const setVal = (id: string, val: string | number): void => {
+            const node = domEl(id);
+            if (node) node.value = val;
+        };
+        if (prevUnits === 'metric' && nextUnits === 'us') {
+            const cm = readNum('welcome-height-cm');
+            if (cm !== null) {
+                const totalIn = Math.round(cm / 2.54);
+                setVal('welcome-height-ft', Math.floor(totalIn / 12));
+                setVal('welcome-height-in', totalIn % 12);
+            }
+            const kg = readNum('welcome-weight-kg');
+            if (kg !== null) setVal('welcome-weight-lb', Math.round(kg * LB_PER_KG * 10) / 10);
+            const gw = readNum('welcome-goal-weight');
+            if (gw !== null) setVal('welcome-goal-weight', Math.round(gw * LB_PER_KG * 10) / 10);
+        } else if (prevUnits === 'us' && nextUnits === 'metric') {
+            const ft = readNum('welcome-height-ft');
+            if (ft !== null) {
+                const inches = parseFloat(String(domEl('welcome-height-in')?.value ?? '0')) || 0;
+                setVal('welcome-height-cm', Math.round((ft * 12 + inches) * 2.54));
+            }
+            const lb = readNum('welcome-weight-lb');
+            if (lb !== null) setVal('welcome-weight-kg', Math.round((lb / LB_PER_KG) * 10) / 10);
+            const gw = readNum('welcome-goal-weight');
+            if (gw !== null) setVal('welcome-goal-weight', Math.round((gw / LB_PER_KG) * 10) / 10);
+        }
+    }
+    welcomeUnits = nextUnits;
     setSegActive('welcome-unit-seg', welcomeUnits);
     const metricEl = domEl('welcome-metric-height');
     const usEl = domEl('welcome-us-height');
+    const gwUnitEl = domEl('welcome-goal-weight-unit');
     if (metricEl) metricEl.classList.toggle('hidden', welcomeUnits !== 'metric');
     if (usEl) usEl.classList.toggle('hidden', welcomeUnits !== 'us');
+    if (gwUnitEl) gwUnitEl.innerText = welcomeUnits === 'metric' ? 'kg' : 'lb';
     renderWelcomePreview();
 }
 
-function openWelcome(): void {
+function openWelcome({ autoFocus = true }: { autoFocus?: boolean } = {}): void {
     const p: Partial<BodyProfile> = appState.bodyProfile || {};
     const known: boolean = Boolean(appState.onboarded);
     const totalIn: number = (p.heightFt || 5) * 12 + (p.heightIn ?? 10);
@@ -939,12 +979,13 @@ function openWelcome(): void {
     setVal('welcome-height-ft', known ? p.heightFt || '' : '');
     setVal('welcome-height-in', known ? (p.heightIn ?? '') : '');
     setVal('welcome-weight-lb', known ? p.weight || '' : '');
+    setVal('welcome-goal-weight', known && appState.goalWeight ? appState.goalWeight : '');
     setVal('welcome-activity', p.activityLevel || 'moderate');
     setVal('welcome-goal', p.goal || 'recomp');
     setVal('welcome-diet-style', p.dietStyle || 'balanced');
 
-    setWelcomeUnits(p.unit === 'lbs' && known ? 'us' : 'metric');
-    showOverlay('modal-welcome');
+    setWelcomeUnits(p.unit === 'lbs' && known ? 'us' : 'metric', { convertExisting: false });
+    showOverlay('modal-welcome', { focus: autoFocus });
 }
 
 function closeWelcome(): void {
@@ -982,6 +1023,14 @@ function readWelcome(): WelcomeProfileAnswers | null {
         return null;
     }
 
+    const rawGoalW: number | null = num('welcome-goal-weight');
+    const goalWeight: number | null =
+        rawGoalW !== null &&
+        ((welcomeUnits === 'metric' && rawGoalW >= 27 && rawGoalW <= 320) ||
+            (welcomeUnits === 'us' && rawGoalW >= 60 && rawGoalW <= 700))
+            ? Math.round(rawGoalW * 10) / 10
+            : null;
+
     const totalIn: number = Math.round(heightCm / 2.54);
     const sex: Sex = domEl('welcome-sex')?.value === 'male' ? 'male' : 'female';
     const rawDiet: unknown = domEl('welcome-diet-style')?.value;
@@ -997,7 +1046,8 @@ function readWelcome(): WelcomeProfileAnswers | null {
         activity: String(domEl('welcome-activity')?.value || 'moderate'),
         goal: String(domEl('welcome-goal')?.value || 'recomp'),
         dietStyle,
-        unit: welcomeUnits === 'metric' ? 'kg' : 'lbs'
+        unit: welcomeUnits === 'metric' ? 'kg' : 'lbs',
+        goalWeight
     };
 }
 
@@ -1009,7 +1059,7 @@ function renderWelcomePreview(): TargetCalculationOutput | null {
     if (!answers) {
         if (box) {
             box.innerHTML =
-                '<p class="small muted">Enter your age, height and weight to see your targets.</p>';
+                '<p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>';
         }
         return null;
     }
@@ -1035,6 +1085,15 @@ function applyWelcome(): void {
     if (r.sugarMax !== undefined) appState.targets.sugarMax = r.sugarMax;
     if (r.saturatedFatMax !== undefined) appState.targets.saturatedFatMax = r.saturatedFatMax;
 
+    // Auto-match vitamin & mineral RDA targets to sex and age on first setup
+    const rdaKey: string = `${answers.sex}_${answers.age >= 51 ? '51_plus' : '19_50'}`;
+    const rdaVals: Record<string, number> | undefined = rdaProfiles[rdaKey];
+    if (rdaVals) {
+        micronutrients.forEach((m: MicronutrientDefinition): void => {
+            appState.targets[m.targetKey] = rdaVals[m.targetKey] || 0;
+        });
+    }
+
     Object.assign(appState.bodyProfile, {
         sex: answers.sex,
         age: answers.age,
@@ -1047,6 +1106,10 @@ function applyWelcome(): void {
         dietStyle: answers.dietStyle,
         unit: answers.unit
     });
+
+    if (answers.goalWeight !== null && answers.goalWeight !== undefined) {
+        appState.goalWeight = answers.goalWeight;
+    }
 
     if (!Array.isArray(appState.weightHistory)) {
         appState.weightHistory = [];
@@ -1560,6 +1623,11 @@ function bootstrapMacroFlow(): void {
         consumeHealthSyncUrlIfPresent();
     }
 
+    // Open first-run height/weight/goal setup immediately on a brand-new install
+    if (!hadSavedState && !appState.onboarded && !isOverlayOpen('modal-welcome')) {
+        openWelcome({ autoFocus: false });
+    }
+
     initSwipeNavigation();
     registerServiceWorker();
     if (typeof initAndroidNativeRuntime === 'function') {
@@ -1571,6 +1639,9 @@ function bootstrapMacroFlow(): void {
             if (recovered) {
                 appState.currentDate = localDateKey();
                 applyInitialUI();
+                if (appState.onboarded && isOverlayOpen('modal-welcome')) {
+                    closeWelcome();
+                }
                 if (appState.activeTab && appState.activeTab !== 'nutrition') {
                     switchTab(appState.activeTab);
                 }
