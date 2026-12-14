@@ -1172,58 +1172,71 @@
 <!-- 2. LOG SHEET (+ button) -->
 <div id="modal-log" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="log-title">
     <div class="overlay-backdrop" onclick="closeLogSheet()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="log-title">Log</h3><p id="log-sheet-date">Today</p></div>
-            <button type="button" class="icon-btn" onclick="closeLogSheet()" aria-label="Close"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-        </div>
-        <div class="seg" id="log-meal-seg" role="group" aria-label="Meal">
-            <button type="button" data-meal="breakfast" onclick="setLogSheetMeal('breakfast')">Breakfast</button>
-            <button type="button" data-meal="lunch" onclick="setLogSheetMeal('lunch')">Lunch</button>
-            <button type="button" data-meal="dinner" onclick="setLogSheetMeal('dinner')">Dinner</button>
-            <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
-        </div>
-        <div class="log-grid mt-5">
-            <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>Search</button>
-            <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg></span>Scan</button>
-            <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg></span>Photo AI</button>
-            <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4-1 2-2 1 2 1 1 2 1-2 2-1-2-1-1-2Z"/><path d="m6 4-.5 1.5L4 6l1.5.5L6 8l.5-1.5L8 6l-1.5-.5L6 4Z"/><path d="m19 14-.5 1.5L17 16l1.5.5.5 1.5.5-1.5L21 16l-1.5-.5-.5-1.5Z"/><path d="M3.4 20.6 13 11"/><path d="m11 9 4 4"/></svg></span>Describe</button>
-            <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/></svg></span>Quick add</button>
-            <button type="button" class="action" onclick="logSheetAction('custom')"><span class="ai-ico ico-custom"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></span>Create food</button>
-            <button type="button" class="action" onclick="logSheetAction('exercise')"><span class="ai-ico ico-exercise"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="4" r="1.5"/><path d="m9.5 8.5 3-1 3 2.5 3 1"/><path d="m6 13 3.5-4.5"/><path d="m13 11-2.5 4.5L14 18l1.5 4"/><path d="m10.5 15.5-4 1L4 20"/></svg></span>Exercise</button>
-            <button type="button" class="action" onclick="logSheetAction('weight')"><span class="ai-ico ico-weight"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M5 20V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v12"/><path d="M9 11a3 3 0 0 1 6 0"/><path d="m12 11 1.5-2"/></svg></span>Weight</button>
-        </div>
-        <div class="log-water-quick mt-3">
-            <span class="small muted flex items-center gap-1.5"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg><span>Quick water</span></span>
-            <div class="flex items-center gap-1.5">
-                <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
-                <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
+    <div class="sheet sheet-flex log-sheet">
+        <div class="sheet-sticky-top">
+            <button type="button" class="grabber-hit" tabindex="-1" onclick="closeLogSheet()" aria-label="Dismiss log menu"><span class="grabber"></span></button>
+            <div class="sheet-head log-sheet-head">
+                <button type="button" id="log-sheet-back-btn" class="icon-btn sheet-nav-pill" onclick="closeLogSheet()" aria-label="Back"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+                <div class="min-w-0 flex-1">
+                    <h3 id="log-title">Log</h3>
+                    <p id="log-sheet-date">Today</p>
+                </div>
+                <button type="button" id="log-sheet-close-btn" class="icon-btn sheet-close-pill" onclick="closeLogSheet()" aria-label="Close"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>
         </div>
-        <div class="log-shortcuts-grid mt-3">
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
-                <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>
-                <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
-                <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
-            </button>
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('recipes')">
-                <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"/><path d="m4 8 16-4"/><path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/></svg></span>
-                <span class="min-w-0 flex-1 text-left"><b>Recipes &amp; meal prep</b><span class="tiny muted block">Log servings or weighed grams</span></span>
-                <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
-            </button>
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('planner')">
-                <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></svg></span>
-                <span class="min-w-0 flex-1 text-left"><b>Meal plan &amp; templates</b><span class="tiny muted block">Apply a full day in 1 tap</span></span>
-                <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
-            </button>
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
-                <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.36 12.74c-.02-2.16 1.76-3.2 1.84-3.25-1-1.47-2.57-1.67-3.12-1.69-1.32-.14-2.59.78-3.26.78-.68 0-1.71-.76-2.82-.74-1.45.02-2.79.84-3.54 2.14-1.52 2.63-.39 6.52 1.09 8.65.72 1.04 1.58 2.21 2.71 2.17 1.09-.04 1.5-.7 2.81-.7 1.31 0 1.68.7 2.83.68 1.17-.02 1.91-1.06 2.63-2.11.83-1.21 1.17-2.38 1.19-2.44-.03-.01-2.34-.9-2.36-3.49ZM14.2 6.32c.6-.73 1-1.74.89-2.75-.86.04-1.91.57-2.52 1.3-.54.63-1.02 1.66-.89 2.64.96.07 1.93-.47 2.52-1.19Z"/></svg></span>
-                <span class="min-w-0 flex-1 text-left"><b>Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
-                <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+        <div class="sheet-scroll-body" id="log-sheet-scroll-body">
+            <div class="seg" id="log-meal-seg" role="group" aria-label="Meal">
+                <button type="button" data-meal="breakfast" onclick="setLogSheetMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setLogSheetMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setLogSheetMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
+            </div>
+            <div class="log-grid mt-5">
+                <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>Search</button>
+                <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg></span>Scan</button>
+                <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg></span>Photo AI</button>
+                <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4-1 2-2 1 2 1 1 2 1-2 2-1-2-1-1-2Z"/><path d="m6 4-.5 1.5L4 6l1.5.5L6 8l.5-1.5L8 6l-1.5-.5L6 4Z"/><path d="m19 14-.5 1.5L17 16l1.5.5.5 1.5.5-1.5L21 16l-1.5-.5-.5-1.5Z"/><path d="M3.4 20.6 13 11"/><path d="m11 9 4 4"/></svg></span>Describe</button>
+                <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/></svg></span>Quick add</button>
+                <button type="button" class="action" onclick="logSheetAction('custom')"><span class="ai-ico ico-custom"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></span>Create food</button>
+                <button type="button" class="action" onclick="logSheetAction('exercise')"><span class="ai-ico ico-exercise"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="4" r="1.5"/><path d="m9.5 8.5 3-1 3 2.5 3 1"/><path d="m6 13 3.5-4.5"/><path d="m13 11-2.5 4.5L14 18l1.5 4"/><path d="m10.5 15.5-4 1L4 20"/></svg></span>Exercise</button>
+                <button type="button" class="action" onclick="logSheetAction('weight')"><span class="ai-ico ico-weight"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M5 20V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v12"/><path d="M9 11a3 3 0 0 1 6 0"/><path d="m12 11 1.5-2"/></svg></span>Weight</button>
+            </div>
+            <div class="log-water-quick mt-3">
+                <span class="small muted flex items-center gap-1.5"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg><span>Quick water</span></span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
+                    <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
+                </div>
+            </div>
+            <div class="log-shortcuts-grid mt-3">
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
+                    <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>
+                    <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
+                    <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                </button>
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('recipes')">
+                    <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"/><path d="m4 8 16-4"/><path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/></svg></span>
+                    <span class="min-w-0 flex-1 text-left"><b>Recipes &amp; meal prep</b><span class="tiny muted block">Log servings or weighed grams</span></span>
+                    <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                </button>
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('planner')">
+                    <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></svg></span>
+                    <span class="min-w-0 flex-1 text-left"><b>Meal plan &amp; templates</b><span class="tiny muted block">Apply a full day in 1 tap</span></span>
+                    <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                </button>
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
+                    <span class="fi sm" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.36 12.74c-.02-2.16 1.76-3.2 1.84-3.25-1-1.47-2.57-1.67-3.12-1.69-1.32-.14-2.59.78-3.26.78-.68 0-1.71-.76-2.82-.74-1.45.02-2.79.84-3.54 2.14-1.52 2.63-.39 6.52 1.09 8.65.72 1.04 1.58 2.21 2.71 2.17 1.09-.04 1.5-.7 2.81-.7 1.31 0 1.68.7 2.83.68 1.17-.02 1.91-1.06 2.63-2.11.83-1.21 1.17-2.38 1.19-2.44-.03-.01-2.34-.9-2.36-3.49ZM14.2 6.32c.6-.73 1-1.74.89-2.75-.86.04-1.91.57-2.52 1.3-.54.63-1.02 1.66-.89 2.64.96.07 1.93-.47 2.52-1.19Z"/></svg></span>
+                    <span class="min-w-0 flex-1 text-left"><b>Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
+                    <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                </button>
+            </div>
+            <div id="log-sheet-recent" class="mt-4"></div>
+        </div>
+        <div class="sheet-sticky-bottom log-sheet-footer">
+            <button type="button" id="log-sheet-close-footer" class="btn btn-soft btn-block log-sheet-back-btn" onclick="closeLogSheet()">
+                <svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span id="log-sheet-back-label">Back to Today</span>
             </button>
         </div>
-        <div id="log-sheet-recent" class="mt-4"></div>
     </div>
 </div>
 

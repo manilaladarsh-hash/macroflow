@@ -564,12 +564,17 @@ let androidBackExitArmedAt: number = 0;
 
 function handleAndroidBackNavigation(): 'closed-overlay' | 'switched-tab' | 'armed-exit' | 'exit' {
     if (typeof overlayStack !== 'undefined' && overlayStack.length > 0) {
+        if (typeof closeTopOverlay === 'function' && closeTopOverlay()) {
+            return 'closed-overlay';
+        }
         const topId: string = overlayStack[overlayStack.length - 1];
         const closer: (() => void) | undefined = OVERLAY_CLOSERS[topId];
         if (closer) {
             closer();
-            return 'closed-overlay';
+        } else {
+            hideOverlay(topId);
         }
+        return 'closed-overlay';
     }
     if (appState.activeTab && appState.activeTab !== 'nutrition') {
         switchTab('nutrition');

@@ -2871,6 +2871,7 @@ div + .hs-word {
     max-width: 540px;
     max-height: 90%;
     max-height: min(90%, 90dvh);
+    max-height: min(90%, calc(100dvh - var(--safe-top) - 24px));
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--surface);
@@ -2885,12 +2886,40 @@ div + .hs-word {
     max-width: 620px;
 }
 
+.sheet.log-sheet {
+    max-height: 85%;
+    max-height: min(85%, calc(100dvh - var(--safe-top) - 56px));
+}
+
 .grabber {
-    width: 32px;
+    width: 36px;
     height: 4px;
     border-radius: 99px;
     background: var(--line-strong);
     margin: 0 auto 12px;
+    cursor: grab;
+}
+
+.grabber-hit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 2px 0 10px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.grabber-hit:focus {
+    outline: none;
+}
+
+.grabber-hit .grabber {
+    margin: 0;
 }
 
 .sheet-head {
@@ -2899,6 +2928,11 @@ div + .hs-word {
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 16px;
+}
+
+.sheet-head.log-sheet-head {
+    align-items: center;
+    gap: 10px;
 }
 
 .sheet-head h3 {
@@ -2913,6 +2947,23 @@ div + .hs-word {
     font-size: 13px;
     color: var(--muted);
     margin-top: 3px;
+}
+
+.sheet-head .icon-btn[aria-label="Close"],
+.sheet-head .icon-btn.sheet-close-pill,
+.sheet-head .icon-btn.sheet-nav-pill {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--text);
+}
+
+.sheet-head .icon-btn[aria-label="Close"]:hover,
+.sheet-head .icon-btn.sheet-close-pill:hover,
+.sheet-head .icon-btn.sheet-nav-pill:hover {
+    background: var(--line-strong);
+    color: var(--text);
 }
 
 .sheet-body > * + * {
@@ -2941,10 +2992,15 @@ div + .hs-word {
     padding: 10px 18px 12px;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
+    touch-action: pan-x;
 }
 
 .sheet-sticky-top .grabber {
     margin-bottom: 10px;
+}
+
+.sheet-sticky-top .grabber-hit .grabber {
+    margin-bottom: 0;
 }
 
 .sheet-sticky-top .sheet-head {
@@ -2971,6 +3027,17 @@ div + .hs-word {
     padding: 12px 18px calc(14px + var(--safe-bottom));
     background: var(--surface);
     border-top: 1px solid var(--line);
+}
+
+.log-sheet-footer {
+    padding: 10px 18px calc(12px + var(--safe-bottom));
+}
+
+.log-sheet-back-btn {
+    justify-content: center;
+    gap: 8px;
+    font-weight: 600;
+    min-height: 42px;
 }
 
 .screen {
@@ -11431,6 +11498,9 @@ html.is-android-native body {
         max-width: 100% !important;
         max-height: calc(100% - 28px) !important;
         border-radius: 22px 22px 0 0 !important;
+    }
+    html:not(.is-native-app) #modal-log .sheet.log-sheet {
+        max-height: calc(100% - 68px) !important;
     }
     html:not(.is-native-app) .overlay.center .sheet {
         max-height: calc(100% - 32px) !important;

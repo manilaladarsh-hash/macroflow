@@ -1272,8 +1272,20 @@ function openLogSheet(): void {
     if (dateEl) {
         dateEl.innerText = d === localDateKey() ? 'Today' : formatDiaryDateFallback(d);
     }
+    const backLabelEl: any = domEl('log-sheet-back-label');
+    if (backLabelEl) {
+        const tabLabels: Record<string, string> = {
+            nutrition: 'Back to Today',
+            dashboard: 'Back to Nutrition',
+            progress: 'Back to Progress',
+            diary: 'Back to Diary'
+        };
+        backLabelEl.innerText = tabLabels[String(appState.activeTab || 'nutrition')] || 'Back';
+    }
     renderLogSheetRecent();
     showOverlay('modal-log');
+    const scrollBody: any = domEl('log-sheet-scroll-body');
+    if (scrollBody) scrollBody.scrollTop = 0;
 }
 
 function closeLogSheet(): void {

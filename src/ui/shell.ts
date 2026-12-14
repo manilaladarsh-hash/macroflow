@@ -1149,58 +1149,71 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 2. LOG SHEET (+ button) -->
 <div id="modal-log" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="log-title">
     <div class="overlay-backdrop" onclick="closeLogSheet()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="log-title">Log</h3><p id="log-sheet-date">Today</p></div>
-            <button type="button" class="icon-btn" onclick="closeLogSheet()" aria-label="Close">${svgIcon('xmark')}</button>
-        </div>
-        <div class="seg" id="log-meal-seg" role="group" aria-label="Meal">
-            <button type="button" data-meal="breakfast" onclick="setLogSheetMeal('breakfast')">Breakfast</button>
-            <button type="button" data-meal="lunch" onclick="setLogSheetMeal('lunch')">Lunch</button>
-            <button type="button" data-meal="dinner" onclick="setLogSheetMeal('dinner')">Dinner</button>
-            <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
-        </div>
-        <div class="log-grid mt-5">
-            <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search">${svgIcon('magnifying-glass')}</span>Search</button>
-            <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan">${svgIcon('barcode')}</span>Scan</button>
-            <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo">${svgIcon('camera')}</span>Photo AI</button>
-            <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
-            <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick">${svgIcon('bolt')}</span>Quick add</button>
-            <button type="button" class="action" onclick="logSheetAction('custom')"><span class="ai-ico ico-custom">${svgIcon('pen')}</span>Create food</button>
-            <button type="button" class="action" onclick="logSheetAction('exercise')"><span class="ai-ico ico-exercise">${svgIcon('person-running')}</span>Exercise</button>
-            <button type="button" class="action" onclick="logSheetAction('weight')"><span class="ai-ico ico-weight">${svgIcon('weight-scale')}</span>Weight</button>
-        </div>
-        <div class="log-water-quick mt-3">
-            <span class="small muted flex items-center gap-1.5">${svgIcon('droplet')}<span>Quick water</span></span>
-            <div class="flex items-center gap-1.5">
-                <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
-                <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
+    <div class="sheet sheet-flex log-sheet">
+        <div class="sheet-sticky-top">
+            <button type="button" class="grabber-hit" tabindex="-1" onclick="closeLogSheet()" aria-label="Dismiss log menu"><span class="grabber"></span></button>
+            <div class="sheet-head log-sheet-head">
+                <button type="button" id="log-sheet-back-btn" class="icon-btn sheet-nav-pill" onclick="closeLogSheet()" aria-label="Back">${svgIcon('arrow-left')}</button>
+                <div class="min-w-0 flex-1">
+                    <h3 id="log-title">Log</h3>
+                    <p id="log-sheet-date">Today</p>
+                </div>
+                <button type="button" id="log-sheet-close-btn" class="icon-btn sheet-close-pill" onclick="closeLogSheet()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
         </div>
-        <div class="log-shortcuts-grid mt-3">
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
-                <span class="fi sm" aria-hidden="true">${svgIcon('repeat')}</span>
-                <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
-                <span class="faint">${svgIcon('chevron-right')}</span>
-            </button>
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('recipes')">
-                <span class="fi sm" aria-hidden="true">${svgIcon('pot-food')}</span>
-                <span class="min-w-0 flex-1 text-left"><b>Recipes &amp; meal prep</b><span class="tiny muted block">Log servings or weighed grams</span></span>
-                <span class="faint">${svgIcon('chevron-right')}</span>
-            </button>
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('planner')">
-                <span class="fi sm" aria-hidden="true">${svgIcon('calendar-check')}</span>
-                <span class="min-w-0 flex-1 text-left"><b>Meal plan &amp; templates</b><span class="tiny muted block">Apply a full day in 1 tap</span></span>
-                <span class="faint">${svgIcon('chevron-right')}</span>
-            </button>
-            <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
-                <span class="fi sm" aria-hidden="true">${svgIcon('apple')}</span>
-                <span class="min-w-0 flex-1 text-left"><b>Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
-                <span class="faint">${svgIcon('chevron-right')}</span>
+        <div class="sheet-scroll-body" id="log-sheet-scroll-body">
+            <div class="seg" id="log-meal-seg" role="group" aria-label="Meal">
+                <button type="button" data-meal="breakfast" onclick="setLogSheetMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setLogSheetMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setLogSheetMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
+            </div>
+            <div class="log-grid mt-5">
+                <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search">${svgIcon('magnifying-glass')}</span>Search</button>
+                <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan">${svgIcon('barcode')}</span>Scan</button>
+                <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo">${svgIcon('camera')}</span>Photo AI</button>
+                <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
+                <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick">${svgIcon('bolt')}</span>Quick add</button>
+                <button type="button" class="action" onclick="logSheetAction('custom')"><span class="ai-ico ico-custom">${svgIcon('pen')}</span>Create food</button>
+                <button type="button" class="action" onclick="logSheetAction('exercise')"><span class="ai-ico ico-exercise">${svgIcon('person-running')}</span>Exercise</button>
+                <button type="button" class="action" onclick="logSheetAction('weight')"><span class="ai-ico ico-weight">${svgIcon('weight-scale')}</span>Weight</button>
+            </div>
+            <div class="log-water-quick mt-3">
+                <span class="small muted flex items-center gap-1.5">${svgIcon('droplet')}<span>Quick water</span></span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
+                    <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
+                </div>
+            </div>
+            <div class="log-shortcuts-grid mt-3">
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
+                    <span class="fi sm" aria-hidden="true">${svgIcon('repeat')}</span>
+                    <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
+                    <span class="faint">${svgIcon('chevron-right')}</span>
+                </button>
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('recipes')">
+                    <span class="fi sm" aria-hidden="true">${svgIcon('pot-food')}</span>
+                    <span class="min-w-0 flex-1 text-left"><b>Recipes &amp; meal prep</b><span class="tiny muted block">Log servings or weighed grams</span></span>
+                    <span class="faint">${svgIcon('chevron-right')}</span>
+                </button>
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('planner')">
+                    <span class="fi sm" aria-hidden="true">${svgIcon('calendar-check')}</span>
+                    <span class="min-w-0 flex-1 text-left"><b>Meal plan &amp; templates</b><span class="tiny muted block">Apply a full day in 1 tap</span></span>
+                    <span class="faint">${svgIcon('chevron-right')}</span>
+                </button>
+                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
+                    <span class="fi sm" aria-hidden="true">${svgIcon('apple')}</span>
+                    <span class="min-w-0 flex-1 text-left"><b>Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
+                    <span class="faint">${svgIcon('chevron-right')}</span>
+                </button>
+            </div>
+            <div id="log-sheet-recent" class="mt-4"></div>
+        </div>
+        <div class="sheet-sticky-bottom log-sheet-footer">
+            <button type="button" id="log-sheet-close-footer" class="btn btn-soft btn-block log-sheet-back-btn" onclick="closeLogSheet()">
+                ${svgIcon('arrow-left')}<span id="log-sheet-back-label">Back to Today</span>
             </button>
         </div>
-        <div id="log-sheet-recent" class="mt-4"></div>
     </div>
 </div>
 
@@ -2548,11 +2561,262 @@ function ensureOverlayFocusTrapInstalled(): void {
     }
 }
 
+let overlayHistorySentinelActive: boolean = false;
+let overlayHistoryIgnoringPop: boolean = false;
+let overlayHistoryCleanupTimer: ReturnType<typeof setTimeout> | null = null;
+let overlayDismissInteractionsInstalled: boolean = false;
+
+function closeTopOverlay(): boolean {
+    if (overlayStack.length === 0) return false;
+    const topId: string = overlayStack[overlayStack.length - 1];
+    const closerMap: Record<string, () => void> | undefined =
+        typeof OVERLAY_CLOSERS !== 'undefined' ? (OVERLAY_CLOSERS as Record<string, () => void>) : undefined;
+    const closer: (() => void) | undefined = closerMap ? closerMap[topId] : undefined;
+    if (typeof closer === 'function') {
+        closer();
+    } else {
+        hideOverlay(topId);
+    }
+    return true;
+}
+
+function canUseOverlayBrowserHistory(): boolean {
+    if (typeof window === 'undefined' || !window.history || typeof window.history.pushState !== 'function') {
+        return false;
+    }
+    if (typeof isNativeAndroid === 'function' && isNativeAndroid()) {
+        return false;
+    }
+    const proto: string = String(window.location?.protocol || '');
+    return proto === 'http:' || proto === 'https:';
+}
+
+function pushOverlayHistorySentinel(): void {
+    if (overlayHistoryCleanupTimer !== null) {
+        clearTimeout(overlayHistoryCleanupTimer);
+        overlayHistoryCleanupTimer = null;
+    }
+    if (overlayHistorySentinelActive || !canUseOverlayBrowserHistory()) return;
+    try {
+        window.history.pushState({ mfOverlaySentinel: true }, '');
+        overlayHistorySentinelActive = true;
+    } catch (_err) {
+        // Ignore in sandboxed/opaque-origin iframes
+    }
+}
+
+function scheduleOverlayHistoryCleanup(): void {
+    if (!overlayHistorySentinelActive || !canUseOverlayBrowserHistory()) return;
+    if (overlayHistoryCleanupTimer !== null) {
+        clearTimeout(overlayHistoryCleanupTimer);
+    }
+    overlayHistoryCleanupTimer = setTimeout((): void => {
+        overlayHistoryCleanupTimer = null;
+        if (overlayStack.length > 0 || !overlayHistorySentinelActive) return;
+        overlayHistorySentinelActive = false;
+        overlayHistoryIgnoringPop = true;
+        try {
+            window.history.back();
+        } catch (_err) {
+            overlayHistoryIgnoringPop = false;
+        }
+    }, 60);
+}
+
+function resetSheetDragTransform(overlayEl: HTMLElement | null): void {
+    if (!overlayEl || typeof overlayEl.querySelector !== 'function') return;
+    const sheet: HTMLElement | null = overlayEl.querySelector('.sheet') as HTMLElement | null;
+    if (sheet && sheet.style) {
+        sheet.style.transform = '';
+        sheet.style.transition = '';
+    }
+}
+
+function ensureOverlayDismissInteractionsInstalled(): void {
+    if (overlayDismissInteractionsInstalled || typeof document === 'undefined') return;
+    overlayDismissInteractionsInstalled = true;
+
+    // 1. Mobile Web / Browser Back button (popstate) closes top overlay cleanly without leaving the app
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('popstate', (): void => {
+            if (overlayHistoryIgnoringPop) {
+                overlayHistoryIgnoringPop = false;
+                return;
+            }
+            if (overlayStack.length > 0) {
+                overlayHistorySentinelActive = false;
+                closeTopOverlay();
+                if (overlayStack.length > 0) {
+                    pushOverlayHistorySentinel();
+                }
+            } else {
+                overlayHistorySentinelActive = false;
+            }
+        });
+    }
+
+    if (typeof document.addEventListener !== 'function') return;
+
+    // 2. Tap on plain .grabber handle closes the top bottom sheet
+    document.addEventListener('click', (event: MouseEvent): void => {
+        if (overlayStack.length === 0) return;
+        const target = event.target as HTMLElement | null;
+        if (!target || typeof target.closest !== 'function') return;
+        if (target.closest('button')) return;
+        const grabber = target.closest('.grabber');
+        if (!grabber) return;
+        const topEl: HTMLElement | null = document.getElementById(overlayStack[overlayStack.length - 1]);
+        if (topEl && topEl.contains(grabber)) {
+            closeTopOverlay();
+        }
+    });
+
+    // 3. Touch & Pointer Swipe-Down-to-Dismiss across all bottom sheets
+    interface SheetDragState {
+        sheet: HTMLElement;
+        overlayEl: HTMLElement;
+        startX: number;
+        startY: number;
+        startTime: number;
+        lastY: number;
+        dragging: boolean;
+        fromHandle: boolean;
+    }
+    let drag: SheetDragState | null = null;
+
+    const findScrollTop = (sheet: HTMLElement, target: HTMLElement): number => {
+        const scrollBody = typeof sheet.querySelector === 'function'
+            ? (sheet.querySelector('.sheet-scroll-body') as HTMLElement | null)
+            : null;
+        if (scrollBody && scrollBody.contains(target)) {
+            return scrollBody.scrollTop || 0;
+        }
+        return sheet.scrollTop || 0;
+    };
+
+    const startDrag = (target: HTMLElement | null, clientX: number, clientY: number, isTouch: boolean): void => {
+        drag = null;
+        if (!target || overlayStack.length === 0 || typeof target.closest !== 'function') return;
+        const topId: string = overlayStack[overlayStack.length - 1];
+        const overlayEl: HTMLElement | null = document.getElementById(topId);
+        if (!overlayEl || overlayEl.classList.contains('center')) return;
+        const sheet = target.closest('.sheet') as HTMLElement | null;
+        if (!sheet || !overlayEl.contains(sheet)) return;
+
+        const onGrabber: boolean = Boolean(target.closest('.grabber, .grabber-hit'));
+        const onHeader: boolean = Boolean(target.closest('.sheet-sticky-top, .sheet-head'));
+        const onInteractive: boolean = Boolean(target.closest('input, select, textarea, a[href], button:not(.grabber-hit)'));
+        if (onInteractive) return;
+        if (!isTouch && !onGrabber && !onHeader) return;
+        if (!onGrabber && !onHeader && findScrollTop(sheet, target) > 2) return;
+
+        drag = {
+            sheet,
+            overlayEl,
+            startX: clientX,
+            startY: clientY,
+            startTime: Date.now(),
+            lastY: clientY,
+            dragging: false,
+            fromHandle: onGrabber || onHeader
+        };
+    };
+
+    const moveDrag = (clientX: number, clientY: number, preventDefault?: () => void): void => {
+        if (!drag) return;
+        const dx: number = clientX - drag.startX;
+        const dy: number = clientY - drag.startY;
+        if (!drag.dragging) {
+            if (dy < -8) {
+                drag = null;
+                return;
+            }
+            const threshold: number = drag.fromHandle ? 8 : 14;
+            if (dy > threshold && dy > Math.abs(dx) * 1.25) {
+                drag.dragging = true;
+                drag.sheet.style.transition = 'none';
+            } else {
+                return;
+            }
+        }
+        drag.lastY = clientY;
+        const offset: number = Math.max(0, dy);
+        drag.sheet.style.transform = `translateY(${Math.round(offset)}px)`;
+        if (preventDefault) preventDefault();
+    };
+
+    const endDrag = (): void => {
+        if (!drag) return;
+        const current: SheetDragState = drag;
+        drag = null;
+        if (!current.dragging) return;
+        const dy: number = Math.max(0, current.lastY - current.startY);
+        const dt: number = Math.max(1, Date.now() - current.startTime);
+        const velocity: number = dy / dt;
+        if (dy >= 64 || (dy >= 24 && velocity >= 0.42)) {
+            current.sheet.style.transition = '';
+            current.sheet.style.transform = '';
+            closeTopOverlay();
+        } else {
+            current.sheet.style.transition = 'transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)';
+            current.sheet.style.transform = 'translateY(0px)';
+            setTimeout((): void => {
+                if (current.sheet && current.sheet.style) {
+                    current.sheet.style.transition = '';
+                    current.sheet.style.transform = '';
+                }
+            }, 200);
+        }
+    };
+
+    document.addEventListener(
+        'touchstart',
+        (event: TouchEvent): void => {
+            if (event.touches.length !== 1) return;
+            const t = event.touches[0];
+            startDrag(event.target as HTMLElement | null, t.clientX, t.clientY, true);
+        },
+        { passive: true }
+    );
+    document.addEventListener(
+        'touchmove',
+        (event: TouchEvent): void => {
+            if (!drag || event.touches.length !== 1) return;
+            const t = event.touches[0];
+            moveDrag(t.clientX, t.clientY, (): void => {
+                if (event.cancelable) event.preventDefault();
+            });
+        },
+        { passive: false }
+    );
+    document.addEventListener('touchend', endDrag, { passive: true });
+    document.addEventListener('touchcancel', endDrag, { passive: true });
+
+    document.addEventListener('pointerdown', (event: PointerEvent): void => {
+        if (event.pointerType === 'touch' || event.button !== 0) return;
+        startDrag(event.target as HTMLElement | null, event.clientX, event.clientY, false);
+    });
+    document.addEventListener('pointermove', (event: PointerEvent): void => {
+        if (!drag || event.pointerType === 'touch') return;
+        moveDrag(event.clientX, event.clientY);
+    });
+    document.addEventListener('pointerup', (event: PointerEvent): void => {
+        if (event.pointerType === 'touch') return;
+        endDrag();
+    });
+    document.addEventListener('pointercancel', (event: PointerEvent): void => {
+        if (event.pointerType === 'touch') return;
+        endDrag();
+    });
+}
+
 function showOverlay(id: string, options?: { focus?: boolean }): void {
     hideInteractiveChartTooltip();
     ensureOverlayFocusTrapInstalled();
+    ensureOverlayDismissInteractionsInstalled();
     const el: HTMLElement | null = document.getElementById(id);
     if (!el) return;
+    resetSheetDragTransform(el);
 
     if (!overlayStack.includes(id) && typeof document !== 'undefined') {
         const docWithActive = document as Document & { activeElement?: Element | null };
@@ -2567,10 +2831,17 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
         el.classList.add('over-scanner');
     }
 
+    const wasEmpty: boolean = overlayStack.length === 0;
     const existing: number = overlayStack.indexOf(id);
     if (existing >= 0) overlayStack.splice(existing, 1);
     overlayStack.push(id);
     syncOverlayZIndices();
+    if (wasEmpty) {
+        pushOverlayHistorySentinel();
+    } else if (overlayHistoryCleanupTimer !== null) {
+        clearTimeout(overlayHistoryCleanupTimer);
+        overlayHistoryCleanupTimer = null;
+    }
 
     if (typeof document !== 'undefined' && document.body) {
         document.body.classList.add('has-overlay');
@@ -2582,10 +2853,18 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
     if (shouldFocus) {
         const focusables: HTMLElement[] = getFocusableElementsInOverlay(el);
         if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
-            focusables[0].focus();
+            try {
+                focusables[0].focus({ preventScroll: true });
+            } catch (_err) {
+                focusables[0].focus();
+            }
         } else if (typeof el.focus === 'function') {
             if (typeof el.setAttribute === 'function') el.setAttribute('tabindex', '-1');
-            el.focus();
+            try {
+                el.focus({ preventScroll: true });
+            } catch (_err) {
+                el.focus();
+            }
         }
     }
 }
@@ -2593,6 +2872,7 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
 function hideOverlay(id: string): void {
     const el: HTMLElement | null = document.getElementById(id);
     if (el) {
+        resetSheetDragTransform(el);
         el.classList.add('hidden');
         el.classList.remove('over-scanner');
         if (el.style) el.style.zIndex = '';
@@ -2606,13 +2886,18 @@ function hideOverlay(id: string): void {
     overlayReturnFocusMap.delete(id);
 
     if (overlayStack.length === 0) {
+        scheduleOverlayHistoryCleanup();
         if (typeof document !== 'undefined' && document.body) {
             document.body.classList.remove('has-overlay');
             if (document.body.style) document.body.style.overflow = '';
         }
         setBackgroundInert(false);
         if (returnTarget && typeof returnTarget.focus === 'function') {
-            returnTarget.focus();
+            try {
+                returnTarget.focus({ preventScroll: true });
+            } catch (_err) {
+                returnTarget.focus();
+            }
         }
     } else {
         const nextTopId: string = overlayStack[overlayStack.length - 1];
@@ -2624,11 +2909,19 @@ function hideOverlay(id: string): void {
             nextTopEl.contains(returnTarget) &&
             typeof returnTarget.focus === 'function'
         ) {
-            returnTarget.focus();
+            try {
+                returnTarget.focus({ preventScroll: true });
+            } catch (_err) {
+                returnTarget.focus();
+            }
         } else if (nextTopEl) {
             const focusables: HTMLElement[] = getFocusableElementsInOverlay(nextTopEl);
             if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
-                focusables[0].focus();
+                try {
+                    focusables[0].focus({ preventScroll: true });
+                } catch (_err) {
+                    focusables[0].focus();
+                }
             }
         }
     }
