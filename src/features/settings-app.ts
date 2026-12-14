@@ -1507,7 +1507,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('offline', (): void =>
         showToast(
-            "You're offline — all 1,552 built-in foods, 748 barcodes, search & logging still work offline.",
+            "You're offline — all 1,971 built-in foods, 1,005 barcodes, search & logging still work offline.",
             false
         )
     );

@@ -358,7 +358,7 @@ function searchLocalUnified(
             prioritizedFoods.push(...stapleHits);
         }
 
-        // 5b. Generic offline packaged product matches (all 290 distinct verified SKUs / 748 barcodes)
+        // 5b. Generic offline packaged product matches (all 508 distinct verified SKUs / 1,005 barcodes)
         // Placed cleanly after the top 8 staples when searching across all cuisines so staples keep #1-#8
         // while packaged matches always surface on Page 1 (never truncated by explicitLimit), or when
         // cuisine staple matches are sparse (< 3).

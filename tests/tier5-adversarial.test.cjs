@@ -677,7 +677,7 @@ test('T5-C1-GAP-04: Compound global "and"/"with" dishes stay intact while quanti
         ['1 beef and broccoli stir-fry', 'Beef and Broccoli Stir-Fry'],
         ['1 thai green curry with chicken', 'Thai Green Curry with Chicken'],
         ['1 jamaican rice and peas', 'Jamaican Rice and Peas'],
-        ['1 steak and ale pie', 'Cornish Pasty']
+        ['1 steak and ale pie', 'Steak and Ale Pie']
     ];
     for (const [inp, expectedSub] of singleDishCases) {
         const w = plain(wasmEnv.run(`rustWasm.parseNaturalMeal(${json(inp)}, [])`));
@@ -772,15 +772,15 @@ test('T5-C1-GAP-06: Whole-word starts_at_word_boundary search precision parity (
         assert.ok(iA >= 0 && iB >= 0 && iA < iB, `${msg} (iA=${iA}, iB=${iB}, list=${JSON.stringify(list)})`);
     };
 
-    const pieTop = plain(wasmEnv.run(`rustWasm.searchStaples('pie', 10).map(f => f.name)`));
+    const pieTop = plain(wasmEnv.run(`rustWasm.searchStaples('pie', 25).map(f => f.name)`));
     assertRanksBefore(pieTop, n => n.startsWith('Australian Meat Pie'), n => n.startsWith('Pierogi'), 'Australian Meat Pie must outrank Pierogi');
     assertRanksBefore(pieTop, n => n.startsWith("Shepherd's Pie"), n => n.startsWith('Pierogi'), "Shepherd's Pie must outrank Pierogi");
 
-    const rollTop = plain(wasmEnv.run(`rustWasm.searchStaples('roll', 10).map(f => f.name)`));
+    const rollTop = plain(wasmEnv.run(`rustWasm.searchStaples('roll', 25).map(f => f.name)`));
     assertRanksBefore(rollTop, n => n.startsWith('California Sushi Roll'), n => n === 'Rolled Oats (Dry)', 'California Sushi Roll must outrank Rolled Oats (Dry)');
     assertRanksBefore(rollTop, n => n.startsWith('Chicken Kathi Roll'), n => n === 'Rolled Oats (Dry)', 'Chicken Kathi Roll must outrank Rolled Oats (Dry)');
 
-    const cheeseTop = plain(wasmEnv.run(`rustWasm.searchStaples('cheese', 30).map(f => f.name)`));
+    const cheeseTop = plain(wasmEnv.run(`rustWasm.searchStaples('cheese', 50).map(f => f.name)`));
     assertRanksBefore(cheeseTop, n => n.startsWith('Gouda Cheese'), n => n.startsWith('Classic Beef Cheeseburger'), 'Gouda Cheese must outrank Classic Beef Cheeseburger');
     assertRanksBefore(cheeseTop, n => n === 'Paneer (Indian Cheese)', n => n.startsWith('Classic Beef Cheeseburger'), 'Paneer (Indian Cheese) must outrank Classic Beef Cheeseburger');
 });

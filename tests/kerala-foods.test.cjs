@@ -21,18 +21,18 @@ function createEnvs() {
 // 1. Complete Kerala Catalog: 196 new + 43 existing = 239+ Kerala foods,
 //    100% WASM === Strict-CSP parity, DQ, cosine < 0.992, Smart Grocery 0-other
 // ============================================================================
-test('Kerala Encyclopedia: 196 new Kerala foods (866 Indian / 1,262 total) with 100% WASM === Strict-CSP parity, DQ, cosine < 0.992 & Smart Grocery 0-"other"', () => {
+test('Kerala Encyclopedia: 196 new Kerala foods (866 Indian / 1,463 total) with 100% WASM === Strict-CSP parity, DQ, cosine < 0.992 & Smart Grocery 0-"other"', () => {
     const a = app();
     a.run('var __fb = createMacroFlowJsFallback();');
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1262);
-    assert.equal(fFull.length, 1262);
+    assert.equal(wFull.length, 1463);
+    assert.equal(fFull.length, 1463);
 
-    const keralaNew = wFull.slice(1066);
+    const keralaNew = wFull.slice(1066, 1262);
     assert.equal(keralaNew.length, 196);
-    for (let i = 1066; i < wFull.length; i++) {
+    for (let i = 1066; i < 1262; i++) {
         assert.equal(
             JSON.stringify(fFull[i]),
             JSON.stringify(wFull[i]),

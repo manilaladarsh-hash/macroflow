@@ -2192,7 +2192,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 280.0, lbl: "1 bowl (280 g)",
         kind: "Mixed Dish", store: "CoFID (British)",
         cuisine: "British", region: "European",
-        aliases: "shepherds pie,cottage pie",
+        aliases: "shepherds pie,lamb shepherds pie",
         micros: &[
             ("potassium", 284.0), ("vita", 146.0), ("zinc", 1.84), ("vitb12", 0.96),
             ("niacin", 2.94), ("iron", 1.18), ("vitc", 9.6), ("sodium", 326.0),
@@ -2206,7 +2206,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 57.0, lbl: "1 muffin (57 g)",
         kind: "Grain", store: "CoFID (British)",
         cuisine: "British", region: "European",
-        aliases: "crumpet,scone,irish soda bread",
+        aliases: "toasted english muffin,irish soda bread",
         micros: &[
             ("calcium", 168.0), ("thiamin", 0.44), ("niacin", 3.85), ("folate", 96.0),
             ("iron", 2.48), ("selenium", 24.8), ("sodium", 446.0), ("magnesium", 22.0)
@@ -2219,7 +2219,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 320.0, lbl: "1 plate (320 g)",
         kind: "Mixed Dish", store: "CoFID (British)",
         cuisine: "British", region: "European",
-        aliases: "british sausages and mash,toad in the hole",
+        aliases: "british sausages and mash,bangers n mash",
         micros: &[
             ("potassium", 262.0), ("sodium", 495.0), ("thiamin", 0.24), ("niacin", 2.18),
             ("selenium", 12.6), ("zinc", 1.12), ("vitc", 8.2), ("vita", 52.0),
@@ -2233,7 +2233,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 220.0, lbl: "1 piece (220 g)",
         kind: "Mixed Dish", store: "CoFID (British)",
         cuisine: "British", region: "European",
-        aliases: "steak and ale pie,british meat pie",
+        aliases: "oggie,british meat pie",
         micros: &[
             ("sodium", 432.0), ("potassium", 218.0), ("iron", 1.62), ("zinc", 1.68),
             ("thiamin", 0.22), ("niacin", 2.65), ("selenium", 14.8), ("vita", 64.0),
@@ -3421,7 +3421,7 @@ pub const WORLD_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 180.0, lbl: "1 piece (180 g)",
         kind: "Mixed Dish", store: "AFCD (Australian)",
         cuisine: "Australian", region: "North American & Oceanian",
-        aliases: "aussie meat pie,meat pie,sausage roll",
+        aliases: "aussie meat pie,meat pie",
         micros: &[
             ("zinc", 2.28), ("vitb12", 0.94), ("iron", 1.84), ("niacin", 3.15),
             ("thiamin", 0.21), ("selenium", 16.4), ("phosphorus", 118.0), ("sodium", 482.0),

@@ -67,28 +67,36 @@ test('Offline Direct Access: instant live type-ahead, generic packaged search, P
 
         a.run(`openFoodSearchModal('lunch')`);
 
-        // 1. Popular basics shows 1-tap Browse All Offline Foods button -> opens all 1,262 built-in foods directly
+        // 1. Popular basics shows 1-tap Browse All Offline Foods button -> opens all 1,463 built-in foods directly
         const oftenList = a.document.getElementById('often-logged-list');
         const browseBtn = (oftenList.children || []).find(c => c.id === 'browse-all-offline-btn');
         assert.ok(browseBtn, `strictCsp=${strictCsp}: missing #browse-all-offline-btn`);
-        assert.match(browseBtn.textContent, /1,262 offline foods/);
+        assert.match(browseBtn.textContent, /1,463 offline foods/);
         browseBtn.onclick();
-        assert.equal(a.run('lastSearchResults.length'), 1262);
+        assert.equal(a.run('lastSearchResults.length'), 1463);
         assert.equal(a.run('lastRenderedPending'), false);
 
-        // 2. Packaged chip browses ALL 290 built-in verified offline packaged products (748 barcodes) and composes with cuisines
+        // 2. Packaged chip browses ALL 508 built-in verified offline packaged products (1,005 barcodes) and composes with cuisines
         a.run(`openFoodSearchModal('lunch'); setSearchDensityFilter('packaged');`);
         const allPackaged = plain(a.run('lastSearchResults'));
-        assert.equal(allPackaged.length, 290, `Expected 290 built-in packaged products, got ${allPackaged.length}`);
+        assert.equal(allPackaged.length, 508, `Expected 508 built-in packaged products, got ${allPackaged.length}`);
         assert.ok(allPackaged.some(f => /Milma/i.test(f.name)));
         assert.ok(allPackaged.some(f => /Tasty Nibbles/i.test(f.name)));
         assert.ok(allPackaged.some(f => /Shin Ramyun/i.test(f.name)));
         assert.ok(allPackaged.some(f => /Fairlife/i.test(f.name)));
+        assert.ok(allPackaged.some(f => /Cathedral City/i.test(f.name)));
+        assert.ok(allPackaged.some(f => /Greggs/i.test(f.name)));
+        assert.ok(allPackaged.some(f => /Warburtons/i.test(f.name)));
 
         a.run(`setSearchCuisineFilter('Indian')`);
         const indianPackaged = plain(a.run('lastSearchResults'));
         assert.equal(indianPackaged.length, 188, `Expected 188 Indian/Kerala packaged products, got ${indianPackaged.length}`);
         assert.ok(indianPackaged.every(f => f.region === 'Indian'));
+
+        a.run(`setSearchCuisineFilter('European')`);
+        const euroPackaged = plain(a.run('lastSearchResults'));
+        assert.ok(euroPackaged.length >= 230, `Expected >= 230 European/UK packaged products, got ${euroPackaged.length}`);
+        assert.ok(euroPackaged.every(f => f.region === 'European'));
 
         a.run(`setSearchCuisineFilter('East Asian')`);
         const eastAsianPackaged = plain(a.run('lastSearchResults'));
@@ -106,7 +114,15 @@ test('Offline Direct Access: instant live type-ahead, generic packaged search, P
             ['greek yogurt', 'Chobani'],
             ['oat milk', 'Oatly'],
             ['puttu podi', 'Puttu Podi'],
-            ['8906137050036', 'Milma']
+            ['8906137050036', 'Milma'],
+            ['full english', 'Full English'],
+            ['haggis', 'Haggis'],
+            ['welsh rarebit', 'Welsh Rarebit'],
+            ['cathedral city', 'Cathedral City'],
+            ['greggs', 'Greggs'],
+            ['warburtons', 'Warburtons'],
+            ['soreen', 'Soreen'],
+            ['5000295148154', 'Cathedral City']
         ];
         for (const [q, expectedSub] of probes) {
             a.document.getElementById('food-search-input').value = q;
@@ -167,6 +183,9 @@ test('Offline Direct Scanning: 0ms barcodeCache short-circuit & zero-dependency 
         ['8906137050036', 'ean_13', { scale: 3 }],                     // Milma Toned Milk (Kerala)
         ['8907093005399', 'ean_13', { scale: 2, gradient: true }],     // Tasty Nibbles Kerala Fish Curry (glare gradient)
         ['8901058000290', 'ean_13', { scale: 3, reverse: true }],      // Maggi Masala (upside-down 180°)
+        ['5000295148154', 'ean_13', { scale: 3 }],                     // Cathedral City Extra Mature Cheddar (UK)
+        ['5010482663360', 'ean_13', { scale: 2, reverse: true, gradient: true }], // Greggs Chicken Bake (UK, 180° + glare)
+        ['00018166', 'ean_8', { scale: 3 }],                           // M&S Ultimate British Crumpets (UK EAN-8)
         ['0811620022194', 'upc_a', { scale: 3 }],                      // Fairlife UPC-A (12-digit leading 0)
         ['90453533', 'ean_8', { scale: 3 }],                           // Red Bull EAN-8
         ['90453533', 'ean_8', { scale: 2, reverse: true, gradient: true }]

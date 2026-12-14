@@ -85,7 +85,7 @@ let scannerMissSuggestions: FoodItem[] = [];
 // Kerala retail / diaspora labels & Open Food Facts; every barcode passes
 // GTIN-13 validation: 297 GS1 India 890 SKUs + 24 Canada/US/UK diaspora SKUs):
 // [codes, name, brand, typeCode, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel]
-type IndianTypeCode = 'D' | 'G' | 'S' | 'B' | 'F' | 'N' | 'L' | 'C' | 'M' | 'E' | 'W';
+type IndianTypeCode = 'D' | 'G' | 'S' | 'B' | 'F' | 'N' | 'L' | 'C' | 'M' | 'E' | 'W' | 'P' | 'V';
 
 const INDIAN_TYPE_MAP: Readonly<Record<IndianTypeCode, string>> = {
     D: 'Dairy/Eggs',
@@ -98,7 +98,9 @@ const INDIAN_TYPE_MAP: Readonly<Record<IndianTypeCode, string>> = {
     C: 'Condiment',
     M: 'Mixed Dish',
     E: 'Seafood',
-    W: 'Sweet'
+    W: 'Sweet',
+    P: 'Meat',
+    V: 'Vegetable'
 };
 
 type IndianPackagedSpec = readonly [
@@ -534,8 +536,8 @@ function getIndianPackagedFoodsForNlp(text: string): FoodItem[] {
 }
 
 // ============================================================================
-// Verified Offline Global Packaged Barcode Catalog (427 real SKUs across 8 regions)
-// Combined with 321 Indian, Kerala & Diaspora SKUs = 748 verified offline barcodes.
+// Verified Offline Global & UK Packaged Barcode Catalog (684 real SKUs across 8 regions)
+// Combined with 321 Indian, Kerala & Diaspora SKUs = 1,005 verified offline barcodes.
 // ============================================================================
 // Tuple schema (all macros per 100 g or per 100 ml, every barcode GTIN-validated
 // against live Open Food Facts retail products; zero overlap with Indian catalog
@@ -690,16 +692,242 @@ const GLOBAL_PACKAGED_SPECS: readonly GlobalPackagedSpec[] = [
     [['6003770000953', '0655273000013', '6003770008539', '6003770008751'], "Nando's PERi-PERi Sauce (Medium)", "Nando's", 'AF', 'C', 45, 0.8, 2.5, 3.2, 1.2, 1.2, 0.4, 2400, 'ml', 20, '1 tbsp (20 ml)'],
     [['6001240100059', '6001240100042', '6001240100073', '6001240100066', '6001240100714', '0877702000061', '0751217555592'], 'Ceres 100% Pure Fruit Juice', 'Ceres', 'AF', 'B', 47, 0.3, 11.2, 0, 0.2, 10.5, 0, 5, 'ml', 200, '1 glass (200 ml)'],
     [['6001275100680', '6001275100864', '6009518203013'], 'Jungle Oats Rolled Oats (Dry)', 'Jungle Oats', 'AF', 'G', 375, 12.5, 60, 6.5, 10, 1.2, 1.5, 5, 'g', 40, '1 bowl dry (40 g)'],
-    [['6001069600860', '6001069600754', '6001069601867'], 'Ouma Buttermilk Rusks', 'Ouma', 'AF', 'S', 452, 8, 65, 17, 4, 18, 9, 520, 'g', 40, '1 rusk (40 g)']
+    [['6001069600860', '6001069600754', '6001069601867'], 'Ouma Buttermilk Rusks', 'Ouma', 'AF', 'S', 452, 8, 65, 17, 4, 18, 9, 520, 'g', 40, '1 rusk (40 g)'],
+
+    // United Kingdom Supermarkets & Household Brands (218 verified SKUs / 257 GTIN-validated barcodes)
+    [['5010044010229'], 'Warburtons Toastie Soft Thick White Bread', 'Warburtons', 'EU', 'G', 245, 9.1, 48.7, 2, 2.3, 3, 0.5, 386, 'g', 47, '1 thick slice (47 g)'],
+    [['5010044004174'], 'Warburtons Crumpets', 'Warburtons', 'EU', 'G', 176, 6, 35.3, 0.8, 0, 2, 0.2, 592, 'g', 55, '1 crumpet (55 g)'],
+    [['5010044006512'], 'Warburtons Seeded Batch Bread', 'Warburtons', 'EU', 'G', 293, 10.6, 45.7, 8.9, 6, 2.6, 1.3, 380, 'g', 47, '1 slice (47 g)'],
+    [['5010044010052'], 'Warburtons Fruit Buns', 'Warburtons', 'EU', 'G', 253, 5.3, 45, 6.8, 4.5, 11.4, 0.5, 204, 'g', 69, '1 bun (69 g)'],
+    [['5010003444669'], 'Hovis Tasty Wholemeal Bread', 'Hovis', 'EU', 'G', 221, 10, 44.6, 1.8, 6.8, 4.1, 0.4, 360, 'g', 40, '1 slice (40 g)'],
+    [['5010003063846'], 'Hovis British Crumpets', 'Hovis', 'EU', 'G', 183, 6.2, 39.4, 0.6, 2.4, 1.8, 0.1, 472, 'g', 57, '1 crumpet (57 g)'],
+    [['5010003064102'], 'Hovis Fruited Teacakes', 'Hovis', 'EU', 'G', 275, 8.6, 52.6, 4.2, 4, 14.8, 1.8, 232, 'g', 68, '1 teacake (68 g)'],
+    [['5010003070004'], 'Hovis Nimble Sliced White Bread', 'Hovis', 'EU', 'G', 241, 9.8, 46, 1.7, 0.7, 2.7, 0.4, 256, 'g', 24, '1 slice (24 g)'],
+    [['5010092299348'], 'Kingsmill 50/50 Sliced Bread', 'Kingsmill', 'EU', 'G', 235, 9.9, 46.1, 2.3, 4.9, 3.4, 0.4, 392, 'g', 40, '1 slice (40 g)'],
+    [['5010092808816'], 'Kingsmill Great White Bloomer', 'Kingsmill', 'EU', 'G', 250, 8.9, 48.9, 2.8, 3.2, 3.6, 0.4, 348, 'g', 44, '1 slice (44 g)'],
+    [['5010092702114'], 'Kingsmill Wholemeal Sandwich Thins', 'Kingsmill', 'EU', 'G', 240, 10.3, 45.9, 3, 6.1, 4.2, 1.1, 356, 'g', 41, '1 thin (41 g)'],
+    [['5010043000917', '5088722225852'], 'Soreen Original Malt Loaf', 'Soreen', 'EU', 'G', 304, 9.5, 68.3, 3, 4.8, 19.2, 0.4, 181, 'g', 52, '2 slices (52 g)'],
+    [['5018735224948'], 'Soreen Malt Lunchbox Loaf', 'Soreen', 'EU', 'S', 293, 8.3, 64.7, 1.3, 4.7, 17, 0.3, 223, 'g', 30, '1 mini loaf (30 g)'],
+    [['5018735224931', '5018735224955'], 'Soreen Banana Lunchbox Loaf', 'Soreen', 'EU', 'S', 310, 8, 66.6, 2, 3.3, 22, 0.3, 223, 'g', 30, '1 mini loaf (30 g)'],
+    [['5010482663360', '5010482538514'], 'Greggs Chicken Bake', 'Greggs', 'EU', 'M', 281, 8.8, 21, 18, 0, 0.8, 9.3, 440, 'g', 153, '1 bake (153 g)'],
+    [['5010482538545'], 'Greggs Bacon & Cheese Wrap', 'Greggs', 'EU', 'M', 377, 15, 26, 24, 0, 1.6, 11, 720, 'g', 104, '1 wrap (104 g)'],
+    [['5010482545192'], 'Greggs Corned Beef Bake', 'Greggs', 'EU', 'M', 286, 7.5, 22, 18, 0, 0.9, 9.1, 400, 'g', 145, '1 bake (145 g)'],
+    [['5010482835088'], 'Greggs Vegan Steak Bake', 'Greggs', 'EU', 'M', 255, 6, 22, 15, 0, 0.9, 7.6, 520, 'g', 140, '1 bake (140 g)'],
+    [['5010482633448'], 'Greggs Scotch Pie', 'Greggs', 'EU', 'M', 275, 8.3, 25, 15, 0, 1.3, 7, 480, 'g', 145, '1 pie (145 g)'],
+    [['5010718204817', '5010718205715'], 'Ginsters Original Cornish Pasty', 'Ginsters', 'EU', 'M', 262, 6.5, 25.2, 15.3, 1.7, 1.3, 8.5, 420, 'g', 180, '1 pasty (180 g)'],
+    [['5010718310211', '5010718301448'], 'Ginsters Peppered Steak Slice', 'Ginsters', 'EU', 'M', 281, 8.9, 22.8, 17.5, 1.3, 1.2, 8, 299, 'g', 136, '1 slice (136 g)'],
+    [['5010357232011'], 'Ginsters Cheese & Onion Slice', 'Ginsters', 'EU', 'M', 295, 6, 24.2, 19.7, 1.7, 1.7, 10.3, 372, 'g', 170, '1 slice (170 g)'],
+    [['5010718487029'], 'Ginsters Melton Pork Pie', 'Ginsters', 'EU', 'M', 388, 10.5, 27.7, 25.8, 0, 0, 0, 0, 'g', 140, '1 pie (140 g)'],
+    [['5030756006297'], 'Pukka Chicken & Bacon Pie', 'Pukka', 'EU', 'M', 241, 8.4, 23.7, 13.3, 1.1, 1.5, 6.2, 440, 'g', 213, '1 pie (213 g)'],
+    [['5000295148154', '5000295145139', '5000295152762'], 'Cathedral City Extra Mature Cheddar', 'Cathedral City', 'EU', 'D', 417, 25.4, 0.1, 34.9, 0, 0.1, 21.7, 720, 'g', 30, '1 matchbox (30 g)'],
+    [['5000295147782', '5000295157224'], 'Cathedral City Lighter Mature Cheddar', 'Cathedral City', 'EU', 'D', 310, 29.1, 0.1, 21.5, 0, 0.1, 13.6, 720, 'g', 30, '1 matchbox (30 g)'],
+    [['5000295163522'], 'Cathedral City High Protein Half Fat Cheddar', 'Cathedral City', 'EU', 'D', 272, 30.7, 0.2, 16.5, 0.1, 0.1, 11.2, 0, 'g', 30, '1 matchbox (30 g)'],
+    [['5000295158467'], 'Cathedral City Red Leicester Cheese', 'Cathedral City', 'EU', 'D', 424, 24, 2.2, 35.5, 0, 0.1, 23.7, 732, 'g', 30, '1 matchbox (30 g)'],
+    [['5000295142909'], 'Cathedral City Mild Cheddar', 'Cathedral City', 'EU', 'D', 416, 25.4, 0.1, 34.9, 0, 0.1, 21.7, 720, 'g', 30, '1 matchbox (30 g)'],
+    [['5740900050303'], 'Lurpak Slightly Salted Butter', 'Lurpak', 'EU', 'F', 739, 0.6, 0.7, 82, 0, 0.7, 52, 480, 'g', 10, '1 pat (10 g)'],
+    [['5740900400986'], 'Lurpak Spreadable Unsalted Butter', 'Lurpak', 'EU', 'F', 679, 0.5, 0.6, 75, 0, 0.6, 35, 0, 'g', 10, '1 serving (10 g)'],
+    [['5740900401259'], 'Lurpak Lighter Spreadable Butter', 'Lurpak', 'EU', 'F', 516, 0.3, 0.4, 57, 0, 0.4, 22, 4, 'g', 10, '1 serving (10 g)'],
+    [['4025500243357'], 'Müller Light Strawberry Yogurt', 'Müller', 'EU', 'D', 56, 5.6, 7.6, 0.5, 0, 6.8, 0.1, 92, 'g', 160, '1 pot (160 g)'],
+    [['4025500276737'], 'Müller Light Greek Style Lemon Yogurt', 'Müller', 'EU', 'D', 53, 6.3, 7.6, 0.5, 0, 6.9, 0.1, 98, 'g', 115, '1 pot (115 g)'],
+    [['4025500278113'], 'Müller Rice Original Pudding', 'Müller', 'EU', 'D', 96, 3.5, 15.8, 2.1, 0, 9.7, 1.3, 80, 'g', 170, '1 pot (170 g)'],
+    [['4025500277079'], 'Müller Corner Milk Choc Digestive Yogurt', 'Müller', 'EU', 'D', 116, 4.9, 20, 4.6, 0, 16.8, 3, 87, 'g', 130, '1 pot (130 g)'],
+    [['5017600022184'], 'Müller Semi-Skimmed British Milk', 'Müller', 'EU', 'D', 47, 3.4, 5, 1.7, 0, 5, 1, 40, 'ml', 200, '1 glass (200 ml)'],
+    [['5036589204831'], 'Yeo Valley Organic Natural Yogurt', 'Yeo Valley', 'EU', 'D', 82, 5.1, 5.6, 4.5, 0, 5.6, 2.9, 52, 'g', 150, '1 bowl (150 g)'],
+    [['5036589201717'], 'Yeo Valley Organic Fat Free Natural Yogurt', 'Yeo Valley', 'EU', 'D', 57, 5.9, 6.6, 0.5, 0, 6.6, 0.1, 64, 'g', 150, '1 pot (150 g)'],
+    [['5036589253198'], 'Yeo Valley Organic Natural Kefir', 'Yeo Valley', 'EU', 'D', 64, 4.9, 6.4, 2.1, 0, 5.4, 1.4, 48, 'g', 150, '1 serving (150 g)'],
+    [['5036589206422'], 'Yeo Valley Organic Black Cherry Yogurt', 'Yeo Valley', 'EU', 'D', 98, 4.5, 11, 4, 0, 11, 2.5, 0, 'g', 150, '1 pot (150 g)'],
+    [['5036589256663'], 'Yeo Valley Organic Double Cream', 'Yeo Valley', 'EU', 'D', 466, 1.5, 1.6, 50.5, 0, 1.6, 31.4, 20, 'ml', 30, '2 tbsp (30 ml)'],
+    [['5000181028133'], 'Arla LactoFree Semi-Skimmed Milk', 'Arla', 'EU', 'D', 36, 3, 2.5, 1.5, 0, 2.5, 1, 35, 'ml', 200, '1 glass (200 ml)'],
+    [['6413300018042', '8718166007628'], 'Arla Protein Strawberry Yogurt', 'Arla', 'EU', 'D', 72, 10, 6.6, 0.2, 0, 6.3, 0.1, 47, 'g', 200, '1 pot (200 g)'],
+    [['4016241040503'], 'Arla Skyr Vanilla Fat Free Yogurt', 'Arla', 'EU', 'D', 71, 8.6, 8.3, 0.2, 0, 7.5, 0.1, 47, 'g', 150, '1 bowl (150 g)'],
+    [['5000354800870', '5000354918926'], 'Ambrosia Devon Custard', 'Ambrosia', 'EU', 'D', 96, 2.8, 15.3, 2.9, 0.5, 10.6, 1.5, 44, 'g', 130, '1 serving (130 g)'],
+    [['5000354800887'], 'Ambrosia Light Devon Custard', 'Ambrosia', 'EU', 'D', 78, 2.9, 12.6, 2, 0.5, 7.4, 1, 48, 'g', 130, '1 serving (130 g)'],
+    [['5000354800948'], 'Ambrosia Light Creamed Rice Pudding', 'Ambrosia', 'EU', 'D', 77, 3.2, 13.2, 1.3, 0.2, 6, 0.8, 44, 'g', 200, '1/2 tin (200 g)'],
+    [['5000157062673'], 'Heinz Cream of Tomato Soup', 'Heinz', 'EU', 'M', 51, 0.8, 7.4, 2.1, 0.6, 4.8, 0.2, 200, 'g', 200, '1/2 tin (200 g)'],
+    [['5000157076410', '5000157076397', '5000157143037'], 'Heinz Seriously Good Mayonnaise', 'Heinz', 'EU', 'C', 647, 0.8, 3, 70, 0, 1.5, 5.3, 393, 'g', 15, '1 tbsp (15 g)'],
+    [['5000157079602'], 'Heinz 50% Less Sugar Tomato Ketchup', 'Heinz', 'EU', 'C', 67, 1.4, 12, 0.1, 0, 11, 0, 360, 'g', 15, '1 tbsp (15 g)'],
+    [['5000157078773'], 'Heinz No Added Sugar Beanz', 'Heinz', 'EU', 'L', 66, 4.6, 13.1, 0.2, 3.6, 1.9, 0.1, 157, 'g', 207, '1/2 tin (207 g)'],
+    [['5000232902450', '5000232875303'], 'Branston Baked Beans in Tomato Sauce', 'Branston', 'EU', 'L', 85, 4.6, 18.4, 0.6, 5.9, 4.7, 0.1, 240, 'g', 205, '1/2 tin (205 g)'],
+    [['5060336505025'], 'Branston Original Pickle', 'Branston', 'EU', 'C', 133, 0, 35.3, 0, 2, 33.3, 0, 353, 'g', 15, '1 tbsp (15 g)'],
+    [['5060336505209', '5060336505247'], 'Branston Small Chunk Pickle', 'Branston', 'EU', 'C', 159, 0.6, 42.1, 0.8, 7.1, 29, 0.3, 1560, 'g', 15, '1 tbsp (15 g)'],
+    [['5000111047340'], 'HP Fruity Brown Sauce', 'HP', 'EU', 'C', 137, 0.9, 31.5, 0, 0, 25.6, 0, 480, 'g', 15, '1 tbsp (15 g)'],
+    [['5000354919527'], 'Bisto Favourite Gravy Granules (Dry)', 'Bisto', 'EU', 'C', 397, 1.7, 61.9, 16.3, 2.1, 12.2, 11.2, 5637, 'g', 5, '1 tsp dry (5 g)'],
+    [['5000354922831'], 'Bisto Beef Gravy Granules (Dry)', 'Bisto', 'EU', 'C', 350, 0.5, 69, 6.5, 0.9, 2.1, 3.4, 200, 'g', 5, '1 tsp dry (5 g)'],
+    [['5000354919602'], 'Bisto Vegetable Gravy (Made Up)', 'Bisto', 'EU', 'C', 26, 1, 5.2, 1, 1, 1.2, 0.6, 346, 'ml', 50, '1 serving (50 ml)'],
+    [['5060467580533'], 'Bovril Beef Drink Extract', 'Bovril', 'EU', 'C', 210, 11, 39, 2, 1, 14, 0.4, 1596, 'g', 12, '1 tbsp (12 g)'],
+    [['8711200516636'], 'Colman\'s Peppercorn Sauce', 'Colman\'s', 'EU', 'C', 119, 4.7, 11.5, 6.3, 0.5, 6, 4, 400, 'ml', 50, '1 serving (50 ml)'],
+    [['5012427143104'], 'Baxters Cream of Chicken Soup', 'Baxters', 'EU', 'M', 59, 2.2, 5.8, 2.9, 0.1, 1, 1.4, 259, 'g', 200, '1/2 tin (200 g)'],
+    [['5012427066304'], 'Baxters Lentil & Bacon Soup', 'Baxters', 'EU', 'M', 52, 3.2, 7.8, 1, 0.7, 0.9, 0.4, 224, 'g', 190, '1/2 tin (190 g)'],
+    [['5012427652507'], 'Baxters Spiced Red Cabbage', 'Baxters', 'EU', 'V', 39, 0.7, 9.8, 0.5, 2.2, 7.6, 0.1, 283, 'g', 100, '1 serving (100 g)'],
+    [['5000354401312'], 'Batchelors Cup a Soup Tomato (Made Up)', 'Batchelors', 'EU', 'M', 41, 0.6, 7.3, 0.9, 0, 3.9, 0.5, 200, 'ml', 230, '1 mug (230 ml)'],
+    [['5000354405013'], 'Batchelors Super Noodles Bacon (Cooked)', 'Batchelors', 'EU', 'G', 151, 3.2, 20.6, 6.5, 1.2, 0.5, 3.1, 164, 'g', 250, '1 pack cooked (250 g)'],
+    [['5000354921650'], 'Batchelors Pasta \'n\' Sauce (Cooked)', 'Batchelors', 'EU', 'M', 123, 5.2, 19.3, 2.9, 0.8, 3.1, 1.7, 208, 'g', 250, '1 serving (250 g)'],
+    [['5000354908361'], 'Batchelors Super Rice Chicken (Cooked)', 'Batchelors', 'EU', 'G', 136, 3.9, 27.9, 0.7, 0, 0.8, 0.2, 180, 'g', 220, '1 pack cooked (220 g)'],
+    [['5000354916298'], 'Sharwood\'s Tikka Masala Cooking Sauce', 'Sharwood\'s', 'EU', 'C', 168, 2.9, 18.8, 10.3, 5.6, 10.9, 2.9, 584, 'g', 105, '1/4 jar (105 g)'],
+    [['5011157995953', '5011157910062'], 'Tilda Everyday Basmati Rice (Dry)', 'Tilda', 'EU', 'G', 351, 7.3, 79.5, 0.6, 0.9, 0.5, 0.2, 4, 'g', 60, '1 serving dry (60 g)'],
+    [['5011157620916'], 'Tilda Basmati & Wild Rice (Dry)', 'Tilda', 'EU', 'G', 360, 8.1, 80.4, 1, 1.5, 0, 0.3, 0, 'g', 60, '1 serving dry (60 g)'],
+    [['5018095000947'], 'Merchant Gourmet Whole Chestnuts', 'Merchant Gourmet', 'EU', 'N', 176, 4.1, 38.9, 1.6, 5.9, 9.1, 0.3, 12, 'g', 60, '1/3 pouch (60 g)'],
+    [['5056215600790'], 'Merchant Gourmet Tricolour Jasmine Rice', 'Merchant Gourmet', 'EU', 'G', 174, 3.1, 36.6, 1.9, 1.6, 0, 0.4, 0, 'g', 125, '1/2 pouch (125 g)'],
+    [['5000116107810', '5000116107827'], 'Birds Eye Original Potato Waffles', 'Birds Eye', 'EU', 'M', 168, 2.2, 23.4, 7.6, 1.4, 0.9, 0.5, 232, 'g', 114, '2 waffles (114 g)'],
+    [['5000116128372', '5000116124572'], 'Birds Eye Cod Fish Fingers', 'Birds Eye', 'EU', 'E', 207, 12, 19, 9, 0, 0.9, 0.7, 204, 'g', 112, '4 fingers (112 g)'],
+    [['5000116124671'], 'Birds Eye Battered Cod Fillets', 'Birds Eye', 'EU', 'E', 230, 11, 17.5, 13, 0.5, 0.5, 1.2, 400, 'g', 110, '1 fillet (110 g)'],
+    [['5000116124701'], 'Birds Eye Green Cuisine Meat-Free Meatballs', 'Birds Eye', 'EU', 'M', 202, 13, 11.7, 13, 6.8, 0.8, 1.1, 440, 'g', 100, '5 meatballs (100 g)'],
+    [['5019503002157'], 'Quorn Vegetarian Mince', 'Quorn', 'EU', 'M', 103, 15.5, 9.4, 1.7, 6.9, 0.3, 0.3, 45, 'g', 75, '1 serving (75 g)'],
+    [['5019503019056', '5019503002133'], 'Quorn Vegetarian Chunks & Pieces', 'Quorn', 'EU', 'M', 97, 14, 9.2, 1.6, 5, 0.1, 0.3, 256, 'g', 75, '1 serving (75 g)'],
+    [['5019503018110'], 'Quorn Vegetarian Sausages', 'Quorn', 'EU', 'M', 183, 10.4, 14.9, 10.4, 5.1, 1.4, 1.3, 1083, 'g', 84, '2 sausages (84 g)'],
+    [['5019503034165'], 'Quorn Smoky Ham Free Slices', 'Quorn', 'EU', 'M', 101, 13.5, 10.2, 2.5, 8.5, 0.3, 0.6, 680, 'g', 25, '2 slices (25 g)'],
+    [['5019503012019', '5019503025842'], 'Quorn Crispy Nuggets', 'Quorn', 'EU', 'M', 188, 9.4, 21.3, 8.3, 4.4, 1.9, 0.8, 460, 'g', 77, '4 nuggets (77 g)'],
+    [['5057624374975'], 'Richmond Thick Pork Sausages', 'Richmond', 'EU', 'P', 242, 13, 16, 14, 0, 0.4, 5.2, 960, 'g', 104, '2 sausages (104 g)'],
+    [['5057624422997'], 'Richmond Meat-Free Burgers', 'Richmond', 'EU', 'M', 189, 16, 13.2, 8.7, 3.6, 0.1, 3.8, 440, 'g', 85, '1 burger (85 g)'],
+    [['5057624591761'], 'Richmond Meat-Free Smoked Bacon Rashers', 'Richmond', 'EU', 'M', 179, 12, 10.3, 11, 5.4, 1.6, 1, 960, 'g', 38, '2 rashers (38 g)'],
+    [['5060317356042'], 'Heck Chicken Italia Sausage Rashers', 'Heck', 'EU', 'P', 121, 20, 3.9, 2.9, 0, 0.7, 0.9, 629, 'g', 48, '1 rasher (48 g)'],
+    [['5060317350026'], 'Heck 97% Pork Chorizo-Style Sausages', 'Heck', 'EU', 'P', 325, 19, 1, 27, 0, 0.7, 10, 669, 'g', 121, '2 sausages (121 g)'],
+    [['5060317354901'], 'Heck Sweet Chilli Chicken Sausages', 'Heck', 'EU', 'P', 153, 21, 6.2, 5, 0, 2.7, 2.6, 600, 'g', 68, '2 sausages (68 g)'],
+    [['5014008000059'], 'Linda McCartney Vegetarian Sausage Rolls', 'Linda McCartney', 'EU', 'M', 287, 10.9, 26.5, 16.2, 3.8, 2.1, 7.3, 344, 'g', 57, '1 roll (57 g)'],
+    [['5056053305949'], 'Linda McCartney Vegan Chicken Roast', 'Linda McCartney', 'EU', 'M', 181, 15, 9.1, 11, 5.6, 0.1, 0.9, 316, 'g', 100, '1/4 roast (100 g)'],
+    [['5056053302986'], 'Linda McCartney Vegetarian Pulled Pork', 'Linda McCartney', 'EU', 'M', 189, 19.5, 10.8, 8.6, 4.6, 0.3, 0.9, 680, 'g', 100, '1 serving (100 g)'],
+    [['5000171057693'], 'John West Tuna Steak in Brine', 'John West', 'EU', 'E', 120, 28, 0, 0.9, 0, 0, 0, 0, 'g', 102, '1 tin drained (102 g)'],
+    [['5000171061768'], 'John West Tuna Chunks in Sunflower Oil', 'John West', 'EU', 'E', 235, 25, 0, 15, 0, 0, 0, 0, 'g', 102, '1 tin drained (102 g)'],
+    [['50171057'], 'John West Wild Pacific Red Salmon', 'John West', 'EU', 'E', 151, 20.4, 0, 7.8, 0, 0, 1.8, 0, 'g', 105, '1 tin (105 g)'],
+    [['5060262489598'], 'Itsu Vegetable Fusion Gyoza', 'Itsu', 'EU', 'M', 175, 9.3, 27.6, 3.5, 2.6, 3.8, 0.5, 440, 'g', 135, '10 gyoza (135 g)'],
+    [['5060262485583'], 'Itsu Chicken Gyoza Dumplings', 'Itsu', 'EU', 'M', 155, 8.2, 21.7, 4.4, 1.7, 2.5, 1.2, 284, 'g', 120, '6 gyoza (120 g)'],
+    [['5060262487341'], 'Itsu Classic Ramen Broth', 'Itsu', 'EU', 'M', 13, 1.1, 2.2, 0.4, 0.4, 1.3, 0.1, 472, 'ml', 250, '1/2 carton (250 ml)'],
+    [['5010029221701'], 'Weetabix Protein Wheat Biscuits', 'Weetabix', 'EU', 'G', 365, 19, 71.9, 2.4, 9.9, 4.7, 0.4, 92, 'g', 40, '2 biscuits (40 g)'],
+    [['5010029226133'], 'Weetabix Alpen Original Muesli', 'Weetabix', 'EU', 'G', 374, 11, 73.7, 5.6, 7.7, 21, 0.9, 100, 'g', 45, '1 bowl (45 g)'],
+    [['5010029229035'], 'Weetabix Crispy Minis Chocolate Chip', 'Weetabix', 'EU', 'G', 385, 10, 80, 5, 10, 17, 2.2, 64, 'g', 40, '1 bowl (40 g)'],
+    [['5000108281313'], 'Quaker Oat So Simple Golden Syrup', 'Quaker', 'EU', 'G', 376, 9, 74.3, 6.5, 7.3, 18, 1.2, 224, 'g', 36, '1 sachet (36 g)'],
+    [['5000108183778'], 'Quaker Sweet Cinnamon Porridge Pot', 'Quaker', 'EU', 'G', 375, 13, 70.6, 5.8, 6.6, 21, 1.1, 84, 'g', 57, '1 pot (57 g)'],
+    [['5010477303004'], 'Jordans Country Crisp Flame Raisin', 'Jordans', 'EU', 'G', 416, 8, 73.1, 11, 5.1, 29, 1.5, 12, 'g', 45, '1 bowl (45 g)'],
+    [['5010477353214'], 'Jordans Crunchy Oat Granola', 'Jordans', 'EU', 'G', 412, 9.9, 68.2, 12.6, 6.6, 24.4, 2.3, 12, 'g', 45, '1 bowl (45 g)'],
+    [['5010477356376'], 'Jordans Organic Super Fruits Muesli', 'Jordans', 'EU', 'G', 360, 11.2, 71.2, 5.5, 9.4, 10.2, 1, 12, 'g', 45, '1 bowl (45 g)'],
+    [['5053827199469'], 'Kellogg\'s Krave Chocolate Cereal', 'Kellogg\'s', 'EU', 'G', 456, 7.1, 72.6, 16, 3.6, 26, 4.5, 376, 'g', 30, '1 bowl (30 g)'],
+    [['5000168203959', '5000168200866'], 'McVitie\'s Original Jaffa Cakes', 'McVitie\'s', 'EU', 'S', 379, 4.9, 70.9, 7.9, 0, 52.6, 4, 100, 'g', 25, '2 cakes (25 g)'],
+    [['5000168001579'], 'McVitie\'s Milk Chocolate Hobnobs', 'McVitie\'s', 'EU', 'S', 372, 5.2, 51.2, 17.6, 5.2, 32.3, 11.5, 0, 'g', 19, '1 biscuit (19 g)'],
+    [['5000168005270'], 'McVitie\'s Rich Tea Biscuits', 'McVitie\'s', 'EU', 'S', 360, 6, 55.6, 11, 0.6, 0.9, 0.1, 16, 'g', 17, '2 biscuits (17 g)'],
+    [['5000168214573'], 'McVitie\'s Mini Digestives', 'McVitie\'s', 'EU', 'S', 496, 6.8, 65.9, 23.2, 3, 29.9, 11.9, 316, 'g', 30, '1 bag (30 g)'],
+    [['5000221001386'], 'Mr Kipling Cherry Bakewells', 'Mr Kipling', 'EU', 'S', 428, 3.5, 67.2, 16.5, 1.5, 37.6, 6.7, 128, 'g', 46, '1 tart (46 g)'],
+    [['5000221002901'], 'Mr Kipling Bakewell Slices', 'Mr Kipling', 'EU', 'S', 415, 4.1, 60.2, 17.6, 1, 36.5, 7.9, 176, 'g', 32, '1 slice (32 g)'],
+    [['5000221001119'], 'Mr Kipling French Fancies', 'Mr Kipling', 'EU', 'S', 382, 2.7, 70.9, 9.9, 0.7, 57.5, 4.3, 201, 'g', 27, '1 cake (27 g)'],
+    [['5000221004639'], 'Mr Kipling Mini Battenbergs', 'Mr Kipling', 'EU', 'S', 399, 3.7, 74.1, 10, 1.2, 61.3, 4, 149, 'g', 32, '1 cake (32 g)'],
+    [['5000221006299'], 'Mr Kipling Viennese Whirls', 'Mr Kipling', 'EU', 'S', 500, 3.6, 62.5, 28.9, 2.5, 25.4, 10.7, 282, 'g', 28, '1 whirl (28 g)'],
+    [['5010035069403'], 'Fox\'s Triple Chocolate Cookies', 'Fox\'s', 'EU', 'S', 504, 5.2, 63, 26.3, 2.6, 36.7, 0, 641, 'g', 27, '1 cookie (27 g)'],
+    [['5010035000499'], 'Fox\'s Crinkle Crunch Biscuits', 'Fox\'s', 'EU', 'S', 467, 6, 72, 18.7, 3.3, 33.3, 3.3, 207, 'g', 15, '1 biscuit (15 g)'],
+    [['5000137002965'], 'Jacob\'s Original Twiglets', 'Jacob\'s', 'EU', 'S', 421, 12.4, 68.3, 13.4, 11.3, 0.5, 1.9, 440, 'g', 25, '1 bag (25 g)'],
+    [['5000168203393'], 'Jacob\'s Savoury Cracker Selection', 'Jacob\'s', 'EU', 'G', 477, 9, 66.7, 20.2, 3.7, 6.1, 9.4, 560, 'g', 25, '3 crackers (25 g)'],
+    [['5000168002736'], 'Jacob\'s Crinklys Chilli Beef', 'Jacob\'s', 'EU', 'S', 456, 8.4, 74.6, 14.9, 5.3, 1.3, 1.6, 348, 'g', 23, '1 bag (23 g)'],
+    [['5000168007755'], 'Jacob\'s Mini Cheddars RedHot', 'Jacob\'s', 'EU', 'S', 521, 8.7, 53.6, 30.5, 2.8, 4.2, 12.4, 0, 'g', 25, '1 bag (25 g)'],
+    [['5050974506218'], 'Ryvita Original Crunchy Rye Crispbread', 'Ryvita', 'EU', 'G', 350, 8.5, 66.9, 1.7, 0, 2.9, 0.3, 200, 'g', 20, '2 slices (20 g)'],
+    [['5050974009801'], 'Ryvita Sweet Chilli Flatbreads', 'Ryvita', 'EU', 'G', 405, 12.2, 73.7, 5.7, 0, 8.9, 0.9, 672, 'g', 19, '1 flatbread (19 g)'],
+    [['0612322000479'], 'Nairn\'s Smoked Paprika Oat Snackers', 'Nairn\'s', 'EU', 'S', 101, 2.2, 15.1, 4, 2.1, 0.6, 0.4, 208, 'g', 23, '1 bag (23 g)'],
+    [['5000328376677', '5000328270548'], 'Walkers Ready Salted Crisps', 'Walkers', 'EU', 'S', 500, 8.3, 56.9, 27, 0.9, 0.8, 2.7, 472, 'g', 25, '1 bag (25 g)'],
+    [['5000328015927'], 'Walkers Oven Baked Sea Salt Crisps', 'Walkers', 'EU', 'S', 436, 5.9, 79.3, 13, 6.3, 5.4, 1.4, 340, 'g', 22, '1 bag (22 g)'],
+    [['5000328015873'], 'Walkers Oven Baked Cheese & Onion Crisps', 'Walkers', 'EU', 'S', 437, 6.1, 78.2, 13, 6.2, 7.3, 1.4, 356, 'g', 22, '1 bag (22 g)'],
+    [['5000328373362'], 'Walkers Wotsits Really Cheesy', 'Walkers', 'EU', 'S', 497, 5.4, 46.4, 31.9, 0.2, 7.2, 0.5, 104, 'g', 23, '1 bag (23 g)'],
+    [['5000328028873'], 'Walkers Sensations Potato Crisps', 'Walkers', 'EU', 'S', 497, 6.3, 60.1, 27, 5.1, 3.6, 2, 252, 'g', 30, '1 serving (30 g)'],
+    [['0039047001442', '0039047011496'], 'Walkers Pure Butter Scottish Shortbread', 'Walkers Shortbread', 'EU', 'S', 514, 5.2, 63.6, 26.9, 1.9, 23.5, 16.8, 272, 'g', 20, '1 finger (20 g)'],
+    [['5017764128104', '5017764003111', '5017764003142'], 'Kettle Lightly Salted Potato Chips', 'Kettle', 'EU', 'S', 494, 7.7, 60.8, 25.4, 4.1, 0.1, 3, 256, 'g', 30, '1 serving (30 g)'],
+    [['5017764128128'], 'Kettle Sea Salt & Balsamic Vinegar Chips', 'Kettle', 'EU', 'S', 513, 6.2, 58.3, 29.3, 4.2, 1.8, 2, 920, 'g', 30, '1 serving (30 g)'],
+    [['5017764130787'], 'Kettle Sweet Chilli & Sour Cream Chips', 'Kettle', 'EU', 'S', 509, 7.5, 58.6, 28.3, 4.7, 4.5, 2.2, 348, 'g', 30, '1 serving (30 g)'],
+    [['5060042648122'], 'Tyrrells Hand-Cooked Veg Crisps', 'Tyrrells', 'EU', 'S', 540, 4.8, 49.6, 37.9, 9, 23.6, 4, 440, 'g', 25, '1 bag (25 g)'],
+    [['5000237133088'], 'Tyrrells Sea Salted Popcorn', 'Tyrrells', 'EU', 'S', 490, 8.2, 53, 25, 0, 0.5, 3, 520, 'g', 25, '1 serving (25 g)'],
+    [['5000237136881'], 'KP Original Salted Peanuts', 'KP', 'EU', 'N', 614, 30, 14.1, 51, 8.5, 5.1, 8.1, 520, 'g', 30, '1 handful (30 g)'],
+    [['5000237136904', '5000237202395'], 'KP Dry Roasted Peanuts', 'KP', 'EU', 'N', 593, 30, 16, 46.7, 8.7, 5, 7.7, 800, 'g', 30, '1 handful (30 g)'],
+    [['7622201680886'], 'Cadbury Dairy Milk Chocolate Buttons', 'Cadbury', 'EU', 'S', 536, 7.3, 59.1, 31, 2.1, 56, 18, 96, 'g', 25, '1 serving (25 g)'],
+    [['7622210295743'], 'Cadbury Dairy Milk Freddo Bar', 'Cadbury', 'EU', 'S', 528, 7.8, 56.7, 30.6, 0.6, 55.6, 18.3, 0, 'g', 18, '1 bar (18 g)'],
+    [['7622202219214'], 'Cadbury Brunch Choc Chip Bar', 'Cadbury', 'EU', 'S', 428, 6.2, 69.5, 16, 4.5, 28, 8.5, 240, 'g', 28, '1 bar (28 g)'],
+    [['7622202240133'], 'Cadbury Dairy Milk Caramel Bar', 'Cadbury', 'EU', 'S', 483, 4.8, 63.3, 24, 1.3, 48, 14, 157, 'g', 45, '1 bar (45 g)'],
+    [['7622201681036', '7622210714176'], 'Cadbury White Giant Buttons', 'Cadbury', 'EU', 'S', 535, 4.8, 63, 29, 0, 63, 17, 160, 'g', 25, '1 serving (25 g)'],
+    [['5000159553018', '5000159552998'], 'Galaxy Smooth Milk Chocolate', 'Galaxy', 'EU', 'S', 544, 7.3, 55, 32, 0, 54, 20, 128, 'g', 20, '4 chunks (20 g)'],
+    [['5060113912701', '5060113912640'], 'Galaxy Instant Hot Chocolate Powder', 'Galaxy', 'EU', 'B', 389, 5, 70, 8.9, 0, 63, 7.5, 480, 'g', 25, '1 mug mix (25 g)'],
+    [['5000159020312', '5000159335737'], 'Maltesers Milk Chocolate', 'Maltesers', 'EU', 'S', 503, 8.3, 62, 24, 0, 53, 15, 156, 'g', 37, '1 bag (37 g)'],
+    [['5060495114243', '5060495114229'], 'Huel v3.0 Vanilla Complete Powder', 'Huel', 'EU', 'G', 400, 29, 38, 13, 0, 0.9, 2.3, 284, 'g', 100, '2 scoops (100 g)'],
+    [['5060495112072'], 'Huel Ready-to-Drink Chocolate', 'Huel', 'EU', 'B', 80, 4, 6.5, 3.8, 0, 0.6, 1, 80, 'ml', 500, '1 bottle (500 ml)'],
+    [['5060925291810'], 'Huel Hot & Savoury Pasta Bolognese (Dry)', 'Huel', 'EU', 'M', 397, 25, 55, 10, 5, 9.5, 2.2, 629, 'g', 95, '2 scoops dry (95 g)'],
+    [['5060925292275'], 'Huel Complete Nutrition Choc Chip Bar', 'Huel', 'EU', 'S', 348, 25, 37, 14, 13, 3.9, 5.9, 190, 'g', 51, '1 bar (51 g)'],
+    [['5055534302903', '5055534302941'], 'Myprotein Impact Whey Protein Powder', 'Myprotein', 'EU', 'D', 381, 75, 5.9, 6.3, 0, 5, 3.8, 181, 'g', 30, '1 scoop (30 g)'],
+    [['5059883300740'], 'Myprotein Clear Whey Isolate Powder', 'Myprotein', 'EU', 'D', 331, 76.9, 8.1, 0, 0, 2.7, 0, 258, 'g', 25, '1 scoop (25 g)'],
+    [['5060746509217'], 'Myprotein Layered Protein Bar', 'Myprotein', 'EU', 'S', 345, 27.6, 36.2, 14, 6, 3.4, 9.8, 276, 'g', 60, '1 bar (60 g)'],
+    [['5055534301180', '5055534301197'], 'Myprotein All-Natural Peanut Butter', 'Myprotein', 'EU', 'N', 624, 28, 21.9, 49, 7.9, 5, 7.2, 2, 'g', 20, '1 tbsp (20 g)'],
+    [['5010482954727'], 'Myprotein Salt & Pepper Chicken Meal', 'Myprotein', 'EU', 'M', 118, 13.8, 11.1, 2.3, 1.1, 1.1, 0.5, 280, 'g', 350, '1 meal (350 g)'],
+    [['5055958705427'], 'Graze Lemon Blueberry Oat Boosts', 'Graze', 'EU', 'S', 427, 6, 62, 21, 16, 13, 3.6, 76, 'g', 30, '1 pack (30 g)'],
+    [['5055958704161'], 'Graze Marmite Crunch Savoury Mix', 'Graze', 'EU', 'S', 441, 15, 60.9, 18, 7.9, 1.3, 1.9, 440, 'g', 25, '1 serving (25 g)'],
+    [['5055958706288'], 'Graze Smoky Barbecue Crunch', 'Graze', 'EU', 'S', 464, 9.6, 67, 17.2, 7.4, 5.1, 2, 296, 'g', 25, '1 serving (25 g)'],
+    [['5060088700099'], 'Nakd Peanut Butter Protein Bar', 'Nakd', 'EU', 'S', 420, 17, 49, 21, 16, 28, 3.9, 160, 'g', 45, '1 bar (45 g)'],
+    [['5060088705940'], 'Nakd Blueberry Muffin Fruit & Nut Bar', 'Nakd', 'EU', 'S', 374, 6.6, 66.5, 11.1, 9.4, 48.6, 1.7, 29, 'g', 35, '1 bar (35 g)'],
+    [['5060088700563'], 'Nakd Apple & Cinnamon Fruit Bar', 'Nakd', 'EU', 'S', 392, 11, 58, 16, 14, 35, 2.6, 8, 'g', 44, '1 bar (44 g)'],
+    [['5060088708286'], 'Trek Dark Choc & Sea Salt Protein Bar', 'Trek', 'EU', 'S', 532, 25.7, 29.4, 37.3, 12.1, 11.7, 4.9, 320, 'g', 40, '1 bar (40 g)'],
+    [['5060088704578'], 'Trek Protein Oat Flapjack', 'Trek', 'EU', 'S', 434, 20.4, 46.9, 19.6, 4.5, 24.4, 6.4, 256, 'g', 50, '1 bar (50 g)'],
+    [['5060367181144'], 'Pip & Nut Extra Crunchy Peanut Butter', 'Pip & Nut', 'EU', 'N', 605, 26.4, 11.9, 48.3, 0, 5.7, 5.9, 124, 'g', 15, '1 tbsp (15 g)'],
+    [['5060367181823'], 'Pip & Nut Salted Caramel Almond Butter', 'Pip & Nut', 'EU', 'N', 567, 17.9, 21.2, 49.8, 9.8, 10.7, 7.8, 200, 'g', 15, '1 tbsp (15 g)'],
+    [['5000382109938', '5000382124702', '5000382103943'], 'Irn-Bru Xtra Zero Sugar', 'Irn-Bru', 'EU', 'B', 2, 0.5, 0, 0, 0, 0, 0, 0, 'ml', 330, '1 can (330 ml)'],
+    [['5054267003378', '5054267003460', '5054267002333'], 'Ribena Blackcurrant Drink', 'Ribena', 'EU', 'B', 18, 0, 4.3, 0, 0, 4.2, 0, 24, 'ml', 250, '1 glass (250 ml)'],
+    [['5054267003477'], 'Ribena No Added Sugar Blackcurrant', 'Ribena', 'EU', 'B', 2, 0, 0.4, 0, 0, 0.3, 0, 1, 'ml', 250, '1 glass (250 ml)'],
+    [['5000147030125'], 'Robinsons Orange Squash (Diluted)', 'Robinsons', 'EU', 'B', 7, 0, 0.6, 0, 0, 0.6, 0, 84, 'ml', 250, '1 glass (250 ml)'],
+    [['5010102115491'], 'Robinsons Apple & Blackcurrant No Added Sugar', 'Robinsons', 'EU', 'B', 18, 0, 2.4, 0, 0, 2.4, 0, 100, 'ml', 250, '1 glass (250 ml)'],
+    [['5010102240384'], 'Robinsons Fruit Creations Orange & Mango', 'Robinsons', 'EU', 'B', 2, 0, 0, 0, 0, 0, 0, 12, 'ml', 250, '1 glass (250 ml)'],
+    [['5054267001299'], 'Lucozade Energy Orange', 'Lucozade', 'EU', 'B', 35, 0, 8.4, 0, 0, 4.5, 0, 24, 'ml', 330, '1 can (330 ml)'],
+    [['5054267014701'], 'Lucozade Zero Orange & Peach', 'Lucozade', 'EU', 'B', 6, 0, 0, 0, 0, 0, 0, 25, 'ml', 380, '1 bottle (380 ml)'],
+    [['5038862102704'], 'Innocent Smooth Orange Juice', 'Innocent', 'EU', 'B', 41, 0.9, 9.8, 0, 0.7, 8.7, 0, 4, 'ml', 150, '1 glass (150 ml)'],
+    [['5038862239615'], 'Innocent Energise Super Smoothie', 'Innocent', 'EU', 'B', 53, 1.5, 12.4, 0, 1.4, 10, 0, 0, 'ml', 300, '1 bottle (300 ml)'],
+    [['5038862137522'], 'Innocent Berry Set Go Smoothie', 'Innocent', 'EU', 'B', 43, 0.2, 10, 0, 0, 9.8, 0, 0, 'ml', 330, '1 bottle (330 ml)'],
+    [['5410438044784'], 'Yazoo Chocolate Milkshake', 'Yazoo', 'EU', 'B', 62, 3.2, 8.8, 1.4, 0, 8.6, 0.8, 52, 'ml', 400, '1 bottle (400 ml)'],
+    [['5410438044845', '5410438046245', '5410438044760'], 'Yazoo Strawberry Milkshake', 'Yazoo', 'EU', 'B', 57, 3, 8.7, 1.1, 0, 8.7, 0.7, 80, 'ml', 400, '1 bottle (400 ml)'],
+    [['4025500290955'], 'Frijj Fudge Brownie Milkshake', 'Frijj', 'EU', 'B', 72, 3.4, 11.4, 1.3, 0, 10.9, 0.8, 39, 'ml', 330, '1 bottle (330 ml)'],
+    [['4025500290931'], 'Frijj Strawberry Milkshake', 'Frijj', 'EU', 'B', 71, 3.7, 11, 1.3, 0, 10.4, 0.8, 0, 'ml', 330, '1 bottle (330 ml)'],
+    [['5411188112709'], 'Alpro Unsweetened Roasted Almond Drink', 'Alpro', 'EU', 'B', 15, 0.5, 0.3, 1.1, 0.3, 0, 0.1, 150, 'ml', 250, '1 glass (250 ml)'],
+    [['5411188119098'], 'Alpro Coconut Yogurt Alternative', 'Alpro', 'EU', 'D', 54, 3.9, 3.2, 2.9, 0.9, 2.2, 1, 87, 'g', 150, '1 bowl (150 g)'],
+    [['5000118030123'], 'PG Tips Original Black Tea (Brewed)', 'PG Tips', 'EU', 'B', 0, 0.1, 0, 0, 0, 0, 0, 0, 'ml', 240, '1 mug (240 ml)'],
+    [['5051399182506'], 'Tesco Chickpeas in Water', 'Tesco', 'EU', 'L', 125, 7.8, 20.8, 2.4, 5.2, 0.1, 0.3, 0, 'g', 120, '1/2 tin drained (120 g)'],
+    [['5057373398444'], 'Tesco Red Pepper Houmous', 'Tesco', 'EU', 'L', 223, 5.9, 15.5, 16.3, 4.5, 1.6, 1.6, 197, 'g', 50, '2 tbsp (50 g)'],
+    [['5057008100909'], 'Tesco Grains & Seeds Granola', 'Tesco', 'EU', 'G', 446, 12.9, 66.5, 15.9, 7.5, 9.8, 1.9, 40, 'g', 45, '1 bowl (45 g)'],
+    [['5054402818102'], 'Tesco Unsweetened Almond Drink', 'Tesco', 'EU', 'B', 15, 0.7, 1, 1, 0.5, 0.5, 0.1, 67, 'ml', 250, '1 glass (250 ml)'],
+    [['10061282'], 'Tesco Classic Houmous', 'Tesco', 'EU', 'L', 230, 6.1, 16.2, 16.6, 4.3, 0.6, 1.6, 348, 'g', 50, '2 tbsp (50 g)'],
+    [['01318180'], 'Sainsbury\'s Multiseed Wholemeal Loaf', 'Sainsbury\'s', 'EU', 'G', 270, 12.8, 41.6, 7.5, 7.4, 4.2, 1.1, 336, 'g', 44, '1 slice (44 g)'],
+    [['01206111'], 'Sainsbury\'s Greek Style Natural Yogurt', 'Sainsbury\'s', 'EU', 'D', 103, 4, 4.7, 7.6, 0.5, 4.2, 5.1, 39, 'g', 150, '1 bowl (150 g)'],
+    [['00130509'], 'Sainsbury\'s Wheat Biscuits', 'Sainsbury\'s', 'EU', 'G', 355, 10.1, 80.5, 1.8, 10.5, 4.2, 0.3, 112, 'g', 38, '2 biscuits (38 g)'],
+    [['00351546'], 'Sainsbury\'s Salted English Butter', 'Sainsbury\'s', 'EU', 'F', 745, 0.6, 0.6, 82.2, 0, 0.6, 52.1, 590, 'g', 10, '1 pat (10 g)'],
+    [['00019101'], 'Sainsbury\'s All Butter Shortbread Fingers', 'Sainsbury\'s', 'EU', 'S', 525, 6.2, 62.4, 28.3, 1.9, 14.8, 18.5, 240, 'g', 20, '1 finger (20 g)'],
+    [['00018166'], 'M&S Ultimate British Crumpets', 'M&S', 'EU', 'G', 168, 5.5, 36.4, 0.7, 3, 2.5, 0.1, 540, 'g', 55, '1 crumpet (55 g)'],
+    [['00515221'], 'M&S Medium Wholemeal Super Soft Loaf', 'M&S', 'EU', 'G', 236, 11, 45.4, 2.3, 6.2, 3.9, 0.6, 392, 'g', 40, '1 slice (40 g)'],
+    [['29062140'], 'M&S Organic Baked Beans', 'M&S', 'EU', 'L', 81, 4.6, 12.4, 0.4, 0, 4, 0.1, 196, 'g', 200, '1/2 tin (200 g)'],
+    [['00722803'], 'M&S Lightly Sea Salted Crisps', 'M&S', 'EU', 'S', 531, 6.9, 55.4, 32.4, 5.1, 0.4, 2.6, 393, 'g', 30, '1 serving (30 g)'],
+    [['29173204'], 'M&S 100% Smooth Peanut Butter', 'M&S', 'EU', 'N', 588, 26.5, 26.8, 43.9, 10.1, 6.2, 5.6, 4, 'g', 15, '1 tbsp (15 g)'],
+    [['5000169646595'], 'Waitrose All Butter Sultana Scones', 'Waitrose', 'EU', 'G', 338, 7, 53.9, 10.8, 1.5, 17.4, 6.5, 404, 'g', 65, '1 scone (65 g)'],
+    [['5000169128954'], 'Waitrose Essential Chicken Breast Steak', 'Waitrose', 'EU', 'P', 207, 15.5, 13.4, 10.4, 1.2, 1.1, 1.4, 207, 'g', 125, '1 fillet (125 g)'],
+    [['5000169603420'], 'Waitrose Organic Passata', 'Waitrose', 'EU', 'V', 28, 1.4, 5.9, 0.5, 1, 4.3, 0, 12, 'g', 100, '1 serving (100 g)'],
+    [['5000169082676'], 'Waitrose Multigrain Farmhouse Loaf', 'Waitrose', 'EU', 'G', 247, 9.3, 51.6, 1.3, 4.4, 2.5, 0.3, 476, 'g', 44, '1 slice (44 g)'],
+    [['5000169049815'], 'Waitrose Mango Chutney', 'Waitrose', 'EU', 'C', 172, 0.5, 42.4, 0.5, 1, 39.1, 0.2, 200, 'g', 20, '1 tbsp (20 g)'],
+    [['5052449437362', '5050854476051'], 'Asda Greek Style Natural Yogurt', 'Asda', 'EU', 'D', 102, 4, 4.7, 7.6, 0.5, 4.2, 5.1, 39, 'g', 150, '1 bowl (150 g)'],
+    [['5063089498866'], 'Asda Exceptional Superseeded Loaf', 'Asda', 'EU', 'G', 298, 12, 43.1, 9.7, 4.1, 5.5, 1.2, 327, 'g', 44, '1 slice (44 g)'],
+    [['20337148'], 'Asda Scottish Shortbread Fingers', 'Asda', 'EU', 'S', 515, 5.6, 60, 27, 0, 14, 17, 164, 'g', 20, '1 finger (20 g)'],
+    [['5054781745228'], 'Asda Bran Flakes Cereal', 'Asda', 'EU', 'G', 359, 12, 80, 2.5, 16, 11, 0.5, 112, 'g', 30, '1 bowl (30 g)'],
+    [['5010525263212'], 'Morrisons All Butter Shortbread', 'Morrisons', 'EU', 'S', 524, 4.5, 62.4, 28.7, 0.8, 16.3, 19, 189, 'g', 20, '1 finger (20 g)'],
+    [['5010251759690'], 'Morrisons Wholemeal Breakfast Muffins', 'Morrisons', 'EU', 'G', 206, 11.5, 35.8, 3.2, 6.3, 2.8, 0.2, 260, 'g', 65, '1 muffin (65 g)'],
+    [['5010251630814'], 'Morrisons Malted Milk Biscuits', 'Morrisons', 'EU', 'S', 485, 7.1, 67.7, 21.2, 2.5, 17.1, 10.1, 252, 'g', 16, '2 biscuits (16 g)'],
+    [['5010525057033'], 'Morrisons White Bloomer Bread', 'Morrisons', 'EU', 'G', 268, 8.4, 51.9, 3.9, 4.1, 4.1, 0.3, 384, 'g', 48, '1 slice (48 g)'],
+    [['4061461935283'], 'Aldi Wholemeal Seeded Loaf', 'Aldi', 'EU', 'G', 248, 11.1, 43, 5.5, 8, 2.3, 0.9, 295, 'g', 44, '1 slice (44 g)'],
+    [['4061459329834'], 'Aldi Acti Leaf Barista Oat Milk', 'Aldi', 'EU', 'B', 49, 0.6, 6.4, 2.4, 0.2, 2.6, 0.2, 59, 'ml', 250, '1 glass (250 ml)'],
+    [['4088600046648'], 'Aldi Original Soft Cheese', 'Aldi', 'EU', 'D', 229, 5.6, 3.5, 21.5, 0.3, 3.2, 13.7, 295, 'g', 30, '2 tbsp (30 g)'],
+    [['4088600184197'], 'Aldi Malted Bloomer Bread', 'Aldi', 'EU', 'G', 251, 8.5, 52.5, 1.7, 4.1, 4.9, 0.2, 342, 'g', 58, '1 slice (58 g)'],
+    [['4335619121928'], 'Lidl Wiltshire Cured Ham Slices', 'Lidl', 'EU', 'P', 125, 24.6, 0.7, 2.6, 0, 0.7, 1, 848, 'g', 40, '2 slices (40 g)'],
+    [['4056489899440'], 'Lidl McAllister\'s Scottish Thin Oatcakes', 'Lidl', 'EU', 'G', 464, 11.1, 60, 21.5, 6.8, 2.4, 7.6, 484, 'g', 18, '2 oatcakes (18 g)'],
+    [['4056489594536'], 'Lidl Smooth Peanut Butter', 'Lidl', 'EU', 'N', 635, 28.5, 17.4, 51.3, 5.4, 4.6, 6.6, 4, 'g', 20, '1 tbsp (20 g)'],
+    [['4056489852186'], 'Lidl Deluxe Super Nutty Granola', 'Lidl', 'EU', 'G', 466, 11.3, 63.1, 18.5, 2.9, 13.5, 2.3, 4, 'g', 45, '1 bowl (45 g)']
 ];
 
 let globalBarcodeIndex: Map<string, FoodItem> | null = null;
 let globalPackagedListCache: FoodItem[] | null = null;
 
+function isUkBarcode(raw: string): boolean {
+    const clean: string = cleanBarcode(raw);
+    return /^0?50\d{11}$/.test(clean) || /^50\d{6}$/.test(clean);
+}
+
 function buildGlobalPackagedFood(spec: GlobalPackagedSpec, primaryCode: string): FoodItem {
     const [, name, brand, regionCode, typeCode, kcal, protein, carbs, fats, fiber, sugar, satFat, sodiumMg, unit, servingQty, servingLabel] = spec;
     const netCarbs = Math.round(Math.max(0, carbs - fiber) * 10) / 10;
     const region = GLOBAL_REGION_MAP[regionCode] || 'Global Staple';
+    const offHost = isUkBarcode(primaryCode) ? 'uk' : 'world';
     return {
         id: `gl_bc_${primaryCode}`,
         name,
@@ -722,7 +950,7 @@ function buildGlobalPackagedFood(spec: GlobalPackagedSpec, primaryCode: string):
         servingQuantity: servingQty,
         servingLabel,
         source: 'Verified Global Barcode Catalog',
-        sourceUrl: `https://world.openfoodfacts.org/product/${primaryCode}`,
+        sourceUrl: `https://${offHost}.openfoodfacts.org/product/${primaryCode}`,
         micros: sodiumMg > 0 ? { sodium: sodiumMg } : {},
         missingNutrition: false,
         hasName: true
@@ -757,7 +985,7 @@ function lookupBuiltinGlobalBarcode(candidates: string[]): FoodItem | null {
 }
 
 const GLOBAL_PACKAGED_BRAND_TRIGGER_RE =
-    /\b(fairlife|core\s+power|premier\s+protein|oikos|chobani|fage|quest\s+(?:bar|protein|chip|cookie)s?|kirkland|kind\s+(?:bar|nut|dark)s?|rxbar|clif\s+bar|barebells|silk\s+(?:[a-z]+\s+){0,2}(?:almond|oat|soy|coconut|cashew|milk)|oatly|kraft|jif|daves\s+killer|ezekiel|quaker|nature\s+valley|sabra|philadelphia|doritos|presidents\s+choice|nutella|heinz|kelloggs?|corn\s+flakes|coca[\s-]*cola|coke\s+zero|diet\s+coke|pepsi|canada\s+dry|ginger\s+ale|gatorade|monster\s+(?:energy|zero|ultra)|red\s+bull|perrier|san\s+pellegrino|arnotts?|tim\s+tam|sanitarium|weet[\s-]*bix|weetabix|alpro|arla\s+skyr|kerrygold|babybel|bonne\s+maman|grenade|carb\s+killa|wasa|biscoff|mcvities?|oreo|lindt|toblerone|haribo|goldbears|barilla|pringles|marmite|nongshim|shin\s+ramy?un|shin\s+ramen|samyang|buldak|nissin|cup\s+noodles?|glico|pocky|yakult|ito\s+en|oi\s+ocha|pocari\s+sweat|kikkoman|kewpie|lee\s+kum\s+kee|s&b|golden\s+curry|lao\s+gan\s+ma|huy\s+fong|sriracha|bibigo|indomie|mi\s+goreng|mama\s+(?:noodles?|ramen|tom\s+yum|shrimp)|milo|chaokoh|aroy[\s-]*d|kecap\s+manis|shan\s+(?:biryani|masala|spice)|rooh\s+afza|hamdard|wai\s+wai|munchee|almarai|puck\s+(?:cream|cheese|spread)|ulker|bimbo|goya|takis|tajin|gamesa|marias|guarana\s+antarctica|jarritos|maseca|harina\s+p\.?a\.?n\.?|grace\s+(?:[a-z0-9%]+\s+){0,3}coconut|nandos?|peri[\s-]*peri|ceres|jungle\s+oats|ouma)\b/i;
+    /\b(fairlife|core\s+power|premier\s+protein|oikos|chobani|fage|quest\s+(?:bar|protein|chip|cookie)s?|kirkland|kind\s+(?:bar|nut|dark)s?|rxbar|clif\s+bar|barebells|silk\s+(?:[a-z]+\s+){0,2}(?:almond|oat|soy|coconut|cashew|milk)|oatly|kraft|jif|daves\s+killer|ezekiel|quaker|nature\s+valley|sabra|philadelphia|doritos|presidents\s+choice|nutella|heinz|kelloggs?|corn\s+flakes|coca[\s-]*cola|coke\s+zero|diet\s+coke|pepsi|canada\s+dry|ginger\s+ale|gatorade|monster\s+(?:energy|zero|ultra)|red\s+bull|perrier|san\s+pellegrino|arnotts?|tim\s+tam|sanitarium|weet[\s-]*bix|weetabix|alpro|arla|kerrygold|babybel|bonne\s+maman|grenade|carb\s+killa|wasa|biscoff|mcvities?|oreo|lindt|toblerone|haribo|goldbears|barilla|pringles|marmite|warburtons?|hovis|kingsmill|soreen|greggs|ginsters|pukka|cathedral\s+city|lurpak|muller|yeo\s+valley|ambrosia|branston|hp\s+(?:fruity|brown|sauce)|bisto|bovril|colmans?|baxters?|batchelors?|sharwoods?|tilda|merchant\s+gourmet|birds\s+eye|quorn|richmond|heck|linda\s+mccartney|john\s+west|itsu|jordans|mr\s+kipling|foxs?|jacobs?|ryvita|nairns?|walkers?|wotsits?|kettle|tyrrells?|kp\s+(?:peanuts?|original|dry|salted)|cadbury|freddo|galaxy|maltesers?|huel|myprotein|graze|nakd|trek|pip\s*(?:&|and)\s*nut|irn[\s-]*bru|ribena|robinsons?|lucozade|innocent|yazoo|frijj|pg\s+tips|tesco|sainsburys?|m\s*&\s*s|marks\s*(?:&|and)\s*spencers?|waitrose|asda|morrisons?|aldi|lidl|jaffa\s+cakes?|hobnobs?|twiglets?|mini\s+cheddars?|french\s+fancies|viennese\s+whirls?|cherry\s+bakewells?|alpen|oat\s+so\s+simple|cup\s+a\s+soup|super\s+noodles|potato\s+waffles?|fish\s+fingers?|nongshim|shin\s+ramy?un|shin\s+ramen|samyang|buldak|nissin|cup\s+noodles?|glico|pocky|yakult|ito\s+en|oi\s+ocha|pocari\s+sweat|kikkoman|kewpie|lee\s+kum\s+kee|s&b|golden\s+curry|lao\s+gan\s+ma|huy\s+fong|sriracha|bibigo|indomie|mi\s+goreng|mama\s+(?:noodles?|ramen|tom\s+yum|shrimp)|milo|chaokoh|aroy[\s-]*d|kecap\s+manis|shan\s+(?:biryani|masala|spice)|rooh\s+afza|hamdard|wai\s+wai|munchee|almarai|puck\s+(?:cream|cheese|spread)|ulker|bimbo|goya|takis|tajin|gamesa|marias|guarana\s+antarctica|jarritos|maseca|harina\s+p\.?a\.?n\.?|grace\s+(?:[a-z0-9%]+\s+){0,3}coconut|nandos?|peri[\s-]*peri|ceres|jungle\s+oats|ouma)\b/i;
 
 function foldGlobalText(s: string): string {
     return s
@@ -798,12 +1026,16 @@ function searchBuiltinGlobalPackaged(
     const normQuery = foldGlobalText(raw);
     if (!GLOBAL_PACKAGED_BRAND_TRIGGER_RE.test(normQuery)) return [];
     const list = globalPackagedListCache || [];
-    const words = normQuery.split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+    const words = normQuery
+        .replace(/\bmarks\s*(?:&|and)\s*spencers?\b/g, 'ms')
+        .replace(/\bm\s*&\s*s\b/g, 'ms')
+        .split(/[^a-z0-9]+/)
+        .filter(w => w.length >= 2);
     const scored: { food: FoodItem; score: number }[] = [];
     for (const food of list) {
         if (!acceptCuisine(food)) continue;
         const hay = foldGlobalText(`${food.name} ${food.brand || ''} ${food.barcode || ''}`);
-        const hayCompact = hay.replace(/\s+/g, '');
+        const hayCompact = hay.replace(/[^a-z0-9]+/g, '');
         let hits = 0;
         for (const w of words) {
             if (
@@ -811,14 +1043,16 @@ function searchBuiltinGlobalPackaged(
                 hayCompact.includes(w) ||
                 (w === 'coke' && hay.includes('coca cola')) ||
                 (w === 'ramen' && hay.includes('ramyun')) ||
-                (w === 'ramyun' && hay.includes('ramen'))
+                (w === 'ramyun' && hay.includes('ramen')) ||
+                (w === 'ms' && hay.includes('m&s')) ||
+                (w === 'irnbru' && hay.includes('irn-bru'))
             ) {
                 hits++;
             }
         }
         if (hits > 0 && (hits === words.length || hits >= Math.max(1, words.length - 1))) {
             const brandMatch = foldGlobalText(food.brand || '');
-            const score = hits * 50 + (brandMatch && words.some(w => brandMatch.includes(w)) ? 25 : 0);
+            const score = hits * 50 + (brandMatch && words.some(w => brandMatch.includes(w) || (w === 'ms' && brandMatch === 'm&s')) ? 25 : 0);
             scored.push({ food, score });
         }
     }
@@ -879,7 +1113,51 @@ const GLOBAL_NLP_PRODUCT_KEYS: readonly string[] = [
     'tajin',
     'takis',
     'ceres',
-    'ouma'
+    'ouma',
+    'irn bru',
+    'ribena',
+    'robinsons',
+    'lucozade',
+    'yazoo',
+    'frijj',
+    'pg tips',
+    'jaffa cakes',
+    'hobnobs',
+    'twiglets',
+    'mini cheddars',
+    'wotsits',
+    'freddo',
+    'maltesers',
+    'bisto',
+    'bovril',
+    'branston',
+    'soreen',
+    'quorn',
+    'huel',
+    'myprotein',
+    'lurpak',
+    'ambrosia',
+    'cathedral city',
+    'yeo valley',
+    'greggs',
+    'ginsters',
+    'warburtons',
+    'hovis',
+    'kingsmill',
+    'mr kipling',
+    'french fancies',
+    'viennese whirls',
+    'cherry bakewells',
+    'potato waffles',
+    'fish fingers',
+    'cup a soup',
+    'super noodles',
+    'oat so simple',
+    'alpen',
+    'ryvita',
+    'nairns',
+    'nakd',
+    'graze'
 ];
 
 function getGlobalPackagedFoodsForNlp(text: string): FoodItem[] {
@@ -888,7 +1166,11 @@ function getGlobalPackagedFoodsForNlp(text: string): FoodItem[] {
     if (!normText || !GLOBAL_PACKAGED_BRAND_TRIGGER_RE.test(normText)) return [];
     getGlobalBarcodeIndex();
     const list = globalPackagedListCache || [];
-    const normSpace = normText.replace(/[^a-z0-9]+/g, ' ').trim();
+    const normSpace = normText
+        .replace(/\bmarks\s*(?:&|and)\s*spencers?\b/g, 'm s')
+        .replace(/\bm\s*&\s*s\b/g, 'm s')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
     const tokens = new Set(normSpace.split(/\s+/).filter(w => w.length >= 2));
     if (tokens.has('coke')) { tokens.add('coca'); tokens.add('cola'); }
     if (tokens.has('ramen')) tokens.add('ramyun');
@@ -896,13 +1178,28 @@ function getGlobalPackagedFoodsForNlp(text: string): FoodItem[] {
     if (tokens.has('mcvitie')) tokens.add('mcvities');
     if (tokens.has('arnott')) tokens.add('arnotts');
     if (tokens.has('nando')) tokens.add('nandos');
+    if (tokens.has('warburton')) tokens.add('warburtons');
+    if (tokens.has('sainsbury')) tokens.add('sainsburys');
+    if (tokens.has('morrison')) tokens.add('morrisons');
+    if (tokens.has('walker')) tokens.add('walkers');
+    if (tokens.has('jacob')) tokens.add('jacobs');
+    if (tokens.has('fox')) tokens.add('foxs');
+    if (tokens.has('nairn')) tokens.add('nairns');
+    if (tokens.has('colman')) tokens.add('colmans');
+    if (tokens.has('baxter')) tokens.add('baxters');
+    if (tokens.has('batchelor')) tokens.add('batchelors');
+    if (tokens.has('sharwood')) tokens.add('sharwoods');
+    if (tokens.has('robinson')) tokens.add('robinsons');
+    if (tokens.has('tyrrell')) tokens.add('tyrrells');
+    if (tokens.has('irnbru')) { tokens.add('irn'); tokens.add('bru'); }
 
     const matched: FoodItem[] = [];
     for (const food of list) {
         const brandNorm = foldGlobalText(food.brand || '').replace(/[^a-z0-9]+/g, ' ').trim();
         const brandTokens = brandNorm.split(/\s+/).filter(w => w.length >= 2);
         const nameNorm = foldGlobalText(food.name).replace(/[^a-z0-9]+/g, ' ').trim();
-        const brandHit = brandTokens.length > 0 && brandTokens.every(bt => tokens.has(bt));
+        const isMs = food.brand === 'M&S' && /\bm\s+s\b/.test(normSpace);
+        const brandHit = isMs || (brandTokens.length > 0 && brandTokens.every(bt => tokens.has(bt)));
         const productHit =
             GLOBAL_NLP_PRODUCT_KEYS.some(
                 k =>
@@ -967,7 +1264,11 @@ function searchAllBuiltinPackagedOffline(
     }
 
     const normQuery = foldGlobalText(raw);
-    const words = normQuery.split(/[^a-z0-9]+/).filter(w => w.length >= 2 || w === '3');
+    const words = normQuery
+        .replace(/\bmarks\s*(?:&|and)\s*spencers?\b/g, 'ms')
+        .replace(/\bm\s*&\s*s\b/g, 'ms')
+        .split(/[^a-z0-9]+/)
+        .filter(w => w.length >= 2 || w === '3');
     if (words.length === 0) return [];
 
     getIndianBarcodeIndex();
@@ -980,7 +1281,7 @@ function searchAllBuiltinPackagedOffline(
             if (!acceptCuisine(food)) continue;
             const nameNorm = foldGlobalText(food.name);
             const brandNorm = foldGlobalText(food.brand || '');
-            const hay = `${nameNorm} ${brandNorm}`;
+            const hay = `${nameNorm} ${brandNorm}`.replace(/\bm\s*&\s*s\b/g, 'ms');
             const hayWords = hay.split(/[^a-z0-9]+/).filter(Boolean);
             let exactHits = 0;
             let prefixHits = 0;
@@ -996,8 +1297,16 @@ function searchAllBuiltinPackagedOffline(
                         (w === 'ramyun' && hw === 'ramen') ||
                         (w === 'chips' && hw === 'chip') ||
                         (w === 'chip' && hw === 'chips') ||
+                        (w === 'crisps' && hw === 'crisp') ||
+                        (w === 'crisp' && hw === 'crisps') ||
                         (w === 'biscuits' && hw === 'biscuit') ||
                         (w === 'biscuit' && hw === 'biscuits') ||
+                        (w === 'cakes' && hw === 'cake') ||
+                        (w === 'cake' && hw === 'cakes') ||
+                        (w === 'crumpets' && hw === 'crumpet') ||
+                        (w === 'crumpet' && hw === 'crumpets') ||
+                        (w === 'sausages' && hw === 'sausage') ||
+                        (w === 'sausage' && hw === 'sausages') ||
                         (w === 'bars' && hw === 'bar') ||
                         (w === 'bar' && hw === 'bars') ||
                         (w === 'noodles' && hw === 'noodle') ||
@@ -1015,7 +1324,7 @@ function searchAllBuiltinPackagedOffline(
             if (totalHits === words.length) {
                 let score = exactHits * 50 + prefixHits * 35;
                 if (nameNorm.includes(normQuery)) score += 30;
-                if (brandNorm && words.some(w => brandNorm.includes(w))) score += 20;
+                if (brandNorm && words.some(w => brandNorm.includes(w) || (w === 'ms' && brandNorm === 'm&s'))) score += 20;
                 scored.push({ food, score });
             }
         }
@@ -1059,7 +1368,7 @@ async function lookupUsdaBarcode(
 
 async function fetchOffProductByCode(
     code: string,
-    host: 'in' | 'world',
+    host: 'in' | 'uk' | 'world',
     fetchImpl: BarcodeFetchFn
 ): Promise<{ status: number; ok: boolean; json(): Promise<any> }> {
     return fetchImpl(
@@ -1094,7 +1403,7 @@ async function lookupBarcode(
         };
     }
 
-    // Instant 0ms offline lookup for verified Global packaged barcodes (427 SKUs across all regions)
+    // Instant 0ms offline lookup for verified Global & UK packaged barcodes (684 SKUs across all regions)
     const builtinGlobal: FoodItem | null = lookupBuiltinGlobalBarcode(candidates);
     if (builtinGlobal) {
         return {
@@ -1123,14 +1432,19 @@ async function lookupBarcode(
 
     for (const code of candidates) {
         const indianCode = isIndianBarcode(code);
-        const hosts: readonly ('in' | 'world')[] = indianCode ? ['in', 'world'] : ['world'];
+        const ukCode = !indianCode && isUkBarcode(code);
+        const hosts: readonly ('in' | 'uk' | 'world')[] = indianCode
+            ? ['in', 'world']
+            : ukCode
+              ? ['uk', 'world']
+              : ['world'];
         for (let hi = 0; hi < hosts.length; hi++) {
             const host = hosts[hi];
             try {
                 const res = await fetchOffProductByCode(code, host, fetchImpl);
                 if (res.status === 404) {
                     networkError = null;
-                    break; // OFF India and World share the same product store; 404 on in.openfoodfacts is authoritative
+                    break; // Regional OFF subdomains share the same product store; 404 is authoritative
                 }
                 if (!res.ok) throw new Error(`Open Food Facts error ${res.status}`);
                 const data: { status?: number; product?: Record<string, any> } = await res.json();
@@ -1138,14 +1452,19 @@ async function lookupBarcode(
                 if (data && data.status === 1 && data.product) {
                     const food: FoodItem = foodFromOpenFoodFactsProduct(data.product, code);
                     if (!food.missingNutrition) {
-                        return { status: 'found', food, code, source: indianCode ? 'off_india' : 'off' };
+                        return {
+                            status: 'found',
+                            food,
+                            code,
+                            source: indianCode ? 'off_india' : ukCode ? 'off_uk' : 'off'
+                        };
                     }
                     partial = partial || { food, code };
                 }
                 break;
             } catch (err: unknown) {
                 networkError = err;
-                // If in.openfoodfacts.org failed transiently, fall back to world.openfoodfacts.org
+                // If regional in/uk.openfoodfacts.org failed transiently, fall back to world.openfoodfacts.org
             }
         }
     }

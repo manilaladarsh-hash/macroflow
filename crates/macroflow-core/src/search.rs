@@ -1997,7 +1997,7 @@ mod tests {
         );
 
         // "pie" ranks Australian Meat Pie & Shepherd's Pie above Pierogi
-        let pie_hits = names_for("pie", 10);
+        let pie_hits = names_for("pie", 25);
         let pos_aus = pie_hits
             .iter()
             .position(|n| n.starts_with("Australian Meat Pie"))
@@ -2013,7 +2013,7 @@ mod tests {
         assert!(pos_aus < pos_pierogi && pos_shep < pos_pierogi, "pie ranking: {:?}", pie_hits);
 
         // "roll" ranks sushi/kathi/spring rolls above Rolled Oats (Dry)
-        let roll_hits = names_for("roll", 10);
+        let roll_hits = names_for("roll", 25);
         let pos_sushi = roll_hits
             .iter()
             .position(|n| n.starts_with("California Sushi Roll"))
@@ -2029,7 +2029,7 @@ mod tests {
         assert!(pos_sushi < pos_oats && pos_kathi < pos_oats, "roll ranking: {:?}", roll_hits);
 
         // "cheese" ranks Gouda Cheese & Paneer (Indian Cheese) above Classic Beef Cheeseburger
-        let cheese_hits = names_for("cheese", 30);
+        let cheese_hits = names_for("cheese", 50);
         let pos_gouda = cheese_hits
             .iter()
             .position(|n| n.starts_with("Gouda Cheese"))

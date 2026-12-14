@@ -10,14 +10,14 @@ const { app } = require('./harness.cjs');
 const plain = value => JSON.parse(JSON.stringify(value));
 const json = value => JSON.stringify(value);
 
-test('Indian Encyclopedia: 866 Indian foods (1,262 total) with 100% WASM === Strict-CSP byte-identical parity', () => {
+test('Indian Encyclopedia: 866 Indian foods (1,463 total) with 100% WASM === Strict-CSP byte-identical parity', () => {
     const a = app();
     a.run('var __fb = createMacroFlowJsFallback();');
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1262);
-    assert.equal(fFull.length, 1262);
+    assert.equal(wFull.length, 1463);
+    assert.equal(fFull.length, 1463);
 
     for (let i = 0; i < wFull.length; i++) {
         assert.equal(
@@ -48,7 +48,7 @@ test('Indian Encyclopedia: 866 Indian foods (1,262 total) with 100% WASM === Str
     const extIndian = wFull.slice(582, 1066);
     assert.equal(extIndian.length, 484);
     assert.ok(extIndian.every(f => f.region === 'Indian'));
-    const keralaExt = wFull.slice(1066);
+    const keralaExt = wFull.slice(1066, 1262);
     assert.equal(keralaExt.length, 196);
     assert.ok(keralaExt.every(f => f.region === 'Indian' && f.cuisine === 'South Indian'));
 });
@@ -186,7 +186,7 @@ test('Indian Encyclopedia: all 484 extended Indian foods pass DQ, 1-decimal, rou
 
     // 2. All 680 extended Indian + Kerala foods: 1-decimal macros, defaultPortionFood + scaleFoodPortion round-trip parity, tbsp density, buildPortionOptions parity
     const macroFields = ['protein', 'carbs', 'fats', 'fiber', 'sugar', 'addedSugar', 'saturatedFat'];
-    const extFoods = wFull.slice(582);
+    const extFoods = wFull.slice(582, 1262);
     assert.equal(extFoods.length, 680);
 
     for (const ef of extFoods) {

@@ -652,7 +652,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         fib: 3.7, sug: 4.3, add_sug: 3.0, sat: 0.1,
         unit: "g", qty: 200.0, lbl: "1/2 tin (200 g)",
         kind: "Legume", store: "CoFID (UK)",
-        cuisine: "British", region: "European", aliases: "heinz baked beans,british baked beans,beans on toast",
+        cuisine: "British", region: "European", aliases: "heinz baked beans,british baked beans",
         micros: &[("vitc", 1.0), ("folate", 20.0), ("calcium", 45.0), ("magnesium", 30.0), ("phosphorus", 85.0), ("potassium", 340.0), ("sodium", 490.0), ("iron", 1.5), ("zinc", 0.5), ("manganese", 0.2), ("selenium", 1.2)]
     ),
     staple!(

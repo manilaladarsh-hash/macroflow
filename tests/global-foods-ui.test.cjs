@@ -572,7 +572,7 @@ test('F17: composable cuisine + density + query filtering works in every order w
     // (c) Cuisine 'European' + Density 'low_carb'
     a.run('setSearchCuisineFilter("European"); setSearchDensityFilter("low_carb");');
     const euroLowCarb = plain(a.run('lastSearchResults'));
-    assert.equal(euroLowCarb.length, 27, 'Expected 27 low-carb European foods');
+    assert.equal(euroLowCarb.length, 100, 'Expected 100 low-carb European foods');
     assert.ok(euroLowCarb.every(f => f.region === 'European' && Math.max(0, (f.carbs || 0) - (f.fiber || 0)) <= 12));
 
     // Assert zero WASM dedupeFoods calls across all empty-query cuisine & density transitions
@@ -919,7 +919,7 @@ test('F17: <span class="badge cuisine"> renders on regional foods, omits Global 
 test('F17: zero NDB/generic store strings leak across #review-brand, Diary rows, or #label-food-brand while commercial brands stay intact', () => {
     const a = createApp();
     const allFoods = plain(a.run('localFoodDatabase'));
-    assert.equal(allFoods.length, 1262);
+    assert.equal(allFoods.length, 1463);
 
     // Collect 1 representative food for every distinct built-in store
     const byStore = new Map();
@@ -1377,7 +1377,7 @@ test('F17-F19: strict-CSP JS fallback (WebAssembly undefined & CompileError) mai
         const fb = createApp({ wasmMode: mode });
         assert.notEqual(fb.run('typeof rustWasm.raw?.wasm_alloc'), 'function',
             `Expected pure-TS fallback engine in wasmMode=${mode}`);
-        assert.equal(fb.run('localFoodDatabase.length'), 1262);
+        assert.equal(fb.run('localFoodDatabase.length'), 1463);
 
         fb.run('openFoodSearchModal("lunch")');
         const chips = fb.document.getElementById('search-cuisine-chips').querySelectorAll('button[data-cuisine]');

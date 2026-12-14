@@ -572,7 +572,11 @@ function createMacroFlowJsFallback(): RustWasmApi {
                                 'pancake', 'falafel', 'pita', 'skewer', 'kebab', 'sausage', 'empanada', 'arepa',
                                 'pupusa', 'tamale', 'churro', 'pierogi', 'egg', 'stick', 'cube', 'square', 'patty',
                                 'fillet', 'breast', 'steak', 'roti', 'naan', 'idli', 'dosa', 'samosa', 'can',
-                                'bottle', 'packet', 'pack', 'pouch', 'sachet', 'tray', 'tub'
+                                'bottle', 'packet', 'pack', 'pouch', 'sachet', 'tray', 'tub',
+                                'crumpet', 'scone', 'teacake', 'farl', 'bap', 'butty', 'bake', 'pasty',
+                                'pie', 'rasher', 'chipolata', 'roastie', 'pudding', 'finger', 'matchbox',
+                                'wedge', 'oatcake', 'hash brown', 'saveloy', 'jacket', 'poppadom', 'tart',
+                                'cake', 'bag'
                             ].some(kw => lblLower.includes(kw));
                             if (!isCountable) {
                                 if (!lblLower.includes('bowl')) {
@@ -680,7 +684,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     'lassi', 'chaas', 'buttermilk', 'shikanji', 'nimbu', 'jaljeera', 'sugarcane',
                     'horchata', 'agua', 'boba', 'bubble', 'iced', 'cold', 'juice', 'smoothie',
                     'soda', 'cola', 'lemonade', 'water', 'milkshake', 'thandai', 'panna',
-                    'falooda', 'kokum', 'solkadhi'
+                    'falooda', 'kokum', 'solkadhi', 'squash', 'cordial', 'shandy', 'cider',
+                    'bitter', 'stout', 'beer', 'dandelion', 'burdock', 'irn', 'lucozade',
+                    'ribena', 'robinsons', 'elderflower', 'shake', 'frijj', 'yazoo'
                 ]);
                 return isCold ? ['fa-glass-water', 'drink'] : ['fa-mug-hot', 'drink'];
             }
@@ -1509,7 +1515,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
         'bottle', 'bottles', 'bar', 'bars', 'packet', 'packets', 'pack', 'packs',
         'stick', 'sticks', 'square', 'squares', 'cube', 'cubes', 'cookie', 'cookies',
         'crispbread', 'rusk', 'rusks', 'box', 'boxes', 'tub', 'tubs', 'jar', 'jars',
-        'carton', 'cartons', 'tray', 'trays'
+        'carton', 'cartons', 'tray', 'trays',
+        'rasher', 'rashers', 'farl', 'farls', 'bap', 'baps', 'butty', 'butties',
+        'sarnie', 'sarnies', 'pasty', 'pasties', 'bake', 'bakes', 'pie', 'pies',
+        'teacake', 'teacakes', 'chipolata', 'chipolatas', 'roastie', 'roasties',
+        'pudding', 'puddings', 'finger', 'fingers', 'oatcake', 'oatcakes',
+        'tart', 'tarts', 'pint', 'pints', 'pot', 'pots', 'bag', 'bags',
+        'poppadom', 'poppadoms', 'wedge', 'wedges', 'cracker', 'crackers'
     ]);
     const NLP_MEASURE_UNITS = new Set([
         'g', 'gm', 'gms', 'gram', 'grams', 'kg', 'ml', 'l', 'oz', 'fl', 'lb', 'lbs'
@@ -1900,9 +1912,17 @@ function createMacroFlowJsFallback(): RustWasmApi {
 
     const COMPOUND_AND_PAIRS = new Set([
         'fish|chips', 'mac|cheese', 'macaroni|cheese', 'sweet|sour', 'hot|sour', 'rice|peas',
-        'bangers|mash', 'sausages|mash', 'beef|broccoli', 'steak|ale', 'salt|pepper', 'cookies|cream'
+        'bangers|mash', 'sausages|mash', 'beef|broccoli', 'steak|ale', 'salt|pepper', 'cookies|cream',
+        'bubble|squeak', 'neeps|tatties', 'steak|kidney', 'chicken|mushroom', 'chicken|leek',
+        'liver|bacon', 'lentil|bacon', 'chicken|bacon', 'bread|butter', 'stew|dumplings',
+        'egg|soldiers', 'egg|pineapple', 'cheese|pickle', 'cheese|onion', 'bacon|cheese',
+        'salt|vinegar', 'sage|onion', 'dandelion|burdock', 'apple|blackcurrant', 'poppadom|mango'
     ]);
-    const COMPOUND_AND_RHS = new Set(['chips', 'cheese', 'sour', 'peas', 'mash', 'broccoli', 'ale', 'pepper', 'cream']);
+    const COMPOUND_AND_RHS = new Set([
+        'chips', 'cheese', 'sour', 'peas', 'mash', 'broccoli', 'ale', 'pepper', 'cream',
+        'squeak', 'tatties', 'kidney', 'mushroom', 'leek', 'bacon', 'butter', 'dumplings',
+        'soldiers', 'pineapple', 'pickle', 'onion', 'vinegar', 'burdock', 'blackcurrant', 'mango'
+    ]);
     const WITH_MODIFIERS = new Set(['skin', 'peel', 'bone', 'shell', 'fat']);
     const RE_ALPHA = /\p{Alphabetic}/u;
     const RE_ALNUM = /[\p{Alphabetic}\p{N}]/u;
@@ -1977,6 +1997,14 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 }
             } else if (kw === 'on') {
                 if (startsWithAsciiCi(s, rhsPos, 'top') || startsWithAsciiCi(s, rhsPos, 'the side')) return 0;
+                if (startsWithAsciiCi(s, rhsPos, 'toast')) {
+                    const afterToast = rhsPos + 5;
+                    const toastWordEnd = afterToast >= s.length || !RE_ALPHA.test(s[afterToast]);
+                    if (toastWordEnd) {
+                        const lhsLast = lastAlphaWordLower(s, clauseStart, idx);
+                        if (lhsLast === 'beans' || lhsLast === 'cheese') return 0;
+                    }
+                }
             }
             return ws1 + kw.length + ws2;
         }

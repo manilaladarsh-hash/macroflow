@@ -316,7 +316,31 @@ fn match_word_connector(s: &str, clause_start: usize, byte_idx: usize) -> Option
                     let rhs_first = first_alpha_word_lower(rhs);
                     if matches!(
                         rhs_first.as_str(),
-                        "chips" | "cheese" | "sour" | "peas" | "mash" | "broccoli" | "ale" | "pepper" | "cream"
+                        "chips"
+                            | "cheese"
+                            | "sour"
+                            | "peas"
+                            | "mash"
+                            | "broccoli"
+                            | "ale"
+                            | "pepper"
+                            | "cream"
+                            | "squeak"
+                            | "tatties"
+                            | "kidney"
+                            | "mushroom"
+                            | "leek"
+                            | "bacon"
+                            | "butter"
+                            | "dumplings"
+                            | "soldiers"
+                            | "pineapple"
+                            | "pickle"
+                            | "onion"
+                            | "vinegar"
+                            | "burdock"
+                            | "blackcurrant"
+                            | "mango"
                     ) {
                         let lhs_last = last_alpha_word_lower(&s[clause_start..byte_idx]);
                         if matches!(
@@ -333,6 +357,26 @@ fn match_word_connector(s: &str, clause_start: usize, byte_idx: usize) -> Option
                                 | ("steak", "ale")
                                 | ("salt", "pepper")
                                 | ("cookies", "cream")
+                                | ("bubble", "squeak")
+                                | ("neeps", "tatties")
+                                | ("steak", "kidney")
+                                | ("chicken", "mushroom")
+                                | ("chicken", "leek")
+                                | ("liver", "bacon")
+                                | ("lentil", "bacon")
+                                | ("chicken", "bacon")
+                                | ("bread", "butter")
+                                | ("stew", "dumplings")
+                                | ("egg", "soldiers")
+                                | ("egg", "pineapple")
+                                | ("cheese", "pickle")
+                                | ("cheese", "onion")
+                                | ("bacon", "cheese")
+                                | ("salt", "vinegar")
+                                | ("sage", "onion")
+                                | ("dandelion", "burdock")
+                                | ("apple", "blackcurrant")
+                                | ("poppadom", "mango")
                         ) {
                             return None;
                         }
@@ -354,6 +398,12 @@ fn match_word_connector(s: &str, clause_start: usize, byte_idx: usize) -> Option
                 } else if kw == "on" {
                     if starts_with_ascii_ci(rhs, "top") || starts_with_ascii_ci(rhs, "the side") {
                         return None;
+                    }
+                    if first_alpha_word_lower(rhs) == "toast" {
+                        let lhs_last = last_alpha_word_lower(&s[clause_start..byte_idx]);
+                        if matches!(lhs_last.as_str(), "beans" | "cheese") {
+                            return None;
+                        }
                     }
                 }
                 return Some(ws_len + kw.len() + ws2_len);
@@ -1819,6 +1869,13 @@ const COUNTABLE_KWS: &[&str] = &[
     "stick", "sticks", "square", "squares", "cube", "cubes", "cookie", "cookies",
     "crispbread", "rusk", "rusks", "box", "boxes", "tub", "tubs", "jar", "jars",
     "carton", "cartons", "tray", "trays",
+    // UK / British
+    "rasher", "rashers", "farl", "farls", "bap", "baps", "butty", "butties",
+    "sarnie", "sarnies", "pasty", "pasties", "bake", "bakes", "pie", "pies",
+    "teacake", "teacakes", "chipolata", "chipolatas", "roastie", "roasties",
+    "pudding", "puddings", "finger", "fingers", "oatcake", "oatcakes",
+    "tart", "tarts", "pint", "pints", "pot", "pots", "bag", "bags",
+    "poppadom", "poppadoms", "wedge", "wedges", "cracker", "crackers",
 ];
 
 fn resolve_portion_amount(parsed: &ClauseParsed, food: &Value) -> (f64, String) {
@@ -2765,7 +2822,7 @@ mod tests {
             ("1 beef and broccoli stir-fry", "Beef and Broccoli Stir-Fry"),
             ("1 thai green curry with chicken", "Thai Green Curry with Chicken"),
             ("1 jamaican rice and peas", "Jamaican Rice and Peas"),
-            ("1 steak and ale pie", "Cornish Pasty"),
+            ("1 steak and ale pie", "Steak and Ale Pie"),
         ] {
             let r = parse_natural_meal(inp, &[]);
             let items = r.get("items").and_then(|v| v.as_array()).unwrap();
