@@ -576,6 +576,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
     showOverlay('modal-food-search');
     const searchInput: any = domEl('food-search-input');
     if (searchInput) searchInput.value = '';
+    domEl('food-search-clear-btn')?.classList?.add('hidden');
     const resBox: any = domEl('search-results-container');
     if (resBox) resBox.innerHTML = '';
     const aiBox: any = domEl('search-ai-results');
@@ -600,6 +601,16 @@ function openFoodSearchModal(meal?: MealSlot): void {
     if (typeof preloadOfflineUsdaArchive === 'function') preloadOfflineUsdaArchive();
     if (typeof preloadOfflineWorldArchives === 'function') preloadOfflineWorldArchives();
     if (prefersPointer()) searchInput?.focus?.();
+}
+
+function clearFoodSearchInput(): void {
+    const searchInput: any = domEl('food-search-input');
+    if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus?.();
+    }
+    domEl('food-search-clear-btn')?.classList?.add('hidden');
+    onFoodSearchInput(searchInput);
 }
 
 function setSearchMeal(meal: MealSlot): void {
@@ -1233,7 +1244,9 @@ function setSearchDensityFilter(rawMode: string): void {
 }
 
 function onFoodSearchInput(inputEl: { value?: string } | null): void {
-    const q: string = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '').trim();
+    const rawVal: string = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '');
+    domEl('food-search-clear-btn')?.classList?.toggle('hidden', rawVal.length === 0);
+    const q: string = rawVal.trim();
     const aiBox: any = domEl('search-ai-results');
     if (aiBox) aiBox.innerHTML = '';
 
@@ -3336,22 +3349,28 @@ function renderSavedMealRow(m: SavedMeal, container: any): void {
         yieldServings !== 1 ? `yields ${formatAmount(yieldServings)} srv · ` : '';
 
     const row: any = document.createElement('div');
-    row.className = 'result';
+    row.className = 'result result-recipe';
     row.innerHTML = `
-        <span class="fi sm fi-meal" aria-hidden="true">${svgIcon('bookmark')}</span>
-        <div class="result-main">
-            <p class="result-name">${escapeHTML(m.name)}</p>
-            <p class="result-meta"><span>${escapeHTML(yieldMeta)}${m.items.length} item${m.items.length === 1 ? '' : 's'} · ${escapeHTML(ingPreview)}</span></p>
+        <div class="result-recipe-top">
+            <span class="fi sm fi-meal" aria-hidden="true">${svgIcon('bookmark')}</span>
+            <div class="result-main">
+                <p class="result-name">${escapeHTML(m.name)}</p>
+                <p class="result-meta"><span>${escapeHTML(yieldMeta)}${m.items.length} item${m.items.length === 1 ? '' : 's'} · ${escapeHTML(ingPreview)}</span></p>
+            </div>
+            <div class="result-kcal"><b>${perServingKcal.toLocaleString('en-US')}</b><span>kcal · ${perServingProt}g P</span></div>
+            <button type="button" class="result-add" aria-label="Add ${escapeHTML(m.name)}">${svgIcon('plus')}</button>
+        </div>
+        <div class="result-recipe-foot">
             <div class="recipe-scale-pills">
                 <button type="button" data-scale="0.5" aria-label="Log 0.5 serving of ${escapeHTML(m.name)}">0.5×</button>
                 <button type="button" data-scale="1" class="is-active" aria-label="Log 1 serving of ${escapeHTML(m.name)}">1×</button>
                 <button type="button" data-scale="2" aria-label="Log 2 servings of ${escapeHTML(m.name)}">2×</button>
             </div>
-        </div>
-        <div class="result-kcal"><b>${perServingKcal.toLocaleString('en-US')}</b><span>kcal · ${perServingProt}g P</span></div>
-        <button type="button" class="icon-btn saved-edit" aria-label="Edit ${escapeHTML(m.name)}" title="Edit recipe">${svgIcon('pen')}</button>
-        <button type="button" class="icon-btn saved-del" aria-label="Delete ${escapeHTML(m.name)}" title="Delete recipe">${svgIcon('trash-can')}</button>
-        <button type="button" class="result-add" aria-label="Add ${escapeHTML(m.name)}">${svgIcon('plus')}</button>`;
+            <div class="result-recipe-actions">
+                <button type="button" class="icon-btn saved-edit" aria-label="Edit ${escapeHTML(m.name)}" title="Edit recipe">${svgIcon('pen')}</button>
+                <button type="button" class="icon-btn saved-del" aria-label="Delete ${escapeHTML(m.name)}" title="Delete recipe">${svgIcon('trash-can')}</button>
+            </div>
+        </div>`;
 
     const scaleBtns: NodeListOf<HTMLButtonElement> | HTMLButtonElement[] =
         typeof row.querySelectorAll === 'function'

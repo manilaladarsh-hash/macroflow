@@ -6290,7 +6290,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         <button type="button" id="topbar-today-btn" class="chip hidden" onclick="jumpToToday()" aria-label="Jump to today">Today</button>
                         <button type="button" class="icon-btn mobile-routine-btn" onclick="openRecurringModal()" aria-label="Daily routine" title="Daily routine">${svgIcon('repeat')}</button>
                         <button type="button" class="icon-btn mobile-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search" title="Quick log or search (⌘K)">${svgIcon('terminal')}</button>
-                        <button type="button" class="icon-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary">${svgIcon('copy')}</button>
+                        <button type="button" class="icon-btn topbar-copy-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary">${svgIcon('copy')}<span class="topbar-copy-label">Copy</span></button>
                     </div>
                 </div>
                 <div class="topbar-strip">
@@ -6370,7 +6370,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                             <div class="ql-head">
                                 <div class="ql-title-group">
                                     <h2>Quick add</h2>
-                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">→</span> <b id="quick-log-meal">Lunch</b></button>
+                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">→</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
                                 </div>
                                 <div class="ql-head-right">
                                     <div class="ql-meal-pills" id="ql-meal-pills" role="group" aria-label="Choose target meal">
@@ -6692,7 +6692,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <p id="steps-line" class="tiny faint hidden mt-1"></p>
                                 <div id="health-sync-row" class="sync-row">
                                     <button type="button" class="chip" onclick="syncFromAppleHealth()">${svgIcon('apple')}<span>Sync Health</span></button>
-                                    <button type="button" class="chip" onclick="openHealthSync('guide')"><span>Apple Health Hub</span></button>
+                                    <button type="button" class="chip" onclick="openHealthSync('guide')"><span id="exercise-health-chip-label">Apple Health Hub</span></button>
                                     <span class="tiny faint" id="health-sync-status"></span>
                                 </div>
                                 <p id="exercise-goal-note" class="tiny faint hidden mt-1">Not added to daily goal — change in Settings.</p>
@@ -6756,6 +6756,13 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     </div>
                 </div>
 
+                <div class="nutrition-jump-strip" id="nutrition-jump-strip" role="navigation" aria-label="Jump to nutrition section">
+                    <button type="button" class="nutrition-jump-pill is-active" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Insights</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="ins-tdee-card" onclick="scrollToNutritionSection('ins-tdee-card')">TDEE</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="ins-micro-advisor-card" onclick="scrollToNutritionSection('ins-micro-advisor-card')">Vitamins</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Charts</button>
+                </div>
+
                 <div class="insights-grid">
                     <div class="card span-full insights-card" id="nutrition-insights-card">
                         <div class="card-head insights-card-head">
@@ -6782,9 +6789,9 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <b class="small block">Weekly coaching check-in ready</b>
                                 <span class="tiny muted">Adjust daily targets based on empirical intake and trend weight.</span>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="coaching-banner-actions">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="acceptCoachingCheckIn()">Accept update</button>
-                                <button type="button" class="btn btn-ghost btn-sm" onclick="dismissCoachingCheckIn()">Dismiss</button>
+                                <button type="button" class="btn btn-soft btn-sm" onclick="dismissCoachingCheckIn()">Dismiss</button>
                             </div>
                         </div>
                         <div class="chart-kpis" id="ins-tdee-kpis"></div>
@@ -6803,16 +6810,30 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <span>Completeness</span>
                             </div>
                         </div>
-                        <div class="micro-status-strip" id="micro-status-strip">
-                            <span class="micro-stat-pill is-ok"><b id="micro-met-count">0</b> met (≥80%)</span>
-                            <span class="micro-stat-pill is-low"><b id="micro-low-count">0</b> low (&lt;70% target)</span>
-                            <span class="micro-stat-pill is-ul"><b id="micro-ul-count">0</b> over UL</span>
+                        <div class="micro-status-strip" id="micro-status-strip" role="group" aria-label="Filter micronutrients by status">
+                            <button type="button" class="micro-stat-pill is-ok" id="micro-filter-ok" onclick="toggleMicroBarsFilter('ok')" aria-pressed="false"><b id="micro-met-count">0</b> met (≥80%)</button>
+                            <button type="button" class="micro-stat-pill is-low" id="micro-filter-low" onclick="toggleMicroBarsFilter('low')" aria-pressed="false"><b id="micro-low-count">0</b> low (&lt;70%)</button>
+                            <button type="button" class="micro-stat-pill is-ul" id="micro-filter-ul" onclick="toggleMicroBarsFilter('ul')" aria-pressed="false"><b id="micro-ul-count">0</b> over UL</button>
                         </div>
                         <div id="micro-bars-grid" class="micro-bars-grid"></div>
-                        <div id="micro-gaps-list" class="micro-gaps-list"></div>
+                        <button type="button" id="micro-bars-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleMicroBarsExpanded()" aria-expanded="false" aria-controls="micro-bars-grid">
+                            <span id="micro-bars-toggle-text">Show all vitamins &amp; minerals</span>
+                            <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div class="micro-gaps-section" id="micro-gaps-section">
+                            <div class="micro-gaps-head" id="micro-gaps-head">
+                                <h4>Quick foods to fill gaps</h4>
+                                <span class="tiny muted">Tap any food to log</span>
+                            </div>
+                            <div id="micro-gaps-list" class="micro-gaps-list"></div>
+                            <button type="button" id="micro-gaps-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleMicroGapsExpanded()" aria-expanded="false" aria-controls="micro-gaps-list">
+                                <span id="micro-gaps-toggle-text">Show more nutrient gaps</span>
+                                <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="card">
+                    <div class="card" id="ins-calories-card">
                         <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
                         <div class="chart-kpis" id="ins-cal-kpis"></div>
                         <div class="chart" id="ins-cal-chart"></div>
@@ -6936,13 +6957,15 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         <div class="card-head">
                             <h3 class="card-title">${svgIcon('weight-scale')}<span>Log weight</span></h3>
                         </div>
-                        <form class="flex flex-wrap gap-2" onsubmit="event.preventDefault(); logCurrentWeight()">
-                            <input type="date" id="weight-log-date" class="input" style="max-width:148px" aria-label="Weigh-in date">
-                            <div class="input-unit flex-1" style="min-width:120px">
-                                <input type="number" id="weight-log-input" step="0.1" inputmode="decimal" placeholder="Weight" class="input" aria-label="Weight">
-                                <span id="weight-input-unit-label">lbs</span>
+                        <form class="weight-log-form" onsubmit="event.preventDefault(); logCurrentWeight()">
+                            <div class="weight-log-row">
+                                <input type="date" id="weight-log-date" class="input" aria-label="Weigh-in date">
+                                <div class="input-unit">
+                                    <input type="number" id="weight-log-input" step="0.1" inputmode="decimal" placeholder="Weight" class="input" aria-label="Weight">
+                                    <span id="weight-input-unit-label">lbs</span>
+                                </div>
                             </div>
-                            <button type="submit" class="btn btn-primary">Log</button>
+                            <button type="submit" class="btn btn-primary btn-block">Log weigh-in</button>
                         </form>
                     </div>
 
@@ -7010,10 +7033,15 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         <div class="card-head">
                             <div class="min-w-0">
                                 <h3 class="card-title">${svgIcon('ruler')}<span>Body circumference &amp; Navy body fat</span></h3>
-                                <p class="tiny muted mt-0.5">Tape log for U.S. Navy body-fat %, lean mass, and waist-to-height ratio</p>
+                                <p class="tiny muted mt-0.5">U.S. Navy body-fat %, lean mass &amp; waist-to-height ratio</p>
                             </div>
                         </div>
-                        <form class="meas-form" onsubmit="event.preventDefault(); saveBodyMeasurement()">
+                        <div id="meas-navy-result" class="meas-navy-result" aria-live="polite"></div>
+                        <button type="button" id="meas-form-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn" onclick="toggleMeasurementsForm()" aria-expanded="false" aria-controls="meas-form-fields">
+                            <span id="meas-form-toggle-text">Log tape measurements</span>
+                            <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <form class="meas-form hidden" id="meas-form-fields" onsubmit="event.preventDefault(); saveBodyMeasurement()">
                             <div class="meas-grid">
                                 <div class="field">
                                     <label for="meas-date">Date</label>
@@ -7055,10 +7083,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                 </div>
                             </div>
-                            <div class="meas-actions">
-                                <div id="meas-navy-result" class="meas-navy-result" aria-live="polite"></div>
-                                <button type="submit" class="btn btn-primary btn-sm">Save tape log</button>
-                            </div>
+                            <button type="submit" class="btn btn-primary btn-block">Save tape log</button>
                         </form>
                         <div id="meas-history-list" class="meas-history-list mt-3"></div>
                     </div>
@@ -7116,9 +7141,9 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     <input type="number" id="lift-reps-input" class="input" min="1" max="30" step="1" value="5" inputmode="numeric" oninput="previewLift1RM()">
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="lift-submit-row">
                                 <span id="lift-1rm-preview" class="tiny muted num">Enter weight &amp; reps to preview est. 1RM</span>
-                                <button type="submit" class="btn btn-primary btn-sm">${svgIcon('plus')}<span>Log top set</span></button>
+                                <button type="submit" class="btn btn-primary btn-block">${svgIcon('plus')}<span>Log top set</span></button>
                             </div>
                         </form>
                         <div id="lift-pr-grid" class="lift-pr-grid"></div>
@@ -7252,7 +7277,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
         </div>
         <div class="sheet-actions">
-            <button type="button" class="btn btn-ghost" onclick="skipWelcome()">Skip for now</button>
+            <button type="button" class="btn btn-soft" onclick="skipWelcome()">Skip for now</button>
             <button type="button" class="btn btn-primary" id="welcome-apply" onclick="applyWelcome()">Save &amp; start</button>
         </div>
     </div>
@@ -7314,8 +7339,8 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <span class="faint">${svgIcon('chevron-right')}</span>
                 </button>
                 <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
-                    <span class="fi sm" aria-hidden="true">${svgIcon('apple')}</span>
-                    <span class="min-w-0 flex-1 text-left"><b>Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
+                    <span class="fi sm" id="log-sheet-health-icon" aria-hidden="true">${svgIcon('apple')}</span>
+                    <span class="min-w-0 flex-1 text-left"><b id="log-sheet-health-label">Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
                     <span class="faint">${svgIcon('chevron-right')}</span>
                 </button>
             </div>
@@ -7346,8 +7371,9 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 1,900+ offline UK, Indian &amp; world foods (crumpet, puttu, ramen…)" aria-label="Search foods">
-                <button class="btn btn-primary btn-sm" type="submit">Search</button>
+                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 1,900+ Indian &amp; world foods…" aria-label="Search foods">
+                <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search">${svgIcon('xmark')}</button>
+                <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search">${svgIcon('arrow-right')}</button>
             </form>
 
             <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
@@ -7377,7 +7403,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             <div class="action-grid">
                 <button type="button" class="quick" onclick="openScannerModal()"><span class="qi green">${svgIcon('barcode')}</span>Scan</button>
                 <button type="button" class="quick" onclick="triggerVisionUpload()"><span class="qi amber">${svgIcon('camera')}</span>Photo</button>
-                <button type="button" class="quick" onclick="openDescribeModal()"><span class="qi violet">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
+                <button type="button" class="quick" onclick="openDescribeModal()"><span class="qi teal">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
                 <button type="button" class="quick" onclick="openQuickLogModal()"><span class="qi rose">${svgIcon('bolt')}</span>Quick add</button>
                 <button type="button" class="quick" onclick="openCustomFoodModal()"><span class="qi blue">${svgIcon('pen')}</span>Create</button>
                 <button type="button" class="quick" id="food-search-new-recipe-btn" onclick="openRecipeBuilderModal()"><span class="qi">${svgIcon('pot-food')}</span>Recipes</button>
@@ -7650,8 +7676,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
     <div class="screen-head">
         <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Cancel">${svgIcon('arrow-left')}</button>
         <h2 id="settings-title">Profile &amp; Settings</h2>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="cancelSettingsModal()">Cancel</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Done</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Save</button>
     </div>
     <div class="screen-body">
         <div class="screen-inner">
@@ -7809,7 +7834,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <button type="button" class="btn btn-soft" onclick="syncFromAppleHealth()">${svgIcon('rotate')}<span>Quick sync</span></button>
                 </div>
                 <p class="small faint" id="health-sync-status-settings">Not synced yet.</p>
-                <button type="button" class="btn btn-ghost btn-block" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Import health files (.json, .xml, .zip, .csv)</span></button>
+                <button type="button" class="btn btn-soft btn-block" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Import health files (.json, .xml, .zip, .csv)</span></button>
                 <div class="flex items-center justify-between gap-3">
                     <span class="small faint" id="health-import-status">No files imported yet.</span>
                     <button type="button" class="btn btn-ghost btn-sm hidden" id="health-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
@@ -15656,6 +15681,7 @@ showOverlay('modal-food-search');
 const searchInput = domEl('food-search-input');
 if (searchInput)
 searchInput.value = '';
+domEl('food-search-clear-btn')?.classList?.add('hidden');
 const resBox = domEl('search-results-container');
 if (resBox)
 resBox.innerHTML = '';
@@ -15685,6 +15711,15 @@ if (typeof preloadOfflineWorldArchives === 'function')
 preloadOfflineWorldArchives();
 if (prefersPointer())
 searchInput?.focus?.();
+}
+function clearFoodSearchInput() {
+const searchInput = domEl('food-search-input');
+if (searchInput) {
+searchInput.value = '';
+searchInput.focus?.();
+}
+domEl('food-search-clear-btn')?.classList?.add('hidden');
+onFoodSearchInput(searchInput);
 }
 function setSearchMeal(meal) {
 currentSearchMealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
@@ -16227,7 +16262,9 @@ matchedMeals: activeSearchDensityFilter === 'all' && activeSearchCuisineFilter =
 }
 }
 function onFoodSearchInput(inputEl) {
-const q = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '').trim();
+const rawVal = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '');
+domEl('food-search-clear-btn')?.classList?.toggle('hidden', rawVal.length === 0);
+const q = rawVal.trim();
 const aiBox = domEl('search-ai-results');
 if (aiBox)
 aiBox.innerHTML = '';
@@ -18075,22 +18112,28 @@ const ingPreview = (m.items || [])
 .join(', ');
 const yieldMeta = yieldServings !== 1 ? `yields ${formatAmount(yieldServings)} srv · ` : '';
 const row = document.createElement('div');
-row.className = 'result';
+row.className = 'result result-recipe';
 row.innerHTML = `
-        <span class="fi sm fi-meal" aria-hidden="true">${svgIcon('bookmark')}</span>
-        <div class="result-main">
-            <p class="result-name">${escapeHTML(m.name)}</p>
-            <p class="result-meta"><span>${escapeHTML(yieldMeta)}${m.items.length} item${m.items.length === 1 ? '' : 's'} · ${escapeHTML(ingPreview)}</span></p>
+        <div class="result-recipe-top">
+            <span class="fi sm fi-meal" aria-hidden="true">${svgIcon('bookmark')}</span>
+            <div class="result-main">
+                <p class="result-name">${escapeHTML(m.name)}</p>
+                <p class="result-meta"><span>${escapeHTML(yieldMeta)}${m.items.length} item${m.items.length === 1 ? '' : 's'} · ${escapeHTML(ingPreview)}</span></p>
+            </div>
+            <div class="result-kcal"><b>${perServingKcal.toLocaleString('en-US')}</b><span>kcal · ${perServingProt}g P</span></div>
+            <button type="button" class="result-add" aria-label="Add ${escapeHTML(m.name)}">${svgIcon('plus')}</button>
+        </div>
+        <div class="result-recipe-foot">
             <div class="recipe-scale-pills">
                 <button type="button" data-scale="0.5" aria-label="Log 0.5 serving of ${escapeHTML(m.name)}">0.5×</button>
                 <button type="button" data-scale="1" class="is-active" aria-label="Log 1 serving of ${escapeHTML(m.name)}">1×</button>
                 <button type="button" data-scale="2" aria-label="Log 2 servings of ${escapeHTML(m.name)}">2×</button>
             </div>
-        </div>
-        <div class="result-kcal"><b>${perServingKcal.toLocaleString('en-US')}</b><span>kcal · ${perServingProt}g P</span></div>
-        <button type="button" class="icon-btn saved-edit" aria-label="Edit ${escapeHTML(m.name)}" title="Edit recipe">${svgIcon('pen')}</button>
-        <button type="button" class="icon-btn saved-del" aria-label="Delete ${escapeHTML(m.name)}" title="Delete recipe">${svgIcon('trash-can')}</button>
-        <button type="button" class="result-add" aria-label="Add ${escapeHTML(m.name)}">${svgIcon('plus')}</button>`;
+            <div class="result-recipe-actions">
+                <button type="button" class="icon-btn saved-edit" aria-label="Edit ${escapeHTML(m.name)}" title="Edit recipe">${svgIcon('pen')}</button>
+                <button type="button" class="icon-btn saved-del" aria-label="Delete ${escapeHTML(m.name)}" title="Delete recipe">${svgIcon('trash-can')}</button>
+            </div>
+        </div>`;
 const scaleBtns = typeof row.querySelectorAll === 'function'
 ? row.querySelectorAll('[data-scale]')
 : [];
@@ -18688,6 +18731,19 @@ const dateKey = appState.currentDate;
 const baseItems = buildNutritionInsights(dayTotals(dateKey), activeTargetsForDate(dateKey), computeMicrosForDay(dateKey), 4);
 const patternItems = typeof buildFeelingPatternInsights === 'function' ? buildFeelingPatternInsights(30) : [];
 renderInsightsListInto('nutrition-insights-list', [...baseItems, ...patternItems].slice(0, 6));
+}
+function scrollToNutritionSection(targetId) {
+const strip = domEl('nutrition-jump-strip');
+if (strip && typeof strip.querySelectorAll === 'function') {
+Array.from(strip.querySelectorAll('.nutrition-jump-pill')).forEach((btn) => {
+const match = btn.getAttribute?.('data-jump') === targetId;
+btn.classList?.toggle('is-active', match);
+});
+}
+const target = domEl(targetId);
+if (target && typeof target.scrollIntoView === 'function') {
+target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 }
 function computeAverageStatsForDays(days, endKey) {
 const end = parseLocalDate(endKey);
@@ -26143,6 +26199,9 @@ if (ulEl)
 ulEl.innerText = '0';
 if (barsEl)
 barsEl.innerHTML = '';
+domEl('micro-bars-toggle')?.classList?.add('hidden');
+domEl('micro-gaps-toggle')?.classList?.add('hidden');
+domEl('micro-gaps-head')?.classList?.add('hidden');
 if (subEl)
 subEl.innerText = 'Log meals to see your 25-vitamin/mineral density score';
 listEl.innerHTML = `<p class="small muted">Whole-food recommendations will appear here once you log at least one day.</p>`;
@@ -26197,9 +26256,8 @@ if (lowEl)
 lowEl.innerText = String(lowCount);
 if (ulEl)
 ulEl.innerText = String(overUlCount);
-if (barsEl) {
 const priorityRank = (s) => s === 'ul' ? 0 : s === 'low' ? 1 : s === 'mid' ? 2 : 3;
-const sorted = barRows
+lastMicroBarRows = barRows
 .slice()
 .sort((a, b) => {
 const pa = priorityRank(a.status);
@@ -26207,9 +26265,82 @@ const pb = priorityRank(b.status);
 if (pa !== pb)
 return pa - pb;
 return a.pct - b.pct;
-})
-.slice(0, 12);
-barsEl.innerHTML = sorted
+});
+renderMicroBarsSection();
+const advice = micronutrientGapAdvice({
+avgIntakes,
+targets: targetMap,
+daysCount: loggedDaysCount
+});
+scoreEl.innerText = `${advice.completenessScore}%`;
+if (subEl) {
+subEl.innerText = `Averaged across ${loggedDaysCount} logged day${loggedDaysCount === 1 ? '' : 's'} (25 essential vitamins & minerals)`;
+}
+lastMicroGapItems = Array.isArray(advice.gaps) ? advice.gaps.slice() : [];
+renderMicroGapsSection();
+}
+const MICRO_BARS_PREVIEW_LIMIT = 6;
+const MICRO_GAPS_PREVIEW_LIMIT = 3;
+let microBarsExpanded = false;
+let microBarsFilter = 'all';
+let microGapsExpanded = false;
+let lastMicroBarRows = [];
+let lastMicroGapItems = [];
+function toggleMicroBarsFilter(status) {
+microBarsFilter = microBarsFilter === status ? 'all' : status;
+renderMicroBarsSection();
+}
+function toggleMicroBarsExpanded() {
+microBarsExpanded = !microBarsExpanded;
+renderMicroBarsSection();
+}
+function toggleMicroGapsExpanded() {
+microGapsExpanded = !microGapsExpanded;
+renderMicroGapsSection();
+}
+function renderMicroBarsSection() {
+const barsEl = domEl('micro-bars-grid');
+if (!barsEl)
+return;
+['ok', 'low', 'ul'].forEach((st) => {
+const pill = domEl(`micro-filter-${st}`);
+if (!pill)
+return;
+const active = microBarsFilter === st;
+pill.classList.toggle('is-selected', active);
+if (typeof pill.setAttribute === 'function') {
+pill.setAttribute('aria-pressed', String(active));
+}
+});
+const filtered = microBarsFilter === 'all'
+? lastMicroBarRows
+: lastMicroBarRows.filter((r) => r.status === microBarsFilter);
+const hasMore = filtered.length > MICRO_BARS_PREVIEW_LIMIT;
+const visible = microBarsExpanded || !hasMore ? filtered : filtered.slice(0, MICRO_BARS_PREVIEW_LIMIT);
+const toggleBtn = domEl('micro-bars-toggle');
+if (toggleBtn) {
+toggleBtn.classList.toggle('hidden', !hasMore);
+toggleBtn.classList.toggle('is-expanded', Boolean(hasMore && microBarsExpanded));
+if (typeof toggleBtn.setAttribute === 'function') {
+toggleBtn.setAttribute('aria-expanded', String(Boolean(hasMore && microBarsExpanded)));
+}
+const toggleText = domEl('micro-bars-toggle-text');
+if (toggleText) {
+toggleText.innerText = microBarsExpanded
+? `Show top ${MICRO_BARS_PREVIEW_LIMIT}`
+: `Show all ${filtered.length} vitamins & minerals`;
+}
+}
+if (!visible.length) {
+const label = microBarsFilter === 'ul'
+? 'No micronutrients are over the Upper Limit.'
+: microBarsFilter === 'low'
+? 'No micronutrients are currently below 70%.'
+: 'No micronutrients match this filter yet.';
+barsEl.innerHTML = `<p class="small muted py-2">${label}</p>`;
+return;
+}
+barsEl.innerHTML = visible
 .map((r) => {
 const fillW = Math.min(100, Math.max(2, r.pct));
 const ulNote = r.ul ? ` · UL ${r.ul.toLocaleString('en-US')} ${r.unit}` : '';
@@ -26220,42 +26351,72 @@ const statusTag = r.status === 'ul'
 ? `<span class="mbar-tag is-low">${r.pct}%</span>`
 : `<span class="mbar-tag is-ok">${r.pct}%</span>`;
 return `<div class="micro-bar-cell is-${r.status}" data-tip="${escapeHTML(tip)}">
-                    <div class="micro-bar-top">
-                        <span class="micro-bar-name">${escapeHTML(r.name)}</span>
-                        ${statusTag}
-                    </div>
-                    <div class="micro-bar-track"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
-                    <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">UL ${r.ul.toLocaleString('en-US')}</span>` : ''}</div>
-                </div>`;
+                <div class="micro-bar-top">
+                    <span class="micro-bar-name">${escapeHTML(r.name)}</span>
+                    ${statusTag}
+                </div>
+                <div class="micro-bar-track"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
+                <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">UL ${r.ul.toLocaleString('en-US')}</span>` : ''}</div>
+            </div>`;
 })
 .join('');
 }
-const advice = micronutrientGapAdvice({
-avgIntakes,
-targets: targetMap,
-daysCount: loggedDaysCount
-});
-scoreEl.innerText = `${advice.completenessScore}%`;
-if (subEl) {
-subEl.innerText = `Averaged across ${loggedDaysCount} logged day${loggedDaysCount === 1 ? '' : 's'} (25 essential vitamins & minerals)`;
-}
+function renderMicroGapsSection() {
+const listEl = domEl('micro-gaps-list');
+const headEl = domEl('micro-gaps-head');
+const toggleBtn = domEl('micro-gaps-toggle');
+if (!listEl)
+return;
 listEl.innerHTML = '';
-if (!advice.gaps || advice.gaps.length === 0) {
+if (!lastMicroGapItems.length) {
+if (headEl)
+headEl.classList.add('hidden');
+if (toggleBtn)
+toggleBtn.classList.add('hidden');
 listEl.innerHTML = `<p class="small" style="color:var(--brand)">All 25 essential micronutrients are averaging ≥80% of daily targets.</p>`;
 return;
 }
-advice.gaps.forEach((gap) => {
+if (headEl)
+headEl.classList.remove('hidden');
+const hasMore = lastMicroGapItems.length > MICRO_GAPS_PREVIEW_LIMIT;
+const visible = microGapsExpanded || !hasMore
+? lastMicroGapItems
+: lastMicroGapItems.slice(0, MICRO_GAPS_PREVIEW_LIMIT);
+if (toggleBtn) {
+toggleBtn.classList.toggle('hidden', !hasMore);
+toggleBtn.classList.toggle('is-expanded', Boolean(hasMore && microGapsExpanded));
+if (typeof toggleBtn.setAttribute === 'function') {
+toggleBtn.setAttribute('aria-expanded', String(Boolean(hasMore && microGapsExpanded)));
+}
+const toggleText = domEl('micro-gaps-toggle-text');
+if (toggleText) {
+const hiddenCount = Math.max(0, lastMicroGapItems.length - MICRO_GAPS_PREVIEW_LIMIT);
+toggleText.innerText = microGapsExpanded
+? 'Show fewer nutrient gaps'
+: `Show ${hiddenCount} more nutrient gap${hiddenCount === 1 ? '' : 's'}`;
+}
+}
+visible.forEach((gap) => {
 const row = document.createElement('div');
 row.className = 'micro-gap-row';
 const foodChips = (gap.topFoods || [])
-.map((tf, fIdx) => `<button type="button" class="chip gap-food-btn" data-gap="${escapeHTML(gap.id)}" data-idx="${fIdx}" title="Log ${escapeHTML(tf.portionLabel)} ${escapeHTML(tf.name)}">+ ${escapeHTML(tf.name)} (${escapeHTML(tf.portionLabel)} · +${Math.round(tf.amount * 10) / 10}${escapeHTML(gap.unit)})</button>`)
-.join(' ');
+.map((tf, fIdx) => {
+const boost = `+${Math.round(tf.amount * 10) / 10} ${gap.unit}`;
+return `<button type="button" class="chip gap-food-btn" data-gap="${escapeHTML(gap.id)}" data-idx="${fIdx}" title="Log ${escapeHTML(tf.portionLabel)} ${escapeHTML(tf.name)}">
+                    <span class="gap-food-copy">
+                        <span class="gap-food-name">${escapeHTML(tf.name)}</span>
+                        <span class="gap-food-sub num">${escapeHTML(tf.portionLabel)} · <b>${escapeHTML(boost)}</b></span>
+                    </span>
+                    <span class="gap-food-cta" aria-hidden="true">+ Add</span>
+                </button>`;
+})
+.join('');
 row.innerHTML = `
             <div class="flex items-center justify-between gap-2">
                 <b class="small">${escapeHTML(gap.name)}</b>
                 <span class="tiny num muted">${Math.round(gap.avg * 10) / 10} / ${gap.target} ${escapeHTML(gap.unit)} (<b>${gap.pct}%</b>)</span>
             </div>
-            <div class="flex flex-wrap gap-1.5 mt-1.5">${foodChips}</div>
+            <div class="gap-food-stack">${foodChips}</div>
         `;
 const btns = Array.from(row.querySelectorAll?.('.gap-food-btn') || []);
 btns.forEach((btn, idx) => {
@@ -26269,6 +26430,24 @@ logFood(tf.food, meal);
 });
 listEl.appendChild(row);
 });
+}
+let measurementsFormOpen = false;
+function toggleMeasurementsForm(forceState) {
+measurementsFormOpen = typeof forceState === 'boolean' ? forceState : !measurementsFormOpen;
+const formEl = domEl('meas-form-fields');
+const toggleBtn = domEl('meas-form-toggle');
+const toggleText = domEl('meas-form-toggle-text');
+if (formEl)
+formEl.classList.toggle('hidden', !measurementsFormOpen);
+if (toggleBtn) {
+toggleBtn.classList.toggle('is-expanded', measurementsFormOpen);
+if (typeof toggleBtn.setAttribute === 'function') {
+toggleBtn.setAttribute('aria-expanded', String(measurementsFormOpen));
+}
+}
+if (toggleText) {
+toggleText.innerText = measurementsFormOpen ? 'Hide tape form' : 'Log tape measurements';
+}
 }
 function currentTapeUnit() {
 return appState.bodyProfile?.unit === 'kg' ? 'cm' : 'in';
@@ -26390,6 +26569,7 @@ elInput.value = '';
 });
 saveStateToLocalStorage();
 renderBodyMeasurementsCard();
+toggleMeasurementsForm(false);
 showToast(`Saved tape measurements${bodyFatPct ? ` · Navy BF ${bodyFatPct}%` : ''}`);
 }
 function deleteBodyMeasurement(dateKey) {
@@ -28831,6 +29011,9 @@ const unit = activeWeightUnit();
 const unitLbl = domEl('lift-unit-label');
 if (unitLbl)
 unitLbl.innerText = unit;
+const weightInput = domEl('lift-weight-input');
+if (weightInput)
+weightInput.placeholder = unit === 'kg' ? '80' : '185';
 const allLifts = Array.isArray(appState.liftHistory) ? appState.liftHistory : [];
 const prGrid = domEl('lift-pr-grid');
 const chartEl = domEl('lift-1rm-chart');
@@ -29643,6 +29826,18 @@ settingsOpenLabel.innerText = nativeAndroid ? 'Health Connect Hub' : 'Apple Heal
 }
 if (railHealthLabel) {
 railHealthLabel.innerText = nativeAndroid ? 'Health Connect' : 'Apple Health';
+}
+const logSheetHealthLabel = byId('log-sheet-health-label');
+if (logSheetHealthLabel) {
+logSheetHealthLabel.innerText = nativeAndroid ? 'Health Connect Hub' : 'Apple Health Hub';
+}
+const logSheetHealthIcon = byId('log-sheet-health-icon');
+if (logSheetHealthIcon) {
+logSheetHealthIcon.innerHTML = svgIcon(nativeAndroid ? 'heart-pulse' : 'apple');
+}
+const exerciseHealthChipLabel = byId('exercise-health-chip-label');
+if (exerciseHealthChipLabel) {
+exerciseHealthChipLabel.innerText = nativeAndroid ? 'Health Connect' : 'Apple Health Hub';
 }
 if (!nativeAndroid)
 return;

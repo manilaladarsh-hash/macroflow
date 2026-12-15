@@ -576,6 +576,8 @@ function renderLiftTracker(): void {
     const unit: WeightUnit = activeWeightUnit();
     const unitLbl: any = domEl('lift-unit-label');
     if (unitLbl) unitLbl.innerText = unit;
+    const weightInput: any = domEl('lift-weight-input');
+    if (weightInput) weightInput.placeholder = unit === 'kg' ? '80' : '185';
 
     const allLifts: LiftEntry[] = Array.isArray(appState.liftHistory) ? appState.liftHistory : [];
     const prGrid: any = domEl('lift-pr-grid');

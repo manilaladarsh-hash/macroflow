@@ -697,6 +697,20 @@ function renderNutritionPageInsights(): void {
     renderInsightsListInto('nutrition-insights-list', [...baseItems, ...patternItems].slice(0, 6));
 }
 
+function scrollToNutritionSection(targetId: string): void {
+    const strip: any = domEl('nutrition-jump-strip');
+    if (strip && typeof strip.querySelectorAll === 'function') {
+        Array.from(strip.querySelectorAll('.nutrition-jump-pill')).forEach((btn: any): void => {
+            const match: boolean = btn.getAttribute?.('data-jump') === targetId;
+            btn.classList?.toggle('is-active', match);
+        });
+    }
+    const target: any = domEl(targetId);
+    if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
 function computeAverageStatsForDays(
     days: number,
     endKey: string

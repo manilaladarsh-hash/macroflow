@@ -1,0 +1,130 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { app } = require('./harness.cjs');
+
+test('v3.21 UX: Micronutrient Completeness defaults to top 6 hairline rows, filters by status pill, and expands to all 25+', () => {
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("dashboard");');
+
+    const barsEl = a.document.getElementById('micro-bars-grid');
+    const toggleBtn = a.document.getElementById('micro-bars-toggle');
+    assert.ok(barsEl, '#micro-bars-grid missing');
+    assert.ok(toggleBtn, '#micro-bars-toggle missing');
+    assert.equal(toggleBtn.classList.contains('hidden'), false, 'Expand button should be visible when >6 nutrients');
+
+    const initialCount = (barsEl.innerHTML.match(/class="micro-bar-cell/g) || []).length;
+    assert.equal(initialCount, 6, `Expected 6 collapsed micronutrient rows, got ${initialCount}`);
+
+    // Filter to low (<70%) nutrients
+    a.run('toggleMicroBarsFilter("low")');
+    const lowCount = (barsEl.innerHTML.match(/class="micro-bar-cell/g) || []).length;
+    assert.ok(lowCount >= 1 && lowCount < 25, `Expected filtered low rows, got ${lowCount}`);
+    assert.equal(a.document.getElementById('micro-filter-low').classList.contains('is-selected'), true);
+
+    // Toggle filter off and expand to all nutrients
+    a.run('toggleMicroBarsFilter("low"); toggleMicroBarsExpanded();');
+    const expandedCount = (barsEl.innerHTML.match(/class="micro-bar-cell/g) || []).length;
+    assert.ok(expandedCount >= 20, `Expected >=20 expanded micronutrient rows, got ${expandedCount}`);
+    assert.equal(toggleBtn.classList.contains('is-expanded'), true);
+
+    // Collapse back to top 6
+    a.run('toggleMicroBarsExpanded()');
+    const collapsedAgain = (barsEl.innerHTML.match(/class="micro-bar-cell/g) || []).length;
+    assert.equal(collapsedAgain, 6);
+    assert.equal(toggleBtn.classList.contains('is-expanded'), false);
+});
+
+test('v3.21 UX: Gap Advisor starts at top 3 nutrient gaps with sleek 2-line food rows and expands cleanly', () => {
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("dashboard");');
+
+    const gapsEl = a.document.getElementById('micro-gaps-list');
+    assert.ok(gapsEl, '#micro-gaps-list missing');
+    const initialRows = gapsEl.children.length;
+    assert.ok(initialRows >= 1 && initialRows <= 3, `Expected 1..3 collapsed gap rows, got ${initialRows}`);
+    const renderedMarkup = gapsEl.children.map(c => c.innerHTML || '').join('\n');
+    assert.match(renderedMarkup, /gap-food-copy/);
+    assert.match(renderedMarkup, /gap-food-cta/);
+
+    // Expand if more than 3 gaps exist
+    const toggleBtn = a.document.getElementById('micro-gaps-toggle');
+    if (toggleBtn && !toggleBtn.classList.contains('hidden')) {
+        gapsEl.children.length = 0;
+        a.run('toggleMicroGapsExpanded()');
+        assert.ok(gapsEl.children.length > 3, `Expanded gap advisor should show >3 gaps, got ${gapsEl.children.length}`);
+        assert.equal(toggleBtn.classList.contains('is-expanded'), true);
+        gapsEl.children.length = 0;
+        a.run('toggleMicroGapsExpanded()');
+        assert.equal(gapsEl.children.length, 3);
+        assert.equal(toggleBtn.classList.contains('is-expanded'), false);
+    }
+});
+
+test('v3.21 UX: Nutrition quick-jump strip has all 4 pills and scrolls smoothly to clicked section', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const jumpBlock = html.match(/<div class="nutrition-jump-strip" id="nutrition-jump-strip"[\s\S]*?<\/div>/);
+    assert.ok(jumpBlock, '#nutrition-jump-strip missing from index.html');
+    const pillCount = (jumpBlock[0].match(/class="nutrition-jump-pill/g) || []).length;
+    assert.equal(pillCount, 4, `Expected 4 nutrition quick-jump pills, got ${pillCount}`);
+
+    const a = app();
+    let scrolled = false;
+    a.document.getElementById('ins-micro-advisor-card').scrollIntoView = () => { scrolled = true; };
+    a.run('switchTab("dashboard"); scrollToNutritionSection("ins-micro-advisor-card");');
+    assert.equal(scrolled, true, 'scrollToNutritionSection should scroll target card into view');
+});
+
+test('v3.21 UX: Add Food search clear button toggles on typing/clearing and saved recipe renders 2-row layout', () => {
+    const a = app();
+    a.run('loadSampleWeekDemo(); openFoodSearchModal("lunch");');
+
+    const input = a.document.getElementById('food-search-input');
+    const clearBtn = a.document.getElementById('food-search-clear-btn');
+    assert.ok(clearBtn, '#food-search-clear-btn missing');
+    assert.equal(clearBtn.classList.contains('hidden'), true);
+
+    const savedBox = a.document.getElementById('saved-meals-list');
+    const savedMarkup = savedBox.children.map(c => c.innerHTML || '').join('\n');
+    assert.match(savedMarkup, /result-recipe-top/);
+    assert.match(savedMarkup, /result-recipe-foot/);
+
+    input.value = 'chicken';
+    a.run('onFoodSearchInput(document.getElementById("food-search-input"))');
+    assert.equal(clearBtn.classList.contains('hidden'), false);
+
+    a.run('clearFoodSearchInput()');
+    assert.equal(input.value, '');
+    assert.equal(clearBtn.classList.contains('hidden'), true);
+});
+
+test('v3.21 UX: Progress tape form toggles cleanly, Key Lifts placeholder follows kg/lbs, and Settings header has unambiguous Back + Save', () => {
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("progress");');
+
+    const formEl = a.document.getElementById('meas-form-fields');
+    assert.equal(formEl.classList.contains('hidden'), true, 'Tape measurement inputs start collapsed while Navy summary stays visible');
+    a.run('toggleMeasurementsForm()');
+    assert.equal(formEl.classList.contains('hidden'), false);
+    a.run('toggleMeasurementsForm(false)');
+    assert.equal(formEl.classList.contains('hidden'), true);
+
+    // Key Lifts placeholder follows kg vs lbs
+    a.run('appState.bodyProfile.unit = "kg"; renderLiftTracker();');
+    assert.equal(a.document.getElementById('lift-weight-input').placeholder, '80');
+    a.run('appState.bodyProfile.unit = "lbs"; renderLiftTracker();');
+    assert.equal(a.document.getElementById('lift-weight-input').placeholder, '185');
+
+    // Settings header has clean single Back + Save (no duplicate Cancel)
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const settingsHeadMatch = html.match(/<div id="modal-settings"[\s\S]*?<div class="screen-head">([\s\S]*?)<\/div>/);
+    assert.ok(settingsHeadMatch, 'Settings screen-head not found');
+    const btnCount = (settingsHeadMatch[1].match(/<button\b/g) || []).length;
+    assert.equal(btnCount, 2, `Expected 2 header buttons in Profile & Settings (Back + Save), got ${btnCount}`);
+    assert.match(settingsHeadMatch[1], />Save</);
+
+    // Top non-blocking toast contract in CSS
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    assert.match(css, /v3\.21\.0 USER-FRIENDLINESS OVERHAUL[\s\S]*#toast-container\s*\{[\s\S]*top:\s*calc\(12px[\s\S]*bottom:\s*auto\s*!important;/);
+});

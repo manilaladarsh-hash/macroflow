@@ -1298,6 +1298,9 @@ function renderMicronutrientAdvisor(): void {
         if (lowEl) lowEl.innerText = '0';
         if (ulEl) ulEl.innerText = '0';
         if (barsEl) barsEl.innerHTML = '';
+        domEl('micro-bars-toggle')?.classList?.add('hidden');
+        domEl('micro-gaps-toggle')?.classList?.add('hidden');
+        domEl('micro-gaps-head')?.classList?.add('hidden');
         if (subEl) subEl.innerText = 'Log meals to see your 25-vitamin/mineral density score';
         listEl.innerHTML = `<p class="small muted">Whole-food recommendations will appear here once you log at least one day.</p>`;
         return;
@@ -1309,16 +1312,6 @@ function renderMicronutrientAdvisor(): void {
     let lowCount = 0;
     let overUlCount = 0;
 
-    interface MicroBarRow {
-        id: string;
-        name: string;
-        unit: string;
-        avg: number;
-        target: number;
-        ul: number | undefined;
-        pct: number;
-        status: 'ul' | 'low' | 'mid' | 'ok';
-    }
     const barRows: MicroBarRow[] = [];
 
     micronutrients.forEach((m: MicronutrientDefinition): void => {
@@ -1361,42 +1354,17 @@ function renderMicronutrientAdvisor(): void {
     if (lowEl) lowEl.innerText = String(lowCount);
     if (ulEl) ulEl.innerText = String(overUlCount);
 
-    if (barsEl) {
-        // Show most actionable items first: Over UL -> Lowest % -> Highest % (top 12 key nutrients for crisp visual density)
-        const priorityRank = (s: 'ul' | 'low' | 'mid' | 'ok'): number =>
-            s === 'ul' ? 0 : s === 'low' ? 1 : s === 'mid' ? 2 : 3;
-        const sorted: MicroBarRow[] = barRows
-            .slice()
-            .sort((a: MicroBarRow, b: MicroBarRow): number => {
-                const pa = priorityRank(a.status);
-                const pb = priorityRank(b.status);
-                if (pa !== pb) return pa - pb;
-                return a.pct - b.pct;
-            })
-            .slice(0, 12);
-
-        barsEl.innerHTML = sorted
-            .map((r: MicroBarRow): string => {
-                const fillW: number = Math.min(100, Math.max(2, r.pct));
-                const ulNote: string = r.ul ? ` · UL ${r.ul.toLocaleString('en-US')} ${r.unit}` : '';
-                const tip: string = `${r.name} | Avg ${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${r.unit} (${r.pct}% of target${ulNote})`;
-                const statusTag: string =
-                    r.status === 'ul'
-                        ? '<span class="mbar-tag is-ul">Over UL</span>'
-                        : r.status === 'low'
-                          ? `<span class="mbar-tag is-low">${r.pct}%</span>`
-                          : `<span class="mbar-tag is-ok">${r.pct}%</span>`;
-                return `<div class="micro-bar-cell is-${r.status}" data-tip="${escapeHTML(tip)}">
-                    <div class="micro-bar-top">
-                        <span class="micro-bar-name">${escapeHTML(r.name)}</span>
-                        ${statusTag}
-                    </div>
-                    <div class="micro-bar-track"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
-                    <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">UL ${r.ul.toLocaleString('en-US')}</span>` : ''}</div>
-                </div>`;
-            })
-            .join('');
-    }
+    const priorityRank = (s: 'ul' | 'low' | 'mid' | 'ok'): number =>
+        s === 'ul' ? 0 : s === 'low' ? 1 : s === 'mid' ? 2 : 3;
+    lastMicroBarRows = barRows
+        .slice()
+        .sort((a: MicroBarRow, b: MicroBarRow): number => {
+            const pa = priorityRank(a.status);
+            const pb = priorityRank(b.status);
+            if (pa !== pb) return pa - pb;
+            return a.pct - b.pct;
+        });
+    renderMicroBarsSection();
 
     const advice: MicronutrientGapAdviceOutput = micronutrientGapAdvice({
         avgIntakes,
@@ -1409,28 +1377,174 @@ function renderMicronutrientAdvisor(): void {
         subEl.innerText = `Averaged across ${loggedDaysCount} logged day${loggedDaysCount === 1 ? '' : 's'} (25 essential vitamins & minerals)`;
     }
 
+    lastMicroGapItems = Array.isArray(advice.gaps) ? advice.gaps.slice() : [];
+    renderMicroGapsSection();
+}
+
+interface MicroBarRow {
+    id: string;
+    name: string;
+    unit: string;
+    avg: number;
+    target: number;
+    ul: number | undefined;
+    pct: number;
+    status: 'ul' | 'low' | 'mid' | 'ok';
+}
+
+const MICRO_BARS_PREVIEW_LIMIT = 6;
+const MICRO_GAPS_PREVIEW_LIMIT = 3;
+let microBarsExpanded = false;
+let microBarsFilter: 'all' | 'ok' | 'low' | 'ul' = 'all';
+let microGapsExpanded = false;
+let lastMicroBarRows: MicroBarRow[] = [];
+let lastMicroGapItems: MicronutrientGapItem[] = [];
+
+function toggleMicroBarsFilter(status: 'ok' | 'low' | 'ul'): void {
+    microBarsFilter = microBarsFilter === status ? 'all' : status;
+    renderMicroBarsSection();
+}
+
+function toggleMicroBarsExpanded(): void {
+    microBarsExpanded = !microBarsExpanded;
+    renderMicroBarsSection();
+}
+
+function toggleMicroGapsExpanded(): void {
+    microGapsExpanded = !microGapsExpanded;
+    renderMicroGapsSection();
+}
+
+function renderMicroBarsSection(): void {
+    const barsEl: any = domEl('micro-bars-grid');
+    if (!barsEl) return;
+
+    (['ok', 'low', 'ul'] as const).forEach((st): void => {
+        const pill: any = domEl(`micro-filter-${st}`);
+        if (!pill) return;
+        const active: boolean = microBarsFilter === st;
+        pill.classList.toggle('is-selected', active);
+        if (typeof pill.setAttribute === 'function') {
+            pill.setAttribute('aria-pressed', String(active));
+        }
+    });
+
+    const filtered: MicroBarRow[] =
+        microBarsFilter === 'all'
+            ? lastMicroBarRows
+            : lastMicroBarRows.filter((r: MicroBarRow): boolean => r.status === microBarsFilter);
+
+    const hasMore: boolean = filtered.length > MICRO_BARS_PREVIEW_LIMIT;
+    const visible: MicroBarRow[] =
+        microBarsExpanded || !hasMore ? filtered : filtered.slice(0, MICRO_BARS_PREVIEW_LIMIT);
+
+    const toggleBtn: any = domEl('micro-bars-toggle');
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('hidden', !hasMore);
+        toggleBtn.classList.toggle('is-expanded', Boolean(hasMore && microBarsExpanded));
+        if (typeof toggleBtn.setAttribute === 'function') {
+            toggleBtn.setAttribute('aria-expanded', String(Boolean(hasMore && microBarsExpanded)));
+        }
+        const toggleText: any = domEl('micro-bars-toggle-text');
+        if (toggleText) {
+            toggleText.innerText = microBarsExpanded
+                ? `Show top ${MICRO_BARS_PREVIEW_LIMIT}`
+                : `Show all ${filtered.length} vitamins & minerals`;
+        }
+    }
+
+    if (!visible.length) {
+        const label =
+            microBarsFilter === 'ul'
+                ? 'No micronutrients are over the Upper Limit.'
+                : microBarsFilter === 'low'
+                  ? 'No micronutrients are currently below 70%.'
+                  : 'No micronutrients match this filter yet.';
+        barsEl.innerHTML = `<p class="small muted py-2">${label}</p>`;
+        return;
+    }
+
+    barsEl.innerHTML = visible
+        .map((r: MicroBarRow): string => {
+            const fillW: number = Math.min(100, Math.max(2, r.pct));
+            const ulNote: string = r.ul ? ` · UL ${r.ul.toLocaleString('en-US')} ${r.unit}` : '';
+            const tip: string = `${r.name} | Avg ${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${r.unit} (${r.pct}% of target${ulNote})`;
+            const statusTag: string =
+                r.status === 'ul'
+                    ? '<span class="mbar-tag is-ul">Over UL</span>'
+                    : r.status === 'low'
+                      ? `<span class="mbar-tag is-low">${r.pct}%</span>`
+                      : `<span class="mbar-tag is-ok">${r.pct}%</span>`;
+            return `<div class="micro-bar-cell is-${r.status}" data-tip="${escapeHTML(tip)}">
+                <div class="micro-bar-top">
+                    <span class="micro-bar-name">${escapeHTML(r.name)}</span>
+                    ${statusTag}
+                </div>
+                <div class="micro-bar-track"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
+                <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">UL ${r.ul.toLocaleString('en-US')}</span>` : ''}</div>
+            </div>`;
+        })
+        .join('');
+}
+
+function renderMicroGapsSection(): void {
+    const listEl: any = domEl('micro-gaps-list');
+    const headEl: any = domEl('micro-gaps-head');
+    const toggleBtn: any = domEl('micro-gaps-toggle');
+    if (!listEl) return;
+
     listEl.innerHTML = '';
-    if (!advice.gaps || advice.gaps.length === 0) {
+    if (!lastMicroGapItems.length) {
+        if (headEl) headEl.classList.add('hidden');
+        if (toggleBtn) toggleBtn.classList.add('hidden');
         listEl.innerHTML = `<p class="small" style="color:var(--brand)">All 25 essential micronutrients are averaging ≥80% of daily targets.</p>`;
         return;
     }
 
-    advice.gaps.forEach((gap: MicronutrientGapItem): void => {
+    if (headEl) headEl.classList.remove('hidden');
+    const hasMore: boolean = lastMicroGapItems.length > MICRO_GAPS_PREVIEW_LIMIT;
+    const visible: MicronutrientGapItem[] =
+        microGapsExpanded || !hasMore
+            ? lastMicroGapItems
+            : lastMicroGapItems.slice(0, MICRO_GAPS_PREVIEW_LIMIT);
+
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('hidden', !hasMore);
+        toggleBtn.classList.toggle('is-expanded', Boolean(hasMore && microGapsExpanded));
+        if (typeof toggleBtn.setAttribute === 'function') {
+            toggleBtn.setAttribute('aria-expanded', String(Boolean(hasMore && microGapsExpanded)));
+        }
+        const toggleText: any = domEl('micro-gaps-toggle-text');
+        if (toggleText) {
+            const hiddenCount: number = Math.max(0, lastMicroGapItems.length - MICRO_GAPS_PREVIEW_LIMIT);
+            toggleText.innerText = microGapsExpanded
+                ? 'Show fewer nutrient gaps'
+                : `Show ${hiddenCount} more nutrient gap${hiddenCount === 1 ? '' : 's'}`;
+        }
+    }
+
+    visible.forEach((gap: MicronutrientGapItem): void => {
         const row: any = document.createElement('div');
         row.className = 'micro-gap-row';
         const foodChips: string = (gap.topFoods || [])
-            .map(
-                (tf: MicronutrientGapFood, fIdx: number): string =>
-                    `<button type="button" class="chip gap-food-btn" data-gap="${escapeHTML(gap.id)}" data-idx="${fIdx}" title="Log ${escapeHTML(tf.portionLabel)} ${escapeHTML(tf.name)}">+ ${escapeHTML(tf.name)} (${escapeHTML(tf.portionLabel)} · +${Math.round(tf.amount * 10) / 10}${escapeHTML(gap.unit)})</button>`
-            )
-            .join(' ');
+            .map((tf: MicronutrientGapFood, fIdx: number): string => {
+                const boost = `+${Math.round(tf.amount * 10) / 10} ${gap.unit}`;
+                return `<button type="button" class="chip gap-food-btn" data-gap="${escapeHTML(gap.id)}" data-idx="${fIdx}" title="Log ${escapeHTML(tf.portionLabel)} ${escapeHTML(tf.name)}">
+                    <span class="gap-food-copy">
+                        <span class="gap-food-name">${escapeHTML(tf.name)}</span>
+                        <span class="gap-food-sub num">${escapeHTML(tf.portionLabel)} · <b>${escapeHTML(boost)}</b></span>
+                    </span>
+                    <span class="gap-food-cta" aria-hidden="true">+ Add</span>
+                </button>`;
+            })
+            .join('');
 
         row.innerHTML = `
             <div class="flex items-center justify-between gap-2">
                 <b class="small">${escapeHTML(gap.name)}</b>
                 <span class="tiny num muted">${Math.round(gap.avg * 10) / 10} / ${gap.target} ${escapeHTML(gap.unit)} (<b>${gap.pct}%</b>)</span>
             </div>
-            <div class="flex flex-wrap gap-1.5 mt-1.5">${foodChips}</div>
+            <div class="gap-food-stack">${foodChips}</div>
         `;
         const btns: any[] = Array.from(row.querySelectorAll?.('.gap-food-btn') || []);
         btns.forEach((btn: any, idx: number): void => {
@@ -1449,6 +1563,25 @@ function renderMicronutrientAdvisor(): void {
 // ============================================================================
 // 7. Body Circumference Tape Log & U.S. Navy Body-Fat % / FFMI / WHtR
 // ============================================================================
+
+let measurementsFormOpen = false;
+
+function toggleMeasurementsForm(forceState?: boolean): void {
+    measurementsFormOpen = typeof forceState === 'boolean' ? forceState : !measurementsFormOpen;
+    const formEl: any = domEl('meas-form-fields');
+    const toggleBtn: any = domEl('meas-form-toggle');
+    const toggleText: any = domEl('meas-form-toggle-text');
+    if (formEl) formEl.classList.toggle('hidden', !measurementsFormOpen);
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('is-expanded', measurementsFormOpen);
+        if (typeof toggleBtn.setAttribute === 'function') {
+            toggleBtn.setAttribute('aria-expanded', String(measurementsFormOpen));
+        }
+    }
+    if (toggleText) {
+        toggleText.innerText = measurementsFormOpen ? 'Hide tape form' : 'Log tape measurements';
+    }
+}
 
 function currentTapeUnit(): 'cm' | 'in' {
     return appState.bodyProfile?.unit === 'kg' ? 'cm' : 'in';
@@ -1594,6 +1727,7 @@ function saveBodyMeasurement(): void {
 
     saveStateToLocalStorage();
     renderBodyMeasurementsCard();
+    toggleMeasurementsForm(false);
     showToast(`Saved tape measurements${bodyFatPct ? ` · Navy BF ${bodyFatPct}%` : ''}`);
 }
 

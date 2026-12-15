@@ -11703,6 +11703,647 @@ html.is-android-native body {
 }
 
 /* ==========================================================================
+   v3.21.0 USER-FRIENDLINESS OVERHAUL
+   Top non-blocking toasts, decluttered Nutrition tab (hairline micros & 2-line
+   gap food rows), unclipped Add Food quick grid & clean 2-row recipes, calm
+   onboarding states, balanced Today/Progress controls, and comfortable >=34px
+   touch targets across Light iOS & Dark OLED themes.
+   ========================================================================== */
+
+/* 1. Top-floating non-blocking toast pills (never obscure modal CTAs or bottom nav) */
+#toast-container {
+    top: calc(12px + var(--safe-top, 0px)) !important;
+    bottom: auto !important;
+    left: 14px !important;
+    right: 14px !important;
+    z-index: 600 !important;
+}
+
+#toast-container .toast {
+    padding: 10px 10px 10px 14px;
+    border-radius: 16px;
+    font-size: 13.5px;
+    box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.34);
+    animation: mfToastDrop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mfToastDrop {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* 2. Nutrition tab: uncrushed Coaching check-in banner, hairline micros & 2-line gap foods */
+.coaching-banner {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    margin-bottom: 14px;
+}
+
+.coaching-banner-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.coaching-banner-actions .btn {
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+}
+
+.micro-status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+button.micro-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.12s;
+}
+
+button.micro-stat-pill:active {
+    transform: scale(0.97);
+}
+
+button.micro-stat-pill.is-ok.is-selected {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand);
+}
+
+button.micro-stat-pill.is-low.is-selected {
+    background: var(--warn-soft);
+    border-color: var(--warn);
+    color: var(--warn);
+}
+
+button.micro-stat-pill.is-ul.is-selected {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+/* Clean hairline micronutrient rows (no heavy nested card wall) */
+.micro-bars-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    margin-bottom: 4px !important;
+}
+
+.micro-bar-cell {
+    padding: 11px 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 0.5px solid var(--line) !important;
+}
+
+.micro-bar-cell:first-child {
+    padding-top: 8px !important;
+}
+
+.micro-bar-name {
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+}
+
+.micro-bar-track {
+    height: 5px !important;
+    margin: 6px 0 5px !important;
+}
+
+.micro-bar-meta {
+    font-size: 11.5px !important;
+}
+
+.micro-gaps-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.micro-gaps-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.micro-gaps-head h4 {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--text);
+    margin: 0;
+}
+
+.gap-food-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.micro-gap-row .chip.gap-food-btn,
+button.chip.gap-food-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-weight: 500;
+    transition: background 0.14s, border-color 0.14s, transform 0.12s;
+}
+
+.micro-gap-row .chip.gap-food-btn:active,
+button.chip.gap-food-btn:active {
+    transform: scale(0.99);
+}
+
+.gap-food-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.gap-food-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+}
+
+.gap-food-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.25;
+}
+
+.gap-food-sub b {
+    color: var(--brand);
+    font-weight: 650;
+}
+
+.gap-food-cta {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+/* 3. Add Food / Search screen: compact input with clear & icon submit, unclipped 3x2 grid, clean 2-row recipes */
+#modal-food-search .search-box {
+    gap: 6px;
+    padding: 5px 6px 5px 12px;
+}
+
+#modal-food-search .search-box input[type="search"] {
+    font-size: 14.5px;
+    min-width: 0;
+}
+
+.search-clear-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--fill);
+    color: var(--muted);
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.search-clear-btn svg {
+    width: 13px;
+    height: 13px;
+}
+
+.search-submit-btn {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    display: inline-grid !important;
+    place-items: center !important;
+    flex-shrink: 0 !important;
+}
+
+.search-submit-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+#modal-food-search .filter-chips {
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    padding-right: 28px;
+}
+
+#modal-food-search .action-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    margin: 6px 0 2px !important;
+    padding: 0 !important;
+    overflow: visible !important;
+}
+
+#modal-food-search .action-grid .quick {
+    width: 100%;
+    height: 38px;
+    padding: 0 8px;
+    justify-content: center;
+    border-radius: 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    gap: 5px;
+}
+
+.quick .qi.teal {
+    color: #0d9488;
+}
+
+:root[data-theme="dark"] .quick .qi.teal {
+    color: #2dd4bf;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .quick .qi.teal {
+        color: #2dd4bf;
+    }
+}
+
+#modal-food-search details.options summary {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
+}
+
+/* Clean 2-row recipe / saved meal row in Search */
+.result.result-recipe {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 12px 0 !important;
+}
+
+.result-recipe-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+}
+
+.result-recipe-top .result-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.result-recipe-top .result-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.result-recipe-top .result-meta {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.result-recipe-top .result-meta > span {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.result-recipe-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 44px;
+}
+
+.result-recipe-foot .recipe-scale-pills {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 0;
+}
+
+.result-recipe-foot .recipe-scale-pills button {
+    min-height: 32px;
+    min-width: 44px;
+    padding: 0 10px;
+    font-size: 12.5px;
+}
+
+.result-recipe-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.result-recipe-actions .icon-btn {
+    width: 34px;
+    height: 34px;
+}
+
+/* 4. First-run Onboarding (#modal-welcome): unmistakable disabled vs ready CTA */
+#modal-welcome #welcome-apply:disabled {
+    background: var(--fill) !important;
+    color: var(--muted) !important;
+    opacity: 1 !important;
+    cursor: not-allowed;
+}
+
+#modal-welcome .sheet-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 10px;
+}
+
+/* 5. Today tab: clear Copy pill, tappable meal pill, balanced Water row, full-width Copy to tomorrow */
+.topbar .topbar-copy-btn {
+    width: auto !important;
+    min-width: 34px !important;
+    height: 32px !important;
+    padding: 0 11px !important;
+    border-radius: 999px !important;
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    color: var(--text-2) !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+}
+
+.topbar .topbar-copy-btn svg {
+    width: 13.5px !important;
+    height: 13.5px !important;
+    color: var(--muted) !important;
+}
+
+.topbar-copy-label {
+    line-height: 1;
+}
+
+.week-nav {
+    min-width: 32px !important;
+    min-height: 44px !important;
+    padding: 0 4px !important;
+}
+
+#tab-content-nutrition .ql-meal {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    min-height: 32px !important;
+    padding: 0 10px !important;
+    border-radius: 999px !important;
+    background: var(--brand-soft) !important;
+    color: var(--brand) !important;
+    font-size: 12.5px !important;
+    font-weight: 650 !important;
+}
+
+#tab-content-nutrition .ql-meal .ql-meal-chev {
+    display: inline-flex;
+    align-items: center;
+    opacity: 0.8;
+}
+
+#tab-content-nutrition .ql-meal .ql-meal-chev svg {
+    width: 12px;
+    height: 12px;
+}
+
+#tab-content-nutrition .ql-item .ql-add {
+    width: 34px !important;
+    height: 34px !important;
+}
+
+#tab-content-nutrition .ledger-foot-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    gap: 8px !important;
+}
+
+#water-section .water-head {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+}
+
+#water-section .water-btns {
+    display: grid !important;
+    grid-template-columns: 44px 1fr 1fr !important;
+    gap: 8px !important;
+    width: 100% !important;
+}
+
+#water-section .water-btn {
+    min-height: 38px !important;
+    justify-content: center !important;
+    font-size: 13.5px !important;
+}
+
+/* Nutrition tab 1-tap quick section jump strip */
+.nutrition-jump-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.nutrition-jump-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.12s;
+}
+
+.nutrition-jump-pill:active {
+    transform: scale(0.97);
+}
+
+.nutrition-jump-pill.is-active {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand);
+}
+
+#nutrition-insights-card,
+#ins-tdee-card,
+#ins-micro-advisor-card,
+#ins-calories-card {
+    scroll-margin-top: 128px;
+}
+
+/* 6. Progress tab: centered full-width segmented controls, separated toolbar, balanced forms, 36px delete buttons */
+#tab-content-progress .view-toolbar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+}
+
+#tab-content-progress .underline-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    padding: 3px !important;
+    margin: 0 !important;
+    gap: 2px !important;
+}
+
+#tab-content-progress .underline-tabs button {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    min-height: 36px !important;
+    width: 100% !important;
+    padding: 0 8px !important;
+    margin: 0 !important;
+}
+
+#tab-content-progress .seg.seg-compact {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+#tab-content-progress .seg.seg-compact button {
+    min-height: 34px !important;
+}
+
+.weight-log-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.weight-log-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.weight-log-row > * {
+    min-width: 0;
+}
+
+.lift-submit-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+#measurements-card .meas-navy-result:not(:empty) {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.45;
+    margin-bottom: 2px;
+}
+
+#measurements-card .meas-form {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 0.5px solid var(--line);
+}
+
+.weight-del-btn,
+#weight-history-list .entry-del,
+#lift-history-list .entry-del {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+}
+
+/* 7. + Log sheet: distinct semantic colors across all 8 tiles (zero purple on dark) */
+#modal-log .ico-search { background: #22c55e !important; }
+#modal-log .ico-scan { background: #0a84ff !important; }
+#modal-log .ico-photo { background: #f97316 !important; }
+#modal-log .ico-describe { background: #14b8a6 !important; }
+#modal-log .ico-quick { background: #eab308 !important; }
+#modal-log .ico-custom { background: #0284c7 !important; }
+#modal-log .ico-exercise { background: #ef4444 !important; }
+#modal-log .ico-weight { background: #64748b !important; }
+
+
+/* ==========================================================================
    v3.5 TRUE MOBILE PHONE VIEWPORT ON LARGER WEB SCREENS (>= 460px)
    On phones (< 460px) and native Android apps (html.is-native-app), the app
    fills the device screen cleanly edge-to-edge.

@@ -243,6 +243,18 @@ function renderAndroidHealthConnectUI(): void {
     if (railHealthLabel) {
         railHealthLabel.innerText = nativeAndroid ? 'Health Connect' : 'Apple Health';
     }
+    const logSheetHealthLabel = byId('log-sheet-health-label');
+    if (logSheetHealthLabel) {
+        logSheetHealthLabel.innerText = nativeAndroid ? 'Health Connect Hub' : 'Apple Health Hub';
+    }
+    const logSheetHealthIcon = byId('log-sheet-health-icon');
+    if (logSheetHealthIcon) {
+        logSheetHealthIcon.innerHTML = svgIcon(nativeAndroid ? 'heart-pulse' : 'apple');
+    }
+    const exerciseHealthChipLabel = byId('exercise-health-chip-label');
+    if (exerciseHealthChipLabel) {
+        exerciseHealthChipLabel.innerText = nativeAndroid ? 'Health Connect' : 'Apple Health Hub';
+    }
 
     if (!nativeAndroid) return;
 
