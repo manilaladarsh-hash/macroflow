@@ -344,6 +344,8 @@ table {
 
 html {
     background: var(--bg);
+    overflow-x: clip;
+    max-width: 100%;
 }
 
 body {
@@ -355,6 +357,8 @@ body {
     letter-spacing: -0.011em;
     min-height: 100vh;
     min-height: 100dvh;
+    max-width: 100%;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -456,6 +460,9 @@ kbd, .rail-kbd {
 .app-workspace {
     min-height: 100vh;
     min-height: 100dvh;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
 }
 
 .side-rail {
@@ -465,8 +472,15 @@ kbd, .rail-kbd {
 .app-shell {
     width: 100%;
     max-width: 600px;
+    min-width: 0;
     margin: 0 auto;
     padding: 0 16px calc(var(--nav-h) + var(--safe-bottom) + 28px);
+}
+
+.workspace-main,
+.tab-panel {
+    min-width: 0;
+    max-width: 100%;
 }
 
 .workspace-main {
@@ -710,6 +724,8 @@ kbd, .rail-kbd {
 
 .card {
     padding: 18px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .card-tight {
@@ -956,6 +972,7 @@ kbd, .rail-kbd {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-width: 100%;
     min-height: 30px;
     padding: 0 10px;
     border-radius: 6px;
@@ -4994,6 +5011,8 @@ details.options .opts {
     display: flex;
     flex-direction: column;
     gap: 0;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .micro-gaps-list:empty {
@@ -5005,6 +5024,8 @@ details.options .opts {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
     padding: 11px 0;
     border-radius: 0;
     background: transparent;
@@ -5012,6 +5033,26 @@ details.options .opts {
     border-top: 1px solid var(--line);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
+}
+
+.micro-gap-row > div,
+.micro-gap-item > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.micro-gap-row .chip.gap-food-btn,
+.micro-gap-item .chip.gap-food-btn,
+button.chip.gap-food-btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    height: auto;
+    min-height: 32px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
 .micro-gap-row:last-child,
@@ -8475,7 +8516,7 @@ body {
 
 .micro-bars-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
     gap: 8px;
     margin-bottom: 14px;
 }

@@ -175,7 +175,7 @@ test('logged food sheet handles Strict-CSP handler dispatch and sparse/empty mic
     assert.match(panel.children[0].innerText, /No vitamin or mineral data/i);
 });
 
-test('CSS enforces viewport-safe sheet containment and sticky 3-zone flex layout', () => {
+test('CSS enforces viewport-safe sheet containment, sticky 3-zone flex layout, and zero horizontal mobile blowout', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
     assert.match(css, /max-height:\s*min\(90%,\s*90dvh\);/);
     assert.match(css, /\.sheet\.sheet-flex\s*\{[\s\S]*display:\s*flex;[\s\S]*flex-direction:\s*column;[\s\S]*overflow:\s*hidden;/);
@@ -183,4 +183,7 @@ test('CSS enforces viewport-safe sheet containment and sticky 3-zone flex layout
     assert.match(css, /\.sheet-sticky-top\s*\{[\s\S]*flex-shrink:\s*0;/);
     assert.match(css, /\.sheet-sticky-bottom\s*\{[\s\S]*flex-shrink:\s*0;/);
     assert.match(css, /html:not\(\.is-native-app\)\s+\.overlay\s+\.sheet[\s\S]*max-height:\s*calc\(100%\s*-\s*28px\)\s*!important;/);
+    assert.match(css, /html\s*\{[\s\S]*overflow-x:\s*clip;/);
+    assert.match(css, /body\s*\{[\s\S]*overflow-x:\s*clip;/);
+    assert.match(css, /\.chip\.gap-food-btn\s*\{[\s\S]*max-width:\s*100%;[\s\S]*white-space:\s*normal;/);
 });
