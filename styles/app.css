@@ -12891,6 +12891,361 @@ button.chip.gap-food-btn:active {
 
 
 /* ==========================================================================
+   v3.23.0 VIEWPORT-LOCKED MOBILE APP SHELL & NUTRITION ZERO-OVERFLOW LOCK
+   Guarantees on EVERY Android WebView, iOS Safari, Chrome Mobile & Preview:
+   1. Zero browser text-autosize / FontBoosting / visual-viewport zoom drift
+   2. Fixed 100% × 100dvh #mf-root app frame with internal .app-workspace
+      vertical scroller so .bottom-nav & .nav-fab NEVER disappear, drift, or
+      stretch off-screen on Nutrition or any tab
+   3. Complete Nutrition tab (#tab-content-dashboard) horizontal containment:
+      - Full-width 5-col #insights-range-seg & 4-col .nutrition-jump-strip
+      - Fixed-layout compact .averages-table that fits cleanly down to 320px
+      - Wrapping .card-head, minmax(0, 1fr) .stat-tiles, clipped .chart > svg
+      - 16px mobile inputs/selects to eliminate iOS Safari input auto-zoom
+   ========================================================================== */
+
+html,
+body {
+    -webkit-text-size-adjust: 100% !important;
+    text-size-adjust: 100% !important;
+    touch-action: manipulation;
+}
+
+/* Nutrition Tab Complete Horizontal Containment (Zero Layout Blowout down to 320px) */
+#tab-content-dashboard,
+#tab-content-dashboard .insights-grid,
+#tab-content-dashboard .card {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+
+#tab-content-dashboard .card {
+    overflow-x: clip !important;
+}
+
+#insights-range-seg,
+#tab-content-dashboard .view-toolbar .seg {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+
+#insights-range-seg button,
+#tab-content-dashboard .view-toolbar .seg button {
+    min-width: 0 !important;
+    padding: 0 2px !important;
+    font-size: 12px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+#insights-custom-bar {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+#insights-custom-bar .input-sm {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: 1 1 116px !important;
+    font-size: 16px !important;
+}
+
+#fasting-target-select {
+    font-size: 16px !important;
+}
+
+#tab-content-dashboard .stat-tiles,
+#tab-content-progress .stat-tiles {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.stat-tiles .tile {
+    min-width: 0 !important;
+    padding: 14px 13px !important;
+    overflow-wrap: break-word;
+}
+
+.nutrition-jump-strip {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+}
+
+.nutrition-jump-pill {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 0 6px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+#tab-content-dashboard .card-head {
+    flex-wrap: wrap !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    gap: 6px 10px !important;
+}
+
+#tab-content-dashboard .card-head > * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+#tab-content-dashboard .card-title {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+}
+
+#tab-content-dashboard .card-title span {
+    min-width: 0 !important;
+    overflow-wrap: break-word !important;
+}
+
+#tab-content-dashboard .chart {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+}
+
+#tab-content-dashboard .chart > svg {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: hidden !important;
+}
+
+.overflow-x-auto {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+#ins-averages-card .averages-table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    font-size: 11.5px !important;
+}
+
+#ins-averages-card .averages-table th,
+#ins-averages-card .averages-table td {
+    padding: 8px 3px !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+}
+
+#ins-averages-card .averages-table th {
+    white-space: nowrap !important;
+    letter-spacing: 0.03em !important;
+}
+
+#ins-averages-card .averages-table th:first-child,
+#ins-averages-card .averages-table td:first-child {
+    width: 30% !important;
+    padding-left: 0 !important;
+}
+
+#ins-averages-card .averages-table .avg-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    line-height: 1.2;
+}
+
+#ins-averages-card .averages-table .avg-dot {
+    width: 7px !important;
+    height: 7px !important;
+    margin-right: 0 !important;
+    flex-shrink: 0;
+}
+
+/* Guarantee all 4 bottom nav tabs + center + FAB always fit inside 100% width */
+.bottom-nav {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.bottom-nav .inner {
+    width: 100% !important;
+    max-width: 520px !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1fr) minmax(0, 1fr) !important;
+}
+
+.bottom-nav .nav-btn {
+    min-width: 0 !important;
+    width: 100% !important;
+    overflow: hidden !important;
+}
+
+.bottom-nav .nav-btn span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Native Android App (all screen sizes) & Phone Web (< 460px):
+   Fixed viewport-locked app shell so bottom nav NEVER disappears or stretches */
+html.is-native-app,
+html.is-native-app body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+}
+
+html.is-native-app #mf-root {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+    background: var(--bg) !important;
+}
+
+html.is-native-app .app-workspace {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+}
+
+html.is-native-app body.has-overlay .app-workspace {
+    overflow: hidden !important;
+}
+
+html.is-native-app .app-shell {
+    padding-bottom: calc(100px + var(--safe-bottom)) !important;
+}
+
+html.is-native-app .bottom-nav {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    transform: none !important;
+}
+
+html.is-native-app .nav-fab {
+    position: absolute !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: calc(6px + var(--safe-bottom)) !important;
+    transform: translateX(-50%) !important;
+}
+
+html.is-native-app .nav-fab:active {
+    transform: translateX(-50%) scale(.94) !important;
+}
+
+@media (max-width: 459.98px) {
+    html,
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        overscroll-behavior: none !important;
+    }
+
+    #mf-root {
+        display: block !important;
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        height: 100dvh !important;
+        overflow: hidden !important;
+        background: var(--bg) !important;
+    }
+
+    .app-workspace {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+    }
+
+    body.has-overlay .app-workspace {
+        overflow: hidden !important;
+    }
+
+    .app-shell {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+        padding-bottom: calc(100px + var(--safe-bottom)) !important;
+    }
+
+    .bottom-nav {
+        position: absolute !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        transform: none !important;
+    }
+
+    .nav-fab {
+        position: absolute !important;
+        left: 50% !important;
+        right: auto !important;
+        bottom: calc(6px + var(--safe-bottom)) !important;
+        transform: translateX(-50%) !important;
+    }
+
+    .nav-fab:active {
+        transform: translateX(-50%) scale(.94) !important;
+    }
+}
+
+/* ==========================================================================
    v3.5 TRUE MOBILE PHONE VIEWPORT ON LARGER WEB SCREENS (>= 460px)
    On phones (< 460px) and native Android apps (html.is-native-app), the app
    fills the device screen cleanly edge-to-edge.
@@ -12947,7 +13302,7 @@ button.chip.gap-food-btn:active {
         height: 100% !important;
         min-height: 0 !important;
         overflow-y: auto !important;
-        overflow-x: clip !important;
+        overflow-x: hidden !important;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
     }
@@ -12960,14 +13315,23 @@ button.chip.gap-food-btn:active {
     html:not(.is-native-app) .app-shell {
         max-width: 100% !important;
         width: 100% !important;
+        padding-bottom: calc(100px + var(--safe-bottom)) !important;
     }
     html:not(.is-native-app) .bottom-nav {
+        position: absolute !important;
         left: 0 !important;
         right: 0 !important;
         bottom: 0 !important;
         width: 100% !important;
         max-width: none !important;
         transform: none !important;
+    }
+    html:not(.is-native-app) .nav-fab {
+        position: absolute !important;
+        left: 50% !important;
+        right: auto !important;
+        bottom: calc(6px + var(--safe-bottom)) !important;
+        transform: translateX(-50%) !important;
     }
     html:not(.is-native-app) .overlay,
     html:not(.is-native-app) .screen:not(.is-inline),

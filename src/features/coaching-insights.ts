@@ -786,7 +786,7 @@ function renderNutritionalAveragesCard(win: InsightsWindowInfo): void {
             `${Math.round(t.protein || 150)} g`
         ],
         [
-            'Carbohydrates',
+            'Carbs',
             'var(--carbs)',
             fmt(sel.carbs, 'g', sel.loggedDays > 0),
             fmt(w7.carbs, 'g', w7.loggedDays > 0),
@@ -810,7 +810,7 @@ function renderNutritionalAveragesCard(win: InsightsWindowInfo): void {
             `${Math.round(t.fiber || 28)} g`
         ],
         [
-            'Water Intake',
+            'Water',
             'var(--water)',
             fmt(sel.waterMl, 'ml', sel.waterMl > 0),
             fmt(w7.waterMl, 'ml', w7.waterMl > 0),
@@ -823,7 +823,7 @@ function renderNutritionalAveragesCard(win: InsightsWindowInfo): void {
         .map(
             ([name, dotColor, cSel, c7, c30, cTgt]): string =>
                 `<tr>
-                    <td><span class="avg-dot" style="background:${dotColor}"></span><b>${escapeHTML(name)}</b></td>
+                    <td><span class="avg-label"><span class="avg-dot" style="background:${dotColor}"></span><b>${escapeHTML(name)}</b></span></td>
                     <td class="text-right num">${cSel}</td>
                     <td class="text-right num">${c7}</td>
                     <td class="text-right num">${c30}</td>

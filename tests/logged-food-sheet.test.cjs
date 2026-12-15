@@ -187,3 +187,32 @@ test('CSS enforces viewport-safe sheet containment, sticky 3-zone flex layout, a
     assert.match(css, /body\s*\{[\s\S]*overflow-x:\s*clip;/);
     assert.match(css, /\.chip\.gap-food-btn\s*\{[\s\S]*max-width:\s*100%;[\s\S]*white-space:\s*normal;/);
 });
+
+test('v3.23.0: Mobile shell locks viewport scale, pins bottom nav inside fixed #mf-root, and eliminates Nutrition horizontal blowout', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const mainActivity = fs.readFileSync(
+        path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'com', 'macroflow', 'nutrition', 'MainActivity.java'),
+        'utf8'
+    );
+
+    assert.match(html, /name="viewport"[^>]*maximum-scale=1\.0[^>]*user-scalable=no/);
+    assert.match(html, /id="insights-range-seg"/);
+
+    assert.match(css, /-webkit-text-size-adjust:\s*100%/);
+    assert.match(css, /html\.is-native-app #mf-root\s*\{[\s\S]*position:\s*fixed\s*!important;[\s\S]*overflow:\s*hidden\s*!important;/);
+    assert.match(css, /@media \(max-width:\s*459\.98px\)\s*\{[\s\S]*#mf-root\s*\{[\s\S]*position:\s*fixed\s*!important;/);
+    assert.match(css, /#ins-averages-card \.averages-table\s*\{[\s\S]*table-layout:\s*fixed\s*!important;/);
+    assert.match(css, /\.bottom-nav \.inner\s*\{[\s\S]*minmax\(0,\s*1fr\)/);
+
+    assert.match(mainActivity, /setSupportZoom\(false\)/);
+    assert.match(mainActivity, /setTextZoom\(100\)/);
+
+    const a = app();
+    const wsStub = { scrollTop: 360, scrollLeft: 42 };
+    a.document.querySelector = sel => (sel === '.app-workspace' ? wsStub : null);
+    a.run("switchTab('dashboard');");
+    assert.equal(wsStub.scrollTop, 0, 'switchTab(dashboard) must reset .app-workspace scrollTop to 0');
+    assert.equal(wsStub.scrollLeft, 0, 'switchTab(dashboard) must reset .app-workspace scrollLeft to 0');
+});
+

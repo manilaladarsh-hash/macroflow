@@ -616,7 +616,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div class="view-toolbar view-toolbar-wrap">
                     <span class="mono-kicker">NUTRITION ANALYTICS</span>
                     <div class="view-toolbar-controls">
-                        <div class="seg seg-compact" role="group" aria-label="Nutrition date range">
+                        <div class="seg seg-compact" id="insights-range-seg" role="group" aria-label="Nutrition date range">
                             <button type="button" onclick="setInsightsRange(1)" id="insights-range-1">Today</button>
                             <button type="button" onclick="setInsightsRange(7)" id="insights-range-7" class="is-active">7D</button>
                             <button type="button" onclick="setInsightsRange(14)" id="insights-range-14">14D</button>
@@ -767,10 +767,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <thead>
                                     <tr>
                                         <th>Nutrient</th>
-                                        <th class="text-right">Selected</th>
-                                        <th class="text-right">7-Day Avg</th>
-                                        <th class="text-right">30-Day Avg</th>
-                                        <th class="text-right">Daily Target</th>
+                                        <th class="text-right">Range</th>
+                                        <th class="text-right">7D</th>
+                                        <th class="text-right">30D</th>
+                                        <th class="text-right">Goal</th>
                                     </tr>
                                 </thead>
                                 <tbody id="ins-averages-tbody"></tbody>

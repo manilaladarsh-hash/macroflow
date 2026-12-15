@@ -6725,7 +6725,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 <div class="view-toolbar view-toolbar-wrap">
                     <span class="mono-kicker">NUTRITION ANALYTICS</span>
                     <div class="view-toolbar-controls">
-                        <div class="seg seg-compact" role="group" aria-label="Nutrition date range">
+                        <div class="seg seg-compact" id="insights-range-seg" role="group" aria-label="Nutrition date range">
                             <button type="button" onclick="setInsightsRange(1)" id="insights-range-1">Today</button>
                             <button type="button" onclick="setInsightsRange(7)" id="insights-range-7" class="is-active">7D</button>
                             <button type="button" onclick="setInsightsRange(14)" id="insights-range-14">14D</button>
@@ -6876,10 +6876,10 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <thead>
                                     <tr>
                                         <th>Nutrient</th>
-                                        <th class="text-right">Selected</th>
-                                        <th class="text-right">7-Day Avg</th>
-                                        <th class="text-right">30-Day Avg</th>
-                                        <th class="text-right">Daily Target</th>
+                                        <th class="text-right">Range</th>
+                                        <th class="text-right">7D</th>
+                                        <th class="text-right">30D</th>
+                                        <th class="text-right">Goal</th>
                                     </tr>
                                 </thead>
                                 <tbody id="ins-averages-tbody"></tbody>
@@ -18803,7 +18803,7 @@ fmt(m30.protein, 'g', m30.loggedDays > 0),
 `${Math.round(t.protein || 150)} g`
 ],
 [
-'Carbohydrates',
+'Carbs',
 'var(--carbs)',
 fmt(sel.carbs, 'g', sel.loggedDays > 0),
 fmt(w7.carbs, 'g', w7.loggedDays > 0),
@@ -18827,7 +18827,7 @@ fmt(m30.fiber, 'g', m30.loggedDays > 0),
 `${Math.round(t.fiber || 28)} g`
 ],
 [
-'Water Intake',
+'Water',
 'var(--water)',
 fmt(sel.waterMl, 'ml', sel.waterMl > 0),
 fmt(w7.waterMl, 'ml', w7.waterMl > 0),
@@ -18837,7 +18837,7 @@ fmt(m30.waterMl, 'ml', m30.waterMl > 0),
 ];
 tbody.innerHTML = rows
 .map(([name, dotColor, cSel, c7, c30, cTgt]) => `<tr>
-                    <td><span class="avg-dot" style="background:${dotColor}"></span><b>${escapeHTML(name)}</b></td>
+                    <td><span class="avg-label"><span class="avg-dot" style="background:${dotColor}"></span><b>${escapeHTML(name)}</b></span></td>
                     <td class="text-right num">${cSel}</td>
                     <td class="text-right num">${c7}</td>
                     <td class="text-right num">${c30}</td>
@@ -30686,6 +30686,13 @@ renderStrengthSubTab();
 }
 else if (sub === 'calories' && typeof renderCalorieTrends === 'function') {
 renderCalorieTrends();
+}
+}
+if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+const ws = document.querySelector('.app-workspace');
+if (ws) {
+ws.scrollTop = 0;
+ws.scrollLeft = 0;
 }
 }
 if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {

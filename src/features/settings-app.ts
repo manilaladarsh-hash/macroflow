@@ -289,6 +289,13 @@ function switchTab(tabId: string): void {
         }
     }
 
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const ws = document.querySelector('.app-workspace') as HTMLElement | null;
+        if (ws) {
+            ws.scrollTop = 0;
+            ws.scrollLeft = 0;
+        }
+    }
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo(0, 0);
     }
