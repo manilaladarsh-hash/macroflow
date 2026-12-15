@@ -6757,16 +6757,19 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 </div>
 
                 <div class="insights-grid">
-                    <div class="card span-full" id="nutrition-insights-card">
-                        <div class="card-head">
-                            <h3 class="card-title">${svgIcon('lightbulb')}<span>Actionable Nutrition Insights</span></h3>
-                            <div class="insight-legend-tags" aria-label="Reference labels">
-                                <span class="ins-tag is-target">Target</span>
-                                <span class="ins-tag is-estimate">Estimate</span>
-                                <span class="ins-tag is-ul">Upper Limit (UL)</span>
+                    <div class="card span-full insights-card" id="nutrition-insights-card">
+                        <div class="card-head insights-card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title"><span>Nutrition Insights</span></h3>
+                                <p class="tiny muted mt-0.5">Key takeaways from your recent logs</p>
                             </div>
+                            <span class="insights-count-pill num hidden" id="nutrition-insights-count"></span>
                         </div>
                         <div id="nutrition-insights-list" class="daily-insights-list"></div>
+                        <button type="button" id="nutrition-insights-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleNutritionInsightsExpanded()" aria-expanded="false" aria-controls="nutrition-insights-list">
+                            <span id="nutrition-insights-toggle-text">Show more insights</span>
+                            <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
+                        </button>
                     </div>
 
                     <div class="card span-full" id="ins-tdee-card">
@@ -12495,12 +12498,86 @@ tone: 'info'
 }
 return out.slice(0, maxItems);
 }
+let nutritionInsightsExpanded = false;
+let lastNutritionInsightsItems = [];
+const NUTRITION_INSIGHTS_PREVIEW_LIMIT = 3;
+function insightIconNameFor(item) {
+const badgeLower = String(item.badge || '').toLowerCase();
+if (badgeLower.includes('sleep'))
+return 'moon';
+if (badgeLower.includes('pattern'))
+return 'activity';
+if (item.kind === 'ul' || item.tone === 'danger')
+return 'triangle-exclamation';
+if (item.tone === 'warn')
+return 'circle-exclamation';
+if (item.tone === 'ok')
+return 'circle-check';
+if (item.kind === 'estimate')
+return 'chart-line';
+return 'bullseye';
+}
+function toggleNutritionInsightsExpanded() {
+nutritionInsightsExpanded = !nutritionInsightsExpanded;
+renderInsightsListInto('nutrition-insights-list', lastNutritionInsightsItems);
+}
 function renderInsightsListInto(containerId, items) {
 const elNode = domEl(containerId);
 if (!elNode)
 return;
-elNode.innerHTML = items
-.map((item) => `<div class="insight-row is-${item.tone}"><span class="insight-dot" aria-hidden="true"></span><p class="insight-text">${item.html}</p><span class="ins-tag is-${item.kind}">${escapeHTML(item.badge)}</span></div>`)
+const isNutritionCard = containerId === 'nutrition-insights-list';
+let visibleItems = items;
+if (isNutritionCard) {
+lastNutritionInsightsItems = items.slice();
+const total = items.length;
+const hasMore = total > NUTRITION_INSIGHTS_PREVIEW_LIMIT;
+visibleItems =
+nutritionInsightsExpanded || !hasMore
+? items
+: items.slice(0, NUTRITION_INSIGHTS_PREVIEW_LIMIT);
+const countEl = domEl('nutrition-insights-count');
+if (countEl) {
+countEl.innerText = total > 0 ? `${total}` : '';
+countEl.classList.toggle('hidden', total === 0);
+}
+const toggleBtn = domEl('nutrition-insights-toggle');
+if (toggleBtn) {
+toggleBtn.classList.toggle('hidden', !hasMore);
+if (typeof toggleBtn.setAttribute === 'function') {
+toggleBtn.setAttribute('aria-expanded', String(Boolean(hasMore && nutritionInsightsExpanded)));
+}
+toggleBtn.classList.toggle('is-expanded', Boolean(hasMore && nutritionInsightsExpanded));
+const toggleText = domEl('nutrition-insights-toggle-text');
+if (toggleText) {
+const hiddenCount = Math.max(0, total - NUTRITION_INSIGHTS_PREVIEW_LIMIT);
+toggleText.innerText = nutritionInsightsExpanded
+? 'Show fewer insights'
+: `Show ${hiddenCount} more insight${hiddenCount === 1 ? '' : 's'}`;
+}
+}
+}
+elNode.innerHTML = visibleItems
+.map((item) => {
+const iconName = insightIconNameFor(item);
+let kickerText = String(item.badge || '');
+let bodyHtml = String(item.html || '');
+const patternMatch = bodyHtml.match(/^Pattern\s*\(([^)]+)\):\s*/i);
+if (patternMatch) {
+kickerText = `${kickerText} · ${patternMatch[1]}`;
+bodyHtml = bodyHtml.slice(patternMatch[0].length);
+}
+else if (/^Sleep pattern:\s*/i.test(bodyHtml)) {
+kickerText = 'Sleep pattern';
+bodyHtml = bodyHtml.replace(/^Sleep pattern:\s*/i, '');
+}
+return `<div class="insight-row is-${item.tone} is-kind-${item.kind}">
+                <span class="insight-ico-wrap" aria-hidden="true">${svgIcon(iconName)}</span>
+                <div class="insight-body">
+                    <span class="insight-kicker">${escapeHTML(kickerText)}</span>
+                    <p class="insight-text">${bodyHtml}</p>
+                </div>
+            </div>`;
+})
 .join('');
 }
 function renderDailyInsights(totals = dayTotals(appState.currentDate), targets = activeTargetsForDate(appState.currentDate), microLogged = computeMicrosForDay(appState.currentDate)) {

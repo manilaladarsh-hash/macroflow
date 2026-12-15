@@ -993,14 +993,86 @@ function buildNutritionInsights(
     return out.slice(0, maxItems);
 }
 
+let nutritionInsightsExpanded = false;
+let lastNutritionInsightsItems: ActionableInsightItem[] = [];
+const NUTRITION_INSIGHTS_PREVIEW_LIMIT = 3;
+
+function insightIconNameFor(item: ActionableInsightItem): string {
+    const badgeLower: string = String(item.badge || '').toLowerCase();
+    if (badgeLower.includes('sleep')) return 'moon';
+    if (badgeLower.includes('pattern')) return 'activity';
+    if (item.kind === 'ul' || item.tone === 'danger') return 'triangle-exclamation';
+    if (item.tone === 'warn') return 'circle-exclamation';
+    if (item.tone === 'ok') return 'circle-check';
+    if (item.kind === 'estimate') return 'chart-line';
+    return 'bullseye';
+}
+
+function toggleNutritionInsightsExpanded(): void {
+    nutritionInsightsExpanded = !nutritionInsightsExpanded;
+    renderInsightsListInto('nutrition-insights-list', lastNutritionInsightsItems);
+}
+
 function renderInsightsListInto(containerId: string, items: ActionableInsightItem[]): void {
     const elNode: any = domEl(containerId);
     if (!elNode) return;
-    elNode.innerHTML = items
-        .map(
-            (item: ActionableInsightItem): string =>
-                `<div class="insight-row is-${item.tone}"><span class="insight-dot" aria-hidden="true"></span><p class="insight-text">${item.html}</p><span class="ins-tag is-${item.kind}">${escapeHTML(item.badge)}</span></div>`
-        )
+
+    const isNutritionCard: boolean = containerId === 'nutrition-insights-list';
+    let visibleItems: ActionableInsightItem[] = items;
+
+    if (isNutritionCard) {
+        lastNutritionInsightsItems = items.slice();
+        const total: number = items.length;
+        const hasMore: boolean = total > NUTRITION_INSIGHTS_PREVIEW_LIMIT;
+        visibleItems =
+            nutritionInsightsExpanded || !hasMore
+                ? items
+                : items.slice(0, NUTRITION_INSIGHTS_PREVIEW_LIMIT);
+
+        const countEl: any = domEl('nutrition-insights-count');
+        if (countEl) {
+            countEl.innerText = total > 0 ? `${total}` : '';
+            countEl.classList.toggle('hidden', total === 0);
+        }
+
+        const toggleBtn: any = domEl('nutrition-insights-toggle');
+        if (toggleBtn) {
+            toggleBtn.classList.toggle('hidden', !hasMore);
+            if (typeof toggleBtn.setAttribute === 'function') {
+                toggleBtn.setAttribute('aria-expanded', String(Boolean(hasMore && nutritionInsightsExpanded)));
+            }
+            toggleBtn.classList.toggle('is-expanded', Boolean(hasMore && nutritionInsightsExpanded));
+            const toggleText: any = domEl('nutrition-insights-toggle-text');
+            if (toggleText) {
+                const hiddenCount: number = Math.max(0, total - NUTRITION_INSIGHTS_PREVIEW_LIMIT);
+                toggleText.innerText = nutritionInsightsExpanded
+                    ? 'Show fewer insights'
+                    : `Show ${hiddenCount} more insight${hiddenCount === 1 ? '' : 's'}`;
+            }
+        }
+    }
+
+    elNode.innerHTML = visibleItems
+        .map((item: ActionableInsightItem): string => {
+            const iconName: string = insightIconNameFor(item);
+            let kickerText: string = String(item.badge || '');
+            let bodyHtml: string = String(item.html || '');
+            const patternMatch: RegExpMatchArray | null = bodyHtml.match(/^Pattern\s*\(([^)]+)\):\s*/i);
+            if (patternMatch) {
+                kickerText = `${kickerText} · ${patternMatch[1]}`;
+                bodyHtml = bodyHtml.slice(patternMatch[0].length);
+            } else if (/^Sleep pattern:\s*/i.test(bodyHtml)) {
+                kickerText = 'Sleep pattern';
+                bodyHtml = bodyHtml.replace(/^Sleep pattern:\s*/i, '');
+            }
+            return `<div class="insight-row is-${item.tone} is-kind-${item.kind}">
+                <span class="insight-ico-wrap" aria-hidden="true">${svgIcon(iconName)}</span>
+                <div class="insight-body">
+                    <span class="insight-kicker">${escapeHTML(kickerText)}</span>
+                    <p class="insight-text">${bodyHtml}</p>
+                </div>
+            </div>`;
+        })
         .join('');
 }
 

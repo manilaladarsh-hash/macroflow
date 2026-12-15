@@ -648,16 +648,19 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
 
                 <div class="insights-grid">
-                    <div class="card span-full" id="nutrition-insights-card">
-                        <div class="card-head">
-                            <h3 class="card-title">${svgIcon('lightbulb')}<span>Actionable Nutrition Insights</span></h3>
-                            <div class="insight-legend-tags" aria-label="Reference labels">
-                                <span class="ins-tag is-target">Target</span>
-                                <span class="ins-tag is-estimate">Estimate</span>
-                                <span class="ins-tag is-ul">Upper Limit (UL)</span>
+                    <div class="card span-full insights-card" id="nutrition-insights-card">
+                        <div class="card-head insights-card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title"><span>Nutrition Insights</span></h3>
+                                <p class="tiny muted mt-0.5">Key takeaways from your recent logs</p>
                             </div>
+                            <span class="insights-count-pill num hidden" id="nutrition-insights-count"></span>
                         </div>
                         <div id="nutrition-insights-list" class="daily-insights-list"></div>
+                        <button type="button" id="nutrition-insights-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleNutritionInsightsExpanded()" aria-expanded="false" aria-controls="nutrition-insights-list">
+                            <span id="nutrition-insights-toggle-text">Show more insights</span>
+                            <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
+                        </button>
                     </div>
 
                     <div class="card span-full" id="ins-tdee-card">
