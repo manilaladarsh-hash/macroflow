@@ -1720,9 +1720,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <section class="settings-section">
                 <h3>${svgIcon('heart-pulse')}<span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
                 <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
-                <div class="grid-2">
-                    <button type="button" class="btn btn-primary" onclick="openHealthSync('guide')">${svgIcon('heart-pulse')}<span id="settings-health-open-label">Apple Health Hub</span></button>
-                    <button type="button" class="btn btn-soft" onclick="syncFromAppleHealth()">${svgIcon('rotate')}<span>Quick sync</span></button>
+                <div class="settings-health-actions">
+                    <button type="button" class="btn btn-primary btn-block" onclick="openHealthSync('guide')">${svgIcon('heart-pulse')}<span id="settings-health-open-label">Apple Health Hub</span></button>
+                    <button type="button" class="btn btn-soft btn-block" onclick="syncFromAppleHealth()">${svgIcon('rotate')}<span>Quick sync</span></button>
                 </div>
                 <p class="small faint" id="health-sync-status-settings">Not synced yet.</p>
                 <button type="button" class="btn btn-soft btn-block" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Import health files (.json, .xml, .zip, .csv)</span></button>
@@ -2878,21 +2878,12 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
     setBackgroundInert(true);
 
     const shouldFocus: boolean = options?.focus !== false;
-    if (shouldFocus) {
-        const focusables: HTMLElement[] = getFocusableElementsInOverlay(el);
-        if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
-            try {
-                focusables[0].focus({ preventScroll: true });
-            } catch (_err) {
-                focusables[0].focus();
-            }
-        } else if (typeof el.focus === 'function') {
-            if (typeof el.setAttribute === 'function') el.setAttribute('tabindex', '-1');
-            try {
-                el.focus({ preventScroll: true });
-            } catch (_err) {
-                el.focus();
-            }
+    if (shouldFocus && typeof el.focus === 'function') {
+        if (typeof el.setAttribute === 'function') el.setAttribute('tabindex', '-1');
+        try {
+            el.focus({ preventScroll: true });
+        } catch (_err) {
+            el.focus();
         }
     }
 }

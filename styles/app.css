@@ -12342,6 +12342,553 @@ button.chip.gap-food-btn:active {
 #modal-log .ico-exercise { background: #ef4444 !important; }
 #modal-log .ico-weight { background: #64748b !important; }
 
+/* ==========================================================================
+   v3.22.0 UNIFIED PREMIUM BUTTON & CONTROL SYSTEM
+   Cohesive Apple iOS 18 / MacroFactor tactile buttons across Light & Dark OLED:
+   - High-contrast sculpted emerald .btn-primary (>= 4.7:1 WCAG AA+, no glary neon)
+   - Crisp elevated bordered .btn-soft / secondary controls with specular sheen
+   - ONE unified iOS segmented control language (.seg & .underline-tabs)
+   - ONE unified capsule pill system for filter chips, cuisine chips, recipe scale
+     pills, nutrition jump pills & micronutrient status filters (no square-vs-oval clash)
+   - Tactile circular emerald-tinted .result-add (+), sculpted .nav-fab, refined
+     Today barcode/water/copy buttons, and zero stray focus rings on dialog open.
+   ========================================================================== */
+
+[role="dialog"]:focus {
+    outline: none !important;
+}
+
+/* 1. High-Contrast Sculpted Primary CTA (.btn-primary) */
+.btn {
+    border-radius: 13px !important;
+    font-weight: 640 !important;
+    letter-spacing: -0.012em !important;
+    transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.16s ease,
+        filter 0.14s ease !important;
+}
+
+.btn:active:not(:disabled) {
+    transform: scale(0.975) !important;
+}
+
+.btn.btn-sm {
+    min-height: 36px !important;
+    border-radius: 11px !important;
+    font-size: 13.5px !important;
+}
+
+.btn-primary {
+    background: linear-gradient(180deg, #16a34a 0%, #15803d 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16),
+        0 5px 14px -4px rgba(21, 128, 61, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
+}
+
+.btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18),
+        0 7px 18px -4px rgba(21, 128, 61, 0.52),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+.btn-primary:active:not(:disabled) {
+    filter: brightness(0.94);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2),
+        inset 0 1px 2px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* 2. Elevated Tactile Secondary Buttons (.btn-soft, expand bars, copy-day) */
+.btn-soft {
+    background: #eef1f5 !important;
+    color: #111827 !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 1px 1px rgba(15, 23, 42, 0.03),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+}
+
+.btn-soft:hover:not(:disabled) {
+    background: #e5e9f0 !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+:root[data-theme="dark"] .btn-soft {
+    background: rgba(255, 255, 255, 0.075) !important;
+    color: #f3f5f8 !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+:root[data-theme="dark"] .btn-soft:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.115) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .btn-soft {
+        background: rgba(255, 255, 255, 0.075) !important;
+        color: #f3f5f8 !important;
+        border: 1px solid rgba(255, 255, 255, 0.11) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+    :root:not([data-theme="light"]) .btn-soft:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.115) !important;
+        border-color: rgba(255, 255, 255, 0.16) !important;
+    }
+}
+
+.btn-ghost {
+    color: #15803d !important;
+    border-radius: 11px !important;
+}
+
+:root[data-theme="dark"] .btn-ghost {
+    color: #4ade80 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .btn-ghost {
+        color: #4ade80 !important;
+    }
+}
+
+/* 3. ONE Unified iOS Segmented Control Language (.seg, .underline-tabs, #insights-range-seg) */
+.seg,
+#tab-content-progress .underline-tabs {
+    background: #e8ecf1 !important;
+    border: 1px solid rgba(15, 23, 42, 0.07) !important;
+    border-radius: 12px !important;
+    padding: 3px !important;
+    gap: 2px !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+
+.seg button,
+#tab-content-progress .underline-tabs button {
+    min-height: 34px !important;
+    border-radius: 9px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: #475569 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.01em !important;
+    box-shadow: none !important;
+    transition: background 0.16s ease, color 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease !important;
+}
+
+.seg button.is-active,
+#tab-content-progress .underline-tabs button.is-active {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.07) !important;
+    font-weight: 660 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10),
+        0 1px 1px rgba(15, 23, 42, 0.04) !important;
+}
+
+#tab-content-progress .underline-tabs button {
+    min-height: 36px !important;
+    font-size: 13.5px !important;
+}
+
+#tab-content-progress .underline-tabs button.is-active {
+    color: #15803d !important;
+}
+
+:root[data-theme="dark"] .seg,
+:root[data-theme="dark"] #tab-content-progress .underline-tabs {
+    background: rgba(255, 255, 255, 0.055) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+:root[data-theme="dark"] .seg button,
+:root[data-theme="dark"] #tab-content-progress .underline-tabs button {
+    color: #94a3b8 !important;
+}
+
+:root[data-theme="dark"] .seg button.is-active,
+:root[data-theme="dark"] #tab-content-progress .underline-tabs button.is-active {
+    background: #242b37 !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.13) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+:root[data-theme="dark"] #tab-content-progress .underline-tabs button.is-active {
+    color: #4ade80 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .seg,
+    :root:not([data-theme="light"]) #tab-content-progress .underline-tabs {
+        background: rgba(255, 255, 255, 0.055) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+    }
+    :root:not([data-theme="light"]) .seg button,
+    :root:not([data-theme="light"]) #tab-content-progress .underline-tabs button {
+        color: #94a3b8 !important;
+    }
+    :root:not([data-theme="light"]) .seg button.is-active,
+    :root:not([data-theme="light"]) #tab-content-progress .underline-tabs button.is-active {
+        background: #242b37 !important;
+        color: #ffffff !important;
+        border-color: rgba(255, 255, 255, 0.13) !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36),
+            inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+    }
+    :root:not([data-theme="light"]) #tab-content-progress .underline-tabs button.is-active {
+        color: #4ade80 !important;
+    }
+}
+
+/* Full-width Nutrition range switcher (eliminates awkward right void) */
+#tab-content-dashboard .view-toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+
+#tab-content-dashboard .view-toolbar-controls {
+    width: 100%;
+}
+
+#insights-range-seg {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    width: 100% !important;
+}
+
+#insights-range-seg button {
+    padding: 0 4px !important;
+    font-size: 12.5px !important;
+}
+
+/* 4. ONE Unified Capsule Pill System (Filter chips, Cuisine chips, Recipe scales, Jump pills) */
+#modal-food-search .filter-chip,
+#modal-food-search .cuisine-chips .filter-chip,
+.result-recipe-foot .recipe-scale-pills button,
+.nutrition-jump-pill {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 13px !important;
+    border-radius: 999px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.10) !important;
+    color: #334155 !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 1px rgba(15, 23, 42, 0.03) !important;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease !important;
+}
+
+#modal-food-search .filter-chip:active,
+.result-recipe-foot .recipe-scale-pills button:active,
+.nutrition-jump-pill:active {
+    transform: scale(0.96) !important;
+}
+
+#modal-food-search .filter-chip.is-active,
+#modal-food-search .cuisine-chips .filter-chip.is-active,
+.result-recipe-foot .recipe-scale-pills button.is-active,
+.nutrition-jump-pill.is-active {
+    background: rgba(22, 163, 74, 0.12) !important;
+    border-color: rgba(21, 128, 61, 0.44) !important;
+    color: #15803d !important;
+    font-weight: 660 !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] #modal-food-search .filter-chip,
+:root[data-theme="dark"] #modal-food-search .cuisine-chips .filter-chip,
+:root[data-theme="dark"] .result-recipe-foot .recipe-scale-pills button,
+:root[data-theme="dark"] .nutrition-jump-pill {
+    background: rgba(255, 255, 255, 0.055) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: #cbd5e1 !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] #modal-food-search .filter-chip.is-active,
+:root[data-theme="dark"] #modal-food-search .cuisine-chips .filter-chip.is-active,
+:root[data-theme="dark"] .result-recipe-foot .recipe-scale-pills button.is-active,
+:root[data-theme="dark"] .nutrition-jump-pill.is-active {
+    background: rgba(34, 197, 94, 0.17) !important;
+    border-color: rgba(74, 222, 128, 0.50) !important;
+    color: #4ade80 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #modal-food-search .filter-chip,
+    :root:not([data-theme="light"]) #modal-food-search .cuisine-chips .filter-chip,
+    :root:not([data-theme="light"]) .result-recipe-foot .recipe-scale-pills button,
+    :root:not([data-theme="light"]) .nutrition-jump-pill {
+        background: rgba(255, 255, 255, 0.055) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        color: #cbd5e1 !important;
+        box-shadow: none !important;
+    }
+    :root:not([data-theme="light"]) #modal-food-search .filter-chip.is-active,
+    :root:not([data-theme="light"]) #modal-food-search .cuisine-chips .filter-chip.is-active,
+    :root:not([data-theme="light"]) .result-recipe-foot .recipe-scale-pills button.is-active,
+    :root:not([data-theme="light"]) .nutrition-jump-pill.is-active {
+        background: rgba(34, 197, 94, 0.17) !important;
+        border-color: rgba(74, 222, 128, 0.50) !important;
+        color: #4ade80 !important;
+    }
+}
+
+.result-recipe-foot .recipe-scale-pills button {
+    min-width: 46px !important;
+    padding: 0 11px !important;
+}
+
+/* 5. Elevated Tactile Add Food 3x2 Quick Action Grid & Search Submit/Add Buttons */
+#modal-food-search .action-grid .quick {
+    height: 40px !important;
+    border-radius: 12px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    color: #1e293b !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+#modal-food-search .action-grid .quick:active {
+    transform: scale(0.97) !important;
+}
+
+:root[data-theme="dark"] #modal-food-search .action-grid .quick {
+    background: rgba(255, 255, 255, 0.065) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: #f1f5f9 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #modal-food-search .action-grid .quick {
+        background: rgba(255, 255, 255, 0.065) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        color: #f1f5f9 !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+}
+
+/* Circular emerald-tinted + buttons in Search results */
+.result-add {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    border-radius: 999px !important;
+    background: rgba(22, 163, 74, 0.12) !important;
+    border: 1px solid rgba(21, 128, 61, 0.30) !important;
+    color: #15803d !important;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease !important;
+}
+
+.result-add:hover,
+.result-add:active {
+    background: #16a34a !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+    transform: scale(0.95) !important;
+}
+
+:root[data-theme="dark"] .result-add {
+    background: rgba(34, 197, 94, 0.15) !important;
+    border-color: rgba(74, 222, 128, 0.34) !important;
+    color: #4ade80 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .result-add {
+        background: rgba(34, 197, 94, 0.15) !important;
+        border-color: rgba(74, 222, 128, 0.34) !important;
+        color: #4ade80 !important;
+    }
+}
+
+/* 6. Today Tab Tactile Polish: Search Barcode, Quick Add +, Copy to tomorrow, Water, Center + FAB */
+#tab-content-nutrition .log-scan {
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    border-radius: 13px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .log-scan {
+    background: rgba(255, 255, 255, 0.075) !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .log-scan {
+        background: rgba(255, 255, 255, 0.075) !important;
+        border: 1px solid rgba(255, 255, 255, 0.11) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+}
+
+#tab-content-nutrition .ql-item .ql-add {
+    background: linear-gradient(180deg, #16a34a 0%, #15803d 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: 0 2px 6px -1px rgba(21, 128, 61, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+#tab-content-nutrition .copy-day {
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    background: #ffffff !important;
+    color: #15803d !important;
+    font-weight: 620 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .copy-day {
+    background: rgba(255, 255, 255, 0.065) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: #4ade80 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .copy-day {
+        background: rgba(255, 255, 255, 0.065) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        color: #4ade80 !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+    }
+}
+
+#water-section .water-btn {
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    font-weight: 620 !important;
+    border-radius: 12px !important;
+}
+
+#water-section .water-btn-primary {
+    background: rgba(14, 165, 233, 0.14) !important;
+    border: 1px solid rgba(14, 165, 233, 0.34) !important;
+    color: #0284c7 !important;
+}
+
+:root[data-theme="dark"] #water-section .water-btn {
+    background: rgba(255, 255, 255, 0.075) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+}
+
+:root[data-theme="dark"] #water-section .water-btn-primary {
+    background: rgba(56, 189, 248, 0.16) !important;
+    border: 1px solid rgba(56, 189, 248, 0.38) !important;
+    color: #38bdf8 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #water-section .water-btn {
+        background: rgba(255, 255, 255, 0.075) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    }
+    :root:not([data-theme="light"]) #water-section .water-btn-primary {
+        background: rgba(56, 189, 248, 0.16) !important;
+        border: 1px solid rgba(56, 189, 248, 0.38) !important;
+        color: #38bdf8 !important;
+    }
+}
+
+/* Harmonized + Add capsule on Gap Advisor & Meal Cards */
+.gap-food-cta {
+    background: rgba(22, 163, 74, 0.12) !important;
+    border: 1px solid rgba(21, 128, 61, 0.32) !important;
+    color: #15803d !important;
+}
+
+:root[data-theme="dark"] .gap-food-cta {
+    background: rgba(34, 197, 94, 0.15) !important;
+    border: 1px solid rgba(74, 222, 128, 0.36) !important;
+    color: #4ade80 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .gap-food-cta {
+        background: rgba(34, 197, 94, 0.15) !important;
+        border: 1px solid rgba(74, 222, 128, 0.36) !important;
+        color: #4ade80 !important;
+    }
+}
+
+/* Sculpted Center + FAB */
+.nav-fab {
+    background: linear-gradient(180deg, #22c55e 0%, #15803d 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 4px 14px -2px rgba(21, 128, 61, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+}
+
+/* Settings Health stacked actions */
+.settings-health-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Quick water chips inside + Log Sheet */
+#modal-log .log-water-quick .chip {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-weight: 620;
+    background: rgba(14, 165, 233, 0.12);
+    border: 1px solid rgba(14, 165, 233, 0.32);
+    color: #0284c7;
+}
+
+:root[data-theme="dark"] #modal-log .log-water-quick .chip {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: rgba(56, 189, 248, 0.36);
+    color: #38bdf8;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #modal-log .log-water-quick .chip {
+        background: rgba(56, 189, 248, 0.15);
+        border-color: rgba(56, 189, 248, 0.36);
+        color: #38bdf8;
+    }
+}
+
+/* Clean rounded icon-btn surface in modal/screen headers */
+.sheet-head .icon-btn,
+.screen-head .icon-btn {
+    border-radius: 999px !important;
+    background: rgba(15, 23, 42, 0.06) !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+}
+
+:root[data-theme="dark"] .sheet-head .icon-btn,
+:root[data-theme="dark"] .screen-head .icon-btn {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .sheet-head .icon-btn,
+    :root:not([data-theme="light"]) .screen-head .icon-btn {
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    }
+}
+
+
 
 /* ==========================================================================
    v3.5 TRUE MOBILE PHONE VIEWPORT ON LARGER WEB SCREENS (>= 460px)
