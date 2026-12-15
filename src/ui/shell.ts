@@ -66,9 +66,9 @@ function renderMealCardHtml(slot: ShellMealSlot): string {
                                 </div>
                                 <span id="badge-${key}-protein" class="hidden"></span>
                                 <div class="meal-head-actions">
-                                    <button type="button" class="meal-copy-today hidden" id="meal-copy-today-${key}" onclick="copyMealToToday('${key}')" title="Copy ${label} to today" aria-label="Copy ${label} to today">${svgIcon('copy')}</button>
+                                    <button type="button" class="meal-copy-today hidden" id="meal-copy-today-${key}" onclick="copyMealToToday('${key}')" title="Copy ${label} to today" aria-label="Copy ${label} to today">${svgIcon('copy')}<span class="meal-action-label">Copy</span></button>
                                     <button type="button" class="meal-save hidden" id="meal-save-${key}" onclick="openSaveMealModal('${key}')" title="Save as a meal or recipe" aria-label="Save ${label} as a meal">${svgIcon('bookmark')}</button>
-                                    <button type="button" class="meal-plus" onclick="openFoodSearchModal('${key}')" aria-label="Add food to ${label}">${svgIcon('plus')}</button>
+                                    <button type="button" class="meal-plus" onclick="openFoodSearchModal('${key}')" aria-label="Add food to ${label}">${svgIcon('plus')}<span class="meal-action-label">Add</span></button>
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
@@ -577,7 +577,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                         <span class="mono-kicker">Exercise</span>
                                         <span class="tiny num muted" id="exercise-kcal"></span>
                                     </div>
-                                    <button type="button" class="meal-plus" onclick="openExerciseModal()" aria-label="Log exercise">${svgIcon('plus')}</button>
+                                    <button type="button" class="meal-plus" onclick="openExerciseModal()" aria-label="Log exercise">${svgIcon('plus')}<span class="meal-action-label">Add</span></button>
                                 </div>
                                 <div id="exercise-list"></div>
                                 <p id="steps-line" class="tiny faint hidden mt-1"></p>

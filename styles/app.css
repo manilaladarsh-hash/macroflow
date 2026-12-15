@@ -11080,18 +11080,91 @@ html.is-android-native body {
     #tab-content-nutrition .meal-kcal-macros {
         display: none !important;
     }
+    #tab-content-nutrition .meal-head-actions {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        flex-shrink: 0 !important;
+    }
+    #tab-content-nutrition .meal-copy-today:not(.hidden) {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 5px !important;
+        width: auto !important;
+        height: 32px !important;
+        padding: 0 11px !important;
+        border-radius: 999px !important;
+        background: var(--surface-2) !important;
+        border: 1px solid var(--line) !important;
+        color: var(--text-2) !important;
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.01em !important;
+        line-height: 1 !important;
+        white-space: nowrap !important;
+        transition: background 0.14s, color 0.14s, border-color 0.14s, transform 0.12s !important;
+    }
+    #tab-content-nutrition .meal-copy-today:not(.hidden) svg {
+        width: 13px !important;
+        height: 13px !important;
+        color: var(--muted) !important;
+        flex-shrink: 0 !important;
+    }
+    #tab-content-nutrition .meal-copy-today:not(.hidden):hover {
+        background: var(--surface-3) !important;
+        border-color: var(--line-strong) !important;
+        color: var(--text) !important;
+    }
+    #tab-content-nutrition .meal-copy-today:not(.hidden):hover svg {
+        color: var(--text) !important;
+    }
+    #tab-content-nutrition .meal-copy-today:not(.hidden):active {
+        transform: scale(0.96) !important;
+    }
     #tab-content-nutrition .meal-plus {
-        width: 36px !important;
-        height: 36px !important;
-        border: 0 !important;
-        border-radius: 50% !important;
-        background: var(--brand-soft) !important;
-        color: var(--kcal) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 4px !important;
+        width: auto !important;
+        height: 32px !important;
+        padding: 0 12px 0 10px !important;
+        border: 1px solid var(--line) !important;
+        border-radius: 999px !important;
+        background: var(--surface-2) !important;
+        color: var(--text) !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.01em !important;
+        line-height: 1 !important;
+        white-space: nowrap !important;
         box-shadow: none !important;
+        transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s !important;
+    }
+    #tab-content-nutrition .meal-plus:not(:has(.meal-action-label)) {
+        width: 32px !important;
+        padding: 0 !important;
     }
     #tab-content-nutrition .meal-plus svg {
-        width: 16px !important;
-        height: 16px !important;
+        width: 14px !important;
+        height: 14px !important;
+        color: var(--kcal) !important;
+        stroke-width: 2.4 !important;
+        flex-shrink: 0 !important;
+    }
+    #tab-content-nutrition .meal-plus:hover {
+        background: var(--kcal) !important;
+        border-color: transparent !important;
+        color: #ffffff !important;
+        transform: none !important;
+        box-shadow: none !important;
+    }
+    #tab-content-nutrition .meal-plus:hover svg {
+        color: #ffffff !important;
+    }
+    #tab-content-nutrition .meal-plus:active {
+        transform: scale(0.96) !important;
     }
 
     /* Food rows: clean Apple inset list rows */
