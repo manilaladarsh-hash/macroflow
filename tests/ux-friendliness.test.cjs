@@ -183,8 +183,7 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     assert.match(html, /id="topbar-streak"/);
     assert.match(html, /id="hero-left-pill"/);
     assert.equal((html.match(/class="hm-ico"/g) || []).length, 3);
-    assert.match(html, /Search food<\/button>/);
-    assert.match(html, /Scan barcode<\/button>/);
+    assert.match(html, /Scan barcode<\/span>/);
     assert.match(html, /aria-label="Close"/);
 
     // Behaviour: capsule shows what is left, streak badge appears once a streak exists
@@ -196,17 +195,20 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     const count = Number(a.document.getElementById('topbar-streak-count').innerText);
     assert.equal(streak.classList.contains('hidden'), !(count > 0));
 
-    // B + C hybrid: C's half-circle calorie gauge + Fitbit-style goal rings
-    assert.match(html, /id="hero-gauge"/);
-    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'water', 'steps']) {
-        assert.match(html, new RegExp(`id="fit-ring-${k}"`), `missing ${k} goal ring`);
+    // Chosen mockups: B's Today (rings hero, brand line, week pills) + C's 'Add to Dinner' log sheet
+    assert.match(html, /class="page-brand"[^>]*>MacroFlow</);
+    assert.match(html, /Search 63,000\+ foods/);
+    for (const k of ['act-scan', 'act-photo', 'act-describe', 'act-quick', 'act-custom', 'act-move']) {
+        assert.match(html, new RegExp(`class="action act-[a-z]+ ${k}"`), `missing ${k} tile`);
     }
-    assert.match(block, /#tab-content-nutrition \.fit-rings\s*\{[\s\S]*grid-auto-columns:\s*minmax\(0, 1fr\)/);
-    const needle = a.document.getElementById('hero-gauge-needle').style.transform;
-    assert.match(String(needle), /^rotate\(-?\d+(\.\d)?deg\)$/);
-    assert.match(String(a.document.getElementById('fit-val-protein').innerText), /^\d+g$/);
-    assert.match(String(a.document.getElementById('fit-val-kcal').innerText), /^[\d,]+$/);
-    // Carbs ring keeps the total/net carbs switch that used to live in the macro tiles
-    assert.match(html, /id="fit-ring-carbs"[^>]*onclick="toggleCarbDisplayMode\(\)"/);
-    assert.equal(a.document.getElementById('fit-lbl-carbs').innerText, 'Carbs');
+    assert.match(html, /Snap a photo/);
+    assert.match(html, /Weight \/ Exercise/);
+    assert.doesNotMatch(html, /id="hero-gauge"|id="fit-rings"/);
+    a.run('openLogSheet(); setLogSheetMeal("dinner");');
+    assert.equal(a.document.getElementById('log-title').innerText, 'Add to Dinner');
+    const moveBox = a.document.getElementById('log-move-choices');
+    a.run('toggleLogMoveChoices();');
+    assert.equal(moveBox.classList.contains('hidden'), false, 'Weight / Exercise tile reveals both choices');
+    a.run('openLogSheet();');
+    assert.equal(moveBox.classList.contains('hidden'), true, 'choices collapse again on reopen');
 });

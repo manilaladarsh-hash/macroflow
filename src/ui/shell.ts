@@ -83,36 +83,6 @@ function renderCustomMicroInputsHtml(): string {
     ).join('\n                ');
 }
 
-/** v3.25 Fitbit-style activity ring row: one small ring + icon per daily goal. */
-interface ShellFitRing {
-    readonly key: string;
-    readonly label: string;
-    readonly icon: string;
-}
-
-const SHELL_FIT_RINGS: readonly ShellFitRing[] = [
-    { key: 'kcal', label: 'Calories', icon: 'fire' },
-    { key: 'protein', label: 'Protein', icon: 'drumstick-bite' },
-    { key: 'carbs', label: 'Carbs', icon: 'wheat-awn' },
-    { key: 'fat', label: 'Fat', icon: 'droplet' },
-    { key: 'water', label: 'Water', icon: 'glass-water' },
-    { key: 'steps', label: 'Steps', icon: 'shoe-prints' }
-];
-
-function renderFitRingsHtml(): string {
-    return SHELL_FIT_RINGS.map(
-        (r: ShellFitRing): string => `
-                                <div class="fit-ring fit-${r.key}" id="fit-ring-${r.key}" ${r.key === 'carbs' ? 'role="button" tabindex="0" onclick="toggleCarbDisplayMode()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleCarbDisplayMode();}"' : 'role="img"'} aria-label="${r.label}">
-                                    <span class="fit-dial">
-                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-${r.key}" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
-                                        <span class="fit-ico">${svgIcon(r.icon)}</span>
-                                    </span>
-                                    <b class="fit-val num" id="fit-val-${r.key}">0</b>
-                                    <span class="fit-lbl" id="fit-lbl-${r.key}">${r.label}</span>
-                                </div>`
-    ).join('');
-}
-
 const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
     <!-- ARCHITECTURAL LEFT SIDEBAR (DESKTOP & TABLET) -->
@@ -204,6 +174,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div class="topbar-composite">
                 <div class="topbar-row">
                     <button type="button" class="title-btn" onclick="jumpToToday()" aria-label="Go to today">
+                        <span class="page-brand" aria-hidden="true">MacroFlow</span>
                         <h1 class="page-title" id="header-title">Today</h1>
                         <p class="page-sub" id="header-eyebrow">Sunday, October 11</p>
                     </button>
@@ -393,20 +364,6 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                         <circle class="ring-lap" id="ring-fat-lap" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0" cx="100" cy="100" r="21" stroke="var(--fat)" stroke-width="10"/>
                                     </svg>
                                 </div>
-                                <div class="hero-gauge" id="hero-gauge" aria-hidden="true">
-                                    <svg viewBox="0 0 120 68">
-                                        <defs>
-                                            <linearGradient id="grad-gauge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34d399"/><stop offset="0.35" stop-color="#a3e635"/><stop offset="0.6" stop-color="#fbbf24"/><stop offset="0.82" stop-color="#fb7185"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
-                                        </defs>
-                                        <path class="gauge-track" d="M12 60 A48 48 0 0 1 108 60" pathLength="100"/>
-                                        <path class="gauge-arc" id="hero-gauge-arc" d="M12 60 A48 48 0 0 1 108 60" pathLength="100" stroke="url(#grad-gauge)" stroke-dasharray="0 100"/>
-                                        <g class="gauge-needle" id="hero-gauge-needle" style="transform: rotate(-90deg)"><line x1="60" y1="60" x2="60" y2="26"/></g>
-                                        <circle class="gauge-hub" cx="60" cy="60" r="5"/>
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <div class="fit-rings" id="fit-rings" aria-label="Today's goals">${renderFitRingsHtml()}
                             </div>
 
                             <div class="macro-meters">
@@ -1242,23 +1199,30 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" data-meal="dinner" onclick="setLogSheetMeal('dinner')">Dinner</button>
                 <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
             </div>
-            <div class="log-grid mt-5">
-                <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search">${svgIcon('magnifying-glass')}</span>Search food</button>
-                <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan">${svgIcon('barcode')}</span>Scan barcode</button>
-                <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo">${svgIcon('camera')}</span>Photo AI</button>
-                <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
-                <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick">${svgIcon('bolt')}</span>Quick add</button>
-                <button type="button" class="action" onclick="logSheetAction('custom')"><span class="ai-ico ico-custom">${svgIcon('pen')}</span>Create food</button>
-                <button type="button" class="action" onclick="logSheetAction('exercise')"><span class="ai-ico ico-exercise">${svgIcon('person-running')}</span>Exercise</button>
-                <button type="button" class="action" onclick="logSheetAction('weight')"><span class="ai-ico ico-weight">${svgIcon('weight-scale')}</span>Weight</button>
+            <div class="log-search-field mt-4">
+                <button type="button" class="log-search-open" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search 63,000+ foods</span></button>
+                <button type="button" class="log-search-mic" onclick="logSheetAction('voice')" aria-label="Speak your meal" title="Speak your meal">${svgIcon('microphone')}</button>
+            </div>
+            <div class="log-grid log-grid-c mt-3">
+                <button type="button" class="action act-big act-scan" onclick="logSheetAction('scan')"><span class="act-txt"><span class="act-ico">${svgIcon('barcode')}</span><span class="act-lbl">Scan barcode</span></span><span class="act-art" aria-hidden="true">${svgIcon('barcode')}</span></button>
+                <button type="button" class="action act-big act-photo" onclick="logSheetAction('photo')"><span class="act-txt"><span class="act-ico">${svgIcon('camera')}</span><span class="act-lbl">Snap a photo</span></span><span class="act-art" aria-hidden="true">${svgIcon('camera')}</span></button>
+                <button type="button" class="action act-small act-describe" onclick="logSheetAction('describe')"><span class="act-ico">${svgIcon('wand-magic-sparkles')}</span><span class="act-lbl">Describe</span></button>
+                <button type="button" class="action act-small act-quick" onclick="logSheetAction('quick')"><span class="act-ico">${svgIcon('bolt')}</span><span class="act-lbl">Quick add</span></button>
+                <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">Create food</span></button>
+                <button type="button" class="action act-small act-move" id="log-move-btn" onclick="toggleLogMoveChoices()" aria-expanded="false" aria-controls="log-move-choices"><span class="act-ico">${svgIcon('dumbbell')}</span><span class="act-lbl">Weight / Exercise</span></button>
+            </div>
+            <div class="log-move-choices hidden" id="log-move-choices">
+                <button type="button" class="chip" onclick="logSheetAction('exercise')">${svgIcon('person-running')}<span>Log exercise</span></button>
+                <button type="button" class="chip" onclick="logSheetAction('weight')">${svgIcon('weight-scale')}<span>Log weight</span></button>
             </div>
             <div class="log-water-quick mt-3">
-                <span class="small muted flex items-center gap-1.5">${svgIcon('droplet')}<span>Quick water</span></span>
+                <span class="log-water-lbl">${svgIcon('droplet')}<span>Quick water</span></span>
                 <div class="flex items-center gap-1.5">
                     <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
                     <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
                 </div>
             </div>
+            <div id="log-sheet-recent" class="mt-4"></div>
             <div class="log-shortcuts-grid mt-3">
                 <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
                     <span class="fi sm" aria-hidden="true">${svgIcon('repeat')}</span>
@@ -1281,7 +1245,6 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <span class="faint">${svgIcon('chevron-right')}</span>
                 </button>
             </div>
-            <div id="log-sheet-recent" class="mt-4"></div>
         </div>
         <div class="sheet-sticky-bottom log-sheet-footer">
             <button type="button" id="log-sheet-close-footer" class="btn btn-soft btn-block log-sheet-back-btn" onclick="closeLogSheet()">
