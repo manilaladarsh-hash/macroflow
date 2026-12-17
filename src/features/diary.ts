@@ -691,7 +691,9 @@ function renderAll(): void {
     setCalorieGauge(totalKcal / target);
     setFitRing('kcal', totalKcal, target, fmt(Math.round(totalKcal)), `Calories: ${fmt(Math.round(totalKcal))} of ${fmt(target)} kcal`);
     setFitRing('protein', totalP, targets.protein || 1, `${Math.round(totalP)}g`, `Protein: ${Math.round(totalP)} of ${targets.protein} g`);
-    setFitRing('carbs', shownCarbs, activeCarbTarget || 1, `${Math.round(shownCarbs)}g`, `${isNetCarb ? 'Net carbs' : 'Carbs'}: ${Math.round(shownCarbs)} of ${activeCarbTarget} g`);
+    setFitRing('carbs', shownCarbs, activeCarbTarget || 1, `${Math.round(shownCarbs)}g`, `${isNetCarb ? 'Net carbs' : 'Carbs'}: ${Math.round(shownCarbs)} of ${activeCarbTarget} g. Tap to switch total and net carbs`);
+    const fitCarbLbl: any = domEl('fit-lbl-carbs');
+    if (fitCarbLbl) fitCarbLbl.innerText = isNetCarb ? 'Net carbs' : 'Carbs';
     setFitRing('fat', totalF, targets.fats || 1, `${Math.round(totalF)}g`, `Fat: ${Math.round(totalF)} of ${targets.fats} g`);
     renderFitActivityRings(dateKey);
 

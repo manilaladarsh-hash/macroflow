@@ -14327,3 +14327,6 @@ html:not(.is-native-app) .nav-fab {
     .fit-lbl { font-size: 9.5px; }
     #tab-content-nutrition .fit-rings { margin: 8px 10px 0; gap: 2px; }
 }
+.fit-ring.fit-carbs { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fit-ring.fit-carbs:active .fit-dial { transform: scale(0.94); }
+.fit-ring.fit-carbs:focus-visible { outline: 2px solid var(--b-blue-ink); outline-offset: 3px; border-radius: 14px; }

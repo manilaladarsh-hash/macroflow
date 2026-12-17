@@ -406,7 +406,7 @@
                                         <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/></svg></span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-kcal">0</b>
-                                    <span class="fit-lbl">Calories</span>
+                                    <span class="fit-lbl" id="fit-lbl-kcal">Calories</span>
                                 </div>
                                 <div class="fit-ring fit-protein" id="fit-ring-protein" role="img" aria-label="Protein">
                                     <span class="fit-dial">
@@ -414,15 +414,15 @@
                                         <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/></svg></span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-protein">0</b>
-                                    <span class="fit-lbl">Protein</span>
+                                    <span class="fit-lbl" id="fit-lbl-protein">Protein</span>
                                 </div>
-                                <div class="fit-ring fit-carbs" id="fit-ring-carbs" role="img" aria-label="Carbs">
+                                <div class="fit-ring fit-carbs" id="fit-ring-carbs" role="button" tabindex="0" onclick="toggleCarbDisplayMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCarbDisplayMode();}" aria-label="Carbs">
                                     <span class="fit-dial">
                                         <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-carbs" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
                                         <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg></span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-carbs">0</b>
-                                    <span class="fit-lbl">Carbs</span>
+                                    <span class="fit-lbl" id="fit-lbl-carbs">Carbs</span>
                                 </div>
                                 <div class="fit-ring fit-fat" id="fit-ring-fat" role="img" aria-label="Fat">
                                     <span class="fit-dial">
@@ -430,7 +430,7 @@
                                         <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-fat">0</b>
-                                    <span class="fit-lbl">Fat</span>
+                                    <span class="fit-lbl" id="fit-lbl-fat">Fat</span>
                                 </div>
                                 <div class="fit-ring fit-water" id="fit-ring-water" role="img" aria-label="Water">
                                     <span class="fit-dial">
@@ -438,7 +438,7 @@
                                         <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.1 4h13.8a1 1 0 0 1 1 1.13L18.3 19.3a2 2 0 0 1-2 1.7H7.7a2 2 0 0 1-2-1.7L4.1 5.13A1 1 0 0 1 5.1 4Z"/><path d="M5 10c2.2 1 4.8-1 7 0s4.8-1 7 0"/></svg></span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-water">0</b>
-                                    <span class="fit-lbl">Water</span>
+                                    <span class="fit-lbl" id="fit-lbl-water">Water</span>
                                 </div>
                                 <div class="fit-ring fit-steps" id="fit-ring-steps" role="img" aria-label="Steps">
                                     <span class="fit-dial">
@@ -446,7 +446,7 @@
                                         <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15c-1.5 0-2.5-1.2-2.5-3.2C4.5 9 6 6 8 6s3 2.5 2.5 5.8C10.2 13.8 8.5 15 7 15Z"/><path d="M5.5 18c0 1.4.8 2.5 2 2.5s2-.9 2-2.3H5.5Z"/><path d="M16.5 11c-1.5 0-2.5-1.2-2.5-3.2C14 5 15.5 2 17.5 2s3 2.5 2.5 5.8c-.3 2-2 3.2-3.5 3.2Z"/><path d="M15 14c0 1.4.8 2.5 2 2.5s2-.9 2-2.3H15Z"/></svg></span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-steps">0</b>
-                                    <span class="fit-lbl">Steps</span>
+                                    <span class="fit-lbl" id="fit-lbl-steps">Steps</span>
                                 </div>
                             </div>
 

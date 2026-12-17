@@ -206,4 +206,7 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     assert.match(String(needle), /^rotate\(-?\d+(\.\d)?deg\)$/);
     assert.match(String(a.document.getElementById('fit-val-protein').innerText), /^\d+g$/);
     assert.match(String(a.document.getElementById('fit-val-kcal').innerText), /^[\d,]+$/);
+    // Carbs ring keeps the total/net carbs switch that used to live in the macro tiles
+    assert.match(html, /id="fit-ring-carbs"[^>]*onclick="toggleCarbDisplayMode\(\)"/);
+    assert.equal(a.document.getElementById('fit-lbl-carbs').innerText, 'Carbs');
 });

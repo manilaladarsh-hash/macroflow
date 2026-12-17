@@ -102,13 +102,13 @@ const SHELL_FIT_RINGS: readonly ShellFitRing[] = [
 function renderFitRingsHtml(): string {
     return SHELL_FIT_RINGS.map(
         (r: ShellFitRing): string => `
-                                <div class="fit-ring fit-${r.key}" id="fit-ring-${r.key}" role="img" aria-label="${r.label}">
+                                <div class="fit-ring fit-${r.key}" id="fit-ring-${r.key}" ${r.key === 'carbs' ? 'role="button" tabindex="0" onclick="toggleCarbDisplayMode()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleCarbDisplayMode();}"' : 'role="img"'} aria-label="${r.label}">
                                     <span class="fit-dial">
                                         <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-${r.key}" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
                                         <span class="fit-ico">${svgIcon(r.icon)}</span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-${r.key}">0</b>
-                                    <span class="fit-lbl">${r.label}</span>
+                                    <span class="fit-lbl" id="fit-lbl-${r.key}">${r.label}</span>
                                 </div>`
     ).join('');
 }

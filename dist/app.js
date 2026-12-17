@@ -6202,13 +6202,13 @@ const SHELL_FIT_RINGS = [
 ];
 function renderFitRingsHtml() {
 return SHELL_FIT_RINGS.map((r) => `
-                                <div class="fit-ring fit-${r.key}" id="fit-ring-${r.key}" role="img" aria-label="${r.label}">
+                                <div class="fit-ring fit-${r.key}" id="fit-ring-${r.key}" ${r.key === 'carbs' ? 'role="button" tabindex="0" onclick="toggleCarbDisplayMode()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleCarbDisplayMode();}"' : 'role="img"'} aria-label="${r.label}">
                                     <span class="fit-dial">
                                         <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-${r.key}" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
                                         <span class="fit-ico">${svgIcon(r.icon)}</span>
                                     </span>
                                     <b class="fit-val num" id="fit-val-${r.key}">0</b>
-                                    <span class="fit-lbl">${r.label}</span>
+                                    <span class="fit-lbl" id="fit-lbl-${r.key}">${r.label}</span>
                                 </div>`).join('');
 }
 const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
@@ -12277,7 +12277,10 @@ setRing('fat', totalF / (targets.fats || 1));
 setCalorieGauge(totalKcal / target);
 setFitRing('kcal', totalKcal, target, fmt(Math.round(totalKcal)), `Calories: ${fmt(Math.round(totalKcal))} of ${fmt(target)} kcal`);
 setFitRing('protein', totalP, targets.protein || 1, `${Math.round(totalP)}g`, `Protein: ${Math.round(totalP)} of ${targets.protein} g`);
-setFitRing('carbs', shownCarbs, activeCarbTarget || 1, `${Math.round(shownCarbs)}g`, `${isNetCarb ? 'Net carbs' : 'Carbs'}: ${Math.round(shownCarbs)} of ${activeCarbTarget} g`);
+setFitRing('carbs', shownCarbs, activeCarbTarget || 1, `${Math.round(shownCarbs)}g`, `${isNetCarb ? 'Net carbs' : 'Carbs'}: ${Math.round(shownCarbs)} of ${activeCarbTarget} g. Tap to switch total and net carbs`);
+const fitCarbLbl = domEl('fit-lbl-carbs');
+if (fitCarbLbl)
+fitCarbLbl.innerText = isNetCarb ? 'Net carbs' : 'Carbs';
 setFitRing('fat', totalF, targets.fats || 1, `${Math.round(totalF)}g`, `Fat: ${Math.round(totalF)} of ${targets.fats} g`);
 renderFitActivityRings(dateKey);
 const rings = domEl('hero-rings');
