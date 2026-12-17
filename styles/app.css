@@ -13647,3 +13647,683 @@ html[data-theme="dark"] {
 @media (prefers-reduced-motion: reduce) {
     .bottom-nav .nav-btn svg { transition: none !important; }
 }
+
+/* ==========================================================================
+   v3.25.0 BUBBLY RINGS REDESIGN (Direction B — soft & friendly)
+   Airy lavender-grey canvas, crisp white 24px cards, chunky pastel rings,
+   tinted macro bubbles, pastel meal icons, floating pill tab bar and a
+   friendlier + Log sheet with big Search / Scan buttons. Light & Dark.
+   ========================================================================== */
+:root,
+:root[data-theme="light"] {
+    --bg: #F4F2FA;
+    --surface: #FFFFFF;
+    --bar-bg: rgba(244, 242, 250, 0.985);
+    --b-card: #FFFFFF;
+    --b-card-border: rgba(76, 64, 140, 0.07);
+    --b-shadow: 0 1px 2px rgba(40, 30, 90, 0.04), 0 12px 32px -20px rgba(40, 30, 90, 0.28);
+    --b-field: #FFFFFF;
+    --b-track: rgba(40, 30, 90, 0.07);
+    --b-dash: rgba(76, 64, 140, 0.22);
+    --b-mint: #E2F5E8;   --b-mint-ink: #15803d;
+    --b-pink: #FDE6EE;   --b-pink-ink: #d61f5a;
+    --b-blue: #E3EDFD;   --b-blue-ink: #1d64d8;
+    --b-yellow: #FFF1D3; --b-yellow-ink: #a8540a;
+    --b-lav: #ECE8FB;    --b-lav-ink: #6544d6;
+    --b-peach: #FFE9DA;  --b-peach-ink: #d9590c;
+    --b-sky: #DFF1FD;    --b-sky-ink: #0369a1;
+    --b-radius: 24px;
+    --v24-nav-solid: #FFFFFF;
+}
+
+:root[data-theme="dark"] {
+    --bg: #0D0C12;
+    --surface: #17161E;
+    --surface-2: #211F2A;
+    --surface-3: #2B2935;
+    --bar-bg: rgba(13, 12, 18, 0.985);
+    --b-card: #17161E;
+    --b-card-border: rgba(255, 255, 255, 0.07);
+    --b-shadow: none;
+    --b-field: #1E1C26;
+    --b-track: rgba(255, 255, 255, 0.09);
+    --b-dash: rgba(196, 181, 253, 0.24);
+    --b-mint: rgba(48, 209, 88, 0.16);   --b-mint-ink: #4ade80;
+    --b-pink: rgba(255, 55, 95, 0.17);   --b-pink-ink: #ff8aa6;
+    --b-blue: rgba(10, 132, 255, 0.18);  --b-blue-ink: #86bcff;
+    --b-yellow: rgba(255, 159, 10, 0.17); --b-yellow-ink: #ffc66b;
+    --b-lav: rgba(167, 139, 250, 0.18);  --b-lav-ink: #c9b8ff;
+    --b-peach: rgba(251, 146, 60, 0.17); --b-peach-ink: #fdba74;
+    --b-sky: rgba(56, 189, 248, 0.17);   --b-sky-ink: #7dd3fc;
+    --v24-nav-solid: #17161E;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #0D0C12;
+        --surface: #17161E;
+        --surface-2: #211F2A;
+        --surface-3: #2B2935;
+        --bar-bg: rgba(13, 12, 18, 0.985);
+        --b-card: #17161E;
+        --b-card-border: rgba(255, 255, 255, 0.07);
+        --b-shadow: none;
+        --b-field: #1E1C26;
+        --b-track: rgba(255, 255, 255, 0.09);
+        --b-dash: rgba(196, 181, 253, 0.24);
+        --b-mint: rgba(48, 209, 88, 0.16);   --b-mint-ink: #4ade80;
+        --b-pink: rgba(255, 55, 95, 0.17);   --b-pink-ink: #ff8aa6;
+        --b-blue: rgba(10, 132, 255, 0.18);  --b-blue-ink: #86bcff;
+        --b-yellow: rgba(255, 159, 10, 0.17); --b-yellow-ink: #ffc66b;
+        --b-lav: rgba(167, 139, 250, 0.18);  --b-lav-ink: #c9b8ff;
+        --b-peach: rgba(251, 146, 60, 0.17); --b-peach-ink: #fdba74;
+        --b-sky: rgba(56, 189, 248, 0.17);   --b-sky-ink: #7dd3fc;
+        --v24-nav-solid: #17161E;
+    }
+}
+
+/* ---- B1. Cards: crisp white, 24px, soft lavender shadow ---- */
+#tab-content-nutrition .meal,
+#tab-content-nutrition .inspector-band:not(.hero),
+#tab-content-nutrition .more-tools-btn,
+#tab-content-nutrition .copy-day,
+#tab-content-dashboard .card,
+#tab-content-progress .card,
+.stat-tiles .tile {
+    background: var(--b-card) !important;
+    border: 1px solid var(--b-card-border) !important;
+    border-radius: var(--b-radius) !important;
+    box-shadow: var(--b-shadow) !important;
+}
+
+/* ---- B2. Header: friendly streak badge + icon-only copy ---- */
+.topbar-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 12px 0 10px;
+    border: 1px solid var(--b-card-border);
+    border-radius: 999px;
+    background: var(--b-card);
+    box-shadow: var(--b-shadow);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.topbar-streak.hidden { display: none !important; }
+.topbar-streak svg {
+    width: 16px;
+    height: 16px;
+    color: #f97316;
+}
+.topbar-streak:active { transform: scale(0.96); }
+#tab-content-nutrition ~ * .topbar-copy-label,
+.topbar .topbar-copy-label { display: none !important; }
+.topbar .topbar-copy-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    background: var(--b-card) !important;
+    border: 1px solid var(--b-card-border) !important;
+    box-shadow: var(--b-shadow) !important;
+    display: inline-grid !important;
+    place-items: center !important;
+}
+
+/* ---- B3. Hero: white rings card + tinted macro bubbles below ---- */
+#tab-content-nutrition .hero {
+    grid-template-columns: 136px minmax(0, 1fr) !important;
+    column-gap: 14px !important;
+    row-gap: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+}
+#tab-content-nutrition .hero::before {
+    content: '' !important;
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    grid-column: 1 / -1;
+    grid-row: 1 / 3;
+    opacity: 1 !important;
+    background: var(--b-card) !important;
+    border: 1px solid var(--b-card-border);
+    border-radius: var(--b-radius);
+    box-shadow: var(--b-shadow);
+    pointer-events: none;
+}
+#tab-content-nutrition .hero .rings {
+    grid-column: 1 !important;
+    grid-row: 1 / 3 !important;
+    width: 132px !important;
+    height: 132px !important;
+    margin: 16px 0 16px 18px !important;
+    position: relative;
+}
+#tab-content-nutrition .hero .rings circle {
+    stroke-width: 17 !important;
+}
+#tab-content-nutrition .hero .rings .ring-track {
+    opacity: 0.16 !important;
+}
+#tab-content-nutrition .hero-stats {
+    grid-column: 2 !important;
+    grid-row: 1 / 3 !important;
+    align-self: center !important;
+    margin: 0 !important;
+    padding: 16px 16px 16px 0 !important;
+    position: relative;
+}
+#tab-content-nutrition .hero-kcal {
+    font-size: 40px !important;
+}
+.hero-left-pill {
+    display: none;
+}
+#tab-content-nutrition .hero-left-pill {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 10px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--b-mint);
+    color: var(--b-mint-ink);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+#tab-content-nutrition .hero-left-pill.is-over {
+    background: var(--b-pink);
+    color: var(--b-pink-ink);
+}
+#tab-content-nutrition .hero-eq,
+#tab-content-nutrition .hero #secondary-macros-strip {
+    display: none !important;
+}
+#tab-content-nutrition .macro-meters {
+    grid-column: 1 / -1 !important;
+    grid-row: 3 !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin: 12px 0 0 !important;
+    padding: 0 !important;
+}
+#tab-content-nutrition .macro-meters .hm {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    min-width: 0 !important;
+    padding: 12px 12px 12px !important;
+    border-radius: 20px !important;
+    border: 1px solid transparent !important;
+}
+#tab-content-nutrition .macro-meters .hm.protein { background: var(--b-pink) !important; }
+#tab-content-nutrition .macro-meters .hm.carbs { background: var(--b-blue) !important; }
+#tab-content-nutrition .macro-meters .hm.fat { background: var(--b-yellow) !important; }
+#tab-content-nutrition .macro-meters .hm-top {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+}
+#tab-content-nutrition .macro-meters .hm-top .k,
+#tab-content-nutrition .macro-meters .carb-toggle-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    font-size: 13px !important;
+    font-weight: 650 !important;
+}
+#tab-content-nutrition .macro-meters .carb-toggle-btn .k {
+    font-size: 13px !important;
+}
+#tab-content-nutrition .macro-meters .hm.protein .k { color: var(--b-pink-ink) !important; }
+#tab-content-nutrition .macro-meters .hm.carbs .k,
+#tab-content-nutrition .macro-meters .hm.carbs .carb-toggle-btn { color: var(--b-blue-ink) !important; }
+#tab-content-nutrition .macro-meters .hm.fat .k { color: var(--b-yellow-ink) !important; }
+#tab-content-nutrition .macro-meters .hm-ico {
+    display: inline-grid;
+    place-items: center;
+}
+#tab-content-nutrition .macro-meters .hm-ico svg,
+#tab-content-nutrition .macro-meters .carb-toggle-btn .hm-ico svg {
+    display: inline-block !important;
+    width: 13px !important;
+    height: 13px !important;
+}
+#tab-content-nutrition .macro-meters .hm-top .v {
+    margin-left: 0 !important;
+    text-align: left !important;
+    font-family: var(--serif) !important;
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+}
+#tab-content-nutrition .macro-meters .hm-top .v small {
+    font-family: var(--font) !important;
+    font-size: 12px !important;
+}
+#tab-content-nutrition .macro-meters .hm .bar {
+    display: block !important;
+    height: 5px !important;
+    margin-top: 9px !important;
+    border-radius: 999px !important;
+    background: var(--b-track) !important;
+    overflow: hidden !important;
+}
+#tab-content-nutrition .macro-meters .hm .bar > div {
+    height: 100% !important;
+    border-radius: 999px !important;
+}
+
+/* ---- B4. Search: white rounded field + circular barcode button ---- */
+#tab-content-nutrition .nlp-quick-input {
+    height: 46px !important;
+    border-radius: 16px !important;
+    background: var(--b-field) !important;
+    border: 1px solid var(--b-card-border) !important;
+    box-shadow: var(--b-shadow) !important;
+}
+#tab-content-nutrition .today-search .log-scan {
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 999px !important;
+    background: var(--b-field) !important;
+    border: 1px solid var(--b-card-border) !important;
+    box-shadow: var(--b-shadow) !important;
+    color: var(--text) !important;
+}
+
+/* ---- B5. Quick add: compact friendly pills ---- */
+#tab-content-nutrition .ql-head h2 {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    text-transform: none !important;
+    letter-spacing: -0.01em !important;
+    color: var(--text) !important;
+}
+#tab-content-nutrition .ql-item,
+#tab-content-nutrition .ql-item.is-pinned {
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 0 5px 0 14px !important;
+    gap: 8px !important;
+    border-radius: 999px !important;
+    background: var(--b-card) !important;
+    border: 1px solid var(--b-card-border) !important;
+    box-shadow: var(--b-shadow) !important;
+}
+#tab-content-nutrition .ql-item .ql-name {
+    font-size: 14px !important;
+    font-weight: 650 !important;
+    max-width: 140px !important;
+}
+#tab-content-nutrition .ql-item .ql-kcal {
+    font-size: 13px !important;
+    color: var(--muted) !important;
+}
+#tab-content-nutrition .ql-item .ql-add {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    border-radius: 999px !important;
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+#tab-content-nutrition .ql-item .ql-add svg {
+    width: 14px !important;
+    height: 14px !important;
+    color: var(--b-mint-ink) !important;
+}
+
+/* ---- B6. Meals: pastel round icons + dashed friendly empty state ---- */
+#meal-cards .meal-head > .meal-ico {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 999px !important;
+}
+#meal-cards .meal-head > .meal-ico svg {
+    width: 19px !important;
+    height: 19px !important;
+}
+#meal-cards .meal-head > .mi-breakfast { background: var(--b-peach) !important; color: var(--b-peach-ink) !important; }
+#meal-cards .meal-head > .mi-lunch { background: var(--b-mint) !important; color: var(--b-mint-ink) !important; }
+#meal-cards .meal-head > .mi-dinner { background: var(--b-lav) !important; color: var(--b-lav-ink) !important; }
+#meal-cards .meal-head > .mi-snacks { background: var(--b-pink) !important; color: var(--b-pink-ink) !important; }
+#tab-content-nutrition .meal:not(:has(.entry)) {
+    background: transparent !important;
+    border: 1.5px dashed var(--b-dash) !important;
+    box-shadow: none !important;
+}
+#tab-content-nutrition .meal-plus {
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+}
+#tab-content-nutrition .meal-plus svg {
+    color: var(--b-mint-ink) !important;
+}
+
+/* ---- B7. Water & more tools: matching tints ---- */
+#tab-content-nutrition .water-ico {
+    background: var(--b-sky) !important;
+    color: var(--b-sky-ink) !important;
+    border-radius: 999px !important;
+}
+#tab-content-nutrition .more-tools-ico {
+    background: var(--b-lav) !important;
+    color: var(--b-lav-ink) !important;
+    border-radius: 999px !important;
+}
+
+/* ---- B8. Floating pill tab bar (nav element stays pinned full-width) ---- */
+.bottom-nav {
+    background: linear-gradient(to top, var(--bg) 0%, var(--bg) 45%, transparent 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-top: 0 !important;
+    box-shadow: none !important;
+    padding: 8px 14px calc(10px + var(--safe-bottom)) !important;
+}
+.bottom-nav .inner {
+    min-height: 60px !important;
+    padding: 0 6px !important;
+    border-radius: 30px !important;
+    background: var(--b-card) !important;
+    border: 1px solid var(--b-card-border) !important;
+    box-shadow: 0 1px 2px rgba(40, 30, 90, 0.05), 0 14px 32px -14px rgba(40, 30, 90, 0.32) !important;
+    align-items: center !important;
+}
+.bottom-nav .nav-btn {
+    min-height: 48px !important;
+    margin: 0 2px !important;
+    border-radius: 24px !important;
+    transition: background-color 0.2s ease, color 0.2s ease !important;
+}
+.bottom-nav .nav-btn svg,
+.bottom-nav .nav-btn.is-active svg,
+.bottom-nav .nav-btn:active svg {
+    padding: 0 !important;
+    background: transparent !important;
+}
+.bottom-nav .nav-btn.is-active {
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+}
+.bottom-nav .nav-btn.is-active svg {
+    color: var(--b-mint-ink) !important;
+}
+.nav-fab,
+html.is-native-app .nav-fab,
+html:not(.is-native-app) .nav-fab {
+    width: 48px !important;
+    height: 48px !important;
+    bottom: calc(16px + var(--safe-bottom)) !important;
+    box-shadow: 0 8px 18px -6px rgba(22, 163, 74, 0.6) !important;
+}
+
+/* ---- B9. + Log sheet: big Search / Scan + round pastel shortcuts ---- */
+#modal-log .sheet.log-sheet {
+    background: var(--b-card) !important;
+}
+#modal-log #log-meal-seg {
+    display: flex !important;
+    gap: 8px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+#modal-log #log-meal-seg button {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    border-radius: 999px !important;
+    background: var(--fill, rgba(118, 118, 128, 0.12)) !important;
+    color: var(--text) !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+#modal-log #log-meal-seg button.is-active {
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+}
+#modal-log .log-grid {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 16px 8px !important;
+}
+#modal-log .log-grid .action {
+    grid-column: span 2 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 7px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: var(--text) !important;
+}
+#modal-log .log-grid .action:nth-child(-n + 2) {
+    grid-column: span 3 !important;
+    justify-content: center !important;
+    min-height: 92px !important;
+    padding: 14px 8px !important;
+    border-radius: 22px !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+}
+#modal-log .log-grid .action:nth-child(1) { background: var(--b-mint) !important; color: var(--b-mint-ink) !important; }
+#modal-log .log-grid .action:nth-child(2) { background: var(--b-blue) !important; color: var(--b-blue-ink) !important; }
+#modal-log .log-grid .action .ai-ico {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 20px !important;
+    background-image: none !important;
+    box-shadow: none !important;
+}
+#modal-log .log-grid .action:nth-child(-n + 2) .ai-ico {
+    width: 30px !important;
+    height: 30px !important;
+    background: transparent !important;
+    color: inherit !important;
+}
+#modal-log .log-grid .action:nth-child(-n + 2) .ai-ico svg {
+    width: 26px !important;
+    height: 26px !important;
+}
+#modal-log .log-grid .action .ai-ico svg {
+    width: 24px !important;
+    height: 24px !important;
+}
+#modal-log .log-grid .action .ai-ico.ico-photo, html #modal-log .log-grid .action .ai-ico.ico-photo { background: var(--b-lav) !important; color: var(--b-lav-ink) !important; }
+#modal-log .log-grid .action .ai-ico.ico-describe, html #modal-log .log-grid .action .ai-ico.ico-describe { background: var(--b-peach) !important; color: var(--b-peach-ink) !important; }
+#modal-log .log-grid .action .ai-ico.ico-quick, html #modal-log .log-grid .action .ai-ico.ico-quick { background: var(--b-pink) !important; color: var(--b-pink-ink) !important; }
+#modal-log .log-grid .action .ai-ico.ico-custom, html #modal-log .log-grid .action .ai-ico.ico-custom { background: var(--b-yellow) !important; color: var(--b-yellow-ink) !important; }
+#modal-log .log-grid .action .ai-ico.ico-exercise, html #modal-log .log-grid .action .ai-ico.ico-exercise { background: var(--b-mint) !important; color: var(--b-mint-ink) !important; }
+#modal-log .log-grid .action .ai-ico.ico-weight, html #modal-log .log-grid .action .ai-ico.ico-weight { background: var(--b-sky) !important; color: var(--b-sky-ink) !important; }
+#modal-log .log-water-quick,
+#modal-log .routine-shortcut-row {
+    background: var(--b-card) !important;
+    border: 1px solid var(--b-card-border) !important;
+    border-radius: 18px !important;
+    box-shadow: none !important;
+}
+#modal-log .log-water-quick .chip {
+    background: var(--b-sky) !important;
+    color: var(--b-sky-ink) !important;
+}
+#modal-log .routine-shortcut-row .fi {
+    border-radius: 999px !important;
+}
+#modal-log .routine-shortcut-row:nth-of-type(1) .fi { background: var(--b-peach) !important; color: var(--b-peach-ink) !important; }
+#modal-log .routine-shortcut-row:nth-of-type(2) .fi { background: var(--b-mint) !important; color: var(--b-mint-ink) !important; }
+#modal-log .routine-shortcut-row:nth-of-type(3) .fi { background: var(--b-lav) !important; color: var(--b-lav-ink) !important; }
+#modal-log .routine-shortcut-row:nth-of-type(4) .fi { background: var(--b-pink) !important; color: var(--b-pink-ink) !important; }
+#modal-log .log-grid .action .ai-ico svg,
+#modal-log .log-grid .action .ai-ico svg * {
+    color: inherit !important;
+}
+
+/* ---- B10. B + C hybrid hero: C's colourful half-circle calorie gauge
+        and a Fitbit-style row of goal rings (Calories, Protein, Carbs,
+        Fat, Water, Steps) inside one friendly white card ---- */
+.hero-gauge,
+.fit-rings {
+    display: none;
+}
+#tab-content-nutrition .hero {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-rows: auto auto !important;
+}
+#tab-content-nutrition .hero .rings,
+#tab-content-nutrition .macro-meters {
+    display: none !important;
+}
+#tab-content-nutrition .hero-stats {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    align-self: center !important;
+    padding: 18px 8px 4px 18px !important;
+}
+#tab-content-nutrition .hero-gauge {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    width: clamp(104px, 34vw, 142px);
+    margin: 18px 16px 4px 0;
+}
+#tab-content-nutrition .hero-gauge svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.hero-gauge .gauge-track,
+.hero-gauge .gauge-arc {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+}
+.hero-gauge .gauge-track { stroke: var(--b-track); }
+#tab-content-nutrition .hero-left-pill {
+    width: fit-content !important;
+    max-width: 100%;
+    align-self: flex-start;
+}
+.hero-gauge .gauge-arc { transition: stroke-dasharray 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.hero-gauge .gauge-needle {
+    transform-box: view-box;
+    transform-origin: 60px 60px;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hero-gauge .gauge-needle line {
+    stroke: var(--text);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+}
+.hero-gauge .gauge-hub { fill: var(--text); }
+.hero-gauge.is-over .gauge-needle line { stroke: var(--b-pink-ink); }
+.hero-gauge.is-over .gauge-hub { fill: var(--b-pink-ink); }
+
+#tab-content-nutrition .fit-rings {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin: 10px 14px 0;
+    padding: 14px 0 16px;
+    border-top: 1px solid var(--b-card-border);
+}
+.fit-ring {
+    --fit-c: var(--b-mint-ink);
+    --fit-bg: var(--b-mint);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    text-align: center;
+}
+.fit-ring.hidden { display: none !important; }
+.fit-ring.fit-protein { --fit-c: var(--b-pink-ink); --fit-bg: var(--b-pink); }
+.fit-ring.fit-carbs { --fit-c: var(--b-blue-ink); --fit-bg: var(--b-blue); }
+.fit-ring.fit-fat { --fit-c: var(--b-yellow-ink); --fit-bg: var(--b-yellow); }
+.fit-ring.fit-water { --fit-c: var(--b-sky-ink); --fit-bg: var(--b-sky); }
+.fit-ring.fit-steps { --fit-c: var(--b-lav-ink); --fit-bg: var(--b-lav); }
+.fit-dial {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 50px;
+    aspect-ratio: 1;
+    border-radius: 999px;
+    transition: background 0.3s ease;
+}
+.fit-dial > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+.fit-dial .fit-track,
+.fit-dial .fit-arc {
+    fill: none;
+    stroke-width: 5;
+}
+.fit-dial .fit-track { stroke: var(--b-track); }
+.fit-dial .fit-arc {
+    stroke: var(--fit-c);
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fit-ring.is-empty .fit-arc { opacity: 0; }
+.fit-ring.is-done .fit-dial { background: var(--fit-bg); }
+.fit-ico {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--fit-c);
+}
+.fit-ico svg {
+    width: 42% !important;
+    height: 42% !important;
+}
+.fit-val {
+    margin-top: 3px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    white-space: nowrap;
+}
+.fit-lbl {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.1;
+    color: var(--text-2);
+}
+.fit-ring.is-empty .fit-val { color: var(--text-3, var(--text-2)); }
+@media (max-width: 359px) {
+    .fit-val { font-size: 11.5px; }
+    .fit-lbl { font-size: 9.5px; }
+    #tab-content-nutrition .fit-rings { margin: 8px 10px 0; gap: 2px; }
+}

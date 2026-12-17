@@ -1228,6 +1228,13 @@ function setStreakText(current: number, best: number): void {
     if (bestUnitEl) bestUnitEl.innerText = best === 1 ? ' day' : ' days';
     const railEl = domEl('rail-streak-count');
     if (railEl) railEl.innerText = current;
+    const topStreakEl = domEl('topbar-streak-count');
+    if (topStreakEl) topStreakEl.innerText = current;
+    const topStreakBtn: HTMLElement | null = byId('topbar-streak');
+    if (topStreakBtn) {
+        topStreakBtn.classList.toggle('hidden', !(current > 0));
+        topStreakBtn.setAttribute?.('aria-label', `Logging streak: ${current} ${current === 1 ? 'day' : 'days'}`);
+    }
 }
 
 function calculateStreak(): void {

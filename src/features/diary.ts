@@ -263,6 +263,59 @@ function toggleCarbDisplayMode(): void {
     saveStateToLocalStorage();
 }
 
+/** v3.25 Fitbit-style goal ring: fills an arc, shows a value and marks goals met. */
+function setFitRing(key: string, value: number, goal: number, display: string, ariaText: string): void {
+    const fraction: number = goal > 0 ? value / goal : 0;
+    const pct: number = Math.max(0, Math.min(100, fraction * 100));
+    const arc: any = domEl(`fit-arc-${key}`);
+    if (arc && typeof arc.setAttribute === 'function') arc.setAttribute('stroke-dasharray', `${pct.toFixed(1)} 100`);
+    const valEl: any = domEl(`fit-val-${key}`);
+    if (valEl) valEl.innerText = display;
+    const ringEl: any = domEl(`fit-ring-${key}`);
+    if (ringEl) {
+        if (ringEl.classList) {
+            ringEl.classList.toggle('is-done', goal > 0 && fraction >= 1);
+            ringEl.classList.toggle('is-empty', !(value > 0));
+        }
+        if (typeof ringEl.setAttribute === 'function') ringEl.setAttribute('aria-label', ariaText);
+    }
+}
+
+/** Water + steps rings (kept separate so a quick water tap refreshes without a full diary render). */
+function renderFitActivityRings(dateKey: string = appState.currentDate): void {
+    const waterOn: boolean = appState.settings?.showWaterTracker !== false;
+    const waterRing: any = domEl('fit-ring-water');
+    if (waterRing && waterRing.classList) waterRing.classList.toggle('hidden', !waterOn);
+    if (waterOn) {
+        const ml: number = dayWaterMl(dateKey);
+        const goalMl: number = waterTargetMl();
+        const litres: string = ml >= 1000 ? `${(ml / 1000).toFixed(1)}L` : `${Math.round(ml)}ml`;
+        setFitRing('water', ml, goalMl, litres, `Water: ${ml.toLocaleString('en-US')} of ${goalMl.toLocaleString('en-US')} ml`);
+    }
+    const rawSteps: unknown = appState.activity?.[dateKey]?.steps;
+    const steps: number = typeof rawSteps === 'number' && Number.isFinite(rawSteps) ? Math.max(0, Math.round(rawSteps)) : 0;
+    const stepGoal: number = 10000;
+    const hasSteps: boolean = typeof rawSteps === 'number';
+    setFitRing(
+        'steps',
+        steps,
+        stepGoal,
+        hasSteps ? steps.toLocaleString('en-US') : '—',
+        hasSteps ? `Steps: ${steps.toLocaleString('en-US')} of ${stepGoal.toLocaleString('en-US')}` : 'Steps: connect Health Connect or Fitbit to sync'
+    );
+}
+
+/** C-style half-circle calorie gauge with a needle. */
+function setCalorieGauge(fraction: number): void {
+    const f: number = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
+    const arc: any = domEl('hero-gauge-arc');
+    if (arc && typeof arc.setAttribute === 'function') arc.setAttribute('stroke-dasharray', `${(f * 100).toFixed(1)} 100`);
+    const needle: any = domEl('hero-gauge-needle');
+    if (needle && needle.style) needle.style.transform = `rotate(${(-90 + f * 180).toFixed(1)}deg)`;
+    const gauge: any = domEl('hero-gauge');
+    if (gauge && gauge.classList) gauge.classList.toggle('is-over', fraction > 1.08);
+}
+
 function setRing(name: string, fraction: number): void {
     const arc: any = domEl(`ring-${name}`);
     const lap: any = domEl(`ring-${name}-lap`);
@@ -618,10 +671,29 @@ function renderAll(): void {
     if (calLeftLblEl) calLeftLblEl.innerText = remaining >= 0 ? 'Left' : 'Over';
     if (eqLeftEl) eqLeftEl.classList.toggle('over', remaining < 0);
 
+    // v3.25 Bubbly hero capsule: always shows the complementary number to the big figure
+    const leftPillEl: any = domEl('hero-left-pill');
+    if (leftPillEl) {
+        leftPillEl.innerText = consumedMode
+            ? remaining >= 0
+                ? `${fmt(remaining)} left`
+                : `${fmt(Math.abs(remaining))} over`
+            : `${fmt(totalKcal)} eaten`;
+        if (leftPillEl.classList) leftPillEl.classList.toggle('is-over', consumedMode && remaining < 0);
+    }
+
     setRing('kcal', totalKcal / target);
     setRing('protein', totalP / (targets.protein || 1));
     setRing('carbs', shownCarbs / (activeCarbTarget || 1));
     setRing('fat', totalF / (targets.fats || 1));
+
+    // v3.25 B+C hybrid hero: half-circle gauge + Fitbit-style goal rings
+    setCalorieGauge(totalKcal / target);
+    setFitRing('kcal', totalKcal, target, fmt(Math.round(totalKcal)), `Calories: ${fmt(Math.round(totalKcal))} of ${fmt(target)} kcal`);
+    setFitRing('protein', totalP, targets.protein || 1, `${Math.round(totalP)}g`, `Protein: ${Math.round(totalP)} of ${targets.protein} g`);
+    setFitRing('carbs', shownCarbs, activeCarbTarget || 1, `${Math.round(shownCarbs)}g`, `${isNetCarb ? 'Net carbs' : 'Carbs'}: ${Math.round(shownCarbs)} of ${activeCarbTarget} g`);
+    setFitRing('fat', totalF, targets.fats || 1, `${Math.round(totalF)}g`, `Fat: ${Math.round(totalF)} of ${targets.fats} g`);
+    renderFitActivityRings(dateKey);
 
     const rings: any = domEl('hero-rings');
     if (rings && typeof rings.setAttribute === 'function') {
@@ -811,6 +883,7 @@ function renderWaterSection(): void {
     if (barEl && barEl.style) {
         barEl.style.width = `${pct}%`;
     }
+    renderFitActivityRings(appState.currentDate);
 }
 
 interface ActionableInsightItem {

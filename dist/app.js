@@ -6192,6 +6192,25 @@ return `
 function renderCustomMicroInputsHtml() {
 return SHELL_CUSTOM_MICRO_FIELDS.map((m) => `<div class="field"><label for="custom-micro-${m.id}">${m.label}</label><input type="number" id="custom-micro-${m.id}" step="any" min="0" inputmode="decimal" placeholder="0" class="input"></div>`).join('\n                ');
 }
+const SHELL_FIT_RINGS = [
+{ key: 'kcal', label: 'Calories', icon: 'fire' },
+{ key: 'protein', label: 'Protein', icon: 'drumstick-bite' },
+{ key: 'carbs', label: 'Carbs', icon: 'wheat-awn' },
+{ key: 'fat', label: 'Fat', icon: 'droplet' },
+{ key: 'water', label: 'Water', icon: 'glass-water' },
+{ key: 'steps', label: 'Steps', icon: 'shoe-prints' }
+];
+function renderFitRingsHtml() {
+return SHELL_FIT_RINGS.map((r) => `
+                                <div class="fit-ring fit-${r.key}" id="fit-ring-${r.key}" role="img" aria-label="${r.label}">
+                                    <span class="fit-dial">
+                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-${r.key}" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
+                                        <span class="fit-ico">${svgIcon(r.icon)}</span>
+                                    </span>
+                                    <b class="fit-val num" id="fit-val-${r.key}">0</b>
+                                    <span class="fit-lbl">${r.label}</span>
+                                </div>`).join('');
+}
 const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
     <!-- ARCHITECTURAL LEFT SIDEBAR (DESKTOP & TABLET) -->
@@ -6288,6 +6307,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     </button>
                     <div class="topbar-actions" id="topbar-actions">
                         <button type="button" id="topbar-today-btn" class="chip hidden" onclick="jumpToToday()" aria-label="Jump to today">Today</button>
+                        <button type="button" id="topbar-streak" class="topbar-streak hidden" onclick="switchTab('dashboard')" aria-label="Logging streak" title="Logging streak">${svgIcon('fire')}<span id="topbar-streak-count" class="num">0</span></button>
                         <button type="button" class="icon-btn mobile-routine-btn" onclick="openRecurringModal()" aria-label="Daily routine" title="Daily routine">${svgIcon('repeat')}</button>
                         <button type="button" class="icon-btn mobile-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search" title="Quick log or search (⌘K)">${svgIcon('terminal')}</button>
                         <button type="button" class="icon-btn topbar-copy-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary">${svgIcon('copy')}<span class="topbar-copy-label">Copy</span></button>
@@ -6446,6 +6466,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                         </div>
                                         <p class="hero-kcal" id="calorie-big-number">0</p>
                                         <p class="hero-of" id="calorie-big-unit">of 2,000 kcal</p>
+                                        <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
                                 </div>
                                 <div class="rings" id="hero-rings" role="img" aria-label="Calories and macros">
@@ -6470,12 +6491,26 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                         <circle class="ring-lap" id="ring-fat-lap" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0" cx="100" cy="100" r="21" stroke="var(--fat)" stroke-width="10"/>
                                     </svg>
                                 </div>
+                                <div class="hero-gauge" id="hero-gauge" aria-hidden="true">
+                                    <svg viewBox="0 0 120 68">
+                                        <defs>
+                                            <linearGradient id="grad-gauge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34d399"/><stop offset="0.35" stop-color="#a3e635"/><stop offset="0.6" stop-color="#fbbf24"/><stop offset="0.82" stop-color="#fb7185"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+                                        </defs>
+                                        <path class="gauge-track" d="M12 60 A48 48 0 0 1 108 60" pathLength="100"/>
+                                        <path class="gauge-arc" id="hero-gauge-arc" d="M12 60 A48 48 0 0 1 108 60" pathLength="100" stroke="url(#grad-gauge)" stroke-dasharray="0 100"/>
+                                        <g class="gauge-needle" id="hero-gauge-needle" style="transform: rotate(-90deg)"><line x1="60" y1="60" x2="60" y2="26"/></g>
+                                        <circle class="gauge-hub" cx="60" cy="60" r="5"/>
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <div class="fit-rings" id="fit-rings" aria-label="Today's goals">${renderFitRingsHtml()}
                             </div>
 
                             <div class="macro-meters">
                                 <div class="hm protein">
                                     <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--protein)"></i>Protein</span>
+                                        <span class="k"><i class="m-dot" style="background:var(--protein)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('drumstick-bite')}</span>Protein</span>
                                         <span class="v"><span id="protein-logged">0</span><small> / <span id="protein-target-display">150</span> g</small></span>
                                         <span class="left" id="protein-left">150 g left</span>
                                     </div>
@@ -6484,7 +6519,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div class="hm carbs">
                                     <div class="hm-top">
                                         <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
-                                            <i class="m-dot" style="background:var(--carbs)"></i><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
+                                            <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('wheat-awn')}</span><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
                                         </button>
                                         <span class="v"><span id="carbs-logged">0</span><small> / <span id="carbs-target-display">200</span> g</small></span>
                                         <span class="left" id="carbs-left">200 g left</span>
@@ -6493,7 +6528,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 </div>
                                 <div class="hm fat">
                                     <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--fat)"></i>Fat</span>
+                                        <span class="k"><i class="m-dot" style="background:var(--fat)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('droplet')}</span>Fat</span>
                                         <span class="v"><span id="fats-logged">0</span><small> / <span id="fats-target-display">65</span> g</small></span>
                                         <span class="left" id="fats-left">65 g left</span>
                                     </div>
@@ -7306,8 +7341,8 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
             </div>
             <div class="log-grid mt-5">
-                <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search">${svgIcon('magnifying-glass')}</span>Search</button>
-                <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan">${svgIcon('barcode')}</span>Scan</button>
+                <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search">${svgIcon('magnifying-glass')}</span>Search food</button>
+                <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan">${svgIcon('barcode')}</span>Scan barcode</button>
                 <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo">${svgIcon('camera')}</span>Photo AI</button>
                 <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
                 <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick">${svgIcon('bolt')}</span>Quick add</button>
@@ -11838,6 +11873,54 @@ appState.settings = { ...(appState.settings || {}), carbMode: next };
 renderAll();
 saveStateToLocalStorage();
 }
+function setFitRing(key, value, goal, display, ariaText) {
+const fraction = goal > 0 ? value / goal : 0;
+const pct = Math.max(0, Math.min(100, fraction * 100));
+const arc = domEl(`fit-arc-${key}`);
+if (arc && typeof arc.setAttribute === 'function')
+arc.setAttribute('stroke-dasharray', `${pct.toFixed(1)} 100`);
+const valEl = domEl(`fit-val-${key}`);
+if (valEl)
+valEl.innerText = display;
+const ringEl = domEl(`fit-ring-${key}`);
+if (ringEl) {
+if (ringEl.classList) {
+ringEl.classList.toggle('is-done', goal > 0 && fraction >= 1);
+ringEl.classList.toggle('is-empty', !(value > 0));
+}
+if (typeof ringEl.setAttribute === 'function')
+ringEl.setAttribute('aria-label', ariaText);
+}
+}
+function renderFitActivityRings(dateKey = appState.currentDate) {
+const waterOn = appState.settings?.showWaterTracker !== false;
+const waterRing = domEl('fit-ring-water');
+if (waterRing && waterRing.classList)
+waterRing.classList.toggle('hidden', !waterOn);
+if (waterOn) {
+const ml = dayWaterMl(dateKey);
+const goalMl = waterTargetMl();
+const litres = ml >= 1000 ? `${(ml / 1000).toFixed(1)}L` : `${Math.round(ml)}ml`;
+setFitRing('water', ml, goalMl, litres, `Water: ${ml.toLocaleString('en-US')} of ${goalMl.toLocaleString('en-US')} ml`);
+}
+const rawSteps = appState.activity?.[dateKey]?.steps;
+const steps = typeof rawSteps === 'number' && Number.isFinite(rawSteps) ? Math.max(0, Math.round(rawSteps)) : 0;
+const stepGoal = 10000;
+const hasSteps = typeof rawSteps === 'number';
+setFitRing('steps', steps, stepGoal, hasSteps ? steps.toLocaleString('en-US') : '—', hasSteps ? `Steps: ${steps.toLocaleString('en-US')} of ${stepGoal.toLocaleString('en-US')}` : 'Steps: connect Health Connect or Fitbit to sync');
+}
+function setCalorieGauge(fraction) {
+const f = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
+const arc = domEl('hero-gauge-arc');
+if (arc && typeof arc.setAttribute === 'function')
+arc.setAttribute('stroke-dasharray', `${(f * 100).toFixed(1)} 100`);
+const needle = domEl('hero-gauge-needle');
+if (needle && needle.style)
+needle.style.transform = `rotate(${(-90 + f * 180).toFixed(1)}deg)`;
+const gauge = domEl('hero-gauge');
+if (gauge && gauge.classList)
+gauge.classList.toggle('is-over', fraction > 1.08);
+}
 function setRing(name, fraction) {
 const arc = domEl(`ring-${name}`);
 const lap = domEl(`ring-${name}-lap`);
@@ -12177,10 +12260,26 @@ if (calLeftLblEl)
 calLeftLblEl.innerText = remaining >= 0 ? 'Left' : 'Over';
 if (eqLeftEl)
 eqLeftEl.classList.toggle('over', remaining < 0);
+const leftPillEl = domEl('hero-left-pill');
+if (leftPillEl) {
+leftPillEl.innerText = consumedMode
+? remaining >= 0
+? `${fmt(remaining)} left`
+: `${fmt(Math.abs(remaining))} over`
+: `${fmt(totalKcal)} eaten`;
+if (leftPillEl.classList)
+leftPillEl.classList.toggle('is-over', consumedMode && remaining < 0);
+}
 setRing('kcal', totalKcal / target);
 setRing('protein', totalP / (targets.protein || 1));
 setRing('carbs', shownCarbs / (activeCarbTarget || 1));
 setRing('fat', totalF / (targets.fats || 1));
+setCalorieGauge(totalKcal / target);
+setFitRing('kcal', totalKcal, target, fmt(Math.round(totalKcal)), `Calories: ${fmt(Math.round(totalKcal))} of ${fmt(target)} kcal`);
+setFitRing('protein', totalP, targets.protein || 1, `${Math.round(totalP)}g`, `Protein: ${Math.round(totalP)} of ${targets.protein} g`);
+setFitRing('carbs', shownCarbs, activeCarbTarget || 1, `${Math.round(shownCarbs)}g`, `${isNetCarb ? 'Net carbs' : 'Carbs'}: ${Math.round(shownCarbs)} of ${activeCarbTarget} g`);
+setFitRing('fat', totalF, targets.fats || 1, `${Math.round(totalF)}g`, `Fat: ${Math.round(totalF)} of ${targets.fats} g`);
+renderFitActivityRings(dateKey);
 const rings = domEl('hero-rings');
 if (rings && typeof rings.setAttribute === 'function') {
 rings.setAttribute('aria-label', `${fmt(totalKcal)} of ${fmt(target)} kcal; protein ${Math.round(totalP)} of ${targets.protein} g; ${isNetCarb ? 'net carbs' : 'carbs'} ${Math.round(shownCarbs)} of ${activeCarbTarget} g; fat ${Math.round(totalF)} of ${targets.fats} g`);
@@ -12347,6 +12446,7 @@ pctEl.classList.toggle('is-met', ml >= targetMl);
 if (barEl && barEl.style) {
 barEl.style.width = `${pct}%`;
 }
+renderFitActivityRings(appState.currentDate);
 }
 function buildNutritionInsights(totals = dayTotals(appState.currentDate), targets = activeTargetsForDate(appState.currentDate), microLogged = computeMicrosForDay(appState.currentDate), maxItems = 4) {
 const out = [];
@@ -19206,6 +19306,14 @@ bestUnitEl.innerText = best === 1 ? ' day' : ' days';
 const railEl = domEl('rail-streak-count');
 if (railEl)
 railEl.innerText = current;
+const topStreakEl = domEl('topbar-streak-count');
+if (topStreakEl)
+topStreakEl.innerText = current;
+const topStreakBtn = byId('topbar-streak');
+if (topStreakBtn) {
+topStreakBtn.classList.toggle('hidden', !(current > 0));
+topStreakBtn.setAttribute?.('aria-label', `Logging streak: ${current} ${current === 1 ? 'day' : 'days'}`);
+}
 }
 function calculateStreak() {
 const logDates = Object.keys(appState.dailyLogs || {})

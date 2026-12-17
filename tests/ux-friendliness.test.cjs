@@ -134,7 +134,8 @@ test('v3.24.0 UI polish: native typography, solid tab bar with active pill, frie
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const i = css.indexOf('v3.24.0 BEAUTIFUL & FRIENDLY UI POLISH');
     assert.ok(i > 0, 'v3.24.0 polish block must exist');
-    const block = css.slice(i);
+    const end = css.indexOf('v3.25.0 BUBBLY RINGS REDESIGN');
+    const block = css.slice(i, end > i ? end : undefined);
 
     // Polish layer must be last so it wins, and must never re-position the pinned shell
     assert.ok(i > css.indexOf('v3.5 TRUE MOBILE PHONE VIEWPORT ON LARGER WEB SCREENS'), 'polish block must come after the viewport blocks');
@@ -159,4 +160,50 @@ test('v3.24.0 UI polish: native typography, solid tab bar with active pill, frie
     // Plain-language range label instead of shouty kicker
     assert.match(html, /<span class="mono-kicker">Show data for<\/span>/);
     assert.doesNotMatch(html, /NUTRITION ANALYTICS/);
+});
+
+test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule, macro bubbles, streak badge, friendly log sheet', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const i = css.indexOf('v3.25.0 BUBBLY RINGS REDESIGN');
+    assert.ok(i > css.indexOf('v3.24.0 BEAUTIFUL & FRIENDLY UI POLISH'), 'v3.25 block must come after the v3.24 polish');
+    const block = css.slice(i);
+
+    // Soft lavender canvas + pastel tints, overridden for both dark selectors
+    assert.match(block, /--bg:\s*#F4F2FA/);
+    assert.match(block, /:root\[data-theme="dark"\]\s*\{[\s\S]*--b-mint:/);
+    assert.match(block, /prefers-color-scheme:\s*dark[\s\S]*:root:not\(\[data-theme="light"\]\)[\s\S]*--b-pink:/);
+
+    // Floating pill tab bar keeps the full-width pinned nav and its flexible grid
+    assert.match(block, /\.bottom-nav \.inner\s*\{[\s\S]*border-radius:\s*30px/);
+    assert.match(css, /\.bottom-nav \.inner[^{]*\{[^}]*minmax\(0, 1fr\)/);
+    assert.doesNotMatch(block, /position:\s*fixed/, 'redesign must not detach the pinned shell');
+
+    // Shell markup: streak badge, hero capsule, macro icons, clearer log labels
+    assert.match(html, /id="topbar-streak"/);
+    assert.match(html, /id="hero-left-pill"/);
+    assert.equal((html.match(/class="hm-ico"/g) || []).length, 3);
+    assert.match(html, /Search food<\/button>/);
+    assert.match(html, /Scan barcode<\/button>/);
+    assert.match(html, /aria-label="Close"/);
+
+    // Behaviour: capsule shows what is left, streak badge appears once a streak exists
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("diary");');
+    const pill = a.document.getElementById('hero-left-pill').innerText;
+    assert.match(String(pill), /^[\d,]+ (left|over)$/, `unexpected capsule text: ${pill}`);
+    const streak = a.document.getElementById('topbar-streak');
+    const count = Number(a.document.getElementById('topbar-streak-count').innerText);
+    assert.equal(streak.classList.contains('hidden'), !(count > 0));
+
+    // B + C hybrid: C's half-circle calorie gauge + Fitbit-style goal rings
+    assert.match(html, /id="hero-gauge"/);
+    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'water', 'steps']) {
+        assert.match(html, new RegExp(`id="fit-ring-${k}"`), `missing ${k} goal ring`);
+    }
+    assert.match(block, /#tab-content-nutrition \.fit-rings\s*\{[\s\S]*grid-auto-columns:\s*minmax\(0, 1fr\)/);
+    const needle = a.document.getElementById('hero-gauge-needle').style.transform;
+    assert.match(String(needle), /^rotate\(-?\d+(\.\d)?deg\)$/);
+    assert.match(String(a.document.getElementById('fit-val-protein').innerText), /^\d+g$/);
+    assert.match(String(a.document.getElementById('fit-val-kcal').innerText), /^[\d,]+$/);
 });

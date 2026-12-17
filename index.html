@@ -127,6 +127,7 @@
                     </button>
                     <div class="topbar-actions" id="topbar-actions">
                         <button type="button" id="topbar-today-btn" class="chip hidden" onclick="jumpToToday()" aria-label="Jump to today">Today</button>
+                        <button type="button" id="topbar-streak" class="topbar-streak hidden" onclick="switchTab('dashboard')" aria-label="Logging streak" title="Logging streak"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/></svg><span id="topbar-streak-count" class="num">0</span></button>
                         <button type="button" class="icon-btn mobile-routine-btn" onclick="openRecurringModal()" aria-label="Daily routine" title="Daily routine"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
                         <button type="button" class="icon-btn mobile-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search" title="Quick log or search (⌘K)"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></button>
                         <button type="button" class="icon-btn topbar-copy-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="topbar-copy-label">Copy</span></button>
@@ -360,6 +361,7 @@
                                         </div>
                                         <p class="hero-kcal" id="calorie-big-number">0</p>
                                         <p class="hero-of" id="calorie-big-unit">of 2,000 kcal</p>
+                                        <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
                                 </div>
                                 <div class="rings" id="hero-rings" role="img" aria-label="Calories and macros">
@@ -384,12 +386,74 @@
                                         <circle class="ring-lap" id="ring-fat-lap" style="stroke-dasharray:131.95 131.95;stroke-dashoffset:131.95;opacity:0" cx="100" cy="100" r="21" stroke="var(--fat)" stroke-width="10"/>
                                     </svg>
                                 </div>
+                                <div class="hero-gauge" id="hero-gauge" aria-hidden="true">
+                                    <svg viewBox="0 0 120 68">
+                                        <defs>
+                                            <linearGradient id="grad-gauge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34d399"/><stop offset="0.35" stop-color="#a3e635"/><stop offset="0.6" stop-color="#fbbf24"/><stop offset="0.82" stop-color="#fb7185"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+                                        </defs>
+                                        <path class="gauge-track" d="M12 60 A48 48 0 0 1 108 60" pathLength="100"/>
+                                        <path class="gauge-arc" id="hero-gauge-arc" d="M12 60 A48 48 0 0 1 108 60" pathLength="100" stroke="url(#grad-gauge)" stroke-dasharray="0 100"/>
+                                        <g class="gauge-needle" id="hero-gauge-needle" style="transform: rotate(-90deg)"><line x1="60" y1="60" x2="60" y2="26"/></g>
+                                        <circle class="gauge-hub" cx="60" cy="60" r="5"/>
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <div class="fit-rings" id="fit-rings" aria-label="Today's goals">
+                                <div class="fit-ring fit-kcal" id="fit-ring-kcal" role="img" aria-label="Calories">
+                                    <span class="fit-dial">
+                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-kcal" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
+                                        <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/></svg></span>
+                                    </span>
+                                    <b class="fit-val num" id="fit-val-kcal">0</b>
+                                    <span class="fit-lbl">Calories</span>
+                                </div>
+                                <div class="fit-ring fit-protein" id="fit-ring-protein" role="img" aria-label="Protein">
+                                    <span class="fit-dial">
+                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-protein" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
+                                        <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/></svg></span>
+                                    </span>
+                                    <b class="fit-val num" id="fit-val-protein">0</b>
+                                    <span class="fit-lbl">Protein</span>
+                                </div>
+                                <div class="fit-ring fit-carbs" id="fit-ring-carbs" role="img" aria-label="Carbs">
+                                    <span class="fit-dial">
+                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-carbs" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
+                                        <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg></span>
+                                    </span>
+                                    <b class="fit-val num" id="fit-val-carbs">0</b>
+                                    <span class="fit-lbl">Carbs</span>
+                                </div>
+                                <div class="fit-ring fit-fat" id="fit-ring-fat" role="img" aria-label="Fat">
+                                    <span class="fit-dial">
+                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-fat" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
+                                        <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
+                                    </span>
+                                    <b class="fit-val num" id="fit-val-fat">0</b>
+                                    <span class="fit-lbl">Fat</span>
+                                </div>
+                                <div class="fit-ring fit-water" id="fit-ring-water" role="img" aria-label="Water">
+                                    <span class="fit-dial">
+                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-water" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
+                                        <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.1 4h13.8a1 1 0 0 1 1 1.13L18.3 19.3a2 2 0 0 1-2 1.7H7.7a2 2 0 0 1-2-1.7L4.1 5.13A1 1 0 0 1 5.1 4Z"/><path d="M5 10c2.2 1 4.8-1 7 0s4.8-1 7 0"/></svg></span>
+                                    </span>
+                                    <b class="fit-val num" id="fit-val-water">0</b>
+                                    <span class="fit-lbl">Water</span>
+                                </div>
+                                <div class="fit-ring fit-steps" id="fit-ring-steps" role="img" aria-label="Steps">
+                                    <span class="fit-dial">
+                                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fit-track" cx="24" cy="24" r="20" pathLength="100"/><circle class="fit-arc" id="fit-arc-steps" cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="0 100"/></svg>
+                                        <span class="fit-ico"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15c-1.5 0-2.5-1.2-2.5-3.2C4.5 9 6 6 8 6s3 2.5 2.5 5.8C10.2 13.8 8.5 15 7 15Z"/><path d="M5.5 18c0 1.4.8 2.5 2 2.5s2-.9 2-2.3H5.5Z"/><path d="M16.5 11c-1.5 0-2.5-1.2-2.5-3.2C14 5 15.5 2 17.5 2s3 2.5 2.5 5.8c-.3 2-2 3.2-3.5 3.2Z"/><path d="M15 14c0 1.4.8 2.5 2 2.5s2-.9 2-2.3H15Z"/></svg></span>
+                                    </span>
+                                    <b class="fit-val num" id="fit-val-steps">0</b>
+                                    <span class="fit-lbl">Steps</span>
+                                </div>
                             </div>
 
                             <div class="macro-meters">
                                 <div class="hm protein">
                                     <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--protein)"></i>Protein</span>
+                                        <span class="k"><i class="m-dot" style="background:var(--protein)"></i><span class="hm-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/></svg></span>Protein</span>
                                         <span class="v"><span id="protein-logged">0</span><small> / <span id="protein-target-display">150</span> g</small></span>
                                         <span class="left" id="protein-left">150 g left</span>
                                     </div>
@@ -398,7 +462,7 @@
                                 <div class="hm carbs">
                                     <div class="hm-top">
                                         <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
-                                            <i class="m-dot" style="background:var(--carbs)"></i><span class="k" id="carbs-label-text">Carbs</span><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                                            <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg></span><span class="k" id="carbs-label-text">Carbs</span><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
                                         </button>
                                         <span class="v"><span id="carbs-logged">0</span><small> / <span id="carbs-target-display">200</span> g</small></span>
                                         <span class="left" id="carbs-left">200 g left</span>
@@ -407,7 +471,7 @@
                                 </div>
                                 <div class="hm fat">
                                     <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--fat)"></i>Fat</span>
+                                        <span class="k"><i class="m-dot" style="background:var(--fat)"></i><span class="hm-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>Fat</span>
                                         <span class="v"><span id="fats-logged">0</span><small> / <span id="fats-target-display">65</span> g</small></span>
                                         <span class="left" id="fats-left">65 g left</span>
                                     </div>
@@ -1220,8 +1284,8 @@
                 <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
             </div>
             <div class="log-grid mt-5">
-                <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>Search</button>
-                <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg></span>Scan</button>
+                <button type="button" class="action" onclick="logSheetAction('search')"><span class="ai-ico ico-search"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>Search food</button>
+                <button type="button" class="action" onclick="logSheetAction('scan')"><span class="ai-ico ico-scan"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg></span>Scan barcode</button>
                 <button type="button" class="action" onclick="logSheetAction('photo')"><span class="ai-ico ico-photo"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg></span>Photo AI</button>
                 <button type="button" class="action" onclick="logSheetAction('describe')"><span class="ai-ico ico-describe"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4-1 2-2 1 2 1 1 2 1-2 2-1-2-1-1-2Z"/><path d="m6 4-.5 1.5L4 6l1.5.5L6 8l.5-1.5L8 6l-1.5-.5L6 4Z"/><path d="m19 14-.5 1.5L17 16l1.5.5.5 1.5.5-1.5L21 16l-1.5-.5-.5-1.5Z"/><path d="M3.4 20.6 13 11"/><path d="m11 9 4 4"/></svg></span>Describe</button>
                 <button type="button" class="action" onclick="logSheetAction('quick')"><span class="ai-ico ico-quick"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/></svg></span>Quick add</button>
