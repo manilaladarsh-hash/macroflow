@@ -13375,3 +13375,275 @@ html.is-native-app .nav-fab:active {
     }
 }
 
+
+/* ==========================================================================
+   v3.24.0 BEAUTIFUL & FRIENDLY UI POLISH (Light iOS & Dark OLED)
+   Purely cosmetic refinement layer — never touches layout/positioning of the
+   viewport-locked shell, bottom nav or FAB (see v3.23.0 block above).
+   - Native system typography everywhere (no more monospace labels)
+   - Solid frosted tab bar with a soft active "pill" indicator
+   - Gentle card elevation (light) & hairline definition (dark)
+   - Friendlier hero, meal "+ Add", water, toast & + Log sheet styling
+   ========================================================================== */
+:root {
+    --mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
+    --v24-ink-brand: #15803d;
+    --v24-tint-brand: rgba(52, 199, 89, 0.13);
+    --v24-tint-brand-strong: rgba(52, 199, 89, 0.2);
+    --v24-ink-water: #0369a1;
+    --v24-tint-water: rgba(14, 165, 233, 0.12);
+    --v24-tint-water-strong: rgba(14, 165, 233, 0.2);
+    --v24-nav-solid: rgba(255, 255, 255, 0.985);
+    --v24-card-border: rgba(15, 23, 42, 0.045);
+    --v24-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -16px rgba(15, 23, 42, 0.16);
+    --v24-hero-tint: rgba(52, 199, 89, 0.075);
+    --v24-label: #6b7280;
+}
+
+html[data-theme="dark"] {
+    --v24-ink-brand: #4ade80;
+    --v24-tint-brand: rgba(48, 209, 88, 0.16);
+    --v24-tint-brand-strong: rgba(48, 209, 88, 0.24);
+    --v24-ink-water: #7dd3fc;
+    --v24-tint-water: rgba(56, 189, 248, 0.14);
+    --v24-tint-water-strong: rgba(56, 189, 248, 0.22);
+    --v24-nav-solid: rgba(18, 18, 22, 0.985);
+    --v24-card-border: rgba(255, 255, 255, 0.07);
+    --v24-card-shadow: none;
+    --v24-hero-tint: rgba(48, 209, 88, 0.09);
+    --v24-label: #9ca3af;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+        --v24-ink-brand: #4ade80;
+        --v24-tint-brand: rgba(48, 209, 88, 0.16);
+        --v24-tint-brand-strong: rgba(48, 209, 88, 0.24);
+        --v24-ink-water: #7dd3fc;
+        --v24-tint-water: rgba(56, 189, 248, 0.14);
+        --v24-tint-water-strong: rgba(56, 189, 248, 0.22);
+        --v24-nav-solid: rgba(18, 18, 22, 0.985);
+        --v24-card-border: rgba(255, 255, 255, 0.07);
+        --v24-card-shadow: none;
+        --v24-hero-tint: rgba(48, 209, 88, 0.09);
+        --v24-label: #9ca3af;
+    }
+}
+
+/* ---- 1. Typography: native system font for every label & number ---- */
+.mono,
+.mono-kicker,
+.tile .k,
+.seg button,
+.seg-compact button,
+.week .day .dow,
+.badge,
+.chip {
+    font-family: var(--font) !important;
+}
+.tile .v,
+.tile .v span,
+.hero-kcal,
+.hero-eq b,
+.num,
+.week .day .dnum-txt {
+    font-variant-numeric: tabular-nums;
+}
+.stat-tiles .tile .k {
+    font-size: 11.5px !important;
+    font-weight: 650 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    color: var(--v24-label) !important;
+}
+.view-toolbar > .mono-kicker {
+    font-family: var(--font) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    color: var(--v24-label) !important;
+}
+.seg button,
+.seg-compact button {
+    letter-spacing: -0.01em !important;
+}
+
+/* ---- 2. Cards: soft elevation in Light, hairline definition in Dark ---- */
+#tab-content-nutrition .hero,
+#tab-content-nutrition .meal,
+#tab-content-nutrition .inspector-band,
+#tab-content-nutrition .more-tools-btn,
+#tab-content-dashboard .card,
+#tab-content-progress .card,
+.stat-tiles .tile {
+    border: 1px solid var(--v24-card-border) !important;
+    box-shadow: var(--v24-card-shadow) !important;
+}
+
+/* ---- 3. Hero: subtle brand glow + friendly "Left" capsule ---- */
+#tab-content-nutrition .hero {
+    background:
+        radial-gradient(120% 80% at 0% 0%, var(--v24-hero-tint), transparent 60%),
+        var(--surface) !important;
+}
+#tab-content-nutrition .hero-eq #eq-left {
+    background: var(--v24-tint-brand) !important;
+    border-radius: 14px !important;
+    padding: 6px 12px !important;
+    margin: -6px -4px -6px 0 !important;
+    text-align: right;
+}
+#tab-content-nutrition .hero-eq #eq-left span {
+    color: var(--v24-ink-brand) !important;
+    font-weight: 600 !important;
+}
+#tab-content-nutrition .hero-eq #eq-left b {
+    color: var(--v24-ink-brand) !important;
+}
+#tab-content-nutrition .hero-eq #eq-left.over {
+    background: rgba(255, 59, 48, 0.12) !important;
+}
+#tab-content-nutrition .hero-eq #eq-left.over span,
+#tab-content-nutrition .hero-eq #eq-left.over b {
+    color: var(--danger) !important;
+}
+
+/* ---- 4. Meal cards: inviting green "+ Add" capsule ---- */
+#tab-content-nutrition .meal-plus {
+    background: var(--v24-tint-brand) !important;
+    border-color: transparent !important;
+    color: var(--v24-ink-brand) !important;
+    font-weight: 650 !important;
+}
+#tab-content-nutrition .meal-plus svg {
+    color: var(--v24-ink-brand) !important;
+}
+#tab-content-nutrition .meal-plus:hover,
+#tab-content-nutrition .meal-plus:focus-visible {
+    background: var(--v24-tint-brand-strong) !important;
+    color: var(--v24-ink-brand) !important;
+}
+#tab-content-nutrition .meal-plus:hover svg,
+#tab-content-nutrition .meal-plus:focus-visible svg {
+    color: var(--v24-ink-brand) !important;
+}
+
+/* ---- 5. Water: one consistent, calm blue button family ---- */
+#water-section .water-btn,
+#modal-log .log-water-quick .chip {
+    background: var(--v24-tint-water) !important;
+    border: 1px solid transparent !important;
+    color: var(--v24-ink-water) !important;
+    font-weight: 650 !important;
+    box-shadow: none !important;
+}
+#water-section .water-btn-primary {
+    background: var(--v24-tint-water-strong) !important;
+}
+#water-section .water-btn-minus {
+    background: var(--fill, rgba(118, 118, 128, 0.12)) !important;
+    color: var(--text-2, var(--text)) !important;
+}
+#water-section .water-btn:active,
+#modal-log .log-water-quick .chip:active {
+    transform: scale(0.97) !important;
+}
+#water-section .water-track {
+    height: 8px !important;
+    border-radius: 999px !important;
+    overflow: hidden !important;
+}
+#water-section .water-fill {
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #38bdf8, #0ea5e9) !important;
+}
+
+/* ---- 6. Bottom tab bar: solid frosted surface + soft active pill ---- */
+.bottom-nav {
+    background: var(--v24-nav-solid) !important;
+    backdrop-filter: saturate(180%) blur(24px) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(24px) !important;
+    border-top: 0.5px solid var(--line-strong) !important;
+    box-shadow: 0 -8px 24px -18px rgba(15, 23, 42, 0.18) !important;
+}
+.bottom-nav .nav-btn {
+    gap: 2px !important;
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    -webkit-tap-highlight-color: transparent;
+}
+.bottom-nav .nav-btn svg {
+    box-sizing: content-box !important;
+    width: 22px !important;
+    height: 22px !important;
+    padding: 4px 16px !important;
+    border-radius: 999px !important;
+    background: transparent;
+    transition: background-color 0.2s ease, color 0.2s ease !important;
+}
+.bottom-nav .nav-btn.is-active {
+    color: var(--v24-ink-brand) !important;
+    font-weight: 650 !important;
+}
+.bottom-nav .nav-btn.is-active svg {
+    background: var(--v24-tint-brand) !important;
+    color: var(--v24-ink-brand) !important;
+}
+.bottom-nav .nav-btn:active svg {
+    background: var(--v24-tint-brand) !important;
+}
+.nav-fab {
+    box-shadow: 0 0 0 4px var(--v24-nav-solid), 0 8px 20px -6px rgba(22, 163, 74, 0.55) !important;
+}
+
+/* ---- 7. Toasts: compact, calm and readable ---- */
+#toast-container .toast {
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1.35 !important;
+    padding: 10px 12px 10px 14px !important;
+    border-radius: 16px !important;
+}
+
+/* ---- 8. + Log sheet: richer squircles with crisp, larger glyphs ---- */
+#modal-log .log-grid .action .ai-ico {
+    border-radius: 18px !important;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 14px -8px rgba(15, 23, 42, 0.45) !important;
+}
+#modal-log .log-grid .action .ai-ico svg {
+    width: 24px !important;
+    height: 24px !important;
+}
+#modal-log .log-grid .action {
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+}
+#modal-log .log-grid .action:active .ai-ico {
+    transform: scale(0.94);
+}
+#modal-log .routine-shortcut-row .fi {
+    background: var(--v24-tint-brand) !important;
+    color: var(--v24-ink-brand) !important;
+    border-color: transparent !important;
+}
+
+/* ---- 9. Nutrition jump pills & Progress tabs: clearer selected state ---- */
+.nutrition-jump-pill.is-active {
+    background: var(--v24-tint-brand-strong) !important;
+    border-color: transparent !important;
+    color: var(--v24-ink-brand) !important;
+}
+
+/* ---- 10. Settings & sheets: matching soft cards ---- */
+#modal-settings .card,
+#modal-settings .settings-card,
+#modal-settings section.card {
+    border: 1px solid var(--v24-card-border) !important;
+    box-shadow: var(--v24-card-shadow) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bottom-nav .nav-btn svg { transition: none !important; }
+}

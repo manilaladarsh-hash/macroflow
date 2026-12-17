@@ -128,3 +128,35 @@ test('v3.21 UX: Progress tape form toggles cleanly, Key Lifts placeholder follow
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
     assert.match(css, /v3\.21\.0 USER-FRIENDLINESS OVERHAUL[\s\S]*#toast-container\s*\{[\s\S]*top:\s*calc\(12px[\s\S]*bottom:\s*auto\s*!important;/);
 });
+
+test('v3.24.0 UI polish: native typography, solid tab bar with active pill, friendly hero/meal/water styling in Light & Dark', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const i = css.indexOf('v3.24.0 BEAUTIFUL & FRIENDLY UI POLISH');
+    assert.ok(i > 0, 'v3.24.0 polish block must exist');
+    const block = css.slice(i);
+
+    // Polish layer must be last so it wins, and must never re-position the pinned shell
+    assert.ok(i > css.indexOf('v3.5 TRUE MOBILE PHONE VIEWPORT ON LARGER WEB SCREENS'), 'polish block must come after the viewport blocks');
+    assert.doesNotMatch(block, /position:\s*(fixed|absolute|relative)/, 'polish block must not change positioning');
+    assert.doesNotMatch(block, /\.nav-fab\s*\{[^}]*(transform|left|bottom)\s*:/, 'polish block must not move the FAB');
+
+    // Native system font replaces monospace labels
+    assert.match(block, /:root\s*\{[\s\S]*--mono:\s*-apple-system/);
+    assert.match(block, /\.stat-tiles \.tile \.k\s*\{[\s\S]*font-size:\s*11\.5px/);
+
+    // Solid frosted tab bar + active pill indicator, themed for both dark selectors
+    assert.match(block, /\.bottom-nav\s*\{[\s\S]*background:\s*var\(--v24-nav-solid\)\s*!important/);
+    assert.match(block, /\.bottom-nav \.nav-btn\.is-active svg\s*\{[\s\S]*background:\s*var\(--v24-tint-brand\)/);
+    assert.match(block, /html\[data-theme="dark"\]\s*\{[\s\S]*--v24-nav-solid/);
+    assert.match(block, /@media \(prefers-color-scheme: dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)\s*\{[\s\S]*--v24-nav-solid/);
+
+    // Friendly hero "Left" capsule, green meal "+ Add", consistent water buttons
+    assert.match(block, /#tab-content-nutrition \.hero-eq #eq-left\s*\{[\s\S]*background:\s*var\(--v24-tint-brand\)/);
+    assert.match(block, /#tab-content-nutrition \.meal-plus\s*\{[\s\S]*background:\s*var\(--v24-tint-brand\)/);
+    assert.match(block, /#water-section \.water-btn,\s*#modal-log \.log-water-quick \.chip\s*\{/);
+
+    // Plain-language range label instead of shouty kicker
+    assert.match(html, /<span class="mono-kicker">Show data for<\/span>/);
+    assert.doesNotMatch(html, /NUTRITION ANALYTICS/);
+});

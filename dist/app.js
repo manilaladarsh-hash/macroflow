@@ -6723,7 +6723,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             <!-- ===================== NUTRITION & INSIGHTS ===================== -->
             <section id="tab-content-dashboard" class="tab-panel hidden">
                 <div class="view-toolbar view-toolbar-wrap">
-                    <span class="mono-kicker">NUTRITION ANALYTICS</span>
+                    <span class="mono-kicker">Show data for</span>
                     <div class="view-toolbar-controls">
                         <div class="seg seg-compact" id="insights-range-seg" role="group" aria-label="Nutrition date range">
                             <button type="button" onclick="setInsightsRange(1)" id="insights-range-1">Today</button>
