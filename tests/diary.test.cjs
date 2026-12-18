@@ -42,7 +42,8 @@ test('fractional portions scale all nutrients without accumulating rounding', ()
 
 test('preview is reversible; save updates only the selected entry and persists it', () => {
     const a = app();
-    a.run(`logFood(${JSON.stringify(food)}, 'breakfast'); logFood(${JSON.stringify(food)}, 'breakfast');`);
+    const secondFood = { ...food, name: 'Toast' };
+    a.run(`logFood(${JSON.stringify(food)}, 'breakfast'); logFood(${JSON.stringify(secondFood)}, 'breakfast');`);
     assert.equal(a.run('new Set(appState.dailyLogs[appState.currentDate].meals.breakfast.map(f => f.id)).size'), 2);
     const row = a.document.getElementById('logged-list-breakfast').children.at(-2);
     row.querySelector('.diary-details').onclick();
@@ -65,6 +66,78 @@ test('preview is reversible; save updates only the selected entry and persists i
     assert.equal(JSON.parse(a.storage.get('macroflow_v2_state')).dailyLogs[a.run('appState.currentDate')].meals.breakfast[0].servingSize, 150);
     a.run(`removeFood('${entries[0].id}', 'breakfast')`);
     assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 1);
+});
+
+test('adding the same food multiple times collapses into one ×N row with summed macros, count steppers, move & batch undo', () => {
+    const a = app();
+    const bread = { name: 'White Bread (Generic sliced)', servingSize: 28, servingUnit: 'g', calories: 75, protein: 2.5, carbs: 14, fats: 1, fiber: 0.8 };
+    const egg = { name: 'Whole Large Egg (Boiled)', servingSize: 50, servingUnit: 'g', calories: 78, protein: 6.3, carbs: 0.6, fats: 5.3, fiber: 0 };
+
+    // Add bread 4 times interleaved with an egg -> breakfast displays only 2 rows (Bread ×4, Egg)
+    a.run(`
+        logFood(${JSON.stringify(bread)}, 'breakfast', { silent: true });
+        logFood(${JSON.stringify(egg)}, 'breakfast', { silent: true });
+        logFood(${JSON.stringify(bread)}, 'breakfast', { silent: true });
+        logFood(${JSON.stringify(bread)}, 'breakfast', { silent: true });
+        logFood(${JSON.stringify(bread)}, 'breakfast', { silent: true });
+    `);
+    const freshList = meal => {
+        const el = a.document.getElementById(`logged-list-${meal}`);
+        el.children.length = 0;
+        a.run('renderAll();');
+        return el;
+    };
+
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 5);
+    let list = freshList('breakfast');
+    assert.equal(list.children.length, 2, '4 identical breads + 1 egg should render as 2 rows');
+
+    const breadRow = list.children[0];
+    assert.match(breadRow.innerHTML, /entry-qty-badge[^>]*>×4</);
+    assert.match(breadRow.innerHTML, /4 × 28 g \(112 g\)/);
+    assert.match(breadRow.innerHTML, /300<small>kcal<\/small>/);
+    const eggRow = list.children[1];
+    assert.doesNotMatch(eggRow.innerHTML, /entry-qty-badge/);
+
+    // Inline + adds 1 more copy (-> ×5), inline − removes 1 copy (-> ×4)
+    breadRow.querySelector('.entry-step-plus').onclick({ stopPropagation() {} });
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 6);
+    list = freshList('breakfast');
+    assert.equal(list.children.length, 2);
+    assert.match(list.children[0].innerHTML, /entry-qty-badge[^>]*>×5</);
+
+    list.children[0].querySelector('.entry-step-minus').onclick({ stopPropagation() {} });
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 5);
+    list = freshList('breakfast');
+    assert.match(list.children[0].innerHTML, /entry-qty-badge[^>]*>×4</);
+
+    // Tapping the grouped row opens sheet with #label-group-bar visible and live count steppers
+    list.children[0].querySelector('.diary-details').onclick();
+    assert.equal(a.document.getElementById('label-group-bar').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('label-group-count').innerText, '×4');
+    assert.equal(a.document.getElementById('label-group-total').innerText, '300 kcal total');
+
+    a.run('stepActiveDiaryGroupCount(-1)');
+    assert.equal(a.document.getElementById('label-group-count').innerText, '×3');
+    assert.equal(a.document.getElementById('label-group-total').innerText, '225 kcal total');
+
+    // Moving grouped ×3 item to Lunch moves all 3 entries together
+    a.run("setEntryMeal('lunch'); saveDiaryPortion();");
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 1);
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.lunch.length'), 3);
+    let lunchList = freshList('lunch');
+    assert.equal(lunchList.children.length, 1);
+    assert.match(lunchList.children[0].innerHTML, /entry-qty-badge[^>]*>×3</);
+
+    // Removing grouped ×3 item removes all 3 and Undo restores all 3
+    lunchList.children[0].querySelector('.diary-details').onclick();
+    a.run('removeActiveDiaryEntry()');
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.lunch.length'), 0);
+    a.run('undoRemoveFood()');
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.lunch.length'), 3);
+    lunchList = freshList('lunch');
+    assert.equal(lunchList.children.length, 1);
+    assert.match(lunchList.children[0].innerHTML, /entry-qty-badge[^>]*>×3</);
 });
 
 test('legacy duplicate IDs are repaired and copied meals get independent IDs', () => {

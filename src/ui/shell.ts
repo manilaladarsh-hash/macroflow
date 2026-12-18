@@ -1798,6 +1798,16 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         </div>
 
         <div class="sheet-scroll-body" id="label-scroll-body">
+            <div id="label-group-bar" class="label-group-bar hidden mb-3">
+                <div class="min-w-0 flex-1">
+                    <span class="label-group-title">Logged <b id="label-group-count">×2</b></span>
+                    <span class="label-group-sub" id="label-group-total">0 kcal total</span>
+                </div>
+                <div class="label-group-steppers" role="group" aria-label="Adjust times logged">
+                    <button type="button" class="stepper" onclick="stepActiveDiaryGroupCount(-1)" aria-label="Remove one">−</button>
+                    <button type="button" class="stepper" onclick="stepActiveDiaryGroupCount(1)" aria-label="Add one more">+</button>
+                </div>
+            </div>
             <form id="label-portion-controls" class="hidden field mb-3" onsubmit="event.preventDefault(); saveDiaryPortion()">
                 <label for="label-portion-amount">Amount eaten (<span id="label-portion-unit"></span>)</label>
                 <div class="amount-row">

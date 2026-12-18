@@ -1360,6 +1360,7 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         && q_folded_len >= 3
         && name_whole < 120
         && (cand.name_first_mask & q_folded_first_bit) != 0
+        && (cand.name_len_mask & (word_len_bit(q_folded_len - 1) | word_len_bit(q_folded_len + 1))) != 0
     {
         // Singular/plural single-word query matching exact segment, head noun, or cut lead
         // (e.g., "eggs" -> "Whole Large Egg", "crumpets" -> "Crumpet", "oat" -> "Rolled Oats")

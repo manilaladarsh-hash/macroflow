@@ -30,12 +30,14 @@ interface RemovedEntrySnapshot {
     meal: MealSlot;
     index: number;
     entry: FoodItem;
+    batch?: { index: number; entry: FoodItem }[];
 }
 
 interface DiaryEntryContext {
     date: string;
     meal: MealSlot;
     id?: string;
+    groupIds?: string[];
 }
 
 interface ActiveDiaryPortionState extends DiaryEntryContext {
@@ -43,6 +45,78 @@ interface ActiveDiaryPortionState extends DiaryEntryContext {
     options: PortionOption[];
     optionId: string;
     targetMeal?: MealSlot;
+}
+
+interface GroupedMealEntry {
+    key: string;
+    food: FoodItem;
+    entries: FoodItem[];
+    ids: string[];
+    count: number;
+    totalCalories: number;
+    totalProtein: number;
+    totalCarbs: number;
+    totalFats: number;
+    totalFiber: number;
+    totalServingSize: number;
+    latestTime: string;
+    hasRecurring: boolean;
+}
+
+function mealEntryGroupKey(food: FoodItem): string {
+    const name: string = String(food?.name || '').trim().toLowerCase();
+    const brand: string = String(food?.brand || '').trim().toLowerCase();
+    const barcode: string = String(food?.barcode || '').trim();
+    const unit: string = String(food?.servingUnit || '').trim().toLowerCase();
+    const size: number = Math.round((Number(food?.servingSize) || 0) * 100);
+    const cal: number = Math.round((Number(food?.calories) || 0) * 10);
+    return `${name}\u0000${brand}\u0000${barcode}\u0000${unit}\u0000${size}\u0000${cal}`;
+}
+
+function groupMealEntries(foods: FoodItem[]): GroupedMealEntry[] {
+    const groups: GroupedMealEntry[] = [];
+    const byKey = new Map<string, GroupedMealEntry>();
+    for (const food of foods) {
+        if (!food) continue;
+        const key: string = mealEntryGroupKey(food);
+        const existing: GroupedMealEntry | undefined = byKey.get(key);
+        const timePart: string = food.loggedAt || food.timestamp || '';
+        const isRec: boolean = Boolean(food.recurringId);
+        if (existing) {
+            existing.entries.push(food);
+            if (food.id) existing.ids.push(food.id);
+            existing.count++;
+            existing.totalCalories += Number(food.calories) || 0;
+            existing.totalProtein += Number(food.protein) || 0;
+            existing.totalCarbs += Number(food.carbs) || 0;
+            existing.totalFats += Number(food.fats) || 0;
+            existing.totalFiber += Number(food.fiber) || 0;
+            existing.totalServingSize += Number(food.servingSize) || 0;
+            if (timePart && !(isRec && timePart === 'Auto')) {
+                existing.latestTime = timePart;
+            }
+            if (isRec) existing.hasRecurring = true;
+        } else {
+            const g: GroupedMealEntry = {
+                key,
+                food,
+                entries: [food],
+                ids: food.id ? [food.id] : [],
+                count: 1,
+                totalCalories: Number(food.calories) || 0,
+                totalProtein: Number(food.protein) || 0,
+                totalCarbs: Number(food.carbs) || 0,
+                totalFats: Number(food.fats) || 0,
+                totalFiber: Number(food.fiber) || 0,
+                totalServingSize: Number(food.servingSize) || 0,
+                latestTime: isRec && timePart === 'Auto' ? '' : timePart,
+                hasRecurring: isRec
+            };
+            byKey.set(key, g);
+            groups.push(g);
+        }
+    }
+    return groups;
 }
 
 const MEAL_KEYS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
@@ -449,75 +523,101 @@ function renderAll(): void {
                     microLogged[m.id] += Number(food.micros?.[m.id]) || 0;
                 });
             }
-
-            if (!listContainer) return;
-            const item: any = document.createElement('div');
-            item.className = 'entry';
-            const storePart: string = getDisplayBrand(food);
-            const timePart: string = food.loggedAt || food.timestamp || '';
-            const metaParts: string[] = [
-                `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim(),
-                storePart,
-                food.recurringId && timePart === 'Auto' ? '' : timePart
-            ]
-                .filter(Boolean)
-                .map(escapeHTML);
-            if (food.recurringId) {
-                metaParts.push('<span class="entry-auto-tag" title="Auto-logged from Daily Routine">Daily</span>');
-            }
-            const meta: string = metaParts.join(' · ');
-
-            const pVal: number = Math.round(Number(food.protein) || 0);
-            const cVal: number = Math.round(Number(food.carbs) || 0);
-            const fVal: number = Math.round(Number(food.fats) || 0);
-            const kcalVal: number = Math.round(Number(food.calories) || 0);
-
-            item.innerHTML = `
-                <button type="button" class="diary-details entry-main" aria-label="Edit ${escapeHTML(food.name)}">
-                    <p class="entry-name">${escapeHTML(food.name)}</p>
-                    <p class="entry-meta">${meta}</p>
-                </button>
-                <div class="entry-steppers" aria-label="Quick adjust portion">
-                    <button type="button" class="entry-step entry-step-minus" title="Decrease portion" aria-label="Decrease ${escapeHTML(food.name)}">−</button>
-                    <button type="button" class="entry-step entry-step-plus" title="Increase portion" aria-label="Increase ${escapeHTML(food.name)}">+</button>
-                </div>
-                <div class="entry-macros-cols">
-                    <span class="em-col em-p" title="Protein">${pVal}<small>P</small></span>
-                    <span class="em-col em-c" title="Carbs">${cVal}<small>C</small></span>
-                    <span class="em-col em-f" title="Fat">${fVal}<small>F</small></span>
-                    <span class="entry-kcal">${kcalVal.toLocaleString('en-US')}<small>kcal</small></span>
-                </div>
-            `;
-
-            const detailsBtn: any = item.querySelector('.diary-details');
-            if (detailsBtn) {
-                detailsBtn.onclick = (): void => {
-                    openNutritionLabel(food, { date: dateKey, meal, id: food.id });
-                };
-            }
-            const minusBtn: any = item.querySelector('.entry-step-minus');
-            if (minusBtn && food.id) {
-                const entryId: string = food.id;
-                minusBtn.onclick = (ev: Event): void => {
-                    ev.stopPropagation();
-                    stepLoggedEntryPortion(dateKey, meal, entryId, -1);
-                };
-            }
-            const plusBtn: any = item.querySelector('.entry-step-plus');
-            if (plusBtn && food.id) {
-                const entryId: string = food.id;
-                plusBtn.onclick = (ev: Event): void => {
-                    ev.stopPropagation();
-                    stepLoggedEntryPortion(dateKey, meal, entryId, 1);
-                };
-            }
-            item.onclick = (e: any): void => {
-                if (e?.target === item || e?.target?.classList?.contains('entry-kcal')) {
-                    openNutritionLabel(food, { date: dateKey, meal, id: food.id });
-                }
-            };
-            listContainer.appendChild(item);
         });
+
+        if (listContainer) {
+            const grouped: GroupedMealEntry[] = groupMealEntries(foods);
+            grouped.forEach((group: GroupedMealEntry): void => {
+                const food: FoodItem = group.food;
+                const count: number = group.count;
+                const item: any = document.createElement('div');
+                item.className = 'entry';
+                const storePart: string = getDisplayBrand(food);
+                const unitStr: string = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
+                const portionPart: string =
+                    count > 1
+                        ? Number(food.servingSize) > 0
+                            ? `${count} × ${unitStr} (${formatAmount(group.totalServingSize)} ${food.servingUnit || ''})`.replace(/\s+\)/, ')')
+                            : `${count} × ${unitStr}`
+                        : unitStr;
+                const metaParts: string[] = [portionPart, storePart, group.latestTime]
+                    .filter(Boolean)
+                    .map(escapeHTML);
+                if (group.hasRecurring) {
+                    metaParts.push('<span class="entry-auto-tag" title="Auto-logged from Daily Routine">Daily</span>');
+                }
+                const meta: string = metaParts.join(' · ');
+
+                const pVal: number = Math.round(group.totalProtein);
+                const cVal: number = Math.round(group.totalCarbs);
+                const fVal: number = Math.round(group.totalFats);
+                const kcalVal: number = Math.round(group.totalCalories);
+                const nameHtml: string =
+                    count > 1
+                        ? `<p class="entry-name has-qty"><span class="entry-name-text">${escapeHTML(food.name)}</span><span class="entry-qty-badge" aria-label="${count} times">×${count}</span></p>`
+                        : `<p class="entry-name">${escapeHTML(food.name)}</p>`;
+
+                item.innerHTML = `
+                    <button type="button" class="diary-details entry-main" aria-label="Edit ${escapeHTML(food.name)}${count > 1 ? ` ×${count}` : ''}">
+                        ${nameHtml}
+                        <p class="entry-meta">${meta}</p>
+                    </button>
+                    <div class="entry-steppers" aria-label="${count > 1 ? 'Quick adjust count' : 'Quick adjust portion'}">
+                        <button type="button" class="entry-step entry-step-minus" title="${count > 1 ? 'Remove one' : 'Decrease portion'}" aria-label="${count > 1 ? 'Remove one' : 'Decrease'} ${escapeHTML(food.name)}">−</button>
+                        <button type="button" class="entry-step entry-step-plus" title="${count > 1 ? 'Add one more' : 'Increase portion'}" aria-label="${count > 1 ? 'Add one more' : 'Increase'} ${escapeHTML(food.name)}">+</button>
+                    </div>
+                    <div class="entry-macros-cols">
+                        <span class="em-col em-p" title="Protein">${pVal}<small>P</small></span>
+                        <span class="em-col em-c" title="Carbs">${cVal}<small>C</small></span>
+                        <span class="em-col em-f" title="Fat">${fVal}<small>F</small></span>
+                        <span class="entry-kcal">${kcalVal.toLocaleString('en-US')}<small>kcal</small></span>
+                    </div>
+                `;
+
+                const ctx: DiaryEntryContext =
+                    count > 1
+                        ? { date: dateKey, meal, id: food.id, groupIds: group.ids.slice() }
+                        : { date: dateKey, meal, id: food.id };
+
+                const detailsBtn: any = item.querySelector('.diary-details');
+                if (detailsBtn) {
+                    detailsBtn.onclick = (): void => {
+                        openNutritionLabel(food, ctx);
+                    };
+                }
+                const minusBtn: any = item.querySelector('.entry-step-minus');
+                if (minusBtn && food.id) {
+                    const entryId: string = food.id;
+                    const lastId: string = group.ids[group.ids.length - 1] || entryId;
+                    minusBtn.onclick = (ev: Event): void => {
+                        ev.stopPropagation();
+                        if (count > 1) {
+                            removeFood(lastId, meal, dateKey);
+                        } else {
+                            stepLoggedEntryPortion(dateKey, meal, entryId, -1);
+                        }
+                    };
+                }
+                const plusBtn: any = item.querySelector('.entry-step-plus');
+                if (plusBtn && food.id) {
+                    const entryId: string = food.id;
+                    plusBtn.onclick = (ev: Event): void => {
+                        ev.stopPropagation();
+                        if (count > 1) {
+                            addOneCopyToMeal(food, meal, dateKey);
+                        } else {
+                            stepLoggedEntryPortion(dateKey, meal, entryId, 1);
+                        }
+                    };
+                }
+                item.onclick = (e: any): void => {
+                    if (e?.target === item || e?.target?.classList?.contains('entry-kcal')) {
+                        openNutritionLabel(food, ctx);
+                    }
+                };
+                listContainer.appendChild(item);
+            });
+        }
 
         const mealHitPro: boolean = mealProt >= 25;
         if (mealHitPro) proteinHitMeals++;
@@ -1628,17 +1728,84 @@ function removeFood(
     saveStateToLocalStorage();
 }
 
+function addOneCopyToMeal(
+    food: FoodItem,
+    meal: MealSlot,
+    dateKey: string = appState.currentDate,
+    silent: boolean = false
+): FoodItem {
+    const copy: FoodItem = JSON.parse(JSON.stringify(food)) as FoodItem;
+    delete copy.id;
+    delete copy.timestamp;
+    delete copy.loggedAt;
+    delete copy.recurringId;
+    const prevDate: string = appState.currentDate;
+    appState.currentDate = dateKey;
+    const added: FoodItem = logFood(copy, meal, { silent });
+    appState.currentDate = prevDate;
+    return added;
+}
+
+function removeFoodGroup(
+    ids: string[],
+    meal: MealSlot,
+    dateKey: string = appState.currentDate
+): void {
+    const entries: FoodItem[] | undefined = appState.dailyLogs[dateKey]?.meals?.[meal];
+    const idSet = new Set<string>(ids.filter(Boolean));
+    if (!entries || idSet.size === 0) return;
+
+    const batch: { index: number; entry: FoodItem }[] = [];
+    let skippedRecurring = false;
+    entries.forEach((entry: FoodItem, index: number): void => {
+        if (!entry.id || !idSet.has(entry.id)) return;
+        batch.push({ index, entry });
+        if (entry.recurringId) {
+            const log: DayLog = ensureDayLog(dateKey);
+            if (!Array.isArray(log.skippedRecurringIds)) log.skippedRecurringIds = [];
+            if (!log.skippedRecurringIds.includes(entry.recurringId)) {
+                log.skippedRecurringIds.push(entry.recurringId);
+            }
+            skippedRecurring = true;
+        }
+    });
+    if (!batch.length) return;
+    lastRemovedEntry = {
+        dateKey,
+        meal,
+        index: batch[0].index,
+        entry: batch[0].entry,
+        batch
+    };
+    appState.dailyLogs[dateKey].meals[meal] = entries.filter(
+        (x: FoodItem): boolean => !x.id || !idSet.has(x.id)
+    );
+    const label: string =
+        batch.length > 1
+            ? `Removed ${batch.length} × ${batch[0].entry.name}.`
+            : skippedRecurring
+              ? 'Skipped for this day (still repeats automatically).'
+              : 'Entry removed.';
+    showToast(label, false, { label: 'Undo', onClick: undoRemoveFood });
+    renderAll();
+    saveStateToLocalStorage();
+}
+
 function undoRemoveFood(): void {
     if (!lastRemovedEntry) return;
-    const { dateKey, meal, index, entry } = lastRemovedEntry;
+    const { dateKey, meal, index, entry, batch } = lastRemovedEntry;
     const log: DayLog = ensureDayLog(dateKey);
-    if (entry.recurringId && Array.isArray(log.skippedRecurringIds)) {
-        log.skippedRecurringIds = log.skippedRecurringIds.filter(
-            (sid: string): boolean => sid !== entry.recurringId
-        );
-    }
     const arr: FoodItem[] = log.meals[meal]!;
-    arr.splice(Math.min(index, arr.length), 0, entry);
+    const toRestore: { index: number; entry: FoodItem }[] =
+        batch && batch.length ? batch : [{ index, entry }];
+    toRestore.forEach((item: { index: number; entry: FoodItem }): void => {
+        if (item.entry.recurringId && Array.isArray(log.skippedRecurringIds)) {
+            log.skippedRecurringIds = log.skippedRecurringIds.filter(
+                (sid: string): boolean => sid !== item.entry.recurringId
+            );
+        }
+        arr.splice(Math.min(item.index, arr.length), 0, item.entry);
+    });
     lastRemovedEntry = null;
     renderAll();
     saveStateToLocalStorage();
@@ -1716,8 +1883,11 @@ function renderSmartSuggestionSlot(meal: MealSlot): void {
         repeat.onclick = (): void => {
             repeatMealFrom(last.key, meal);
         };
+        const yesterdaySummary: string = groupMealEntries(last.foods)
+            .map((g: GroupedMealEntry): string => (g.count > 1 ? `${g.food.name} ×${g.count}` : g.food.name))
+            .join(', ');
         repeat.innerHTML = `${svgIcon('clock-rotate-left')}
-            <span class="min-w-0 truncate">${last.label === 'yesterday' ? 'Same as yesterday' : `Same as ${escapeHTML(last.label)}`}: <b>${escapeHTML(last.foods.map((f: FoodItem): string => f.name).join(', '))}</b></span>
+            <span class="min-w-0 truncate">${last.label === 'yesterday' ? 'Same as yesterday' : `Same as ${escapeHTML(last.label)}`}: <b>${escapeHTML(yesterdaySummary)}</b></span>
             <span class="plus">+ ${kcal.toLocaleString('en-US')} kcal</span>`;
         container.appendChild(repeat);
     }
@@ -1986,10 +2156,17 @@ function copyDayLog(): void {
         const items: FoodItem[] = log.meals[meal] || [];
         if (!items.length) return;
         text += `\n${MEAL_LABELS[meal]}\n`;
-        items.forEach((food: FoodItem): void => {
+        groupMealEntries(items).forEach((group: GroupedMealEntry): void => {
+            const food: FoodItem = group.food;
+            const fibTotal: number = Math.round(group.totalFiber * 10) / 10;
             const fibPart: string =
-                Number(food.fiber) > 0 ? `, Fiber ${formatAmount(Number(food.fiber))}g` : '';
-            text += `• ${food.name} (${formatAmount(food.servingSize)} ${food.servingUnit}) — ${food.calories} kcal, P ${food.protein}g, C ${food.carbs}g, F ${food.fats}g${fibPart}\n`;
+                fibTotal > 0 ? `, Fiber ${formatAmount(fibTotal)}g` : '';
+            const countPrefix: string = group.count > 1 ? ` ×${group.count}` : '';
+            const portionStr: string =
+                group.count > 1
+                    ? `${group.count} × ${formatAmount(food.servingSize)} ${food.servingUnit}`
+                    : `${formatAmount(food.servingSize)} ${food.servingUnit}`;
+            text += `• ${food.name}${countPrefix} (${portionStr.trim()}) — ${Math.round(group.totalCalories)} kcal, P ${formatAmount(Math.round(group.totalProtein * 10) / 10)}g, C ${formatAmount(Math.round(group.totalCarbs * 10) / 10)}g, F ${formatAmount(Math.round(group.totalFats * 10) / 10)}g${fibPart}\n`;
         });
     });
     text += `\nTotal: ${totals.calories} kcal · P ${Math.round(totals.protein)}g · C ${Math.round(totals.carbs)}g · F ${Math.round(totals.fats)}g · Fiber ${Math.round(totals.fiber)}g (goal ${appState.targets.calories} kcal)`;
@@ -2422,6 +2599,64 @@ function stepDiaryPortion(direction: number): void {
     previewDiaryPortion();
 }
 
+function syncLabelGroupBar(singleFood?: FoodItem): void {
+    const bar: any = domEl('label-group-bar');
+    if (!bar) return;
+    const count: number =
+        activeDiaryPortion?.groupIds && activeDiaryPortion.groupIds.length > 1
+            ? activeDiaryPortion.groupIds.length
+            : 0;
+    bar.classList.toggle('hidden', count <= 1);
+    if (count <= 1) return;
+    const countEl: any = domEl('label-group-count');
+    if (countEl) countEl.innerText = `×${count}`;
+    const refFood: FoodItem | null = singleFood || activeLabelFood || activeDiaryPortion?.food || null;
+    const totalEl: any = domEl('label-group-total');
+    if (totalEl && refFood) {
+        const totalKcal: number = Math.round((Number(refFood.calories) || 0) * count);
+        totalEl.innerText = `${totalKcal.toLocaleString('en-US')} kcal total`;
+    }
+}
+
+function stepActiveDiaryGroupCount(delta: number): void {
+    if (!activeDiaryPortion || !Array.isArray(activeDiaryPortion.groupIds) || activeDiaryPortion.groupIds.length === 0) {
+        return;
+    }
+    const { date, meal } = activeDiaryPortion;
+    const entries: FoodItem[] | undefined = appState.dailyLogs[date]?.meals?.[meal];
+    if (!entries) return;
+
+    if (delta > 0) {
+        const base: FoodItem | undefined =
+            entries.find((e: FoodItem): boolean => Boolean(e.id && activeDiaryPortion!.groupIds!.includes(e.id))) ||
+            activeDiaryPortion.food;
+        const added: FoodItem = addOneCopyToMeal(base, meal, date, true);
+        if (added.id) {
+            activeDiaryPortion.groupIds.push(added.id);
+        }
+    } else if (delta < 0 && activeDiaryPortion.groupIds.length > 1) {
+        const dropId: string | undefined = activeDiaryPortion.groupIds.pop();
+        if (dropId) {
+            const idx: number = entries.findIndex((e: FoodItem): boolean => e.id === dropId);
+            if (idx >= 0) {
+                entries.splice(idx, 1);
+            }
+            if (activeDiaryPortion.id === dropId) {
+                activeDiaryPortion.id = activeDiaryPortion.groupIds[0];
+            }
+            saveStateToLocalStorage();
+            renderAll();
+        }
+    }
+    let previewFood: FoodItem | undefined;
+    try {
+        previewFood = getActiveDiaryScaledFood();
+    } catch (_e) {
+        previewFood = activeLabelFood || activeDiaryPortion.food;
+    }
+    syncLabelGroupBar(previewFood);
+}
+
 function previewDiaryPortion(): void {
     if (!activeDiaryPortion) return;
     const errEl: any = domEl('label-portion-error');
@@ -2429,6 +2664,7 @@ function previewDiaryPortion(): void {
     try {
         const food: FoodItem = getActiveDiaryScaledFood();
         renderNutritionLabel(food);
+        syncLabelGroupBar(food);
         if (errEl) errEl.textContent = '';
         if (saveBtn) saveBtn.disabled = false;
     } catch (error: unknown) {
@@ -2440,10 +2676,15 @@ function previewDiaryPortion(): void {
 
 function saveDiaryPortion(): void {
     if (!activeDiaryPortion) return;
-    const { date, meal, id } = activeDiaryPortion;
+    const { date, meal, id, groupIds } = activeDiaryPortion;
     const entries: FoodItem[] | undefined = appState.dailyLogs[date]?.meals?.[meal];
-    const index: number = entries ? entries.findIndex((entry: FoodItem): boolean => entry.id === id) : -1;
-    if (!entries || index < 0) {
+    const targetIds: string[] =
+        Array.isArray(groupIds) && groupIds.length > 1
+            ? groupIds.filter((gid: string): boolean => Boolean(entries?.some((e: FoodItem): boolean => e.id === gid)))
+            : id && entries?.some((e: FoodItem): boolean => e.id === id)
+              ? [id]
+              : [];
+    if (!entries || targetIds.length === 0) {
         showToast('This diary entry is no longer available.', true);
         closeNutritionFactsModal();
         return;
@@ -2457,21 +2698,41 @@ function saveDiaryPortion(): void {
         if (errEl) errEl.textContent = msg;
         return;
     }
-    if (entries[index]?.recurringId) {
-        updated.recurringId = entries[index].recurringId;
-    }
     const targetMeal: MealSlot = activeDiaryPortion.targetMeal || meal;
-    if (targetMeal !== meal && MEAL_KEYS.includes(targetMeal)) {
-        entries.splice(index, 1);
-        ensureDayLog(date).meals[targetMeal]!.push(updated);
-    } else {
-        entries[index] = updated;
+    const moving: boolean = targetMeal !== meal && MEAL_KEYS.includes(targetMeal);
+    const idSet = new Set<string>(targetIds);
+    const movedItems: FoodItem[] = [];
+
+    for (let i = entries.length - 1; i >= 0; i--) {
+        const cur: FoodItem = entries[i];
+        if (!cur.id || !idSet.has(cur.id)) continue;
+        const nextEntry: FoodItem = JSON.parse(JSON.stringify(updated)) as FoodItem;
+        nextEntry.id = cur.id;
+        if (cur.timestamp) nextEntry.timestamp = cur.timestamp;
+        if (cur.loggedAt) nextEntry.loggedAt = cur.loggedAt;
+        if (cur.recurringId) nextEntry.recurringId = cur.recurringId;
+        if (moving) {
+            entries.splice(i, 1);
+            movedItems.unshift(nextEntry);
+        } else {
+            entries[i] = nextEntry;
+        }
+    }
+    if (moving && movedItems.length) {
+        const dest: FoodItem[] = ensureDayLog(date).meals[targetMeal]!;
+        movedItems.forEach((mItem: FoodItem): void => {
+            dest.push(mItem);
+        });
     }
     saveStateToLocalStorage();
     closeNutritionFactsModal();
     renderAll();
     showToast(
-        targetMeal !== meal ? `Moved to ${MEAL_LABELS[targetMeal].toLowerCase()}.` : 'Entry updated.'
+        moving
+            ? `Moved${movedItems.length > 1 ? ` ${movedItems.length} items` : ''} to ${MEAL_LABELS[targetMeal].toLowerCase()}.`
+            : targetIds.length > 1
+              ? `Updated ${targetIds.length} entries.`
+              : 'Entry updated.'
     );
 }
 
@@ -2614,6 +2875,7 @@ function openNutritionLabel(
     if (saveBtn) saveBtn.disabled = false;
 
     renderNutritionLabel(food);
+    syncLabelGroupBar(food);
     if (activeDiaryPortion && prefersPointer()) {
         try {
             domEl('label-portion-amount')?.focus?.({ preventScroll: true });
@@ -2754,14 +3016,19 @@ function duplicateActiveDiaryEntry(): void {
 
 function removeActiveDiaryEntry(): void {
     if (!activeDiaryPortion) return;
-    const { date, meal, id } = activeDiaryPortion;
+    const { date, meal, id, groupIds } = activeDiaryPortion;
     closeNutritionFactsModal();
-    removeFood(id, meal, date);
+    if (Array.isArray(groupIds) && groupIds.length > 1) {
+        removeFoodGroup(groupIds, meal, date);
+    } else {
+        removeFood(id, meal, date);
+    }
 }
 
 function closeNutritionFactsModal(): void {
     activeDiaryPortion = null;
     activeLabelFood = null;
     labelMicrosExpanded = false;
+    domEl('label-group-bar')?.classList?.add('hidden');
     hideOverlay('modal-nutrition-facts');
 }
