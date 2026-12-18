@@ -2947,7 +2947,12 @@ function createMacroFlowJsFallback(): RustWasmApi {
             case 'aggressive': case 'aggressive_cut': return 0.75;
             case 'moderate_loss': case 'cut': return 0.8;
             case 'recomp': case 'mild_loss': return 0.85;
-            case 'lean_bulk': case 'bulk': return 1.1;
+            case 'mild_cut': case 'gentle_cut': case 'slow_cut': return 0.9;
+            case 'reverse_diet': case 'reverse': return 1.03;
+            case 'slow_bulk': case 'athletic': case 'performance': return 1.05;
+            case 'lean_bulk': return 1.1;
+            case 'bulk': case 'standard_bulk': case 'moderate_bulk': return 1.15;
+            case 'aggressive_bulk': case 'dirty_bulk': case 'hard_bulk': return 1.2;
             default: return 1.0;
         }
     };

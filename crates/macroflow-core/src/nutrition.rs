@@ -1772,9 +1772,14 @@ pub fn goal_calorie_multiplier(goal: &str) -> f64 {
         "aggressive" | "aggressive_cut" => 0.75,
         "moderate_loss" | "cut" => 0.80,
         "recomp" | "mild_loss" => 0.85,
-        "lean_bulk" | "bulk" => 1.10,
-        "maintenance" | "maintain" | "" => 1.0,
-        _ => 1.0,
+        "mild_cut" | "gentle_cut" | "slow_cut" => 0.90,
+        "maintenance" | "maintain" | "" => 1.00,
+        "reverse_diet" | "reverse" => 1.03,
+        "slow_bulk" | "athletic" | "performance" => 1.05,
+        "lean_bulk" => 1.10,
+        "bulk" | "standard_bulk" | "moderate_bulk" => 1.15,
+        "aggressive_bulk" | "dirty_bulk" | "hard_bulk" => 1.20,
+        _ => 1.00,
     }
 }
 
@@ -2684,6 +2689,38 @@ mod tests {
         assert!(keto.carbs <= 35);
         assert_eq!(keto.diet_style, "keto");
         assert!(4 * keto.protein + 9 * keto.fats <= keto.calories);
+    }
+
+    #[test]
+    fn goal_calorie_multiplier_covers_all_cutting_maintenance_and_bulking_presets() {
+        let ordered = [
+            ("aggressive", 0.75),
+            ("moderate_loss", 0.80),
+            ("recomp", 0.85),
+            ("mild_cut", 0.90),
+            ("maintenance", 1.00),
+            ("reverse_diet", 1.03),
+            ("slow_bulk", 1.05),
+            ("lean_bulk", 1.10),
+            ("bulk", 1.15),
+            ("aggressive_bulk", 1.20),
+        ];
+        let mut prev_cal = 0;
+        for (goal, expected) in ordered {
+            assert!((goal_calorie_multiplier(goal) - expected).abs() < 1e-9, "mismatch for {goal}");
+            let out = compute_targets(&TargetInput {
+                sex: "male".to_string(),
+                age: 28.0,
+                height_cm: 178.0,
+                weight_lbs: 170.0,
+                activity: "moderate".to_string(),
+                goal: goal.to_string(),
+                diet_style: "balanced".to_string(),
+            });
+            assert!(out.calories > prev_cal, "calories must strictly increase for {goal}");
+            assert!(4 * out.protein + 9 * out.fats <= out.calories);
+            prev_cal = out.calories;
+        }
     }
 
     #[test]

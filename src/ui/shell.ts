@@ -1156,11 +1156,22 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </div>
             <div class="grid-2">
                 <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
-                    <option value="aggressive">Lose fat (−25%)</option>
-                    <option value="moderate_loss">Lose fat (−20%)</option>
-                    <option value="recomp">Recomp (−15%)</option>
-                    <option value="maintenance">Maintain weight</option>
-                    <option value="lean_bulk">Lean bulk (+10%)</option>
+                    <optgroup label="Fat Loss">
+                        <option value="aggressive">Aggressive cut (−25%)</option>
+                        <option value="moderate_loss">Moderate cut (−20%)</option>
+                        <option value="recomp">Body recomp (−15%)</option>
+                        <option value="mild_cut">Gentle cut (−10%)</option>
+                    </optgroup>
+                    <optgroup label="Maintain &amp; Rebuild">
+                        <option value="maintenance">Maintain weight (0%)</option>
+                        <option value="reverse_diet">Reverse diet (+3%)</option>
+                    </optgroup>
+                    <optgroup label="Muscle Gain &amp; Bulking">
+                        <option value="slow_bulk">Slow lean bulk (+5%)</option>
+                        <option value="lean_bulk">Lean bulk (+10%)</option>
+                        <option value="bulk">Bulking (+15%)</option>
+                        <option value="aggressive_bulk">Aggressive bulk (+20%)</option>
+                    </optgroup>
                 </select></div>
                 <div class="field"><label for="welcome-diet-style">Diet preference</label><select id="welcome-diet-style" class="select">
                     <option value="balanced" selected>Balanced</option>
@@ -1665,13 +1676,25 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     </select>
                 </div>
                 <div class="field"><label for="settings-profile-goal">Goal</label>
-                    <select id="settings-profile-goal" class="select">
-                        <option value="aggressive">Fat loss — aggressive (−25%)</option>
-                        <option value="moderate_loss">Fat loss — moderate (−20%)</option>
-                        <option value="recomp">Body recomposition (−15%)</option>
-                        <option value="lean_bulk">Lean bulk (+10%)</option>
-                        <option value="maintenance">Maintenance</option>
+                    <select id="settings-profile-goal" class="select" onchange="updateSettingsGoalHint()">
+                        <optgroup label="Fat Loss">
+                            <option value="aggressive">Fat loss — aggressive (−25%)</option>
+                            <option value="moderate_loss">Fat loss — moderate (−20%)</option>
+                            <option value="recomp">Body recomposition (−15%)</option>
+                            <option value="mild_cut">Fat loss — gentle (−10%)</option>
+                        </optgroup>
+                        <optgroup label="Maintain &amp; Rebuild">
+                            <option value="maintenance">Maintenance (0%)</option>
+                            <option value="reverse_diet">Reverse diet (+3%)</option>
+                        </optgroup>
+                        <optgroup label="Muscle Gain &amp; Bulking">
+                            <option value="slow_bulk">Slow lean bulk (+5%)</option>
+                            <option value="lean_bulk">Lean bulk (+10%)</option>
+                            <option value="bulk">Bulking — standard (+15%)</option>
+                            <option value="aggressive_bulk">Bulking — aggressive (+20%)</option>
+                        </optgroup>
                     </select>
+                    <p class="tiny muted mt-1" id="settings-profile-goal-hint"></p>
                 </div>
                 <button type="button" onclick="calculateTDEETargets()" class="btn btn-primary btn-block">${svgIcon('bolt')}<span>Calculate &amp; apply</span></button>
             </section>

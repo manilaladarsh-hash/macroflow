@@ -652,31 +652,8 @@ function populateSettingsForm(): void {
     const waterCheck = domEl('settings-show-water');
     if (waterCheck) waterCheck.checked = appState.settings?.showWaterTracker !== false;
 
-    const goalLabels: Record<string, string> = {
-        aggressive: 'Fat Loss (Aggressive)',
-        moderate_loss: 'Fat Loss (Steady)',
-        recomp: 'Body Recomposition',
-        maintenance: 'Weight Maintenance',
-        lean_bulk: 'Lean Muscle Gain',
-        cut: 'Fat Loss',
-        maintain: 'Maintenance',
-        bulk: 'Muscle Gain'
-    };
-    const dietLabels: Record<string, string> = {
-        balanced: 'Balanced',
-        high_protein: 'High Protein',
-        low_carb: 'Low Carb',
-        keto: 'Keto',
-        plant_forward: 'Plant-Forward'
-    };
-    const headEl = domEl('settings-profile-headline');
-    const metaEl = domEl('settings-profile-meta');
-    if (headEl) {
-        headEl.innerText = `${goalLabels[p.goal] || 'Daily Nutrition'} · ${dietLabels[p.dietStyle || 'balanced'] || 'Balanced'}`;
-    }
-    if (metaEl) {
-        metaEl.innerText = `${Number(t.calories || 2000).toLocaleString('en-US')} kcal · ${t.protein}g P · ${t.carbs}g C · ${t.fats}g F · ${t.fiber ?? 28}g Fiber`;
-    }
+    updateSettingsProfileSummary();
+    updateSettingsGoalHint(p.goal || 'recomp');
 
     showProfileWeight(p.weight || 165, unit);
     settingsLastHeightUnit = null;
@@ -689,6 +666,64 @@ function populateSettingsForm(): void {
         renderHealthImportStatus();
     }
     buildSettingsMicrosGrid();
+}
+
+const SETTINGS_GOAL_LABELS: Record<string, string> = {
+    aggressive: 'Fat Loss (Aggressive)',
+    moderate_loss: 'Fat Loss (Steady)',
+    recomp: 'Body Recomposition',
+    mild_cut: 'Fat Loss (Gentle)',
+    maintenance: 'Weight Maintenance',
+    reverse_diet: 'Reverse Diet',
+    slow_bulk: 'Slow Lean Bulk',
+    lean_bulk: 'Lean Bulk',
+    bulk: 'Bulking (Standard)',
+    aggressive_bulk: 'Bulking (Aggressive)',
+    cut: 'Fat Loss',
+    maintain: 'Maintenance'
+};
+
+const SETTINGS_DIET_LABELS: Record<string, string> = {
+    balanced: 'Balanced',
+    high_protein: 'High Protein',
+    low_carb: 'Low Carb',
+    keto: 'Keto',
+    plant_forward: 'Plant-Forward'
+};
+
+const SETTINGS_GOAL_HINTS: Record<string, string> = {
+    aggressive: 'Fast fat loss (−25% below TDEE). Keep protein high to protect lean mass.',
+    moderate_loss: 'Steady, sustainable fat loss (−20% below TDEE).',
+    recomp: 'Mild −15% deficit to trim fat while maintaining or building muscle.',
+    mild_cut: 'Gentle −10% deficit for gradual fat loss with strong training energy.',
+    maintenance: 'Hold your current weight at estimated maintenance calories.',
+    reverse_diet: 'Small +3% nudge to gradually rebuild intake after a fat-loss phase.',
+    slow_bulk: 'Minimal +5% surplus to build muscle with very little fat gain.',
+    lean_bulk: 'Controlled +10% surplus for steady lean muscle gain.',
+    bulk: 'Classic +15% bulking surplus to fuel strength and muscle growth.',
+    aggressive_bulk: 'High +20% surplus for faster weight and mass gain.'
+};
+
+function updateSettingsProfileSummary(): void {
+    const t: MacroTargets = appState.targets;
+    const p: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
+    const headEl = domEl('settings-profile-headline');
+    const metaEl = domEl('settings-profile-meta');
+    if (headEl) {
+        headEl.innerText = `${SETTINGS_GOAL_LABELS[p.goal] || 'Daily Nutrition'} · ${SETTINGS_DIET_LABELS[p.dietStyle || 'balanced'] || 'Balanced'}`;
+    }
+    if (metaEl) {
+        metaEl.innerText = `${Number(t.calories || 2000).toLocaleString('en-US')} kcal · ${t.protein}g P · ${t.carbs}g C · ${t.fats}g F · ${t.fiber ?? 28}g Fiber`;
+    }
+}
+
+function updateSettingsGoalHint(explicitGoal?: string): void {
+    const hintEl = domEl('settings-profile-goal-hint');
+    if (!hintEl) return;
+    const goal = String(explicitGoal ?? domEl('settings-profile-goal')?.value ?? appState.bodyProfile?.goal ?? 'recomp')
+        .trim()
+        .toLowerCase();
+    hintEl.innerText = SETTINGS_GOAL_HINTS[goal] || '';
 }
 
 function openSettingsModal(): void {
@@ -915,6 +950,8 @@ function calculateTDEETargets(): void {
     setField('settings-target-fiber', appState.targets.fiber);
     setField('settings-target-sugar', appState.targets.sugarMax);
     setField('settings-target-satfat', appState.targets.saturatedFatMax);
+    updateSettingsProfileSummary();
+    updateSettingsGoalHint(goal);
 
     const delta: number = r.calories - r.tdee;
     showToast(

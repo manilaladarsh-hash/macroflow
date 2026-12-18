@@ -181,3 +181,67 @@ test('loadSampleWeekDemo dismisses the auto-opened first-run setup sheet cleanly
     assert.equal(a.run('appState.onboarded'), true);
 });
 
+test('expanded goal presets (cutting, maintenance, reverse diet, slow/lean/standard/aggressive bulking) match across WASM, Strict-CSP, Welcome & Settings', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const goals = [
+        ['aggressive', 0.75],
+        ['moderate_loss', 0.80],
+        ['recomp', 0.85],
+        ['mild_cut', 0.90],
+        ['maintenance', 1.00],
+        ['reverse_diet', 1.03],
+        ['slow_bulk', 1.05],
+        ['lean_bulk', 1.10],
+        ['bulk', 1.15],
+        ['aggressive_bulk', 1.20],
+    ];
+
+    // Both Welcome and Settings dropdowns expose all 10 grouped options
+    for (const selId of ['welcome-goal', 'settings-profile-goal']) {
+        const m = html.match(new RegExp(`<select id="${selId}"[\\s\\S]*?<\\/select>`));
+        assert.ok(m, `missing select#${selId}`);
+        for (const [val] of goals) {
+            assert.match(m[0], new RegExp(`value="${val}"`), `select#${selId} missing option ${val}`);
+        }
+        assert.match(m[0], /Muscle Gain &amp; Bulking/);
+    }
+
+    // Exact WASM === Strict-CSP JS fallback parity and strict monotonic calorie progression
+    const wasmApp = app();
+    const cspApp = app({ disableWasm: true });
+    let prevCal = 0;
+    for (const [goal, mult] of goals) {
+        const expr = `computeTargets({ sex: 'male', age: 28, heightCm: 178, weightLbs: 170, activity: 'moderate', goal: '${goal}', dietStyle: 'balanced' })`;
+        const w = plain(wasmApp.run(expr));
+        const j = plain(cspApp.run(expr));
+        assert.deepEqual(w, j, `WASM/CSP mismatch for goal=${goal}`);
+        assert.ok(Math.abs(w.calories - Math.round(w.tdee * mult)) <= 1, `unexpected calories ${w.calories} vs ${Math.round(w.tdee * mult)} for goal=${goal}`);
+        assert.ok(w.calories > prevCal, `calories must strictly increase at goal=${goal}`);
+        assert.ok(4 * w.protein + 9 * w.fats <= w.calories);
+        prevCal = w.calories;
+    }
+
+    // Applying Bulking (+15%) in Settings updates targets, profile summary headline, and live goal hint immediately
+    wasmApp.run(`openSettingsModal();`);
+    wasmApp.document.getElementById('settings-weight-unit').value = 'kg';
+    wasmApp.run(`onSettingsWeightUnitChange();`);
+    wasmApp.document.getElementById('settings-profile-sex').value = 'male';
+    wasmApp.document.getElementById('settings-profile-age').value = '28';
+    wasmApp.document.getElementById('settings-profile-height-cm').value = '178';
+    wasmApp.document.getElementById('settings-profile-weight').value = '77';
+    wasmApp.document.getElementById('settings-profile-activity').value = 'moderate';
+    wasmApp.document.getElementById('settings-profile-goal').value = 'bulk';
+    wasmApp.document.getElementById('settings-diet-style').value = 'high_protein';
+    wasmApp.run(`calculateTDEETargets();`);
+
+    assert.equal(wasmApp.run('appState.bodyProfile.goal'), 'bulk');
+    assert.match(wasmApp.document.getElementById('settings-profile-headline').innerText, /Bulking \(Standard\) · High Protein/);
+    assert.match(wasmApp.document.getElementById('settings-profile-goal-hint').innerText, /\+15% bulking surplus/);
+    const bulkCal = wasmApp.run('appState.targets.calories');
+
+    wasmApp.document.getElementById('settings-profile-goal').value = 'aggressive_bulk';
+    wasmApp.run(`calculateTDEETargets();`);
+    assert.equal(wasmApp.run('appState.bodyProfile.goal'), 'aggressive_bulk');
+    assert.match(wasmApp.document.getElementById('settings-profile-headline').innerText, /Bulking \(Aggressive\)/);
+    assert.ok(wasmApp.run('appState.targets.calories') > bulkCal, 'aggressive_bulk must exceed standard bulk calories');
+});

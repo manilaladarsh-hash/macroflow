@@ -82,11 +82,15 @@ type GoalType =
     | 'aggressive'
     | 'moderate_loss'
     | 'recomp'
+    | 'mild_cut'
     | 'maintenance'
+    | 'reverse_diet'
+    | 'slow_bulk'
     | 'lean_bulk'
+    | 'bulk'
+    | 'aggressive_bulk'
     | 'cut'
-    | 'maintain'
-    | 'bulk';
+    | 'maintain';
 type DietStyle = 'balanced' | 'high_protein' | 'low_carb' | 'keto' | 'plant_forward';
 type ThemePreference = 'system' | 'light' | 'dark';
 type CarbDisplayMode = 'total' | 'net';
