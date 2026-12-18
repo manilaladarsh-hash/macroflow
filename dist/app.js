@@ -6481,7 +6481,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div class="hm protein">
                                     <div class="hm-top">
                                         <span class="k"><i class="m-dot" style="background:var(--protein)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('drumstick-bite')}</span>Protein</span>
-                                        <span class="v"><span id="protein-logged">0</span><small> / <span id="protein-target-display">150</span> g</small></span>
+                                        <span class="v"><span id="protein-logged">0</span><small>/<span id="protein-target-display">150</span>g</small></span>
                                         <span class="left" id="protein-left">150 g left</span>
                                     </div>
                                     <div class="bar"><div id="hero-pro-bar" style="width:0%;background:var(--protein)"></div></div>
@@ -6491,7 +6491,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                         <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
                                             <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('wheat-awn')}</span><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
                                         </button>
-                                        <span class="v"><span id="carbs-logged">0</span><small> / <span id="carbs-target-display">200</span> g</small></span>
+                                        <span class="v"><span id="carbs-logged">0</span><small>/<span id="carbs-target-display">200</span>g</small></span>
                                         <span class="left" id="carbs-left">200 g left</span>
                                     </div>
                                     <div class="bar"><div id="hero-carb-bar" style="width:0%;background:var(--carbs)"></div></div>
@@ -6499,15 +6499,15 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div class="hm fat">
                                     <div class="hm-top">
                                         <span class="k"><i class="m-dot" style="background:var(--fat)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('droplet')}</span>Fat</span>
-                                        <span class="v"><span id="fats-logged">0</span><small> / <span id="fats-target-display">65</span> g</small></span>
+                                        <span class="v"><span id="fats-logged">0</span><small>/<span id="fats-target-display">65</span>g</small></span>
                                         <span class="left" id="fats-left">65 g left</span>
                                     </div>
                                     <div class="bar"><div id="hero-fat-bar" style="width:0%;background:var(--fat)"></div></div>
                                 </div>
                                 <div class="hm fiber">
                                     <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--fiber)"></i>Fiber</span>
-                                        <span class="v"><span id="fiber-logged">0</span><small> / <span id="fiber-target-display">28</span> g</small></span>
+                                        <span class="k"><i class="m-dot" style="background:var(--fiber)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('leaf')}</span>Fiber</span>
+                                        <span class="v"><span id="fiber-logged">0</span><small>/<span id="fiber-target-display">28</span>g</small></span>
                                         <span class="left" id="fiber-left">28 g left</span>
                                     </div>
                                     <div class="bar"><div id="fiber-bar" style="width:0%;background:var(--fiber)"></div></div>

@@ -179,10 +179,11 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     assert.match(css, /\.bottom-nav \.inner[^{]*\{[^}]*minmax\(0, 1fr\)/);
     assert.doesNotMatch(block, /position:\s*fixed/, 'redesign must not detach the pinned shell');
 
-    // Shell markup: streak badge, hero capsule, macro icons, clearer log labels
+    // Shell markup: streak badge, hero capsule, macro icons (Protein, Carbs, Fat, Fiber), clearer log labels
     assert.match(html, /id="topbar-streak"/);
     assert.match(html, /id="hero-left-pill"/);
-    assert.equal((html.match(/class="hm-ico"/g) || []).length, 3);
+    assert.equal((html.match(/class="hm-ico"/g) || []).length, 4);
+    assert.match(block, /\.macro-meters \.hm\.fiber\s*\{[\s\S]*display:\s*flex/);
     assert.match(html, /Scan barcode<\/span>/);
     assert.match(html, /aria-label="Close"/);
 
