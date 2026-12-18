@@ -161,9 +161,15 @@ function renderWeekStrip(): void {
         const day: Date = new Date(start);
         day.setDate(start.getDate() + i);
         const key: string = localDateKey(day);
-        const kcal: number = dayTotals(key).calories;
+        const totals: DayTotalsSummary = dayTotals(key);
+        const kcal: number = totals.calories;
+        const protein: number = totals.protein;
+        const activeTargets: MacroTargets =
+            typeof activeTargetsForDate === 'function' ? activeTargetsForDate(key) : appState.targets;
         const goal: number = dayGoal(key) || 1;
-        const pct: number = Math.min(100, Math.round((kcal / goal) * 100));
+        const proGoal: number = Math.max(1, Number(activeTargets?.protein) || Number(appState.targets?.protein) || 150);
+        const calPct: number = kcal > 0 ? Math.max(4, Math.min(100, Math.round((kcal / goal) * 100))) : 0;
+        const proPct: number = protein > 0 ? Math.max(4, Math.min(100, Math.round((protein / proGoal) * 100))) : 0;
         const btn: HTMLButtonElement = document.createElement('button');
         btn.type = 'button';
         const isSelected: boolean = key === appState.currentDate;
@@ -172,16 +178,18 @@ function renderWeekStrip(): void {
         if (typeof btn.setAttribute === 'function') {
             btn.setAttribute(
                 'aria-label',
-                `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${kcal ? `, ${kcal} kcal` : ''}`
+                `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${kcal ? `, ${kcal} kcal, ${Math.round(protein)}g protein` : ''}`
             );
             if (isSelected) btn.setAttribute('aria-current', 'date');
         }
-        const ringCirc: number = 97.39;
-        const ringOff: number = ringCirc * (1 - pct / 100);
+        const outerCirc: number = 120.64; // 2 * pi * 19.2
+        const innerCirc: number = 89.22;  // 2 * pi * 14.2
+        const outerOff: number = outerCirc * (1 - calPct / 100);
+        const innerOff: number = innerCirc * (1 - proPct / 100);
         btn.innerHTML = `
             <span class="dow">${day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-            <span class="dnum"><svg class="day-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5"/><circle class="prog${isOver ? ' over' : ''}" cx="18" cy="18" r="15.5" style="stroke-dasharray:${ringCirc} ${ringCirc};stroke-dashoffset:${kcal > 0 ? ringOff.toFixed(2) : ringCirc};opacity:${kcal > 0 ? 1 : 0}"/></svg><span class="dnum-txt">${day.getDate()}</span></span>
-            <span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${pct}%"></i>` : ''}</span>`;
+            <span class="dnum"><svg class="day-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="track track-outer" cx="22" cy="22" r="19.2"/><circle class="prog prog-cal${isOver ? ' over' : ''}" cx="22" cy="22" r="19.2" style="stroke-dasharray:${outerCirc} ${outerCirc};stroke-dashoffset:${kcal > 0 ? outerOff.toFixed(2) : outerCirc};opacity:${kcal > 0 ? 1 : 0}"/><circle class="track track-inner" cx="22" cy="22" r="14.2"/><circle class="prog prog-pro" cx="22" cy="22" r="14.2" style="stroke-dasharray:${innerCirc} ${innerCirc};stroke-dashoffset:${protein > 0 ? innerOff.toFixed(2) : innerCirc};opacity:${protein > 0 ? 1 : 0}"/></svg><span class="dnum-txt">${day.getDate()}</span></span>
+            <span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${calPct}%"></i>` : ''}</span>`;
         btn.onclick = (): void => selectDate(key);
         container.appendChild(btn);
     }

@@ -269,3 +269,28 @@ test('v3.29.0 compact topbars & above-the-fold priority: week strip hidden on su
     a.run('switchTab("nutrition");');
     assert.equal(a.document.getElementById('topbar-strip').classList.contains('hidden'), false);
 });
+
+test('Week-strip day rings render dual concentric Calorie + Protein rings with pill highlight in Light & Dark', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    assert.match(css, /--day-ring-cal:/);
+    assert.match(css, /--day-ring-pro:/);
+    assert.match(css, /--day-ring-track:/);
+    assert.match(css, /:root\[data-theme="dark"\][\s\S]*--day-ring-pro:/);
+    assert.match(css, /\.week \.day \.day-ring \.prog-cal[\s\S]*stroke:\s*var\(--day-ring-cal\)/);
+    assert.match(css, /\.week \.day \.day-ring \.prog-pro[\s\S]*stroke:\s*var\(--day-ring-pro\)/);
+
+    const a = app();
+    a.run('loadSampleWeekDemo();');
+    const weekEl = a.document.getElementById('week-days');
+    weekEl.children.length = 0;
+    a.run('renderWeekStrip();');
+    const kids = weekEl.children || [];
+    assert.equal(kids.length, 7, 'week strip must render 7 days');
+    const weekHtml = kids.map(c => c.innerHTML).join('\n');
+    assert.match(weekHtml, /viewBox="0 0 44 44"/);
+    assert.match(weekHtml, /class="track track-outer"/);
+    assert.match(weekHtml, /class="prog prog-cal[^"]*"[^>]*opacity:1/);
+    assert.match(weekHtml, /class="track track-inner"/);
+    assert.match(weekHtml, /class="prog prog-pro"[^>]*opacity:1/);
+});
+

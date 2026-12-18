@@ -31155,25 +31155,32 @@ for (let i = 0; i < 7; i++) {
 const day = new Date(start);
 day.setDate(start.getDate() + i);
 const key = localDateKey(day);
-const kcal = dayTotals(key).calories;
+const totals = dayTotals(key);
+const kcal = totals.calories;
+const protein = totals.protein;
+const activeTargets = typeof activeTargetsForDate === 'function' ? activeTargetsForDate(key) : appState.targets;
 const goal = dayGoal(key) || 1;
-const pct = Math.min(100, Math.round((kcal / goal) * 100));
+const proGoal = Math.max(1, Number(activeTargets?.protein) || Number(appState.targets?.protein) || 150);
+const calPct = kcal > 0 ? Math.max(4, Math.min(100, Math.round((kcal / goal) * 100))) : 0;
+const proPct = protein > 0 ? Math.max(4, Math.min(100, Math.round((protein / proGoal) * 100))) : 0;
 const btn = document.createElement('button');
 btn.type = 'button';
 const isSelected = key === appState.currentDate;
 const isOver = kcal > goal * 1.05;
 btn.className = `day${isSelected ? ' is-selected' : ''}${key === todayKey ? ' is-today' : ''}${key > todayKey ? ' is-future' : ''}${kcal > 0 ? ' has-log' : ''}`;
 if (typeof btn.setAttribute === 'function') {
-btn.setAttribute('aria-label', `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${kcal ? `, ${kcal} kcal` : ''}`);
+btn.setAttribute('aria-label', `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${kcal ? `, ${kcal} kcal, ${Math.round(protein)}g protein` : ''}`);
 if (isSelected)
 btn.setAttribute('aria-current', 'date');
 }
-const ringCirc = 97.39;
-const ringOff = ringCirc * (1 - pct / 100);
+const outerCirc = 120.64;
+const innerCirc = 89.22;
+const outerOff = outerCirc * (1 - calPct / 100);
+const innerOff = innerCirc * (1 - proPct / 100);
 btn.innerHTML = `
             <span class="dow">${day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-            <span class="dnum"><svg class="day-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5"/><circle class="prog${isOver ? ' over' : ''}" cx="18" cy="18" r="15.5" style="stroke-dasharray:${ringCirc} ${ringCirc};stroke-dashoffset:${kcal > 0 ? ringOff.toFixed(2) : ringCirc};opacity:${kcal > 0 ? 1 : 0}"/></svg><span class="dnum-txt">${day.getDate()}</span></span>
-            <span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${pct}%"></i>` : ''}</span>`;
+            <span class="dnum"><svg class="day-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="track track-outer" cx="22" cy="22" r="19.2"/><circle class="prog prog-cal${isOver ? ' over' : ''}" cx="22" cy="22" r="19.2" style="stroke-dasharray:${outerCirc} ${outerCirc};stroke-dashoffset:${kcal > 0 ? outerOff.toFixed(2) : outerCirc};opacity:${kcal > 0 ? 1 : 0}"/><circle class="track track-inner" cx="22" cy="22" r="14.2"/><circle class="prog prog-pro" cx="22" cy="22" r="14.2" style="stroke-dasharray:${innerCirc} ${innerCirc};stroke-dashoffset:${protein > 0 ? innerOff.toFixed(2) : innerCirc};opacity:${protein > 0 ? 1 : 0}"/></svg><span class="dnum-txt">${day.getDate()}</span></span>
+            <span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${calPct}%"></i>` : ''}</span>`;
 btn.onclick = () => selectDate(key);
 container.appendChild(btn);
 }
