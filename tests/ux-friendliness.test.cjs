@@ -427,6 +427,22 @@ test('v3.41.0 Liquid Glass bottom tab bar: refractive sliding lens, chromatic ri
     assert.equal(a.document.getElementById('mb-nutrition').classList.contains('is-active'), true);
 });
 
+test('v3.42.0 app-wide Liquid Glass buttons & segmented switchers: glass tokens, prismatic press rim, sliding seg pill & reduced motion', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const js = fs.readFileSync(path.join(__dirname, '..', 'dist', 'app.js'), 'utf8');
+
+    assert.match(css, /v3\.42\.0 LIQUID GLASS BUTTONS & SEGMENTED SWITCHERS/);
+    assert.match(css, /--lg-btn-primary-bg:/);
+    assert.match(css, /--lg-btn-mint-bg:/);
+    assert.match(css, /--lg-btn-glass-bg:/);
+    assert.match(css, /\.lg-seg-pill\.is-gliding,\s*\.lg-seg-pill\.is-scrubbing/);
+    assert.match(css, /\.is-lg-pressing::before/);
+    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.lg-seg-pill/);
+    assert.match(js, /initLiquidGlassControls/);
+    assert.match(js, /syncAllLiquidGlassSegs/);
+});
+
+
 
 
 

@@ -520,6 +520,441 @@ function initNavGlassBar(): void {
     }
 }
 
+const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg';
+const LG_BTN_SELECTOR =
+    'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today';
+
+let lgControlsBound = false;
+const lgSegState = new WeakMap<
+    Element,
+    {
+        pill: HTMLElement;
+        activeBtn: HTMLElement | null;
+        lastX: number;
+        lastY: number;
+        burstTimer: ReturnType<typeof setTimeout> | null;
+        settleTimer: ReturnType<typeof setTimeout> | null;
+        boundScrub: boolean;
+        suppressClickUntil: number;
+    }
+>();
+
+function setLgSegPillStyle(
+    pill: HTMLElement,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    sx = 1,
+    sy = 1
+): void {
+    const st: any = pill.style;
+    if (!st) return;
+    if (typeof st.setProperty === 'function') {
+        st.setProperty('--lgs-x', `${x.toFixed(1)}px`);
+        st.setProperty('--lgs-y', `${y.toFixed(1)}px`);
+        st.setProperty('--lgs-w', `${w.toFixed(1)}px`);
+        st.setProperty('--lgs-h', `${h.toFixed(1)}px`);
+        st.setProperty('--lgs-sx', sx.toFixed(3));
+        st.setProperty('--lgs-sy', sy.toFixed(3));
+    } else {
+        st['--lgs-x'] = `${x.toFixed(1)}px`;
+        st['--lgs-y'] = `${y.toFixed(1)}px`;
+        st['--lgs-w'] = `${w.toFixed(1)}px`;
+        st['--lgs-h'] = `${h.toFixed(1)}px`;
+        st['--lgs-sx'] = sx.toFixed(3);
+        st['--lgs-sy'] = sy.toFixed(3);
+    }
+}
+
+function getLgSegButtons(container: Element): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    const kids = (container as HTMLElement).children;
+    if (!kids) return out;
+    for (let i = 0; i < kids.length; i++) {
+        const el = kids[i] as HTMLElement;
+        if (el && el.tagName === 'BUTTON' && !el.classList.contains('hidden')) {
+            out.push(el);
+        }
+    }
+    return out;
+}
+
+function ensureLgSegEntry(container: HTMLElement): ReturnType<typeof lgSegState.get> {
+    let entry = lgSegState.get(container);
+    if (entry) return entry;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return undefined;
+    let pill = container.querySelector(':scope > .lg-seg-pill') as HTMLElement | null;
+    if (!pill) {
+        pill = document.createElement('span');
+        pill.className = 'lg-seg-pill';
+        pill.setAttribute('aria-hidden', 'true');
+        container.insertBefore(pill, container.firstChild);
+    }
+    entry = {
+        pill,
+        activeBtn: null,
+        lastX: 0,
+        lastY: 0,
+        burstTimer: null,
+        settleTimer: null,
+        boundScrub: false,
+        suppressClickUntil: 0
+    };
+    lgSegState.set(container, entry);
+    bindLgSegScrub(container, entry);
+    return entry;
+}
+
+function bindLgSegScrub(
+    container: HTMLElement,
+    entry: NonNullable<ReturnType<typeof lgSegState.get>>
+): void {
+    if (entry.boundScrub || typeof container.addEventListener !== 'function') return;
+    entry.boundScrub = true;
+
+    let pointerId: number | null = null;
+    let startX = 0;
+    let prevX = 0;
+    let prevTime = 0;
+    let scrubbing = false;
+    let hoverBtn: HTMLElement | null = null;
+    let contentLeft = 0;
+    let slots: { btn: HTMLElement; x: number; y: number; w: number; h: number; cx: number }[] = [];
+
+    const measure = (): void => {
+        if (typeof container.getBoundingClientRect !== 'function') return;
+        const cr = container.getBoundingClientRect();
+        if (!cr || cr.width <= 0) return;
+        contentLeft = cr.left + (Number(container.clientLeft) || 0);
+        slots = getLgSegButtons(container)
+            .filter((b: HTMLElement): boolean => b.offsetWidth > 0 && b.offsetHeight > 0)
+            .map((btn: HTMLElement) => ({
+                btn,
+                x: btn.offsetLeft,
+                y: btn.offsetTop,
+                w: btn.offsetWidth,
+                h: btn.offsetHeight,
+                cx: btn.offsetLeft + btn.offsetWidth / 2
+            }));
+    };
+
+    const clearHover = (): void => {
+        for (const b of getLgSegButtons(container)) {
+            b.classList.remove('is-lg-seg-over');
+        }
+    };
+
+    container.addEventListener(
+        'click',
+        (ev: Event): void => {
+            if (Date.now() < entry.suppressClickUntil) {
+                ev.preventDefault();
+                ev.stopPropagation();
+            }
+        },
+        true
+    );
+
+    container.addEventListener('pointerdown', (ev: PointerEvent): void => {
+        if (ev.button > 0) return;
+        const target = ev.target as HTMLElement | null;
+        if (!target || typeof target.closest !== 'function' || !target.closest('button')) return;
+        measure();
+        if (slots.length < 2) return;
+        pointerId = ev.pointerId;
+        startX = ev.clientX;
+        prevX = ev.clientX;
+        prevTime = Date.now();
+        scrubbing = false;
+        hoverBtn = null;
+    });
+
+    container.addEventListener('pointermove', (ev: PointerEvent): void => {
+        if (pointerId === null || ev.pointerId !== pointerId) return;
+        const dx = ev.clientX - startX;
+        if (!scrubbing) {
+            if (Math.abs(dx) < 6) return;
+            scrubbing = true;
+            if (entry.burstTimer !== null) {
+                clearTimeout(entry.burstTimer);
+                entry.burstTimer = null;
+            }
+            if (entry.settleTimer !== null) {
+                clearTimeout(entry.settleTimer);
+                entry.settleTimer = null;
+            }
+            try {
+                container.setPointerCapture?.(pointerId);
+            } catch {
+                // Ignore
+            }
+            container.classList.add('has-lg-seg');
+            entry.pill.classList.remove('is-gliding');
+            entry.pill.classList.add('is-scrubbing', 'is-ready');
+        }
+
+        const now = Date.now();
+        const dt = Math.max(8, now - prevTime);
+        const vx = (ev.clientX - prevX) / dt;
+        prevX = ev.clientX;
+        prevTime = now;
+
+        const minSlot = slots[0];
+        const maxSlot = slots[slots.length - 1];
+        const refW = hoverBtn ? hoverBtn.offsetWidth || minSlot.w : minSlot.w;
+        const rawX = ev.clientX - contentLeft - refW / 2;
+        let clampedX = rawX;
+        if (rawX < minSlot.x) clampedX = minSlot.x - Math.min(5, (minSlot.x - rawX) * 0.25);
+        else if (rawX > maxSlot.x) clampedX = maxSlot.x + Math.min(5, (rawX - maxSlot.x) * 0.25);
+
+        let best = slots[0];
+        let bestDist = Math.abs(clampedX + refW / 2 - best.cx);
+        for (let i = 1; i < slots.length; i++) {
+            const d = Math.abs(clampedX + refW / 2 - slots[i].cx);
+            if (d < bestDist) {
+                bestDist = d;
+                best = slots[i];
+            }
+        }
+
+        const speed = Math.abs(vx);
+        const sx = 1.03 + Math.min(0.11, speed * 0.09);
+        const sy = 1.08 - Math.min(0.04, speed * 0.03);
+        setLgSegPillStyle(entry.pill, clampedX, best.y, best.w, best.h, sx, sy);
+        entry.lastX = clampedX;
+        entry.lastY = best.y;
+
+        if (best.btn !== hoverBtn) {
+            hoverBtn = best.btn;
+            clearHover();
+            best.btn.classList.add('is-lg-seg-over');
+        }
+    });
+
+    const finish = (ev: PointerEvent, canceled: boolean): void => {
+        if (pointerId === null || ev.pointerId !== pointerId) return;
+        const wasScrubbing = scrubbing;
+        const chosen = hoverBtn;
+        pointerId = null;
+        scrubbing = false;
+        hoverBtn = null;
+        if (!wasScrubbing) return;
+
+        entry.suppressClickUntil = Date.now() + 340;
+        try {
+            container.releasePointerCapture?.(ev.pointerId);
+        } catch {
+            // Ignore
+        }
+        entry.pill.classList.remove('is-scrubbing');
+        clearHover();
+
+        if (!canceled && chosen && !chosen.classList.contains('is-active')) {
+            entry.suppressClickUntil = 0;
+            chosen.click();
+        } else {
+            syncLiquidGlassSeg(container, true);
+        }
+    };
+
+    container.addEventListener('pointerup', (ev: PointerEvent): void => finish(ev, false));
+    container.addEventListener('pointercancel', (ev: PointerEvent): void => finish(ev, true));
+}
+
+function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
+    if (!container || container.clientWidth <= 0) return;
+    const buttons = getLgSegButtons(container);
+    if (buttons.length < 2) return;
+    const activeBtn = buttons.find((b: HTMLElement): boolean => b.classList.contains('is-active')) || null;
+    const entry = ensureLgSegEntry(container);
+    if (!entry) return;
+
+    if (!activeBtn || activeBtn.offsetWidth <= 0 || activeBtn.offsetHeight <= 0) {
+        entry.pill.classList.remove('is-ready');
+        container.classList.remove('has-lg-seg');
+        return;
+    }
+
+    const x = activeBtn.offsetLeft;
+    const y = activeBtn.offsetTop;
+    const w = activeBtn.offsetWidth;
+    const h = activeBtn.offsetHeight;
+    const wasReady = entry.pill.classList.contains('is-ready');
+    const changed = wasReady && entry.activeBtn !== null && entry.activeBtn !== activeBtn;
+    const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    container.classList.add('has-lg-seg');
+
+    if (entry.burstTimer !== null) {
+        clearTimeout(entry.burstTimer);
+        entry.burstTimer = null;
+    }
+    if (entry.settleTimer !== null) {
+        clearTimeout(entry.settleTimer);
+        entry.settleTimer = null;
+    }
+
+    if (!wasReady || !animate || prefersReduced) {
+        entry.pill.classList.add('is-instant');
+        entry.pill.classList.remove('is-gliding', 'is-scrubbing');
+        setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
+        entry.pill.classList.add('is-ready');
+        void entry.pill.offsetWidth;
+        entry.pill.classList.remove('is-instant');
+    } else if (changed) {
+        const dist = Math.abs(x - entry.lastX);
+        const sx = Math.min(1.13, 1.04 + dist / 1100);
+        entry.pill.classList.remove('is-scrubbing');
+        entry.pill.classList.add('is-gliding');
+        setLgSegPillStyle(entry.pill, x, y, w, h, sx, 1.07);
+
+        entry.burstTimer = setTimeout((): void => {
+            setLgSegPillStyle(entry.pill, x, y, w, h, 1.01, 1.04);
+            entry.burstTimer = null;
+        }, 130);
+
+        entry.settleTimer = setTimeout((): void => {
+            setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
+            entry.pill.classList.remove('is-gliding');
+            entry.settleTimer = null;
+        }, 340);
+    } else {
+        setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
+    }
+
+    entry.activeBtn = activeBtn;
+    entry.lastX = x;
+    entry.lastY = y;
+}
+
+function syncAllLiquidGlassSegs(animate = false): void {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    const nodes = document.querySelectorAll(LG_SEG_SELECTOR);
+    for (let i = 0; i < nodes.length; i++) {
+        syncLiquidGlassSeg(nodes[i] as HTMLElement, animate);
+    }
+}
+
+function initLiquidGlassControls(): void {
+    if (lgControlsBound || typeof document === 'undefined') return;
+    const root = domEl('mf-root') || document.body;
+    if (!root || typeof root.addEventListener !== 'function') return;
+    lgControlsBound = true;
+
+    // 1. Delegated pointer-tracking Liquid Glass specular illumination on ALL buttons
+    let pressedBtn: HTMLElement | null = null;
+    const updateTouchOrigin = (btn: HTMLElement, ev: PointerEvent): void => {
+        if (typeof btn.getBoundingClientRect !== 'function') return;
+        const r = btn.getBoundingClientRect();
+        if (!r || r.width <= 0 || r.height <= 0) return;
+        const px = Math.max(0, Math.min(100, ((ev.clientX - r.left) / r.width) * 100));
+        const py = Math.max(0, Math.min(100, ((ev.clientY - r.top) / r.height) * 100));
+        btn.style.setProperty('--lg-px', `${px.toFixed(1)}%`);
+        btn.style.setProperty('--lg-py', `${py.toFixed(1)}%`);
+    };
+
+    root.addEventListener(
+        'pointerdown',
+        (ev: Event): void => {
+            const pe = ev as PointerEvent;
+            if (typeof pe.button === 'number' && pe.button > 0) return;
+            const target = pe.target as HTMLElement | null;
+            const btn = target && typeof target.closest === 'function' ? (target.closest(LG_BTN_SELECTOR) as HTMLElement | null) : null;
+            if (!btn || (btn as HTMLButtonElement).disabled) return;
+            if (pressedBtn && pressedBtn !== btn) pressedBtn.classList.remove('is-lg-pressing');
+            pressedBtn = btn;
+            updateTouchOrigin(btn, pe);
+            btn.classList.add('is-lg-pressing');
+        },
+        { passive: true }
+    );
+
+    root.addEventListener(
+        'pointermove',
+        (ev: Event): void => {
+            if (!pressedBtn) return;
+            updateTouchOrigin(pressedBtn, ev as PointerEvent);
+        },
+        { passive: true }
+    );
+
+    const releasePressed = (): void => {
+        if (!pressedBtn) return;
+        const el = pressedBtn;
+        pressedBtn = null;
+        setTimeout((): void => {
+            el.classList.remove('is-lg-pressing');
+        }, 120);
+    };
+    root.addEventListener('pointerup', releasePressed, { passive: true });
+    root.addEventListener('pointercancel', releasePressed, { passive: true });
+
+    // 2. Auto-sync sliding Liquid Glass pills across every segmented switcher on class/visibility changes
+    let rafPending = false;
+    const dirtySegs = new Set<HTMLElement>();
+    let fullResyncNeeded = false;
+
+    const flushSegSync = (): void => {
+        rafPending = false;
+        if (fullResyncNeeded) {
+            fullResyncNeeded = false;
+            dirtySegs.clear();
+            syncAllLiquidGlassSegs(false);
+            return;
+        }
+        dirtySegs.forEach((seg: HTMLElement): void => {
+            syncLiquidGlassSeg(seg, true);
+        });
+        dirtySegs.clear();
+    };
+
+    const scheduleSegSync = (seg: HTMLElement | null, full = false): void => {
+        if (full) fullResyncNeeded = true;
+        else if (seg) dirtySegs.add(seg);
+        if (rafPending) return;
+        rafPending = true;
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(flushSegSync);
+        } else {
+            flushSegSync();
+        }
+    };
+
+    if (typeof MutationObserver !== 'undefined') {
+        try {
+            const mo = new MutationObserver((mutations: MutationRecord[]): void => {
+                for (let i = 0; i < mutations.length; i++) {
+                    const target = mutations[i].target as HTMLElement | null;
+                    if (!target || !target.classList) continue;
+                    if (
+                        target.classList.contains('overlay') ||
+                        target.classList.contains('tab-panel') ||
+                        target.classList.contains('more-tools-panel')
+                    ) {
+                        if (!target.classList.contains('hidden')) {
+                            scheduleSegSync(null, true);
+                        }
+                        continue;
+                    }
+                    const seg = typeof target.closest === 'function' ? (target.closest(LG_SEG_SELECTOR) as HTMLElement | null) : null;
+                    if (seg && target !== seg && target.tagName === 'BUTTON') {
+                        scheduleSegSync(seg, false);
+                    }
+                }
+            });
+            mo.observe(root, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        } catch {
+            // Ignore in constrained DOMs
+        }
+    }
+
+    scheduleSegSync(null, true);
+}
+
 function syncNavButtons(activeId: string): void {
     const navIds: readonly string[] = ['nutrition', 'diary', 'dashboard', 'progress', 'settings'];
     for (const id of navIds) {
@@ -2017,6 +2452,7 @@ function bootstrapMacroFlow(): void {
 
     initSwipeNavigation();
     initNavGlassBar();
+    initLiquidGlassControls();
     registerServiceWorker();
     if (typeof initAndroidNativeRuntime === 'function') {
         initAndroidNativeRuntime();
@@ -2067,9 +2503,11 @@ function bootstrapMacroFlow(): void {
         let resizeTimer: ReturnType<typeof setTimeout> | null = null;
         window.addEventListener('resize', (): void => {
             syncNavGlassPill(navGlassActiveId || appState.activeTab || 'nutrition', false);
+            syncAllLiquidGlassSegs(false);
             if (resizeTimer !== null) clearTimeout(resizeTimer);
             resizeTimer = setTimeout((): void => {
                 syncNavGlassPill(navGlassActiveId || appState.activeTab || 'nutrition', false);
+                syncAllLiquidGlassSegs(false);
                 if (appState.activeTab === 'progress') {
                     if (appState.progressSubTab === 'weight') drawWeightChart();
                     else if (appState.progressSubTab === 'strength') drawStrengthChart();

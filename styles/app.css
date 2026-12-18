@@ -16977,6 +16977,483 @@ html:not(.is-native-app) .nav-fab:active {
     }
 }
 
+/* ==========================================================================
+   v3.42.0 LIQUID GLASS BUTTONS & SEGMENTED SWITCHERS (App-Wide Harmony)
+   Brings the same iOS 26 Liquid Glass tactile craft — frosted translucent
+   depth, crisp specular top rims, chromatic optical edge refraction on press,
+   pointer-tracking shimmer, and sliding refractive segmented switchers —
+   to every button across Light and Dark themes.
+   ========================================================================== */
+:root {
+    --lg-btn-primary-bg: linear-gradient(180deg, #27A766 0%, #1B8750 56%, #167444 100%);
+    --lg-btn-primary-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.42), inset 0 -1.5px 2px rgba(0, 0, 0, 0.16), 0 6px 18px -6px rgba(21, 128, 61, 0.50), 0 0 0 0.75px rgba(255, 255, 255, 0.18);
+    --lg-btn-primary-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.62), inset 0 -1px 2px rgba(0, 0, 0, 0.12), 0 3px 12px -4px rgba(21, 128, 61, 0.56);
+
+    --lg-btn-mint-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(220, 246, 230, 0.86) 100%);
+    --lg-btn-mint-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 2px rgba(21, 128, 61, 0.10), 0 3px 10px -4px rgba(21, 128, 61, 0.18), 0 0 0 0.75px rgba(21, 128, 61, 0.16);
+    --lg-btn-mint-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 1), 0 6px 16px -6px rgba(21, 128, 61, 0.28), 0 0 0 1px rgba(21, 128, 61, 0.26);
+
+    --lg-btn-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 242, 250, 0.80) 100%);
+    --lg-btn-glass-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 1), inset 0 -1px 1.5px rgba(40, 30, 90, 0.06), 0 3px 10px -5px rgba(40, 30, 90, 0.22), 0 0 0 0.75px rgba(40, 30, 90, 0.09);
+    --lg-btn-glass-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 1), 0 6px 16px -6px rgba(40, 30, 90, 0.24), 0 0 0 1px rgba(40, 30, 90, 0.14);
+
+    --lg-btn-danger-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(254, 226, 232, 0.88) 100%);
+    --lg-btn-danger-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 2px rgba(220, 38, 38, 0.10), 0 3px 10px -4px rgba(220, 38, 38, 0.16), 0 0 0 0.75px rgba(220, 38, 38, 0.16);
+
+    --lg-seg-track-bg: rgba(255, 255, 255, 0.68);
+    --lg-seg-track-border: rgba(40, 30, 90, 0.09);
+    --lg-seg-track-shadow: inset 0 1px 2px rgba(40, 30, 90, 0.06), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+    --lg-press-glow: rgba(255, 255, 255, 0.62);
+}
+
+:root[data-theme="dark"] {
+    --lg-btn-primary-bg: linear-gradient(180deg, #27A766 0%, #1C8852 58%, #156E41 100%);
+    --lg-btn-primary-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.36), inset 0 -1.5px 2px rgba(0, 0, 0, 0.28), 0 8px 20px -6px rgba(22, 163, 74, 0.44), 0 0 0 0.75px rgba(255, 255, 255, 0.16);
+    --lg-btn-primary-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.56), inset 0 -1px 2px rgba(0, 0, 0, 0.22), 0 4px 14px -4px rgba(34, 197, 94, 0.50);
+
+    --lg-btn-mint-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(48, 209, 88, 0.18) 100%);
+    --lg-btn-mint-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 1.5px rgba(0, 0, 0, 0.24), 0 4px 12px -4px rgba(0, 0, 0, 0.52), 0 0 0 0.75px rgba(74, 222, 128, 0.20);
+    --lg-btn-mint-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.42), 0 6px 16px -4px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(74, 222, 128, 0.34);
+
+    --lg-btn-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 100%);
+    --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.19), inset 0 -1px 1.5px rgba(0, 0, 0, 0.28), 0 4px 12px -4px rgba(0, 0, 0, 0.54), 0 0 0 0.75px rgba(255, 255, 255, 0.11);
+    --lg-btn-glass-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.36), 0 6px 16px -4px rgba(0, 0, 0, 0.66), 0 0 0 1px rgba(255, 255, 255, 0.22);
+
+    --lg-btn-danger-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(244, 63, 94, 0.22) 100%);
+    --lg-btn-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 1.5px rgba(0, 0, 0, 0.24), 0 4px 12px -4px rgba(0, 0, 0, 0.50), 0 0 0 0.75px rgba(253, 164, 175, 0.22);
+
+    --lg-seg-track-bg: rgba(255, 255, 255, 0.05);
+    --lg-seg-track-border: rgba(255, 255, 255, 0.10);
+    --lg-seg-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+    --lg-press-glow: rgba(255, 255, 255, 0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --lg-btn-primary-bg: linear-gradient(180deg, #27A766 0%, #1C8852 58%, #156E41 100%);
+        --lg-btn-primary-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.36), inset 0 -1.5px 2px rgba(0, 0, 0, 0.28), 0 8px 20px -6px rgba(22, 163, 74, 0.44), 0 0 0 0.75px rgba(255, 255, 255, 0.16);
+        --lg-btn-primary-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.56), inset 0 -1px 2px rgba(0, 0, 0, 0.22), 0 4px 14px -4px rgba(34, 197, 94, 0.50);
+
+        --lg-btn-mint-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(48, 209, 88, 0.18) 100%);
+        --lg-btn-mint-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 1.5px rgba(0, 0, 0, 0.24), 0 4px 12px -4px rgba(0, 0, 0, 0.52), 0 0 0 0.75px rgba(74, 222, 128, 0.20);
+        --lg-btn-mint-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.42), 0 6px 16px -4px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(74, 222, 128, 0.34);
+
+        --lg-btn-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 100%);
+        --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.19), inset 0 -1px 1.5px rgba(0, 0, 0, 0.28), 0 4px 12px -4px rgba(0, 0, 0, 0.54), 0 0 0 0.75px rgba(255, 255, 255, 0.11);
+        --lg-btn-glass-press: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.36), 0 6px 16px -4px rgba(0, 0, 0, 0.66), 0 0 0 1px rgba(255, 255, 255, 0.22);
+
+        --lg-btn-danger-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(244, 63, 94, 0.22) 100%);
+        --lg-btn-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 1.5px rgba(0, 0, 0, 0.24), 0 4px 12px -4px rgba(0, 0, 0, 0.50), 0 0 0 0.75px rgba(253, 164, 175, 0.22);
+
+        --lg-seg-track-bg: rgba(255, 255, 255, 0.05);
+        --lg-seg-track-border: rgba(255, 255, 255, 0.10);
+        --lg-seg-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+        --lg-press-glow: rgba(255, 255, 255, 0.32);
+    }
+}
+
+/* Shared Liquid Glass positioning, specular sheen & prismatic press rim */
+.btn,
+#tab-content-nutrition .meal-plus,
+#modal-log #log-sheet-recent .meal-plus,
+#tab-content-nutrition .copy-day,
+#water-section .water-btn,
+#modal-log .log-water-quick .chip,
+#quick-add-list .chip,
+#tab-content-nutrition .today-search .log-scan,
+.sheet-close-pill,
+.sheet-nav-pill,
+.topbar-streak,
+.result-add,
+.gap-food-cta,
+.cf-calc-pill,
+#modal-recipe-builder .recipe-weigh-btn,
+#modal-recipe-builder .recipe-cta-log,
+.filter-chip,
+.nutrition-jump-pill,
+.more-tools-btn,
+.more-tools-grid button,
+#modal-log .action,
+.caf-preset-btn,
+.scan-btn {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    transition:
+        transform 0.24s cubic-bezier(0.34, 1.52, 0.64, 1),
+        box-shadow 0.22s ease,
+        background 0.22s ease,
+        filter 0.18s ease !important;
+}
+
+.nav-fab,
+html.is-native-app .nav-fab,
+html:not(.is-native-app) .nav-fab {
+    overflow: hidden;
+    isolation: isolate;
+}
+
+/* Prismatic chromatic rim overlay on all Liquid Glass buttons */
+.btn::before,
+.nav-fab::before,
+#tab-content-nutrition .meal-plus::before,
+#modal-log #log-sheet-recent .meal-plus::before,
+#tab-content-nutrition .copy-day::before,
+#water-section .water-btn::before,
+#modal-log .log-water-quick .chip::before,
+#quick-add-list .chip::before,
+#tab-content-nutrition .today-search .log-scan::before,
+.sheet-close-pill::before,
+.sheet-nav-pill::before,
+.topbar-streak::before,
+.result-add::before,
+.gap-food-cta::before,
+.cf-calc-pill::before,
+#modal-recipe-builder .recipe-weigh-btn::before,
+#modal-recipe-builder .recipe-cta-log::before,
+.filter-chip::before,
+.nutrition-jump-pill::before,
+.more-tools-btn::before,
+.more-tools-grid button::before,
+#modal-log .action::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.15px;
+    background: var(--lg-rim-rest);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.62;
+    transition: opacity 0.2s ease, background 0.2s ease;
+    z-index: 2;
+}
+
+/* Pointer-tracking liquid refraction glint on press */
+.btn::after,
+.nav-fab::after,
+#tab-content-nutrition .meal-plus::after,
+#modal-log #log-sheet-recent .meal-plus::after,
+#tab-content-nutrition .copy-day::after,
+#water-section .water-btn::after,
+#modal-log .log-water-quick .chip::after,
+#quick-add-list .chip::after,
+#tab-content-nutrition .today-search .log-scan::after,
+.sheet-close-pill::after,
+.sheet-nav-pill::after,
+.topbar-streak::after,
+.result-add::after,
+.gap-food-cta::after,
+.cf-calc-pill::after,
+#modal-recipe-builder .recipe-weigh-btn::after,
+#modal-recipe-builder .recipe-cta-log::after,
+.filter-chip::after,
+.nutrition-jump-pill::after,
+.more-tools-btn::after,
+.more-tools-grid button::after,
+#modal-log .action::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(circle 64px at var(--lg-px, 50%) var(--lg-py, 20%), var(--lg-press-glow) 0%, transparent 72%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    z-index: 1;
+}
+
+.is-lg-pressing::before,
+.btn:active::before,
+.nav-fab:active::before,
+#tab-content-nutrition .meal-plus:active::before,
+#tab-content-nutrition .copy-day:active::before,
+#water-section .water-btn:active::before,
+#quick-add-list .chip:active::before,
+#tab-content-nutrition .today-search .log-scan:active::before,
+.sheet-close-pill:active::before,
+.sheet-nav-pill:active::before,
+.result-add:active::before,
+#modal-log .action:active::before {
+    background: var(--lg-rim-prism);
+    opacity: 1;
+}
+
+.is-lg-pressing::after,
+.btn:active::after,
+.nav-fab:active::after,
+#tab-content-nutrition .meal-plus:active::after,
+#tab-content-nutrition .copy-day:active::after,
+#water-section .water-btn:active::after,
+#quick-add-list .chip:active::after,
+#tab-content-nutrition .today-search .log-scan:active::after,
+.sheet-close-pill:active::after,
+.sheet-nav-pill:active::after,
+.result-add:active::after,
+#modal-log .action:active::after {
+    opacity: 0.92;
+}
+
+/* 1. Primary Emerald Liquid Glass CTAs & Center + FAB */
+.btn-primary,
+.nav-fab,
+html.is-native-app .nav-fab,
+html:not(.is-native-app) .nav-fab,
+#water-section .water-btn-primary,
+#modal-recipe-builder .recipe-cta-log {
+    background: var(--lg-btn-primary-bg) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-btn-primary-shadow) !important;
+    backdrop-filter: saturate(180%) blur(12px) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(12px) !important;
+}
+
+.btn-primary:active,
+.btn-primary.is-lg-pressing,
+#water-section .water-btn-primary:active,
+#modal-recipe-builder .recipe-cta-log:active {
+    box-shadow: var(--lg-btn-primary-press) !important;
+    transform: scale(0.965);
+    filter: brightness(1.06);
+}
+
+/* 2. Frosted Mint Liquid Glass Action Buttons & Active Pills */
+#tab-content-nutrition .meal-plus,
+#modal-log #log-sheet-recent .meal-plus,
+.btn-soft,
+.result-add,
+.gap-food-cta,
+.cf-calc-pill,
+#modal-recipe-builder .recipe-weigh-btn,
+#water-section .water-btn:not(.water-btn-minus):not(.water-btn-primary),
+#modal-log .log-water-quick .chip,
+.filter-chip.is-active,
+.nutrition-jump-pill.is-active {
+    background: var(--lg-btn-mint-bg) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-btn-mint-shadow) !important;
+    backdrop-filter: saturate(185%) blur(14px) !important;
+    -webkit-backdrop-filter: saturate(185%) blur(14px) !important;
+}
+
+#tab-content-nutrition .meal-plus:active,
+#tab-content-nutrition .meal-plus.is-lg-pressing,
+.btn-soft:active,
+.btn-soft.is-lg-pressing,
+.result-add:active,
+.gap-food-cta:active,
+.cf-calc-pill:active,
+#modal-recipe-builder .recipe-weigh-btn:active,
+#water-section .water-btn:not(.water-btn-minus):not(.water-btn-primary):active,
+#modal-log .log-water-quick .chip:active {
+    box-shadow: var(--lg-btn-mint-press) !important;
+    transform: scale(0.96);
+    filter: brightness(1.08);
+}
+
+/* 3. Neutral Frosted Crystal Glass Buttons, Quick Add Pills, Barcode Scan & Icon Buttons */
+#quick-add-list .chip,
+#tab-content-nutrition .copy-day,
+#tab-content-nutrition .today-search .log-scan,
+.btn-ghost,
+.sheet-close-pill,
+.sheet-nav-pill,
+.topbar-streak,
+#water-section .water-btn-minus,
+.filter-chip:not(.is-active),
+.nutrition-jump-pill:not(.is-active),
+.more-tools-btn,
+.more-tools-grid button,
+.caf-preset-btn,
+.scan-btn {
+    background: var(--lg-btn-glass-bg) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-btn-glass-shadow) !important;
+    backdrop-filter: saturate(185%) blur(16px) !important;
+    -webkit-backdrop-filter: saturate(185%) blur(16px) !important;
+}
+
+#quick-add-list .chip:active,
+#quick-add-list .chip.is-lg-pressing,
+#tab-content-nutrition .copy-day:active,
+#tab-content-nutrition .copy-day.is-lg-pressing,
+#tab-content-nutrition .today-search .log-scan:active,
+#tab-content-nutrition .today-search .log-scan.is-lg-pressing,
+.btn-ghost:active,
+.btn-ghost.is-lg-pressing,
+.sheet-close-pill:active,
+.sheet-nav-pill:active,
+.more-tools-btn:active,
+.more-tools-grid button:active,
+.filter-chip:active,
+.nutrition-jump-pill:active {
+    box-shadow: var(--lg-btn-glass-press) !important;
+    transform: scale(0.96);
+    filter: brightness(1.08);
+}
+
+/* 4. Danger Crimson Liquid Glass & Pastel Log-Sheet Tiles */
+.btn-danger {
+    background: var(--lg-btn-danger-bg) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-btn-danger-shadow) !important;
+    backdrop-filter: saturate(180%) blur(14px) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(14px) !important;
+}
+
+.btn-danger:active,
+.btn-danger.is-lg-pressing {
+    transform: scale(0.965);
+    filter: brightness(1.08);
+}
+
+#modal-log .action {
+    box-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.42), 0 4px 14px -6px rgba(15, 23, 42, 0.22) !important;
+    backdrop-filter: saturate(180%) blur(14px) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(14px) !important;
+}
+
+#modal-log .action:active,
+#modal-log .action.is-lg-pressing {
+    transform: scale(0.965);
+    filter: brightness(1.06);
+}
+
+/* 5. Sliding Liquid Glass Segmented Switchers (.seg, .underline-tabs, meal pills) */
+.seg,
+.underline-tabs,
+#modal-recipe-builder .recipe-meal-pills,
+#modal-log #log-meal-seg {
+    position: relative !important;
+    overflow: visible !important;
+    background: var(--lg-seg-track-bg) !important;
+    border: 1px solid var(--lg-seg-track-border) !important;
+    box-shadow: var(--lg-seg-track-shadow) !important;
+    backdrop-filter: saturate(185%) blur(18px) !important;
+    -webkit-backdrop-filter: saturate(185%) blur(18px) !important;
+    border-radius: 999px !important;
+    padding: 3px !important;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.seg > button,
+.underline-tabs > button,
+#modal-recipe-builder .recipe-meal-pills > button,
+#modal-log #log-meal-seg > button {
+    position: relative !important;
+    z-index: 1 !important;
+    border-radius: 999px !important;
+    border: 0 !important;
+    touch-action: none;
+    transition: color 0.2s ease, transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1) !important;
+}
+
+.seg.has-lg-seg > button,
+.underline-tabs.has-lg-seg > button,
+#modal-recipe-builder .recipe-meal-pills.has-lg-seg > button,
+#modal-log #log-meal-seg.has-lg-seg > button {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.seg > button.is-lg-seg-over,
+.underline-tabs > button.is-lg-seg-over,
+#modal-recipe-builder .recipe-meal-pills > button.is-lg-seg-over,
+#modal-log #log-meal-seg > button.is-lg-seg-over {
+    transform: scale(1.07) !important;
+    color: var(--b-mint-ink) !important;
+}
+
+.lg-seg-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--lgs-w, 64px);
+    height: var(--lgs-h, 30px);
+    border-radius: 999px;
+    overflow: hidden;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: var(--lg-pill-rest-bg);
+    box-shadow: var(--lg-pill-rest-shadow);
+    backdrop-filter: blur(8px) saturate(185%) brightness(1.06);
+    -webkit-backdrop-filter: blur(8px) saturate(185%) brightness(1.06);
+    transform: translate3d(var(--lgs-x, 3px), var(--lgs-y, 3px), 0) scale(var(--lgs-sx, 1), var(--lgs-sy, 1));
+    transform-origin: center center;
+    transition:
+        transform 0.36s cubic-bezier(0.32, 1.32, 0.56, 1),
+        width 0.30s cubic-bezier(0.32, 1.22, 0.56, 1),
+        height 0.24s ease,
+        background 0.22s ease,
+        box-shadow 0.22s ease,
+        opacity 0.16s ease;
+    will-change: transform, width;
+}
+
+.lg-seg-pill.is-ready {
+    opacity: 1;
+}
+
+.lg-seg-pill.is-instant {
+    transition: none !important;
+}
+
+.lg-seg-pill::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.2px;
+    background: var(--lg-rim-rest);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.78;
+}
+
+.lg-seg-pill.is-gliding,
+.lg-seg-pill.is-scrubbing {
+    background: var(--lg-pill-active-bg);
+    box-shadow: var(--lg-pill-active-shadow);
+    backdrop-filter: blur(4px) brightness(1.18) saturate(215%) contrast(1.06);
+    -webkit-backdrop-filter: blur(4px) brightness(1.18) saturate(215%) contrast(1.06);
+}
+
+.lg-seg-pill.is-gliding::before,
+.lg-seg-pill.is-scrubbing::before {
+    padding: 1.5px;
+    background: var(--lg-rim-prism);
+    opacity: 0.96;
+}
+
+.lg-seg-pill.is-scrubbing {
+    transition:
+        background 0.16s ease,
+        box-shadow 0.16s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lg-seg-pill {
+        transition: opacity 0.14s ease !important;
+    }
+    .btn,
+    #tab-content-nutrition .meal-plus,
+    #tab-content-nutrition .copy-day,
+    #quick-add-list .chip,
+    .sheet-close-pill,
+    .sheet-nav-pill {
+        transition: none !important;
+    }
+}
+
+
 
 
 
