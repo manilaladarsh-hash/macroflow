@@ -6734,12 +6734,6 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                         <p class="hero-of" id="calorie-big-unit" onclick="toggleCalorieDisplayMode()">of 2,000 kcal</p>
                                         <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
-                                    <div class="hero-ring-key" id="hero-ring-key" aria-label="Ring goal completion">
-                                        <div class="hrk-row"><span class="hrk-dot hrk-kcal" aria-hidden="true"></span><span class="hrk-lbl">Kcal</span><b class="hrk-pct num" id="hero-ring-pct-kcal">0%</b></div>
-                                        <div class="hrk-row"><span class="hrk-dot hrk-pro" aria-hidden="true"></span><span class="hrk-lbl">Pro</span><b class="hrk-pct num" id="hero-ring-pct-pro">0%</b></div>
-                                        <div class="hrk-row"><span class="hrk-dot hrk-carb" aria-hidden="true"></span><span class="hrk-lbl" id="hero-ring-lbl-carb">Carb</span><b class="hrk-pct num" id="hero-ring-pct-carb">0%</b></div>
-                                        <div class="hrk-row"><span class="hrk-dot hrk-fat" aria-hidden="true"></span><span class="hrk-lbl">Fat</span><b class="hrk-pct num" id="hero-ring-pct-fat">0%</b></div>
-                                    </div>
                                 </div>
                                 <div class="rings" id="hero-rings" role="img" aria-label="Calories and macros">
                                     <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -12812,26 +12806,6 @@ setRing('kcal', totalKcal / target);
 setRing('protein', totalP / (targets.protein || 1));
 setRing('carbs', shownCarbs / (activeCarbTarget || 1));
 setRing('fat', totalF / (targets.fats || 1));
-const ringKeyEntries = [
-['hero-ring-pct-kcal', Math.round((totalKcal / Math.max(1, target)) * 100), true],
-['hero-ring-pct-pro', Math.round((totalP / Math.max(1, targets.protein || 1)) * 100), false],
-['hero-ring-pct-carb', Math.round((shownCarbs / Math.max(1, activeCarbTarget || 1)) * 100), false],
-['hero-ring-pct-fat', Math.round((totalF / Math.max(1, targets.fats || 1)) * 100), false]
-];
-ringKeyEntries.forEach(([id, pctVal, isKcal]) => {
-const el = domEl(id);
-if (!el)
-return;
-const clamped = Math.max(0, Number.isFinite(pctVal) ? pctVal : 0);
-el.innerText = `${clamped}%`;
-if (el.classList) {
-el.classList.toggle('is-hit', isKcal ? clamped >= 90 && clamped <= 108 : clamped >= 100);
-el.classList.toggle('is-over', isKcal && clamped > 108);
-}
-});
-const ringCarbLblEl = domEl('hero-ring-lbl-carb');
-if (ringCarbLblEl)
-ringCarbLblEl.innerText = isNetCarb ? 'Net' : 'Carb';
 const rings = domEl('hero-rings');
 if (rings && typeof rings.setAttribute === 'function') {
 rings.setAttribute('aria-label', `${fmt(totalKcal)} of ${fmt(target)} kcal; protein ${Math.round(totalP)} of ${targets.protein} g; ${isNetCarb ? 'net carbs' : 'carbs'} ${Math.round(shownCarbs)} of ${activeCarbTarget} g; fat ${Math.round(totalF)} of ${targets.fats} g`);
