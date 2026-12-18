@@ -369,14 +369,15 @@ test('v3.36.0 liquid water-fill macro tiles: empty, partial, full states across 
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
 
-    // Dual-wave liquid SVG layers exist in all 4 Today macro tiles
+    // Clean flat bottom-up liquid fill layers exist in all 4 Today macro tiles (no wavy overlays)
     for (const id of ['hm-protein', 'hm-carbs', 'hm-fats', 'hm-fiber']) {
         assert.match(html, new RegExp(`id="${id}"`), `missing macro tile #${id}`);
     }
     assert.equal((html.match(/class="hm-liquid"/g) || []).length, 4);
+    assert.equal((html.match(/class="hm-wave/g) || []).length, 0);
     assert.match(css, /v3\.36\.0 LIQUID WATER-FILL MACRO TILES/);
     assert.match(css, /:root\[data-theme="dark"\][\s\S]*--hm-pro-liq-bot:/);
-    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.hm-wave-front/);
+    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.hm-liquid-level/);
 
     const a = app();
     // 1. Empty day -> all 4 tiles are in 'empty' state at 0%

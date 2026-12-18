@@ -6769,8 +6769,6 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div class="hm protein" id="hm-protein" data-fill-state="empty">
                                     <div class="hm-liquid" id="hero-pro-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
-                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
-                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
                                             <div class="hm-liquid-body"></div>
                                         </div>
                                     </div>
@@ -6784,8 +6782,6 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div class="hm carbs" id="hm-carbs" data-fill-state="empty">
                                     <div class="hm-liquid" id="hero-carb-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
-                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
-                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
                                             <div class="hm-liquid-body"></div>
                                         </div>
                                     </div>
@@ -6801,8 +6797,6 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div class="hm fat" id="hm-fats" data-fill-state="empty">
                                     <div class="hm-liquid" id="hero-fat-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
-                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
-                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
                                             <div class="hm-liquid-body"></div>
                                         </div>
                                     </div>
@@ -6816,8 +6810,6 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div class="hm fiber" id="hm-fiber" data-fill-state="empty">
                                     <div class="hm-liquid" id="hero-fiber-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
-                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
-                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
                                             <div class="hm-liquid-body"></div>
                                         </div>
                                     </div>
@@ -12440,7 +12432,7 @@ const safeGoal = Number.isFinite(goal) && goal > 0 ? goal : 1;
 const safeVal = Number.isFinite(value) && value > 0 ? value : 0;
 const rawPct = Math.min(100, Math.max(0, (safeVal / safeGoal) * 100));
 const state = rawPct <= 0.05 ? 'empty' : rawPct >= 99.5 ? 'full' : 'partial';
-const visualPct = state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(94, Math.max(8, rawPct));
+const visualPct = state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(98, Math.max(6, rawPct));
 if (tile.style && typeof tile.style.setProperty === 'function') {
 tile.style.setProperty('--hm-fill', `${visualPct.toFixed(1)}%`);
 }

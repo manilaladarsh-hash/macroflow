@@ -16631,7 +16631,7 @@ html:not(.is-native-app) .nav-fab:active {
     right: 0;
     bottom: 0;
     height: var(--hm-fill, 0%);
-    transition: height 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+    transition: height 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
     will-change: height;
 }
 
@@ -16639,45 +16639,8 @@ html:not(.is-native-app) .nav-fab:active {
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: linear-gradient(180deg, var(--hm-liq-top) 0px, var(--hm-liq-top) 5px, var(--hm-liq-bot) 100%);
-}
-
-/* Seamless dual-period SVG sine waves riding right atop the liquid body */
-.hm-wave {
-    position: absolute;
-    left: 0;
-    width: 200%;
-    height: 11px;
-    bottom: calc(100% - 1px);
-    display: block;
-    overflow: visible;
-    transition: opacity 0.35s ease, transform 0.35s ease;
-    will-change: transform;
-}
-
-.hm-wave-back {
-    z-index: 0;
-    bottom: calc(100% - 1px);
-    height: 12px;
-    fill: var(--hm-wave-back);
-    animation: hmWaveDriftBack var(--hm-wave-dur-back, 8.6s) linear infinite;
-    animation-delay: var(--hm-wave-delay, 0s);
-}
-
-.hm-wave-front {
-    z-index: 2;
-    animation: hmWaveDriftFront var(--hm-wave-dur, 6s) linear infinite;
-    animation-delay: var(--hm-wave-delay, 0s);
-}
-
-.hm-wave-front .hm-wave-fill {
-    fill: var(--hm-liq-top);
-}
-
-.hm-wave-front .hm-wave-rim {
-    stroke: var(--hm-liq-rim);
-    stroke-width: 1.35;
-    vector-effect: non-scaling-stroke;
+    background: linear-gradient(180deg, var(--hm-liq-top) 0%, var(--hm-liq-bot) 100%);
+    box-shadow: inset 0 1px 0 var(--hm-liq-rim);
 }
 
 /* Clean 0% empty and 100% full edge states */
@@ -16686,27 +16649,13 @@ html:not(.is-native-app) .nav-fab:active {
     height: 0% !important;
 }
 
-.hm[data-fill-state="full"] .hm-wave {
-    opacity: 0;
-}
-
-@keyframes hmWaveDriftFront {
-    0% { transform: translate3d(0, 0, 0); }
-    100% { transform: translate3d(-50%, 0, 0); }
-}
-
-@keyframes hmWaveDriftBack {
-    0% { transform: translate3d(-50%, 0, 0); }
-    100% { transform: translate3d(0, 0, 0); }
+.hm[data-fill-state="full"] .hm-liquid-body {
+    box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .hm-wave-front,
-    .hm-wave-back {
-        animation: none !important;
-    }
     .hm-liquid-level {
-        transition: height 0.2s ease, opacity 0.2s ease;
+        transition: height 0.18s ease, opacity 0.18s ease;
     }
 }
 

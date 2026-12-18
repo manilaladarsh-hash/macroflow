@@ -358,9 +358,9 @@ function setMacroLiquidFill(tileId: string, value: number, goal: number): void {
     const rawPct: number = Math.min(100, Math.max(0, (safeVal / safeGoal) * 100));
     const state: 'empty' | 'partial' | 'full' =
         rawPct <= 0.05 ? 'empty' : rawPct >= 99.5 ? 'full' : 'partial';
-    // Keep very small positive values visible as a subtle shallow ripple (~8%+)
+    // Keep very small positive values visible as a crisp shallow sliver (~6%+)
     const visualPct: number =
-        state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(94, Math.max(8, rawPct));
+        state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(98, Math.max(6, rawPct));
     if (tile.style && typeof tile.style.setProperty === 'function') {
         tile.style.setProperty('--hm-fill', `${visualPct.toFixed(1)}%`);
     } else if (tile.style) {
