@@ -780,6 +780,33 @@ function logMacroSuggestion(index: number, meal: MealSlot = guessMealForNow()): 
 
 let recipeDraftItems: FoodItem[] = [];
 let recipeStudioMeal: MealSlot = 'lunch';
+let recipeStudioTab: 'saved' | 'builder' = 'saved';
+
+function setRecipeStudioTab(tab: 'saved' | 'builder'): void {
+    const nextTab: 'saved' | 'builder' = tab === 'builder' ? 'builder' : 'saved';
+    recipeStudioTab = nextTab;
+    const modal: any = domEl('modal-recipe-builder');
+    if (modal) {
+        if (modal.dataset) modal.dataset.activeRecipeTab = nextTab;
+        if (typeof modal.setAttribute === 'function') modal.setAttribute('data-active-recipe-tab', nextTab);
+    }
+    const tabsWrap: any = domEl('recipe-studio-tabs');
+    if (tabsWrap && typeof tabsWrap.querySelectorAll === 'function') {
+        tabsWrap.querySelectorAll('button[data-recipe-tab]').forEach((b: any): void => {
+            const on: boolean = b.dataset?.recipeTab === nextTab;
+            b.classList.toggle('is-active', on);
+            if (typeof b.setAttribute === 'function') b.setAttribute('aria-selected', String(on));
+        });
+    }
+    const scrollEl: any = modal?.querySelector?.('.recipe-studio-scroll');
+    if (scrollEl) scrollEl.scrollTop = 0;
+}
+
+function startNewRecipeInStudio(): void {
+    resetRecipeBuilderForm();
+    setRecipeStudioTab('builder');
+    domEl('recipe-name')?.focus?.();
+}
 
 function setRecipeLogMeal(meal: MealSlot): void {
     if (!MEAL_KEYS.includes(meal)) return;
@@ -798,6 +825,7 @@ function resetRecipeBuilderForm(): void {
     const idEl: any = domEl('recipe-edit-id');
     const titleEl: any = domEl('recipe-builder-title');
     const headingEl: any = domEl('recipe-form-heading');
+    const tabLbl: any = domEl('recipe-builder-tab-label');
     const resetBtn: any = domEl('recipe-reset-btn');
     const nameEl: any = domEl('recipe-name');
     const servEl: any = domEl('recipe-servings');
@@ -809,7 +837,8 @@ function resetRecipeBuilderForm(): void {
 
     if (idEl) idEl.value = '';
     if (titleEl) titleEl.innerText = 'Recipes & meal prep';
-    if (headingEl) headingEl.innerText = 'BUILD NEW BATCH RECIPE';
+    if (headingEl) headingEl.innerText = 'New batch recipe';
+    if (tabLbl) tabLbl.innerText = 'New recipe';
     if (resetBtn) resetBtn.classList.add('hidden');
     if (nameEl) nameEl.value = '';
     if (servEl) servEl.value = '4';
@@ -827,11 +856,15 @@ function resetRecipeBuilderForm(): void {
 
 function renderSavedRecipesInStudio(): void {
     const sectionEl: any = domEl('recipe-saved-section');
+    const emptyEl: any = domEl('recipe-saved-empty');
+    const countEl: any = domEl('recipe-saved-count');
     const listEl: any = domEl('recipe-saved-list');
     if (!sectionEl || !listEl) return;
 
     const savedList: SavedMeal[] = Array.isArray(appState.savedMeals) ? appState.savedMeals : [];
     sectionEl.classList.toggle('hidden', savedList.length === 0);
+    if (emptyEl) emptyEl.classList.toggle('hidden', savedList.length > 0);
+    if (countEl) countEl.innerText = String(savedList.length);
     setRecipeLogMeal(recipeStudioMeal);
     listEl.innerHTML = '';
     if (savedList.length === 0) return;
@@ -844,33 +877,36 @@ function renderSavedRecipesInStudio(): void {
                 acc.p += Number(it.protein) || 0;
                 acc.c += Number(it.carbs) || 0;
                 acc.f += Number(it.fats) || 0;
+                acc.fib += Number(it.fiber) || 0;
                 return acc;
             },
-            { kcal: 0, p: 0, c: 0, f: 0 }
+            { kcal: 0, p: 0, c: 0, f: 0, fib: 0 }
         );
         const perKcal: number = Math.round(totals.kcal / srv);
         const perP: number = Math.round(totals.p / srv);
         const perC: number = Math.round(totals.c / srv);
         const perF: number = Math.round(totals.f / srv);
+        const perFib: number = Math.round(totals.fib / srv);
         const cookedG: number = Number(meal.cookedWeightG) || 0;
         const defaultBowlG: number = cookedG > 0 ? Math.max(10, Math.round(cookedG / srv)) : 0;
 
         const card: any = document.createElement('div');
         card.className = 'recipe-saved-card';
-        const yieldMeta: string = cookedG > 0
-            ? `${formatAmount(srv)} srv · ${cookedG}g cooked (${defaultBowlG}g/srv)`
-            : `${formatAmount(srv)} ${srv === 1 ? 'serving' : 'servings'} · ${(meal.items || []).length} items`;
+        const yieldMeta: string =
+            cookedG > 0
+                ? `${formatAmount(srv)} srv · ${cookedG.toLocaleString('en-US')}g cooked (${defaultBowlG}g/srv)`
+                : `${formatAmount(srv)} ${srv === 1 ? 'serving' : 'servings'} · ${(meal.items || []).length} ingredients`;
 
         const weighRowHtml: string =
             cookedG > 0
                 ? `<div class="recipe-weigh-row">
-                        <span class="tiny muted">Weigh bowl:</span>
+                        <span class="recipe-weigh-lbl">${svgIcon('weight-scale')}<span>Weigh bowl</span></span>
                         <div class="input-unit recipe-weigh-input-wrap">
-                            <input type="number" class="input recipe-weigh-input" min="1" step="5" value="${defaultBowlG}" inputmode="numeric" aria-label="Cooked grams of ${escapeHTML(meal.name)}">
+                            <input type="number" class="input recipe-weigh-input num" min="1" step="5" value="${defaultBowlG}" inputmode="numeric" aria-label="Cooked grams of ${escapeHTML(meal.name)}">
                             <span>g</span>
                         </div>
-                        <span class="tiny num muted recipe-weigh-kcal">${perKcal} kcal</span>
-                        <button type="button" class="btn btn-soft btn-sm recipe-log-grams-btn">Log g</button>
+                        <span class="recipe-weigh-kcal num">${perKcal} kcal</span>
+                        <button type="button" class="btn btn-sm recipe-log-grams-btn">Log g</button>
                    </div>`
                 : '';
 
@@ -878,14 +914,25 @@ function renderSavedRecipesInStudio(): void {
             <div class="recipe-saved-top">
                 <div class="min-w-0 flex-1">
                     <p class="recipe-saved-name">${escapeHTML(meal.name)}</p>
-                    <p class="tiny muted num">${escapeHTML(yieldMeta)} · <b>${perKcal} kcal</b> (${perP}P · ${perC}C · ${perF}F)</p>
+                    <p class="recipe-saved-meta num">${escapeHTML(yieldMeta)}</p>
                 </div>
-                <div class="recipe-saved-actions">
-                    <button type="button" class="btn btn-soft btn-sm recipe-fit-pro-btn" title="Auto-scale servings to fit remaining protein">Fit P</button>
-                    <button type="button" class="btn btn-primary btn-sm recipe-log-srv-btn">+ 1 srv</button>
+                <div class="recipe-saved-icon-actions">
                     <button type="button" class="icon-btn recipe-edit-saved-btn" aria-label="Edit ${escapeHTML(meal.name)}" title="Edit recipe">${svgIcon('pen')}</button>
                     <button type="button" class="icon-btn recipe-del-saved-btn" aria-label="Delete ${escapeHTML(meal.name)}" title="Delete recipe">${svgIcon('trash-can')}</button>
                 </div>
+            </div>
+            <div class="recipe-saved-macros num">
+                <div class="recipe-saved-kcal"><b>${perKcal}</b><span>kcal / srv</span></div>
+                <div class="recipe-saved-pills">
+                    <span class="mf-macro-pill is-pro"><b>${perP}g</b> P</span>
+                    <span class="mf-macro-pill is-carb"><b>${perC}g</b> C</span>
+                    <span class="mf-macro-pill is-fat"><b>${perF}g</b> F</span>
+                    ${perFib > 0 ? `<span class="mf-macro-pill is-fib"><b>${perFib}g</b> Fib</span>` : ''}
+                </div>
+            </div>
+            <div class="recipe-saved-cta-row">
+                <button type="button" class="btn btn-soft btn-sm recipe-fit-pro-btn" title="Auto-scale servings to fit remaining protein">${svgIcon('bullseye')}<span>Fit protein</span></button>
+                <button type="button" class="btn btn-primary btn-sm recipe-log-srv-btn">${svgIcon('plus')}<span>Log 1 srv</span></button>
             </div>
             ${weighRowHtml}
         `;
@@ -911,10 +958,6 @@ function renderSavedRecipesInStudio(): void {
         if (editBtn) {
             editBtn.onclick = (): void => {
                 openRecipeBuilderModal(meal.id);
-                const formEl: any = domEl('recipe-builder-form');
-                if (formEl && typeof formEl.scrollIntoView === 'function') {
-                    formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
             };
         }
 
@@ -967,6 +1010,7 @@ function openRecipeBuilderModal(editId?: string): void {
     const idEl: any = domEl('recipe-edit-id');
     const titleEl: any = domEl('recipe-builder-title');
     const headingEl: any = domEl('recipe-form-heading');
+    const tabLbl: any = domEl('recipe-builder-tab-label');
     const resetBtn: any = domEl('recipe-reset-btn');
     const nameEl: any = domEl('recipe-name');
     const servEl: any = domEl('recipe-servings');
@@ -983,7 +1027,8 @@ function openRecipeBuilderModal(editId?: string): void {
     if (existing) {
         if (idEl) idEl.value = existing.id;
         if (titleEl) titleEl.innerText = 'Edit batch recipe';
-        if (headingEl) headingEl.innerText = `EDITING: ${existing.name.toUpperCase()}`;
+        if (headingEl) headingEl.innerText = `Editing: ${existing.name}`;
+        if (tabLbl) tabLbl.innerText = 'Edit recipe';
         if (resetBtn) resetBtn.classList.remove('hidden');
         if (nameEl) nameEl.value = existing.name;
         if (servEl) servEl.value = String(existing.servings || 1);
@@ -994,7 +1039,8 @@ function openRecipeBuilderModal(editId?: string): void {
     } else {
         if (idEl) idEl.value = '';
         if (titleEl) titleEl.innerText = 'Recipes & meal prep';
-        if (headingEl) headingEl.innerText = 'BUILD NEW BATCH RECIPE';
+        if (headingEl) headingEl.innerText = 'New batch recipe';
+        if (tabLbl) tabLbl.innerText = 'New recipe';
         if (resetBtn) resetBtn.classList.add('hidden');
         if (nameEl) nameEl.value = '';
         if (servEl) servEl.value = '4';
@@ -1012,6 +1058,8 @@ function openRecipeBuilderModal(editId?: string): void {
 
     renderSavedRecipesInStudio();
     renderRecipeBuilder();
+    const hasSaved: boolean = Array.isArray(appState.savedMeals) && appState.savedMeals.length > 0;
+    setRecipeStudioTab(existing || !hasSaved ? 'builder' : 'saved');
     showOverlay('modal-recipe-builder');
 }
 
@@ -1038,8 +1086,8 @@ function searchRecipeIngredients(rawQuery: string): void {
         const pf: FoodItem = parsed.items[0].food;
         const opt: any = document.createElement('button');
         opt.type = 'button';
-        opt.className = 'recipe-ing-opt';
-        opt.innerHTML = `<span><b>+ ${escapeHTML(pf.name)}</b> (${formatAmount(pf.servingSize)} ${escapeHTML(pf.servingUnit)})</span><span class="num">${Math.round(pf.calories)} kcal</span>`;
+        opt.className = 'recipe-ing-opt is-parsed';
+        opt.innerHTML = `<span class="min-w-0 flex-1 truncate"><b>${escapeHTML(pf.name)}</b> <small class="muted">(${formatAmount(pf.servingSize)} ${escapeHTML(pf.servingUnit)})</small></span><span class="recipe-ing-opt-right num"><span>${Math.round(pf.calories)} kcal</span><span class="recipe-opt-plus" aria-hidden="true">${svgIcon('plus')}</span></span>`;
         opt.onclick = (): void => addRecipeIngredient(pf);
         resEl.appendChild(opt);
     }
@@ -1049,7 +1097,7 @@ function searchRecipeIngredients(rawQuery: string): void {
         const opt: any = document.createElement('button');
         opt.type = 'button';
         opt.className = 'recipe-ing-opt';
-        opt.innerHTML = `<span>${escapeHTML(food.name)} <small class="muted">(${formatAmount(shown.servingSize)} ${escapeHTML(shown.servingUnit)})</small></span><span class="num muted">${Math.round(shown.calories)} kcal</span>`;
+        opt.innerHTML = `<span class="min-w-0 flex-1 truncate">${escapeHTML(food.name)} <small class="muted">(${formatAmount(shown.servingSize)} ${escapeHTML(shown.servingUnit)})</small></span><span class="recipe-ing-opt-right num"><span>${Math.round(shown.calories)} kcal</span><span class="recipe-opt-plus" aria-hidden="true">${svgIcon('plus')}</span></span>`;
         opt.onclick = (): void => addRecipeIngredient(shown);
         resEl.appendChild(opt);
     });
@@ -1077,6 +1125,11 @@ function updateRecipeIngAmount(index: number, rawAmount: string): void {
     try {
         const scaled: FoodItem = scaleFoodPortion(item, amt);
         recipeDraftItems[index] = { ...scaled, id: item.id };
+        const rowEl: any = domEl('recipe-ing-list')?.children?.[index];
+        const metaEl: any = rowEl?.querySelector?.('.recipe-ing-meta');
+        if (metaEl) {
+            metaEl.innerText = `${Math.round(Number(scaled.calories) || 0)} kcal · ${Math.round(Number(scaled.protein) || 0)}P · ${Math.round(Number(scaled.carbs) || 0)}C · ${Math.round(Number(scaled.fats) || 0)}F`;
+        }
         updateRecipeMacroSummary();
     } catch (_e) {
         // Ignore transient invalid input
@@ -1090,23 +1143,31 @@ function removeRecipeIngredient(index: number): void {
 
 function renderRecipeBuilder(): void {
     const listEl: any = domEl('recipe-ing-list');
+    const countBadge: any = domEl('recipe-ing-count');
+    if (countBadge) {
+        countBadge.classList?.toggle('hidden', recipeDraftItems.length === 0);
+        countBadge.innerText = `${recipeDraftItems.length} ${recipeDraftItems.length === 1 ? 'item' : 'items'}`;
+    }
     if (listEl) {
         listEl.innerHTML = '';
+        listEl.classList?.toggle('is-empty', recipeDraftItems.length === 0);
         if (recipeDraftItems.length === 0) {
-            listEl.innerHTML = `<p class="small muted py-2">No ingredients added yet. Search above (e.g. "500g ground beef" or "rolled oats").</p>`;
+            listEl.innerHTML = `<div class="recipe-ing-empty"><p class="recipe-ing-empty-title">No ingredients added yet</p><p class="recipe-ing-empty-sub">Search above — e.g. "500g ground beef", "rolled oats", or "basmati rice".</p></div>`;
         } else {
             recipeDraftItems.forEach((it: FoodItem, idx: number): void => {
                 const row: any = document.createElement('div');
                 row.className = 'recipe-ing-row';
                 row.innerHTML = `
                     <div class="min-w-0 flex-1">
-                        <p class="small font-semibold truncate">${escapeHTML(it.name)}</p>
-                        <p class="tiny muted num">${Math.round(Number(it.calories) || 0)} kcal · ${Math.round(Number(it.protein) || 0)}P · ${Math.round(Number(it.carbs) || 0)}C · ${Math.round(Number(it.fats) || 0)}F</p>
+                        <p class="recipe-ing-name truncate">${escapeHTML(it.name)}</p>
+                        <p class="recipe-ing-meta num">${Math.round(Number(it.calories) || 0)} kcal · ${Math.round(Number(it.protein) || 0)}P · ${Math.round(Number(it.carbs) || 0)}C · ${Math.round(Number(it.fats) || 0)}F</p>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <input type="number" step="any" min="0.1" value="${Number.isFinite(Number(it.servingSize)) ? Number(it.servingSize) : 0}" class="input" style="width:76px;min-height:32px;padding:4px 8px;font-size:13px" aria-label="Amount for ${escapeHTML(it.name)}">
-                        <span class="tiny muted" style="min-width:24px">${escapeHTML(it.servingUnit || 'g')}</span>
-                        <button type="button" class="icon-btn" aria-label="Remove ${escapeHTML(it.name)}">${svgIcon('xmark')}</button>
+                    <div class="recipe-ing-controls">
+                        <div class="input-unit recipe-ing-amt-wrap">
+                            <input type="number" step="any" min="0.1" value="${Number.isFinite(Number(it.servingSize)) ? Number(it.servingSize) : 0}" class="input num" aria-label="Amount for ${escapeHTML(it.name)}">
+                            <span>${escapeHTML(it.servingUnit || 'g')}</span>
+                        </div>
+                        <button type="button" class="icon-btn recipe-ing-rm" aria-label="Remove ${escapeHTML(it.name)}">${svgIcon('xmark')}</button>
                     </div>
                 `;
                 const inp: any = row.querySelector('input');
@@ -1154,13 +1215,25 @@ function updateRecipeMacroSummary(): void {
     let per100Html = '';
     if (cookedG > 0) {
         const f100: number = 100 / cookedG;
-        per100Html = `<div class="tiny muted mt-1 num">Per 100g cooked pot weight: <b>${Math.round(batch.kcal * f100)} kcal</b> · ${Math.round(batch.p * f100 * 10) / 10}g P · ${Math.round(batch.c * f100 * 10) / 10}g C · ${Math.round(batch.f * f100 * 10) / 10}g F (1 srv = ${Math.round(cookedG / servings)}g)</div>`;
+        per100Html = `<p class="recipe-summary-sub num">1 srv = ${Math.round(cookedG / servings)} g · Per 100g cooked: <b>${Math.round(batch.kcal * f100)} kcal</b> (${Math.round(batch.p * f100 * 10) / 10}P · ${Math.round(batch.c * f100 * 10) / 10}C · ${Math.round(batch.f * f100 * 10) / 10}F)</p>`;
     }
 
     summaryEl.innerHTML = `
-        <div class="flex items-center justify-between gap-2 num">
-            <span class="small muted">Per serving (1 / ${servings})</span>
-            <span class="small"><b>${perSrvKcal} kcal</b> · ${perSrvP}g P · ${perSrvC}g C · ${perSrvF}g F · ${perSrvFib}g Fib</span>
+        <div class="cf-live-top">
+            <div class="min-w-0 flex-1">
+                <p class="recipe-summary-kicker">Per serving (1 / ${formatAmount(servings)})</p>
+                <p class="cf-live-sub num">${recipeDraftItems.length === 0 ? 'Add ingredients below to calculate' : `Whole batch: ${Math.round(batch.kcal).toLocaleString('en-US')} kcal`}</p>
+            </div>
+            <div class="cf-live-kcal-wrap">
+                <span class="cf-live-kcal num">${perSrvKcal}</span>
+                <span class="cf-live-unit">kcal</span>
+            </div>
+        </div>
+        <div class="cf-live-pills num">
+            <span class="mf-macro-pill is-pro"><b>${perSrvP}g</b><span>Protein</span></span>
+            <span class="mf-macro-pill is-carb"><b>${perSrvC}g</b><span>Carbs</span></span>
+            <span class="mf-macro-pill is-fat"><b>${perSrvF}g</b><span>Fat</span></span>
+            <span class="mf-macro-pill is-fib"><b>${perSrvFib}g</b><span>Fiber</span></span>
         </div>
         ${per100Html}
     `;

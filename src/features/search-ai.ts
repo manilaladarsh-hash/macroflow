@@ -2798,6 +2798,8 @@ function resetCustomFoodFormFields(): void {
     if (editIdInput) editIdInput.value = '';
     const titleEl: any = domEl('custom-title');
     if (titleEl) titleEl.innerText = 'Create a food';
+    const saveLbl: any = domEl('custom-food-save-label');
+    if (saveLbl) saveLbl.innerText = 'Save food';
     domEl('custom-food-delete-btn')?.classList?.add('hidden');
 
     const noteEl: any = domEl('custom-food-note');
@@ -2834,6 +2836,83 @@ function resetCustomFoodFormFields(): void {
     });
     const customRepeatEl: any = domEl('custom-repeat-daily');
     if (customRepeatEl) customRepeatEl.checked = false;
+    updateCustomFoodPreview();
+}
+
+function updateCustomFoodPreview(): void {
+    const numVal = (id: string): number => {
+        const raw = Number(domEl(id)?.value);
+        return Number.isFinite(raw) && raw > 0 ? raw : 0;
+    };
+    const rawName: string = String(domEl('custom-food-name')?.value || '').trim();
+    const rawBrand: string = String(domEl('custom-food-brand')?.value || '').trim();
+    const size: number = numVal('custom-food-size') || 100;
+    const unit: string = String(domEl('custom-food-unit')?.value || 'g');
+    const kcal: number = numVal('custom-food-calories');
+    const pro: number = numVal('custom-food-protein');
+    const carb: number = numVal('custom-food-carbs');
+    const fat: number = numVal('custom-food-fats');
+    const fib: number = numVal('custom-food-fiber');
+
+    const nameEl: any = domEl('cf-live-name');
+    if (nameEl) {
+        nameEl.innerText = rawName || 'Untitled food';
+        nameEl.classList?.toggle('is-placeholder', !rawName);
+    }
+    const srvEl: any = domEl('cf-live-serving');
+    if (srvEl) {
+        srvEl.innerText = `Per ${formatAmount(size)} ${unit}${rawBrand ? ` · ${rawBrand}` : ''}`;
+    }
+    const kcalEl: any = domEl('cf-live-kcal');
+    if (kcalEl) kcalEl.innerText = String(Math.round(kcal));
+    const setMacro = (id: string, v: number): void => {
+        const el: any = domEl(id);
+        if (el) el.innerText = `${formatAmount(Math.round(v * 10) / 10)}g`;
+    };
+    setMacro('cf-live-pro', pro);
+    setMacro('cf-live-carb', carb);
+    setMacro('cf-live-fat', fat);
+    setMacro('cf-live-fib', fib);
+
+    // Smart auto-calculate calories helper pill (4P + 4C + 9F)
+    const calcBtn: any = domEl('custom-food-calc-kcal-btn');
+    if (calcBtn) {
+        const est: number = Math.round(pro * 4 + carb * 4 + fat * 9);
+        const showEst: boolean = est > 0 && (kcal === 0 || Math.abs(kcal - est) >= 15);
+        calcBtn.classList?.toggle('hidden', !showEst);
+        if (showEst) {
+            calcBtn.innerText = `Use ~${est} kcal`;
+            if (calcBtn.dataset) calcBtn.dataset.estKcal = String(est);
+        }
+    }
+
+    // Count non-empty micronutrients for disclosure badge
+    const microBadge: any = domEl('cf-micros-count');
+    if (microBadge) {
+        let filled = 0;
+        allCustomMicroIds().forEach((mId: string): void => {
+            if (numVal(`custom-micro-${mId}`) > 0) filled++;
+        });
+        microBadge.classList?.toggle('hidden', filled === 0);
+        if (filled > 0) microBadge.innerText = `${filled} set`;
+    }
+}
+
+function applyCalculatedCustomCalories(): void {
+    const numVal = (id: string): number => {
+        const raw = Number(domEl(id)?.value);
+        return Number.isFinite(raw) && raw > 0 ? raw : 0;
+    };
+    const est: number = Math.round(
+        numVal('custom-food-protein') * 4 +
+            numVal('custom-food-carbs') * 4 +
+            numVal('custom-food-fats') * 9
+    );
+    const calEl: any = domEl('custom-food-calories');
+    if (calEl && est > 0) {
+        calEl.value = String(est);
+        updateCustomFoodPreview();
+    }
 }
 
 function normalizeCustomUnitOption(rawUnit: string | undefined): string {
@@ -2920,6 +2999,7 @@ function openCustomFoodModal(prefill: CustomFoodPrefill | null = null): void {
         }
     }
 
+    updateCustomFoodPreview();
     showOverlay('modal-custom-food');
     const focusId: string | null = !prefill
         ? 'custom-food-name'
@@ -2954,6 +3034,8 @@ function editCustomFood(foodId: string): void {
     if (editIdInput) editIdInput.value = foodId;
     const titleEl: any = domEl('custom-title');
     if (titleEl) titleEl.innerText = 'Edit food';
+    const saveLbl: any = domEl('custom-food-save-label');
+    if (saveLbl) saveLbl.innerText = 'Update food';
     domEl('custom-food-delete-btn')?.classList?.remove('hidden');
 
     const nameEl: any = domEl('custom-food-name');
@@ -2995,6 +3077,7 @@ function editCustomFood(foodId: string): void {
         if (input) input.value = val > 0 ? formatAmount(val) : '';
     });
 
+    updateCustomFoodPreview();
     showOverlay('modal-custom-food');
     if (prefersPointer()) domEl('custom-food-name')?.focus?.();
 }

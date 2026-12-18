@@ -320,3 +320,47 @@ test('v3.33.0 unified green buttons: flat matte emerald CTAs & FAB, borderless s
     assert.match(block, /#modal-log #log-meal-seg button\.is-active\s*\{[\s\S]*border:\s*0\s*!important/);
     assert.match(block, /\.coaching-banner,\s*\.micro-score-pill\s*\{[\s\S]*border:\s*0\s*!important/);
 });
+
+test('v3.35.0 Recipes Studio & Create Food UI overhaul: two-tab recipes studio, live nutrition hero cards & macro calorie helper', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // Sticky flex sheets & grouped cards
+    assert.match(html, /class="sheet sheet-flex custom-food-sheet"/);
+    assert.match(html, /class="sheet sheet-flex sheet-wide recipe-studio-sheet"/);
+    assert.match(html, /id="custom-food-live-card"/);
+    assert.match(html, /id="recipe-studio-tabs"/);
+    assert.match(html, /data-meal="breakfast"[^>]*>Breakfast<\/button>/);
+    assert.match(css, /v3\.35\.0 RECIPES STUDIO & CREATE FOOD FULL UI OVERHAUL/);
+
+    const a = app();
+    a.run('loadSampleWeekDemo();');
+
+    // Recipes Studio opens on Saved tab when saved recipes exist, and switches cleanly to Builder tab
+    a.run('openRecipeBuilderModal();');
+    assert.equal(a.run('recipeStudioTab'), 'saved');
+    assert.ok(Number(a.document.getElementById('recipe-saved-count').innerText) >= 1);
+    a.run('setRecipeStudioTab("builder");');
+    assert.equal(a.run('recipeStudioTab'), 'builder');
+    a.run('closeRecipeBuilderModal();');
+
+    // Create a Food updates live nutrition hero card and computes macro calories cleanly
+    a.run('openCustomFoodModal();');
+    a.document.getElementById('custom-food-name').value = "Mom's Dal Tadka";
+    a.document.getElementById('custom-food-size').value = '1';
+    a.document.getElementById('custom-food-unit').value = 'katori';
+    a.document.getElementById('custom-food-protein').value = '11';
+    a.document.getElementById('custom-food-carbs').value = '28';
+    a.document.getElementById('custom-food-fats').value = '5';
+    a.document.getElementById('custom-food-fiber').value = '7';
+    a.run('updateCustomFoodPreview();');
+    assert.equal(a.document.getElementById('cf-live-name').innerText, "Mom's Dal Tadka");
+    assert.equal(a.document.getElementById('cf-live-pro').innerText, '11g');
+    assert.equal(a.document.getElementById('custom-food-calc-kcal-btn').classList.contains('hidden'), false);
+    assert.match(a.document.getElementById('custom-food-calc-kcal-btn').innerText, /201 kcal/);
+    a.run('applyCalculatedCustomCalories();');
+    assert.equal(a.document.getElementById('custom-food-calories').value, '201');
+    assert.equal(a.document.getElementById('cf-live-kcal').innerText, '201');
+    a.run('closeCustomFoodModal();');
+});
+

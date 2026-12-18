@@ -1529,56 +1529,146 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 9. CREATE / EDIT CUSTOM FOOD -->
 <div id="modal-custom-food" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="custom-title">
     <div class="overlay-backdrop" onclick="closeCustomFoodModal()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="custom-title">Create a food</h3><p>Saved to My foods on this device.</p></div>
-            <button type="button" class="icon-btn" onclick="closeCustomFoodModal()" aria-label="Close">${svgIcon('xmark')}</button>
+    <div class="sheet sheet-flex custom-food-sheet">
+        <div class="sheet-sticky-top">
+            <div class="grabber"></div>
+            <div class="sheet-head">
+                <div><h3 id="custom-title">Create a food</h3><p>Saved to My foods on this device.</p></div>
+                <button type="button" class="icon-btn" onclick="closeCustomFoodModal()" aria-label="Close">${svgIcon('xmark')}</button>
+            </div>
         </div>
-        <form class="sheet-body" onsubmit="event.preventDefault(); saveCustomFood()">
-            <input type="hidden" id="custom-food-edit-id" value="">
-            <div id="custom-food-note" class="note ai hidden"></div>
-            <div class="field"><label for="custom-food-name">Name *</label><input type="text" id="custom-food-name" placeholder="e.g. Mom's Dal Tadka or Amul Protein Lassi" class="input" required></div>
-            <div class="grid-2">
-                <div class="field"><label for="custom-food-brand">Brand</label><input type="text" id="custom-food-brand" placeholder="Optional" class="input"></div>
-                <div class="field"><label for="custom-food-barcode">Barcode</label><input type="text" id="custom-food-barcode" inputmode="numeric" placeholder="Optional (EAN / UPC / JAN)" class="input mono"></div>
-                <div class="field"><label for="custom-food-size">Serving size *</label><input type="number" id="custom-food-size" value="100" step="any" min="0" inputmode="decimal" class="input"></div>
-                <div class="field"><label for="custom-food-unit">Unit</label>
-                    <select id="custom-food-unit" class="select">
-                        <option value="g">grams (g)</option>
-                        <option value="ml">millilitres (ml)</option>
-                        <option value="oz">ounces (oz)</option>
-                        <option value="katori">katori</option>
-                        <option value="bowl">bowl</option>
-                        <option value="cup">cup</option>
-                        <option value="packet">packet</option>
-                        <option value="can">can</option>
-                        <option value="bottle">bottle</option>
-                        <option value="tablet">tablet(s)</option>
-                        <option value="pcs">pieces</option>
-                        <option value="serving">serving</option>
-                    </select>
+        <form id="custom-food-form" class="sheet-flex-form" onsubmit="event.preventDefault(); saveCustomFood()" oninput="if (typeof updateCustomFoodPreview === 'function') updateCustomFoodPreview()" onchange="if (typeof updateCustomFoodPreview === 'function') updateCustomFoodPreview()">
+            <div class="sheet-scroll-body cf-scroll-body">
+                <input type="hidden" id="custom-food-edit-id" value="">
+                <div id="custom-food-note" class="note ai hidden"></div>
+
+                <div class="cf-live-card" id="custom-food-live-card" aria-live="polite">
+                    <div class="cf-live-top">
+                        <div class="min-w-0 flex-1">
+                            <p class="cf-live-name" id="cf-live-name">Untitled food</p>
+                            <p class="cf-live-sub" id="cf-live-serving">Per 100 g</p>
+                        </div>
+                        <div class="cf-live-kcal-wrap">
+                            <span class="cf-live-kcal num" id="cf-live-kcal">0</span>
+                            <span class="cf-live-unit">kcal</span>
+                        </div>
+                    </div>
+                    <div class="cf-live-pills num">
+                        <span class="mf-macro-pill is-pro"><b id="cf-live-pro">0g</b><span>Protein</span></span>
+                        <span class="mf-macro-pill is-carb"><b id="cf-live-carb">0g</b><span>Carbs</span></span>
+                        <span class="mf-macro-pill is-fat"><b id="cf-live-fat">0g</b><span>Fat</span></span>
+                        <span class="mf-macro-pill is-fib"><b id="cf-live-fib">0g</b><span>Fiber</span></span>
+                    </div>
                 </div>
+
+                <section class="cf-card" aria-label="Basics and serving">
+                    <div class="cf-card-head">
+                        <span class="cf-card-title">Basics &amp; serving</span>
+                    </div>
+                    <div class="field">
+                        <label for="custom-food-name">Food name *</label>
+                        <input type="text" id="custom-food-name" placeholder="e.g. Mom's Dal Tadka or Greek Yogurt" class="input" required>
+                    </div>
+                    <div class="grid-2 cf-row-gap">
+                        <div class="field">
+                            <label for="custom-food-size">Serving size *</label>
+                            <input type="number" id="custom-food-size" value="100" step="any" min="0" inputmode="decimal" class="input">
+                        </div>
+                        <div class="field">
+                            <label for="custom-food-unit">Unit</label>
+                            <select id="custom-food-unit" class="select">
+                                <option value="g">grams (g)</option>
+                                <option value="ml">millilitres (ml)</option>
+                                <option value="oz">ounces (oz)</option>
+                                <option value="katori">katori</option>
+                                <option value="bowl">bowl</option>
+                                <option value="cup">cup</option>
+                                <option value="packet">packet</option>
+                                <option value="can">can</option>
+                                <option value="bottle">bottle</option>
+                                <option value="tablet">tablet(s)</option>
+                                <option value="pcs">pieces</option>
+                                <option value="serving">serving</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="cf-helper-text">Enter nutrition below for one serving of the size above.</p>
+                    <div class="grid-2 cf-row-gap">
+                        <div class="field">
+                            <label for="custom-food-brand">Brand</label>
+                            <input type="text" id="custom-food-brand" placeholder="Optional" class="input">
+                        </div>
+                        <div class="field">
+                            <label for="custom-food-barcode">Barcode</label>
+                            <input type="text" id="custom-food-barcode" inputmode="numeric" placeholder="EAN / UPC" class="input mono">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="cf-card" aria-label="Nutrition per serving">
+                    <div class="cf-card-head">
+                        <span class="cf-card-title">Nutrition per serving</span>
+                        <button type="button" id="custom-food-calc-kcal-btn" class="cf-calc-pill hidden" onclick="applyCalculatedCustomCalories()"></button>
+                    </div>
+                    <div class="field cf-kcal-field">
+                        <label for="custom-food-calories">Calories *</label>
+                        <div class="input-unit">
+                            <input type="number" id="custom-food-calories" step="any" min="0" inputmode="decimal" placeholder="0" class="input num" required>
+                            <span>kcal</span>
+                        </div>
+                    </div>
+                    <div class="grid-2 cf-macro-grid">
+                        <div class="field">
+                            <label for="custom-food-protein"><span class="cf-dot is-pro" aria-hidden="true"></span>Protein</label>
+                            <div class="input-unit"><input type="number" id="custom-food-protein" step="any" min="0" inputmode="decimal" placeholder="0" class="input num"><span>g</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="custom-food-carbs"><span class="cf-dot is-carb" aria-hidden="true"></span>Carbs</label>
+                            <div class="input-unit"><input type="number" id="custom-food-carbs" step="any" min="0" inputmode="decimal" placeholder="0" class="input num"><span>g</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="custom-food-fats"><span class="cf-dot is-fat" aria-hidden="true"></span>Fat</label>
+                            <div class="input-unit"><input type="number" id="custom-food-fats" step="any" min="0" inputmode="decimal" placeholder="0" class="input num"><span>g</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="custom-food-fiber"><span class="cf-dot is-fib" aria-hidden="true"></span>Fiber</label>
+                            <div class="input-unit"><input type="number" id="custom-food-fiber" step="any" min="0" inputmode="decimal" placeholder="0" class="input num"><span>g</span></div>
+                        </div>
+                    </div>
+                    <div class="cf-sub-divider"><span>Optional label details</span></div>
+                    <div class="grid-3 cf-extra-grid">
+                        <div class="field">
+                            <label for="custom-food-sugar">Total sugar</label>
+                            <div class="input-unit"><input type="number" id="custom-food-sugar" step="any" min="0" inputmode="decimal" placeholder="0" class="input num"><span>g</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="custom-food-added-sugar">Added sugar</label>
+                            <div class="input-unit"><input type="number" id="custom-food-added-sugar" step="any" min="0" inputmode="decimal" placeholder="0" class="input num"><span>g</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="custom-food-satfat">Sat. fat</label>
+                            <div class="input-unit"><input type="number" id="custom-food-satfat" step="any" min="0" inputmode="decimal" placeholder="0" class="input num"><span>g</span></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="cf-card cf-card-extras" aria-label="Micronutrients and schedule">
+                    <button type="button" class="disclosure cf-micros-disclosure" onclick="toggleCustomMicrosSection()" aria-expanded="false" id="custom-micros-toggle">
+                        <span class="cf-micros-title">All 26 vitamins &amp; minerals <span class="cf-micros-badge hidden" id="cf-micros-count"></span></span>
+                        <span id="custom-micros-chevron" class="chevron-wrap">${svgIcon('chevron-down')}</span>
+                    </button>
+                    <div id="custom-micros-content" class="hidden grid-2 cf-micros-grid">
+                        ${renderCustomMicroInputsHtml()}
+                    </div>
+                    <label class="check cf-repeat-check">
+                        <input type="checkbox" id="custom-repeat-daily">
+                        <span><b>Auto-log every day</b><small>Great for daily vitamins, supplements, or morning staples</small></span>
+                    </label>
+                </section>
             </div>
-            <p class="tiny faint -mt-1">Enter nutrition for one serving of the size above.</p>
-            <div class="grid-2">
-                <div class="field"><label for="custom-food-calories">Calories *</label><div class="input-unit"><input type="number" id="custom-food-calories" step="any" min="0" inputmode="decimal" placeholder="0" class="input" required><span>kcal</span></div></div>
-                <div class="field"><label for="custom-food-protein">Protein</label><div class="input-unit"><input type="number" id="custom-food-protein" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="custom-food-carbs">Carbs</label><div class="input-unit"><input type="number" id="custom-food-carbs" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="custom-food-fats">Fat</label><div class="input-unit"><input type="number" id="custom-food-fats" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="custom-food-fiber">Fiber</label><div class="input-unit"><input type="number" id="custom-food-fiber" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="custom-food-sugar">Total sugar</label><div class="input-unit"><input type="number" id="custom-food-sugar" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="custom-food-added-sugar">Added sugar</label><div class="input-unit"><input type="number" id="custom-food-added-sugar" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="custom-food-satfat">Saturated fat</label><div class="input-unit"><input type="number" id="custom-food-satfat" step="any" min="0" inputmode="decimal" placeholder="0" class="input"><span>g</span></div></div>
-            </div>
-            <button type="button" class="disclosure" onclick="toggleCustomMicrosSection()" aria-expanded="false" id="custom-micros-toggle"><span>All 26 vitamins &amp; minerals (optional)</span><span id="custom-micros-chevron" class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
-            <div id="custom-micros-content" class="hidden grid-2" style="margin-top:8px">
-                ${renderCustomMicroInputsHtml()}
-            </div>
-            <label class="check"><input type="checkbox" id="custom-repeat-daily">Auto-log every day (vitamins &amp; daily staples)</label>
-            <div class="sheet-actions">
+            <div class="sheet-sticky-bottom sheet-actions">
                 <button type="button" id="custom-food-delete-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="deleteCustomFood()" aria-label="Delete custom food">${svgIcon('trash-can')}<span>Delete</span></button>
-                <button type="submit" class="btn btn-primary">${svgIcon('floppy-disk')}<span>Save food</span></button>
+                <button type="submit" class="btn btn-primary">${svgIcon('floppy-disk')}<span id="custom-food-save-label">Save food</span></button>
             </div>
         </form>
     </div>
@@ -2211,74 +2301,106 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 </div>
 
 <!-- 18. RECIPES & MEAL-PREP STUDIO -->
-<div id="modal-recipe-builder" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recipe-builder-title">
+<div id="modal-recipe-builder" class="overlay hidden" data-active-recipe-tab="saved" role="dialog" aria-modal="true" aria-labelledby="recipe-builder-title">
     <div class="overlay-backdrop" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')"></div>
-    <div class="sheet sheet-wide">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div>
-                <h3 id="recipe-builder-title">Recipes &amp; meal prep</h3>
-                <p>Log saved recipes by serving or cooked pot weight (g), or build a new batch recipe below.</p>
+    <div class="sheet sheet-flex sheet-wide recipe-studio-sheet">
+        <div class="sheet-sticky-top">
+            <div class="grabber"></div>
+            <div class="sheet-head">
+                <div>
+                    <h3 id="recipe-builder-title">Recipes &amp; meal prep</h3>
+                    <p>Batch cook once, log by serving or bowl weight.</p>
+                </div>
+                <button type="button" class="icon-btn" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
-            <button type="button" class="icon-btn" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')" aria-label="Close">${svgIcon('xmark')}</button>
+            <div class="seg recipe-studio-tabs" id="recipe-studio-tabs" role="tablist" aria-label="Recipes view">
+                <button type="button" role="tab" id="recipe-tab-btn-saved" data-recipe-tab="saved" class="is-active" aria-selected="true" onclick="if (typeof setRecipeStudioTab === 'function') setRecipeStudioTab('saved')">Saved <span class="recipe-tab-count" id="recipe-saved-count">0</span></button>
+                <button type="button" role="tab" id="recipe-tab-btn-builder" data-recipe-tab="builder" aria-selected="false" onclick="if (typeof setRecipeStudioTab === 'function') setRecipeStudioTab('builder')"><span id="recipe-builder-tab-label">New recipe</span></button>
+            </div>
         </div>
 
-        <section id="recipe-saved-section" class="recipe-saved-section hidden" aria-label="Saved recipes">
-            <div class="recipe-saved-head">
-                <span class="mono-kicker">SAVED RECIPES</span>
-                <div class="ql-meal-pills" id="recipe-saved-meal-pills" role="group" aria-label="Log recipe to meal">
-                    <button type="button" data-meal="breakfast" onclick="setRecipeLogMeal('breakfast')" title="Log recipe to Breakfast" aria-label="Log to Breakfast">B</button>
-                    <button type="button" data-meal="lunch" onclick="setRecipeLogMeal('lunch')" title="Log recipe to Lunch" aria-label="Log to Lunch">L</button>
-                    <button type="button" data-meal="dinner" onclick="setRecipeLogMeal('dinner')" title="Log recipe to Dinner" aria-label="Log to Dinner">D</button>
-                    <button type="button" data-meal="snacks" onclick="setRecipeLogMeal('snacks')" title="Log recipe to Snacks" aria-label="Log to Snacks">S</button>
+        <div class="sheet-scroll-body recipe-studio-scroll">
+            <section id="recipe-saved-section" class="recipe-saved-section recipe-tab-saved hidden" aria-label="Saved recipes">
+                <div class="recipe-meal-picker-wrap">
+                    <span class="recipe-meal-picker-label">Log to</span>
+                    <div class="recipe-meal-pills" id="recipe-saved-meal-pills" role="group" aria-label="Log recipe to meal">
+                        <button type="button" data-meal="breakfast" onclick="setRecipeLogMeal('breakfast')" aria-label="Log to Breakfast">Breakfast</button>
+                        <button type="button" data-meal="lunch" onclick="setRecipeLogMeal('lunch')" aria-label="Log to Lunch">Lunch</button>
+                        <button type="button" data-meal="dinner" onclick="setRecipeLogMeal('dinner')" aria-label="Log to Dinner">Dinner</button>
+                        <button type="button" data-meal="snacks" onclick="setRecipeLogMeal('snacks')" aria-label="Log to Snacks">Snacks</button>
+                    </div>
                 </div>
-            </div>
-            <div id="recipe-saved-list" class="recipe-saved-list"></div>
-        </section>
+                <div id="recipe-saved-list" class="recipe-saved-list"></div>
+            </section>
 
-        <div class="recipe-builder-divider" id="recipe-builder-divider">
-            <span class="mono-kicker" id="recipe-form-heading">BUILD NEW BATCH RECIPE</span>
-            <button type="button" id="recipe-reset-btn" class="btn btn-ghost btn-sm hidden" onclick="resetRecipeBuilderForm()">New recipe</button>
+            <div id="recipe-saved-empty" class="recipe-empty-card recipe-tab-saved hidden">
+                <div class="recipe-empty-ico" aria-hidden="true">${svgIcon('utensils')}</div>
+                <p class="recipe-empty-title">No saved recipes yet</p>
+                <p class="recipe-empty-sub">Combine ingredients once to log servings or exact weighed bowls in one tap.</p>
+                <button type="button" class="btn btn-primary btn-sm" onclick="if (typeof setRecipeStudioTab === 'function') setRecipeStudioTab('builder')">${svgIcon('plus')}<span>Create your first recipe</span></button>
+            </div>
+
+            <form class="recipe-builder-form recipe-tab-builder" id="recipe-builder-form" onsubmit="event.preventDefault(); saveRecipeBuilder()">
+                <input type="hidden" id="recipe-edit-id" value="">
+                <div class="recipe-builder-divider" id="recipe-builder-divider">
+                    <span class="cf-card-title" id="recipe-form-heading">New batch recipe</span>
+                    <button type="button" id="recipe-reset-btn" class="btn btn-soft btn-sm hidden" onclick="resetRecipeBuilderForm()">Start fresh</button>
+                </div>
+
+                <div id="recipe-macro-summary" class="recipe-macro-summary" aria-live="polite"></div>
+
+                <section class="cf-card" aria-label="Recipe details">
+                    <div class="cf-card-head">
+                        <span class="cf-card-title">Recipe details</span>
+                    </div>
+                    <div class="field">
+                        <label for="recipe-name">Recipe name *</label>
+                        <input type="text" id="recipe-name" class="input" placeholder="e.g. Turkey Chili Meal-Prep Batch" maxlength="80" required>
+                    </div>
+                    <div class="grid-2 cf-row-gap">
+                        <div class="field">
+                            <label for="recipe-servings">Total servings</label>
+                            <div class="input-unit">
+                                <input type="number" id="recipe-servings" class="input num" min="0.5" max="100" step="0.5" value="4" inputmode="decimal" oninput="if (typeof updateRecipeMacroSummary === 'function') updateRecipeMacroSummary(); else if (typeof renderRecipeBuilder === 'function') renderRecipeBuilder()">
+                                <span>srv</span>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="recipe-cooked-weight">Cooked pot weight</label>
+                            <div class="input-unit">
+                                <input type="number" id="recipe-cooked-weight" class="input num" placeholder="Optional" min="0" step="1" inputmode="numeric" oninput="if (typeof updateRecipeMacroSummary === 'function') updateRecipeMacroSummary(); else if (typeof renderRecipeBuilder === 'function') renderRecipeBuilder()">
+                                <span>g</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="cf-helper-text">Add cooked pot weight to weigh exact bowls on a kitchen scale later.</p>
+                </section>
+
+                <section class="cf-card" aria-label="Recipe ingredients">
+                    <div class="cf-card-head">
+                        <span class="cf-card-title">Ingredients</span>
+                        <span class="cf-micros-badge hidden" id="recipe-ing-count">0</span>
+                    </div>
+                    <div class="field recipe-ing-adder">
+                        <div class="recipe-search-wrap">
+                            ${svgIcon('magnifying-glass')}
+                            <input type="search" id="recipe-ing-query" class="input" autocomplete="off" placeholder='Search foods or "500g chicken"…' oninput="searchRecipeIngredients(this.value)">
+                        </div>
+                        <div id="recipe-ing-results" class="recipe-ing-results hidden"></div>
+                    </div>
+                    <div id="recipe-ing-list" class="recipe-ing-list"></div>
+                </section>
+            </form>
         </div>
 
-        <form class="sheet-body" id="recipe-builder-form" onsubmit="event.preventDefault(); saveRecipeBuilder()">
-            <input type="hidden" id="recipe-edit-id" value="">
-            <div class="field">
-                <label for="recipe-name">Recipe name *</label>
-                <input type="text" id="recipe-name" class="input" placeholder="e.g. Turkey Chili Meal-Prep Batch" maxlength="80" required>
-            </div>
-            <div class="grid-2">
-                <div class="field">
-                    <label for="recipe-servings">Total servings</label>
-                    <div class="input-unit">
-                        <input type="number" id="recipe-servings" class="input" min="0.5" max="100" step="0.5" value="4" inputmode="decimal" oninput="if (typeof updateRecipeMacroSummary === 'function') updateRecipeMacroSummary(); else if (typeof renderRecipeBuilder === 'function') renderRecipeBuilder()">
-                        <span>servings</span>
-                    </div>
-                </div>
-                <div class="field">
-                    <label for="recipe-cooked-weight">Cooked pot weight (optional)</label>
-                    <div class="input-unit">
-                        <input type="number" id="recipe-cooked-weight" class="input" placeholder="e.g. 1480" min="0" step="1" inputmode="numeric" oninput="if (typeof updateRecipeMacroSummary === 'function') updateRecipeMacroSummary(); else if (typeof renderRecipeBuilder === 'function') renderRecipeBuilder()">
-                        <span>g</span>
-                    </div>
-                </div>
-            </div>
-            <div class="field recipe-ing-adder">
-                <label for="recipe-ing-query">Add ingredients</label>
-                <div class="recipe-search-wrap">
-                    ${svgIcon('magnifying-glass')}
-                    <input type="search" id="recipe-ing-query" class="input" autocomplete="off" placeholder="Search staples or custom foods to add…" oninput="searchRecipeIngredients(this.value)">
-                </div>
-                <div id="recipe-ing-results" class="recipe-ing-results"></div>
-            </div>
-            <div id="recipe-ing-list" class="recipe-ing-list"></div>
-            <div id="recipe-macro-summary" class="recipe-macro-summary" aria-live="polite"></div>
-            <div class="sheet-actions">
-                <button type="button" id="recipe-delete-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="deleteRecipeBuilder()" aria-label="Delete recipe">${svgIcon('trash-can')}<span>Delete</span></button>
-                <button type="button" class="btn btn-ghost" style="flex:0 0 auto" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')">Cancel</button>
-                <button type="button" id="recipe-save-btn" class="btn btn-primary" onclick="saveRecipeBuilder()">${svgIcon('floppy-disk')}<span>Save recipe</span></button>
-            </div>
-        </form>
+        <div class="sheet-sticky-bottom sheet-actions recipe-footer-saved recipe-tab-saved">
+            <button type="button" class="btn btn-primary" onclick="if (typeof startNewRecipeInStudio === 'function') startNewRecipeInStudio(); else if (typeof setRecipeStudioTab === 'function') setRecipeStudioTab('builder')">${svgIcon('plus')}<span>Build new recipe</span></button>
+        </div>
+        <div class="sheet-sticky-bottom sheet-actions recipe-footer-builder recipe-tab-builder">
+            <button type="button" id="recipe-delete-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="deleteRecipeBuilder()" aria-label="Delete recipe">${svgIcon('trash-can')}<span>Delete</span></button>
+            <button type="button" class="btn btn-soft" style="flex:0 0 auto" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')">Cancel</button>
+            <button type="button" id="recipe-save-btn" class="btn btn-primary" onclick="saveRecipeBuilder()">${svgIcon('floppy-disk')}<span>Save recipe</span></button>
+        </div>
     </div>
 </div>
 
