@@ -410,5 +410,23 @@ test('v3.40.0 centered Today hero card: larger concentric rings centered symmetr
     assert.match(css, /#tab-content-nutrition \.hero \.rings\s*\{[\s\S]*width:\s*132px\s*!important/);
 });
 
+test('v3.41.0 Liquid Glass bottom tab bar: refractive sliding lens, chromatic rim, interactive scrub & reduced-motion support', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    assert.match(html, /id="bottom-nav-inner"/);
+    assert.match(html, /id="nav-glass-pill"/);
+    assert.match(html, /class="nav-glass-sheen"/);
+    assert.match(css, /v3\.41\.0 LIQUID GLASS BOTTOM TAB BAR/);
+    assert.match(css, /--lg-rim-prism:/);
+    assert.match(css, /\.nav-glass-pill\.is-gliding,\s*\.nav-glass-pill\.is-scrubbing/);
+    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.nav-glass-pill/);
+
+    const a = app();
+    a.run('switchTab("dashboard"); switchTab("progress"); switchTab("nutrition");');
+    assert.equal(a.document.getElementById('mb-nutrition').classList.contains('is-active'), true);
+});
+
+
 
 

@@ -1123,7 +1123,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <button type="button" onclick="openLogSheet()" id="mb-log" class="nav-fab" aria-label="Log food, water, exercise or weight">${svgIcon('plus')}</button>
 
 <nav class="bottom-nav" id="bottom-nav" aria-label="Main">
-    <div class="inner">
+    <div class="inner" id="bottom-nav-inner">
+        <div class="nav-glass-pill" id="nav-glass-pill" aria-hidden="true"><span class="nav-glass-sheen"></span></div>
         <button type="button" onclick="switchTab('nutrition')" id="mb-nutrition" class="nav-btn is-active">${svgIcon('house')}<span>Today</span></button>
         <button type="button" onclick="switchTab('diary')" id="mb-diary" class="nav-btn">${svgIcon('book-open')}<span>Diary</span></button>
         <button type="button" onclick="switchTab('dashboard')" id="mb-dashboard" class="nav-btn">${svgIcon('chart-simple')}<span>Nutrition</span></button>

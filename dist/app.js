@@ -7514,7 +7514,8 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 <button type="button" onclick="openLogSheet()" id="mb-log" class="nav-fab" aria-label="Log food, water, exercise or weight">${svgIcon('plus')}</button>
 
 <nav class="bottom-nav" id="bottom-nav" aria-label="Main">
-    <div class="inner">
+    <div class="inner" id="bottom-nav-inner">
+        <div class="nav-glass-pill" id="nav-glass-pill" aria-hidden="true"><span class="nav-glass-sheen"></span></div>
         <button type="button" onclick="switchTab('nutrition')" id="mb-nutrition" class="nav-btn is-active">${svgIcon('house')}<span>Today</span></button>
         <button type="button" onclick="switchTab('diary')" id="mb-diary" class="nav-btn">${svgIcon('book-open')}<span>Diary</span></button>
         <button type="button" onclick="switchTab('dashboard')" id="mb-dashboard" class="nav-btn">${svgIcon('chart-simple')}<span>Nutrition</span></button>
@@ -31809,6 +31810,314 @@ day: 'numeric'
 };
 return d.toLocaleDateString('en-US', options);
 }
+const MOBILE_NAV_TAB_ORDER = ['nutrition', 'dashboard', 'progress', 'settings'];
+let navGlassActiveId = '';
+let navGlassLastX = 0;
+let navGlassBurstTimer = null;
+let navGlassSettleTimer = null;
+let navGlassBound = false;
+let navGlassSuppressClickUntil = 0;
+function resolveMobileGlassTabId(activeId) {
+return activeId === 'diary' ? 'nutrition' : MOBILE_NAV_TAB_ORDER.includes(activeId) ? activeId : 'nutrition';
+}
+function setNavGlassStyle(pill, x, w, sx = 1, sy = 1) {
+if (!pill || !pill.style)
+return;
+if (typeof pill.style.setProperty === 'function') {
+pill.style.setProperty('--glass-x', `${x.toFixed(1)}px`);
+pill.style.setProperty('--glass-w', `${w.toFixed(1)}px`);
+pill.style.setProperty('--glass-sx', sx.toFixed(3));
+pill.style.setProperty('--glass-sy', sy.toFixed(3));
+}
+else {
+pill.style['--glass-x'] = `${x.toFixed(1)}px`;
+pill.style['--glass-w'] = `${w.toFixed(1)}px`;
+pill.style['--glass-sx'] = sx.toFixed(3);
+pill.style['--glass-sy'] = sy.toFixed(3);
+}
+}
+function clearNavLensHover() {
+for (const id of MOBILE_NAV_TAB_ORDER) {
+const btn = domEl(`mb-${id}`);
+if (btn && btn.classList)
+btn.classList.remove('is-lens-over');
+}
+}
+function syncNavGlassPill(activeId, animate = true) {
+const inner = domEl('bottom-nav-inner');
+const pill = domEl('nav-glass-pill');
+if (!inner || !pill)
+return;
+const resolvedId = resolveMobileGlassTabId(activeId);
+const targetBtn = domEl(`mb-${resolvedId}`);
+if (!targetBtn) {
+navGlassActiveId = resolvedId;
+return;
+}
+const innerW = typeof inner.clientWidth === 'number' ? inner.clientWidth : 0;
+const btnW = typeof targetBtn.offsetWidth === 'number' ? targetBtn.offsetWidth : 0;
+const btnX = typeof targetBtn.offsetLeft === 'number' ? targetBtn.offsetLeft : 0;
+if (innerW <= 0 || btnW <= 0) {
+navGlassActiveId = resolvedId;
+return;
+}
+const x = btnX;
+const w = btnW;
+const wasReady = Boolean(pill.classList && pill.classList.contains('is-ready'));
+const changed = wasReady && navGlassActiveId !== '' && navGlassActiveId !== resolvedId;
+const prefersReduced = typeof window !== 'undefined' &&
+typeof window.matchMedia === 'function' &&
+window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (inner.classList)
+inner.classList.add('has-glass-pill');
+if (navGlassBurstTimer !== null) {
+clearTimeout(navGlassBurstTimer);
+navGlassBurstTimer = null;
+}
+if (navGlassSettleTimer !== null) {
+clearTimeout(navGlassSettleTimer);
+navGlassSettleTimer = null;
+}
+if (!wasReady || !animate || prefersReduced) {
+if (pill.classList) {
+pill.classList.add('is-instant');
+pill.classList.remove('is-gliding', 'is-scrubbing');
+}
+clearNavLensHover();
+setNavGlassStyle(pill, x, w, 1, 1);
+if (pill.classList)
+pill.classList.add('is-ready');
+void pill.offsetWidth;
+if (pill.classList)
+pill.classList.remove('is-instant');
+}
+else if (changed) {
+const dist = Math.abs(x - navGlassLastX);
+const stretchX = Math.min(1.14, 1.05 + dist / 1100);
+const swellY = 1.06;
+if (pill.classList) {
+pill.classList.remove('is-scrubbing');
+pill.classList.add('is-gliding');
+}
+clearNavLensHover();
+if (targetBtn.classList)
+targetBtn.classList.add('is-lens-over');
+setNavGlassStyle(pill, x, w, stretchX, swellY);
+navGlassBurstTimer = setTimeout(() => {
+setNavGlassStyle(pill, x, w, 1.01, 1.04);
+navGlassBurstTimer = null;
+}, 150);
+navGlassSettleTimer = setTimeout(() => {
+setNavGlassStyle(pill, x, w, 1, 1);
+if (pill.classList)
+pill.classList.remove('is-gliding');
+clearNavLensHover();
+navGlassSettleTimer = null;
+}, 390);
+}
+else {
+setNavGlassStyle(pill, x, w, 1, 1);
+if (pill.classList)
+pill.classList.remove('is-gliding', 'is-scrubbing');
+clearNavLensHover();
+}
+navGlassActiveId = resolvedId;
+navGlassLastX = x;
+}
+function initNavGlassBar() {
+if (navGlassBound || typeof window === 'undefined')
+return;
+const inner = domEl('bottom-nav-inner');
+const pill = domEl('nav-glass-pill');
+if (!inner || !pill || typeof inner.addEventListener !== 'function')
+return;
+navGlassBound = true;
+let pointerId = null;
+let startX = 0;
+let prevX = 0;
+let prevTime = 0;
+let isScrubbing = false;
+let hoverTabId = '';
+let pillW = 72;
+let minX = 4;
+let maxX = 240;
+let innerContentLeft = 0;
+let tabSlots = [];
+const measureSlots = () => {
+if (typeof inner.getBoundingClientRect !== 'function')
+return;
+const ir = inner.getBoundingClientRect();
+if (!ir || ir.width <= 0)
+return;
+innerContentLeft = ir.left + (Number(inner.clientLeft) || 0);
+tabSlots = [];
+for (const id of MOBILE_NAV_TAB_ORDER) {
+const btn = domEl(`mb-${id}`);
+if (!btn)
+continue;
+const bw = typeof btn.offsetWidth === 'number' ? btn.offsetWidth : 0;
+const bx = typeof btn.offsetLeft === 'number' ? btn.offsetLeft : 0;
+if (bw <= 0)
+continue;
+tabSlots.push({
+id,
+x: bx,
+w: bw,
+cx: bx + bw / 2,
+btn
+});
+}
+if (tabSlots.length > 0) {
+pillW = tabSlots[0].w;
+minX = tabSlots[0].x;
+maxX = tabSlots[tabSlots.length - 1].x;
+}
+};
+const nearestSlot = (centerX) => {
+if (!tabSlots.length)
+return null;
+let best = tabSlots[0];
+let bestDist = Math.abs(centerX - best.cx);
+for (let i = 1; i < tabSlots.length; i++) {
+const d = Math.abs(centerX - tabSlots[i].cx);
+if (d < bestDist) {
+bestDist = d;
+best = tabSlots[i];
+}
+}
+return best;
+};
+inner.addEventListener('click', (ev) => {
+if (Date.now() < navGlassSuppressClickUntil) {
+ev.preventDefault();
+ev.stopPropagation();
+}
+}, true);
+inner.addEventListener('pointerdown', (ev) => {
+if (typeof ev.button === 'number' && ev.button > 0)
+return;
+const btnTarget = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('.nav-btn') : null;
+if (!btnTarget)
+return;
+measureSlots();
+if (!tabSlots.length)
+return;
+pointerId = ev.pointerId;
+startX = ev.clientX;
+prevX = ev.clientX;
+prevTime = Date.now();
+isScrubbing = false;
+hoverTabId = '';
+});
+inner.addEventListener('pointermove', (ev) => {
+if (pointerId === null || ev.pointerId !== pointerId)
+return;
+const dx = ev.clientX - startX;
+if (!isScrubbing) {
+if (Math.abs(dx) < 6)
+return;
+isScrubbing = true;
+if (navGlassBurstTimer !== null) {
+clearTimeout(navGlassBurstTimer);
+navGlassBurstTimer = null;
+}
+if (navGlassSettleTimer !== null) {
+clearTimeout(navGlassSettleTimer);
+navGlassSettleTimer = null;
+}
+try {
+if (typeof inner.setPointerCapture === 'function')
+inner.setPointerCapture(pointerId);
+}
+catch {
+}
+if (pill.classList) {
+pill.classList.remove('is-gliding');
+pill.classList.add('is-scrubbing', 'is-ready');
+}
+if (inner.classList)
+inner.classList.add('has-glass-pill');
+}
+const now = Date.now();
+const dt = Math.max(8, now - prevTime);
+const vx = (ev.clientX - prevX) / dt;
+prevX = ev.clientX;
+prevTime = now;
+const rawLeft = ev.clientX - innerContentLeft - pillW / 2;
+let clampedX = rawLeft;
+if (rawLeft < minX)
+clampedX = minX - Math.min(6, (minX - rawLeft) * 0.25);
+else if (rawLeft > maxX)
+clampedX = maxX + Math.min(6, (rawLeft - maxX) * 0.25);
+const speed = Math.abs(vx);
+const sx = 1.04 + Math.min(0.12, speed * 0.10);
+const sy = 1.07 - Math.min(0.04, speed * 0.03);
+const slot = nearestSlot(clampedX + pillW / 2);
+const activeW = slot ? slot.w : pillW;
+setNavGlassStyle(pill, clampedX, activeW, sx, sy);
+navGlassLastX = clampedX;
+if (slot && slot.id !== hoverTabId) {
+const firstHover = hoverTabId === '';
+hoverTabId = slot.id;
+clearNavLensHover();
+if (slot.btn && slot.btn.classList)
+slot.btn.classList.add('is-lens-over');
+if (!firstHover) {
+try {
+if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+navigator.vibrate(5);
+}
+}
+catch {
+}
+}
+}
+});
+const finishScrub = (ev, canceled) => {
+if (pointerId === null || ev.pointerId !== pointerId)
+return;
+const wasScrubbing = isScrubbing;
+const targetId = hoverTabId;
+pointerId = null;
+isScrubbing = false;
+if (!wasScrubbing)
+return;
+navGlassSuppressClickUntil = Date.now() + 360;
+try {
+if (typeof inner.releasePointerCapture === 'function')
+inner.releasePointerCapture(ev.pointerId);
+}
+catch {
+}
+if (pill.classList)
+pill.classList.remove('is-scrubbing');
+clearNavLensHover();
+const currentId = resolveMobileGlassTabId(appState.activeTab || 'nutrition');
+if (!canceled && targetId && targetId !== currentId) {
+switchTab(targetId);
+}
+else {
+syncNavGlassPill(currentId, true);
+}
+};
+inner.addEventListener('pointerup', (ev) => finishScrub(ev, false));
+inner.addEventListener('pointercancel', (ev) => finishScrub(ev, true));
+if (typeof ResizeObserver !== 'undefined') {
+try {
+const ro = new ResizeObserver(() => {
+syncNavGlassPill(navGlassActiveId || appState.activeTab || 'nutrition', false);
+});
+ro.observe(inner);
+}
+catch {
+}
+}
+if (typeof requestAnimationFrame === 'function') {
+requestAnimationFrame(() => {
+syncNavGlassPill(appState.activeTab || 'nutrition', false);
+});
+}
+}
 function syncNavButtons(activeId) {
 const navIds = ['nutrition', 'diary', 'dashboard', 'progress', 'settings'];
 for (const id of navIds) {
@@ -31827,6 +32136,7 @@ btn.removeAttribute('aria-current');
 }
 }
 }
+syncNavGlassPill(activeId, true);
 }
 function syncProgressSubTabControls(sub) {
 const validSub = ['weight', 'strength', 'calories'].includes(sub) ? sub : 'weight';
@@ -32966,7 +33276,10 @@ return;
 swipeBound = true;
 const body = document.body;
 body.addEventListener('touchstart', (e) => {
+const t = e.target;
+const onBottomNav = Boolean(t && typeof t.closest === 'function' && t.closest('#bottom-nav'));
 swipeTracking =
+!onBottomNav &&
 overlayStack.length === 0 &&
 appState.activeTab === 'nutrition' &&
 e.touches.length === 1;
@@ -33162,6 +33475,7 @@ if (!hadSavedState && !appState.onboarded && !isOverlayOpen('modal-welcome')) {
 openWelcome({ autoFocus: false });
 }
 initSwipeNavigation();
+initNavGlassBar();
 registerServiceWorker();
 if (typeof initAndroidNativeRuntime === 'function') {
 initAndroidNativeRuntime();
@@ -33207,9 +33521,11 @@ scheme.addEventListener('change', onSchemeChange);
 }
 let resizeTimer = null;
 window.addEventListener('resize', () => {
+syncNavGlassPill(navGlassActiveId || appState.activeTab || 'nutrition', false);
 if (resizeTimer !== null)
 clearTimeout(resizeTimer);
 resizeTimer = setTimeout(() => {
+syncNavGlassPill(navGlassActiveId || appState.activeTab || 'nutrition', false);
 if (appState.activeTab === 'progress') {
 if (appState.progressSubTab === 'weight')
 drawWeightChart();
