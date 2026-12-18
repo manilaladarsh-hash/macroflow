@@ -6172,8 +6172,8 @@ const { key, label, icon } = slot;
 return `
                         <section class="meal" id="meal-${key}">
                             <div class="meal-head">
-                                <span class="meal-ico mi-${key}" aria-hidden="true">${svgIcon(icon)}</span>
-                                <div class="meal-title">
+                                <span class="meal-ico mi-${key}" aria-hidden="true" onclick="toggleMealCard('${key}')">${svgIcon(icon)}</span>
+                                <div class="meal-title" onclick="toggleMealCard('${key}')">
                                     <h3>${label}</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-${key}" title="Meets ≥25g meal protein threshold"></span>
                                     <span class="meal-kcal" id="badge-${key}-cal"></span>
@@ -6183,6 +6183,7 @@ return `
                                     <button type="button" class="meal-copy-today hidden" id="meal-copy-today-${key}" onclick="copyMealToToday('${key}')" title="Copy ${label} to today" aria-label="Copy ${label} to today">${svgIcon('copy')}<span class="meal-action-label">Copy</span></button>
                                     <button type="button" class="meal-save hidden" id="meal-save-${key}" onclick="openSaveMealModal('${key}')" title="Save as a meal or recipe" aria-label="Save ${label} as a meal">${svgIcon('bookmark')}</button>
                                     <button type="button" class="meal-plus" onclick="openFoodSearchModal('${key}')" aria-label="Add food to ${label}">${svgIcon('plus')}<span class="meal-action-label">Add</span></button>
+                                    <button type="button" class="meal-toggle" id="meal-toggle-${key}" onclick="toggleMealCard('${key}')" aria-expanded="false" aria-controls="meal-content-${key}" aria-label="Show ${label} foods">${svgIcon('chevron-down')}</button>
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
@@ -6410,6 +6411,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <button type="button" id="copy-prev-day" class="copy-day hidden" onclick="copyYesterdayMeals()">${svgIcon('clone')}<span>Copy previous day</span></button>
                                 <button type="button" id="copy-next-day" class="copy-day hidden" onclick="copyDayToTomorrow()">${svgIcon('arrow-right')}<span>Copy to tomorrow</span></button>
                                 <button type="button" id="open-planner-inline" class="copy-day" onclick="openMealPlannerModal()">${svgIcon('calendar-check')}<span>Templates</span></button>
+                                <button type="button" id="copy-day-summary" class="copy-day" onclick="copyDayLog()">${svgIcon('copy')}<span>Copy summary</span></button>
                             </div>
                         </div>
 
@@ -6446,8 +6448,8 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                             </button>
                                             <span class="hero-pct-pill num" id="hero-goal-pct">0%</span>
                                         </div>
-                                        <p class="hero-kcal" id="calorie-big-number">0</p>
-                                        <p class="hero-of" id="calorie-big-unit">of 2,000 kcal</p>
+                                        <p class="hero-kcal" id="calorie-big-number" onclick="toggleCalorieDisplayMode()">0</p>
+                                        <p class="hero-of" id="calorie-big-unit" onclick="toggleCalorieDisplayMode()">of 2,000 kcal</p>
                                         <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
                                 </div>
@@ -12757,7 +12759,7 @@ const countBit = count >= 3 ? ` · ×${count}` : '';
 const portionBit = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
 card.innerHTML = `${leadHtml}
                 <div class="ql-info">
-                    <p class="ql-name">${escapeHTML(food.name)}</p>
+                    <p class="ql-name">${escapeHTML(shortFoodName(food.name))}</p>
                     <p class="ql-kcal">${Number(food.calories || 0).toLocaleString('en-US')} kcal<span class="ql-extra">${proBit} · ${escapeHTML(portionBit)}${countBit}</span></p>
                 </div>
                 <button type="button" class="ql-add" aria-label="Log ${escapeHTML(food.name)} again">${svgIcon('plus')}</button>`;
@@ -12851,6 +12853,32 @@ const titleEl = domEl('log-title');
 if (titleEl)
 titleEl.innerText = `Add to ${MEAL_LABELS[logSheetMeal]}`;
 renderLogSheetRecent();
+}
+function toggleMealCard(meal, force) {
+const card = domEl(`meal-${meal}`);
+if (!card)
+return;
+if (typeof force !== 'boolean') {
+const listEl = domEl(`logged-list-${meal}`);
+const hasEntries = Boolean(listEl && listEl.children && listEl.children.length > 0);
+if (!hasEntries && typeof openFoodSearchModal === 'function') {
+openFoodSearchModal(meal);
+return;
+}
+}
+const open = typeof force === 'boolean' ? force : !card.classList.contains('is-open');
+card.classList.toggle('is-open', open);
+const btn = domEl(`meal-toggle-${meal}`);
+if (btn) {
+btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+const label = MEAL_LABELS[meal] || meal;
+btn.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} ${label} foods`);
+}
+}
+function shortFoodName(name) {
+const raw = String(name || '');
+const short = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s{2,}/g, ' ').trim();
+return short || raw;
 }
 function toggleLogMoveChoices(force) {
 const box = domEl('log-move-choices');

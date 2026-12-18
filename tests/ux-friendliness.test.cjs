@@ -211,4 +211,15 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     assert.equal(moveBox.classList.contains('hidden'), false, 'Weight / Exercise tile reveals both choices');
     a.run('openLogSheet();');
     assert.equal(moveBox.classList.contains('hidden'), true, 'choices collapse again on reopen');
+
+    // Today mockup: logged meals collapse to compact cards and expand on tap; quick-add strips parentheticals
+    assert.match(html, /id="meal-toggle-breakfast"/);
+    assert.match(html, /id="copy-day-summary"/);
+    const bf = a.document.getElementById('meal-breakfast');
+    assert.equal(bf.classList.contains('is-open'), false);
+    a.run('toggleMealCard("breakfast");');
+    assert.equal(bf.classList.contains('is-open'), true, 'tapping logged meal opens its items');
+    a.run('toggleMealCard("breakfast");');
+    assert.equal(bf.classList.contains('is-open'), false, 'tapping again collapses it');
+    assert.equal(a.run('shortFoodName("Greek Yogurt (Plain, 0% Fat)")'), 'Greek Yogurt');
 });

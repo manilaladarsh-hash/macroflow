@@ -14431,5 +14431,203 @@ html #modal-log .routine-shortcut-row {
 .week .day.is-selected .dow { color: var(--b-mint-ink) !important; }
 #tab-content-nutrition .macro-meters .hm .bar { display: none !important; }
 #tab-content-nutrition .macro-meters .hm { justify-content: flex-start !important; gap: 6px !important; }
-#tab-content-nutrition .today-search .log-scan { border-radius: 14px !important; }
-#meal-cards .meal-head > .meal-ico { border-radius: 14px !important; }
+#tab-content-nutrition .nlp-quick-input { border-radius: 999px !important; }
+#tab-content-nutrition .today-search .log-scan { border-radius: 999px !important; }
+#meal-cards .meal-head > .meal-ico { border-radius: 999px !important; }
+#meal-cards .meal:not(:has(.entry)) .meal-head > .meal-ico {
+    border-radius: 12px !important;
+    background: transparent !important;
+    border: 1.5px dashed var(--b-dash) !important;
+    color: var(--muted) !important;
+}
+#meal-cards .meal:not(:has(.entry)) .meal-head > .meal-ico svg { opacity: 0.28; }
+
+/* ---- B11. Today matches the mockup on phones: no extra header buttons,
+        compact capsule & quick-add pills, logged meals as tap-to-open cards ---- */
+.topbar-streak { color: #b45309; }
+:root[data-theme="dark"] .topbar-streak { color: #fdba74; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .topbar-streak { color: #fdba74; }
+}
+#calorie-big-number,
+#calorie-big-unit { cursor: pointer; }
+#tab-content-nutrition .hero-cal-head {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+}
+#tab-content-nutrition .hero-left-pill {
+    align-self: flex-start !important;
+    width: auto !important;
+    max-width: max-content !important;
+    margin-top: 7px !important;
+    padding: 4px 12px !important;
+    font-size: 13px !important;
+}
+#tab-content-nutrition .macro-meters .hm.protein { border-color: color-mix(in srgb, var(--b-pink-ink) 22%, transparent) !important; }
+#tab-content-nutrition .macro-meters .hm.carbs { border-color: color-mix(in srgb, var(--b-blue-ink) 22%, transparent) !important; }
+#tab-content-nutrition .macro-meters .hm.fat { border-color: color-mix(in srgb, var(--b-yellow-ink) 22%, transparent) !important; }
+.meal-toggle { display: none; }
+@media (max-width: 767px) {
+    .topbar {
+        padding: calc(8px + var(--safe-top)) 16px 2px !important;
+        border-bottom: 0 !important;
+    }
+    .topbar-row {
+        align-items: center !important;
+        padding: 0 0 2px !important;
+    }
+    .page-title {
+        font-size: 29px !important;
+        line-height: 1.06 !important;
+    }
+    .page-sub { font-size: 13.5px !important; }
+    .topbar .topbar-copy-btn { display: none !important; }
+    .week {
+        grid-template-columns: 16px repeat(7, minmax(0, 1fr)) 16px !important;
+        padding: 0 0 2px !important;
+    }
+    .week-nav {
+        width: 16px !important;
+        height: 42px !important;
+        opacity: 0.42 !important;
+    }
+    .week .day {
+        padding: 4px 0 5px !important;
+        gap: 2px !important;
+        border-radius: 15px !important;
+    }
+    .week .day .dnum {
+        width: 34px !important;
+        height: 34px !important;
+        font-size: 13.5px !important;
+    }
+    .workspace-main { padding-top: 8px !important; }
+    #tab-content-nutrition .today-grid { gap: 10px !important; }
+    #tab-content-nutrition .hero {
+        grid-template-columns: 124px minmax(0, 1fr) !important;
+        column-gap: 12px !important;
+    }
+    #tab-content-nutrition .hero .rings {
+        width: 116px !important;
+        height: 116px !important;
+        margin: 12px 0 12px 14px !important;
+    }
+    #tab-content-nutrition .hero-stats { padding: 12px 14px 12px 0 !important; }
+    #tab-content-nutrition .hero-kicker-row { display: none !important; }
+    #tab-content-nutrition .hero-kcal {
+        font-size: 36px !important;
+        line-height: 1.05 !important;
+    }
+    #tab-content-nutrition .hero-of {
+        font-size: 13.5px !important;
+        margin-top: 2px !important;
+    }
+    #tab-content-nutrition .macro-meters {
+        margin-top: 10px !important;
+        gap: 8px !important;
+    }
+    #tab-content-nutrition .macro-meters .hm {
+        padding: 9px 10px !important;
+        border-radius: 16px !important;
+        gap: 2px !important;
+    }
+    #tab-content-nutrition .macro-meters .hm-top { gap: 2px !important; }
+    #tab-content-nutrition .macro-meters .hm-top .k,
+    #tab-content-nutrition .macro-meters .carb-toggle-btn { font-size: 12.5px !important; }
+    #tab-content-nutrition .macro-meters .hm-top .v { font-size: 16px !important; }
+    #tab-content-nutrition .macro-meters .hm-top .v small { font-size: 11.5px !important; }
+    #tab-content-nutrition .nlp-quick-input {
+        height: 40px !important;
+        font-size: 14.5px !important;
+    }
+    #tab-content-nutrition .today-search .log-scan {
+        width: 40px !important;
+        height: 40px !important;
+    }
+    #tab-content-nutrition .ql-head {
+        padding: 0 2px !important;
+        margin-bottom: 5px !important;
+    }
+    #tab-content-nutrition .ql-head h2 { font-size: 14.5px !important; }
+    #tab-content-nutrition .ql-meal { display: none !important; }
+    #tab-content-nutrition .ql-list {
+        margin: 0 -16px 0 0 !important;
+        padding: 2px 16px 4px 0 !important;
+        gap: 6px !important;
+        scroll-snap-type: none !important;
+    }
+    #tab-content-nutrition .ql-item,
+    #tab-content-nutrition .ql-item.is-pinned {
+        min-height: 31px !important;
+        height: 31px !important;
+        padding: 0 4px 0 10px !important;
+        gap: 3px !important;
+        box-shadow: none !important;
+    }
+    #tab-content-nutrition .ql-item .ql-info { gap: 4px !important; }
+    #tab-content-nutrition .ql-item .ql-name { font-size: 12px !important; max-width: 102px !important; }
+    #tab-content-nutrition .ql-item .ql-kcal { font-size: 11px !important; }
+    #tab-content-nutrition .ql-item .ql-add {
+        width: 20px !important;
+        height: 20px !important;
+        min-width: 20px !important;
+        background: transparent !important;
+        color: var(--b-mint-ink) !important;
+    }
+    #tab-content-nutrition #meal-cards { gap: 8px !important; }
+    #tab-content-nutrition .meal {
+        border-radius: 18px !important;
+        padding: 2px 14px !important;
+    }
+    #tab-content-nutrition .meal-head {
+        min-height: 48px !important;
+        padding: 7px 0 !important;
+        gap: 11px !important;
+    }
+    #meal-cards .meal-head > .meal-ico {
+        width: 38px !important;
+        height: 38px !important;
+    }
+    #meal-cards .meal-head > .meal-ico svg {
+        width: 18px !important;
+        height: 18px !important;
+    }
+    #tab-content-nutrition .meal-head h3 { font-size: 15.5px !important; }
+    #tab-content-nutrition .meal-head .meal-kcal { font-size: 12.5px !important; }
+    #tab-content-nutrition .meal-plus {
+        height: 32px !important;
+        padding: 0 12px !important;
+        font-size: 13px !important;
+    }
+    #tab-content-nutrition .meal .meal-ico,
+    #tab-content-nutrition .meal .meal-title { cursor: pointer; }
+    #tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-content,
+    #tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-plus,
+    #tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-copy-today,
+    #tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-save { display: none !important; }
+    #tab-content-nutrition .meal:not(:has(.entry)) [id^="suggestion-slot-"] { display: none !important; }
+    #tab-content-nutrition .meal:has(.entry) .meal-toggle {
+        display: inline-grid !important;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-2);
+        opacity: 0.42;
+    }
+    #tab-content-nutrition .meal.is-open .meal-toggle { opacity: 0.85; }
+    #tab-content-nutrition .meal-toggle svg { width: 17px; height: 17px; transition: transform 0.2s ease; }
+    #tab-content-nutrition .meal.is-open .meal-toggle svg { transform: rotate(180deg); }
+}
+@media (max-width: 359px) {
+    #tab-content-nutrition .hero { grid-template-columns: 106px minmax(0, 1fr) !important; column-gap: 10px !important; }
+    #tab-content-nutrition .hero .rings { width: 100px !important; height: 100px !important; margin: 12px 0 12px 10px !important; }
+    #tab-content-nutrition .hero-kcal { font-size: 31px !important; }
+    #tab-content-nutrition .macro-meters .hm { padding: 8px 7px !important; }
+    #tab-content-nutrition .macro-meters .hm-top .v { font-size: 14.5px !important; }
+}

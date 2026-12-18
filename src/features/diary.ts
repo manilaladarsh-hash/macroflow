@@ -1270,7 +1270,7 @@ function renderQuickLog(): void {
             const portionBit: string = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
             card.innerHTML = `${leadHtml}
                 <div class="ql-info">
-                    <p class="ql-name">${escapeHTML(food.name)}</p>
+                    <p class="ql-name">${escapeHTML(shortFoodName(food.name))}</p>
                     <p class="ql-kcal">${Number(food.calories || 0).toLocaleString('en-US')} kcal<span class="ql-extra">${proBit} · ${escapeHTML(portionBit)}${countBit}</span></p>
                 </div>
                 <button type="button" class="ql-add" aria-label="Log ${escapeHTML(food.name)} again">${svgIcon('plus')}</button>`;
@@ -1387,6 +1387,34 @@ function setLogSheetMeal(meal: MealSlot): void {
 }
 
 /** Weight / Exercise tile: reveals the two choices inline so neither action is buried. */
+// v3.27 Today (mockup): logged meals show as compact cards; tap to see their foods.
+function toggleMealCard(meal: string, force?: boolean): void {
+    const card: any = domEl(`meal-${meal}`);
+    if (!card) return;
+    if (typeof force !== 'boolean') {
+        const listEl: any = domEl(`logged-list-${meal}`);
+        const hasEntries: boolean = Boolean(listEl && listEl.children && listEl.children.length > 0);
+        if (!hasEntries && typeof openFoodSearchModal === 'function') {
+            openFoodSearchModal(meal as MealSlot);
+            return;
+        }
+    }
+    const open: boolean = typeof force === 'boolean' ? force : !card.classList.contains('is-open');
+    card.classList.toggle('is-open', open);
+    const btn: any = domEl(`meal-toggle-${meal}`);
+    if (btn) {
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        const label: string = MEAL_LABELS[meal as MealSlot] || meal;
+        btn.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} ${label} foods`);
+    }
+}
+
+function shortFoodName(name: string): string {
+    const raw: string = String(name || '');
+    const short: string = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s{2,}/g, ' ').trim();
+    return short || raw;
+}
+
 function toggleLogMoveChoices(force?: boolean): void {
     const box: any = domEl('log-move-choices');
     if (!box || !box.classList) return;

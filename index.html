@@ -243,8 +243,8 @@
                         <div id="meal-cards" class="meal-ledger">
                         <section class="meal" id="meal-breakfast">
                             <div class="meal-head">
-                                <span class="meal-ico mi-breakfast" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg></span>
-                                <div class="meal-title">
+                                <span class="meal-ico mi-breakfast" aria-hidden="true" onclick="toggleMealCard('breakfast')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg></span>
+                                <div class="meal-title" onclick="toggleMealCard('breakfast')">
                                     <h3>Breakfast</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-breakfast" title="Meets ≥25g meal protein threshold"></span>
                                     <span class="meal-kcal" id="badge-breakfast-cal"></span>
@@ -254,6 +254,7 @@
                                     <button type="button" class="meal-copy-today hidden" id="meal-copy-today-breakfast" onclick="copyMealToToday('breakfast')" title="Copy Breakfast to today" aria-label="Copy Breakfast to today"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="meal-action-label">Copy</span></button>
                                     <button type="button" class="meal-save hidden" id="meal-save-breakfast" onclick="openSaveMealModal('breakfast')" title="Save as a meal or recipe" aria-label="Save Breakfast as a meal"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg></button>
                                     <button type="button" class="meal-plus" onclick="openFoodSearchModal('breakfast')" aria-label="Add food to Breakfast"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span class="meal-action-label">Add</span></button>
+                                    <button type="button" class="meal-toggle" id="meal-toggle-breakfast" onclick="toggleMealCard('breakfast')" aria-expanded="false" aria-controls="meal-content-breakfast" aria-label="Show Breakfast foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-breakfast" aria-hidden="true"></div>
@@ -262,8 +263,8 @@
 
                         <section class="meal" id="meal-lunch">
                             <div class="meal-head">
-                                <span class="meal-ico mi-lunch" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18a9 9 0 0 1-9 9 9 9 0 0 1-9-9Z"/><path d="M5 12a4 4 0 0 1 4-4c.9 0 1.7.3 2.4.8A4.5 4.5 0 0 1 19 12"/><path d="M8 21h8"/></svg></span>
-                                <div class="meal-title">
+                                <span class="meal-ico mi-lunch" aria-hidden="true" onclick="toggleMealCard('lunch')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18a9 9 0 0 1-9 9 9 9 0 0 1-9-9Z"/><path d="M5 12a4 4 0 0 1 4-4c.9 0 1.7.3 2.4.8A4.5 4.5 0 0 1 19 12"/><path d="M8 21h8"/></svg></span>
+                                <div class="meal-title" onclick="toggleMealCard('lunch')">
                                     <h3>Lunch</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-lunch" title="Meets ≥25g meal protein threshold"></span>
                                     <span class="meal-kcal" id="badge-lunch-cal"></span>
@@ -273,6 +274,7 @@
                                     <button type="button" class="meal-copy-today hidden" id="meal-copy-today-lunch" onclick="copyMealToToday('lunch')" title="Copy Lunch to today" aria-label="Copy Lunch to today"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="meal-action-label">Copy</span></button>
                                     <button type="button" class="meal-save hidden" id="meal-save-lunch" onclick="openSaveMealModal('lunch')" title="Save as a meal or recipe" aria-label="Save Lunch as a meal"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg></button>
                                     <button type="button" class="meal-plus" onclick="openFoodSearchModal('lunch')" aria-label="Add food to Lunch"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span class="meal-action-label">Add</span></button>
+                                    <button type="button" class="meal-toggle" id="meal-toggle-lunch" onclick="toggleMealCard('lunch')" aria-expanded="false" aria-controls="meal-content-lunch" aria-label="Show Lunch foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-lunch" aria-hidden="true"></div>
@@ -281,8 +283,8 @@
 
                         <section class="meal" id="meal-dinner">
                             <div class="meal-head">
-                                <span class="meal-ico mi-dinner" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span>
-                                <div class="meal-title">
+                                <span class="meal-ico mi-dinner" aria-hidden="true" onclick="toggleMealCard('dinner')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span>
+                                <div class="meal-title" onclick="toggleMealCard('dinner')">
                                     <h3>Dinner</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-dinner" title="Meets ≥25g meal protein threshold"></span>
                                     <span class="meal-kcal" id="badge-dinner-cal"></span>
@@ -292,6 +294,7 @@
                                     <button type="button" class="meal-copy-today hidden" id="meal-copy-today-dinner" onclick="copyMealToToday('dinner')" title="Copy Dinner to today" aria-label="Copy Dinner to today"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="meal-action-label">Copy</span></button>
                                     <button type="button" class="meal-save hidden" id="meal-save-dinner" onclick="openSaveMealModal('dinner')" title="Save as a meal or recipe" aria-label="Save Dinner as a meal"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg></button>
                                     <button type="button" class="meal-plus" onclick="openFoodSearchModal('dinner')" aria-label="Add food to Dinner"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span class="meal-action-label">Add</span></button>
+                                    <button type="button" class="meal-toggle" id="meal-toggle-dinner" onclick="toggleMealCard('dinner')" aria-expanded="false" aria-controls="meal-content-dinner" aria-label="Show Dinner foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-dinner" aria-hidden="true"></div>
@@ -300,8 +303,8 @@
 
                         <section class="meal" id="meal-snacks">
                             <div class="meal-head">
-                                <span class="meal-ico mi-snacks" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10 3.5 3.5 0 0 1-4.5-3.5 3.5 3.5 0 0 1-3.5-4.5A3 3 0 0 1 12 2Z"/><path d="M8.5 9v.01"/><path d="M15.5 15.5v.01"/><path d="M11.5 12.5v.01"/><path d="M10.5 17v.01"/><path d="M7.5 14v.01"/></svg></span>
-                                <div class="meal-title">
+                                <span class="meal-ico mi-snacks" aria-hidden="true" onclick="toggleMealCard('snacks')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10 3.5 3.5 0 0 1-4.5-3.5 3.5 3.5 0 0 1-3.5-4.5A3 3 0 0 1 12 2Z"/><path d="M8.5 9v.01"/><path d="M15.5 15.5v.01"/><path d="M11.5 12.5v.01"/><path d="M10.5 17v.01"/><path d="M7.5 14v.01"/></svg></span>
+                                <div class="meal-title" onclick="toggleMealCard('snacks')">
                                     <h3>Snacks</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-snacks" title="Meets ≥25g meal protein threshold"></span>
                                     <span class="meal-kcal" id="badge-snacks-cal"></span>
@@ -311,6 +314,7 @@
                                     <button type="button" class="meal-copy-today hidden" id="meal-copy-today-snacks" onclick="copyMealToToday('snacks')" title="Copy Snacks to today" aria-label="Copy Snacks to today"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="meal-action-label">Copy</span></button>
                                     <button type="button" class="meal-save hidden" id="meal-save-snacks" onclick="openSaveMealModal('snacks')" title="Save as a meal or recipe" aria-label="Save Snacks as a meal"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg></button>
                                     <button type="button" class="meal-plus" onclick="openFoodSearchModal('snacks')" aria-label="Add food to Snacks"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span class="meal-action-label">Add</span></button>
+                                    <button type="button" class="meal-toggle" id="meal-toggle-snacks" onclick="toggleMealCard('snacks')" aria-expanded="false" aria-controls="meal-content-snacks" aria-label="Show Snacks foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-snacks" aria-hidden="true"></div>
@@ -324,6 +328,7 @@
                                 <button type="button" id="copy-prev-day" class="copy-day hidden" onclick="copyYesterdayMeals()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy previous day</span></button>
                                 <button type="button" id="copy-next-day" class="copy-day hidden" onclick="copyDayToTomorrow()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg><span>Copy to tomorrow</span></button>
                                 <button type="button" id="open-planner-inline" class="copy-day" onclick="openMealPlannerModal()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></svg><span>Templates</span></button>
+                                <button type="button" id="copy-day-summary" class="copy-day" onclick="copyDayLog()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy summary</span></button>
                             </div>
                         </div>
 
@@ -360,8 +365,8 @@
                                             </button>
                                             <span class="hero-pct-pill num" id="hero-goal-pct">0%</span>
                                         </div>
-                                        <p class="hero-kcal" id="calorie-big-number">0</p>
-                                        <p class="hero-of" id="calorie-big-unit">of 2,000 kcal</p>
+                                        <p class="hero-kcal" id="calorie-big-number" onclick="toggleCalorieDisplayMode()">0</p>
+                                        <p class="hero-of" id="calorie-big-unit" onclick="toggleCalorieDisplayMode()">of 2,000 kcal</p>
                                         <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
                                 </div>
