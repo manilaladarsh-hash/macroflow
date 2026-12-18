@@ -90,20 +90,6 @@ In **Settings → Your data**:
 
 Data is saved in this browser using `localStorage`; there is no account-based sync. Keep backups before clearing browser data or switching devices, and use export/import to move your records.
 
-## Run locally
-
-The app uses `index.html` and `config.js`, with no build step or package installation.
-
-```sh
-git clone https://github.com/manilaladarsh-hash/macroflow.git
-cd macroflow
-python -m http.server 8000
-```
-
-With Python 3 installed, open **http://localhost:8000**. On Windows, use `py -m http.server 8000` if `python` is unavailable. Stop the server with **Ctrl+C**.
-
-After the first visit, MacroFlow works offline: a service worker keeps the app, its libraries and fonts cached, so you can open it and log food without a connection. Online food searches, barcode lookups, and AI features need a connection.
-
 ## Optional services
 
 - **Gemini (AI):** describe-a-meal, photo estimates, AI search suggestions, and the scanner's label and digit reading need your own Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). Paste it in **Settings → AI features**; it is stored only in that browser and is never included in exports. AI results always open for review before anything is logged. MacroFlow uses `gemini-flash-latest` and falls back to `gemini-3.8-flash` or `gemini-2.5-flash` if your key can't use it; set an optional `geminiModel` property in `config.js` to force one model.
