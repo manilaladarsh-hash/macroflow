@@ -134,24 +134,24 @@
                         <button type="button" class="icon-btn topbar-copy-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="topbar-copy-label">Copy</span></button>
                     </div>
                 </div>
-                <div class="topbar-strip">
-                    <div class="week" id="date-bar" role="group" aria-label="Choose day">
-                        <button type="button" class="week-nav" onclick="shiftWeek(-1)" aria-label="Previous week"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-                        <div id="week-days" class="contents"></div>
-                        <button type="button" class="week-nav" onclick="shiftWeek(1)" aria-label="Next week"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-                    </div>
-                    <div class="day-type-bar" id="day-type-bar" aria-label="Day-type macro cycling">
-                        <div class="seg day-type-seg" id="day-type-seg" role="group" aria-label="Day type">
-                            <button type="button" id="day-type-standard" data-day-type="standard" class="is-active" onclick="setDayType('standard')">Standard</button>
-                            <button type="button" id="day-type-training" data-day-type="training" onclick="setDayType('training')">Training</button>
-                            <button type="button" id="day-type-rest" data-day-type="rest" onclick="setDayType('rest')">Rest</button>
-                            <button type="button" id="day-type-refeed" data-day-type="refeed" onclick="setDayType('refeed')">Refeed</button>
-                        </div>
-                        <span id="day-type-badge" class="tiny muted day-type-badge"></span>
-                    </div>
-                </div>
             </div>
         </header>
+        <div class="topbar-strip" id="topbar-strip">
+            <div class="week" id="date-bar" role="group" aria-label="Choose day">
+                <button type="button" class="week-nav" onclick="shiftWeek(-1)" aria-label="Previous week"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+                <div id="week-days" class="contents"></div>
+                <button type="button" class="week-nav" onclick="shiftWeek(1)" aria-label="Next week"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+            <div class="day-type-bar" id="day-type-bar" aria-label="Day-type macro cycling">
+                <div class="seg day-type-seg" id="day-type-seg" role="group" aria-label="Day type">
+                    <button type="button" id="day-type-standard" data-day-type="standard" class="is-active" onclick="setDayType('standard')">Standard</button>
+                    <button type="button" id="day-type-training" data-day-type="training" onclick="setDayType('training')">Training</button>
+                    <button type="button" id="day-type-rest" data-day-type="rest" onclick="setDayType('rest')">Rest</button>
+                    <button type="button" id="day-type-refeed" data-day-type="refeed" onclick="setDayType('refeed')">Refeed</button>
+                </div>
+                <span id="day-type-badge" class="tiny muted day-type-badge"></span>
+            </div>
+        </div>
 
         <main class="workspace-main">
 
@@ -679,13 +679,39 @@
                 </div>
 
                 <div class="nutrition-jump-strip" id="nutrition-jump-strip" role="navigation" aria-label="Jump to nutrition section">
-                    <button type="button" class="nutrition-jump-pill is-active" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Insights</button>
+                    <button type="button" class="nutrition-jump-pill is-active" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Charts</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Insights</button>
                     <button type="button" class="nutrition-jump-pill" data-jump="ins-tdee-card" onclick="scrollToNutritionSection('ins-tdee-card')">TDEE</button>
                     <button type="button" class="nutrition-jump-pill" data-jump="ins-micro-advisor-card" onclick="scrollToNutritionSection('ins-micro-advisor-card')">Vitamins</button>
-                    <button type="button" class="nutrition-jump-pill" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Charts</button>
                 </div>
 
                 <div class="insights-grid">
+                    <div class="card" id="ins-calories-card">
+                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
+                        <div class="chart-kpis" id="ins-cal-kpis"></div>
+                        <div class="chart" id="ins-cal-chart"></div>
+                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
+                    </div>
+
+                    <div class="card" id="ins-macro-split-card">
+                        <div class="card-head"><h3 class="card-title"><span>Macro distribution</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
+                        <div class="flex items-center gap-4">
+                            <div class="shrink-0" id="ins-split-donut" style="width:86px;height:86px"></div>
+                            <div class="legend flex-1">
+                                <div class="legend-row"><span class="sw" style="background:var(--protein)"></span>Protein<b><span id="pie-protein-pct">0</span>%</b></div>
+                                <div class="legend-row"><span class="sw" style="background:var(--carbs)"></span>Carbs<b><span id="pie-carbs-pct">0</span>%</b></div>
+                                <div class="legend-row"><span class="sw" style="background:var(--fat)"></span>Fat<b><span id="pie-fats-pct">0</span>%</b></div>
+                            </div>
+                        </div>
+                        <div class="mt-3" id="ins-split-bars"></div>
+                    </div>
+
+                    <div class="card" id="ins-protein-card">
+                        <div class="card-head"><h3 class="card-title"><span>Protein intake</span></h3><span class="small muted" id="ins-protein-target">target 150 g</span></div>
+                        <div class="chart-kpis" id="ins-protein-kpis"></div>
+                        <div class="chart" id="ins-protein-chart"></div>
+                    </div>
+
                     <div class="card span-full insights-card" id="nutrition-insights-card">
                         <div class="card-head insights-card-head">
                             <div class="min-w-0">
@@ -721,6 +747,44 @@
                         <p class="small muted mt-2" id="ins-tdee-note">Back-calculated from your logged calories and smoothed scale trend.</p>
                     </div>
 
+                    <div class="card span-full" id="ins-averages-card">
+                        <div class="card-head">
+                            <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/><path d="M7 14h.01"/><path d="M17 18h.01"/></svg><span>Weekly &amp; Monthly Nutritional Averages</span></h3>
+                            <span class="small muted" id="ins-averages-sub">Logged days compared to targets</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="table averages-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nutrient</th>
+                                        <th class="text-right">Range</th>
+                                        <th class="text-right">7D</th>
+                                        <th class="text-right">30D</th>
+                                        <th class="text-right">Goal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ins-averages-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Eaten vs burned</span></h3><span class="small muted">finished days</span></div>
+                        <div class="chart-kpis" id="ins-bal-kpis"></div>
+                        <div class="chart" id="ins-bal-chart"></div>
+                        <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
+                    </div>
+
+                    <div class="card hidden" id="ins-steps-card">
+                        <div class="card-head"><h3 class="card-title"><span>Steps</span></h3><span class="small muted" id="ins-steps-avg"></span></div>
+                        <div class="chart" id="ins-steps-chart"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span id="weekly-report-title">Last 7 days</span></h3><span class="small muted">summary</span></div>
+                        <div class="detail-list" id="weekly-report"></div>
+                    </div>
+
                     <div class="card span-full micro-advisor-card" id="ins-micro-advisor-card">
                         <div class="card-head">
                             <div class="min-w-0">
@@ -753,70 +817,6 @@
                                 <span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
                             </button>
                         </div>
-                    </div>
-
-                    <div class="card" id="ins-calories-card">
-                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
-                        <div class="chart-kpis" id="ins-cal-kpis"></div>
-                        <div class="chart" id="ins-cal-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Eaten vs burned</span></h3><span class="small muted">finished days</span></div>
-                        <div class="chart-kpis" id="ins-bal-kpis"></div>
-                        <div class="chart" id="ins-bal-chart"></div>
-                        <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Protein intake</span></h3><span class="small muted" id="ins-protein-target">target 150 g</span></div>
-                        <div class="chart-kpis" id="ins-protein-kpis"></div>
-                        <div class="chart" id="ins-protein-chart"></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Macro distribution</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
-                        <div class="flex items-center gap-5">
-                            <div class="shrink-0" id="ins-split-donut" style="width:112px;height:112px"></div>
-                            <div class="legend flex-1">
-                                <div class="legend-row"><span class="sw" style="background:var(--protein)"></span>Protein<b><span id="pie-protein-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--carbs)"></span>Carbs<b><span id="pie-carbs-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--fat)"></span>Fat<b><span id="pie-fats-pct">0</span>%</b></div>
-                            </div>
-                        </div>
-                        <div class="mt-4" id="ins-split-bars"></div>
-                    </div>
-
-                    <div class="card span-full" id="ins-averages-card">
-                        <div class="card-head">
-                            <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/><path d="M7 14h.01"/><path d="M17 18h.01"/></svg><span>Weekly &amp; Monthly Nutritional Averages</span></h3>
-                            <span class="small muted" id="ins-averages-sub">Logged days compared to targets</span>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="table averages-table">
-                                <thead>
-                                    <tr>
-                                        <th>Nutrient</th>
-                                        <th class="text-right">Range</th>
-                                        <th class="text-right">7D</th>
-                                        <th class="text-right">30D</th>
-                                        <th class="text-right">Goal</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="ins-averages-tbody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="card hidden" id="ins-steps-card">
-                        <div class="card-head"><h3 class="card-title"><span>Steps</span></h3><span class="small muted" id="ins-steps-avg"></span></div>
-                        <div class="chart" id="ins-steps-chart"></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span id="weekly-report-title">Last 7 days</span></h3><span class="small muted">summary</span></div>
-                        <div class="detail-list" id="weekly-report"></div>
                     </div>
 
                     <div class="card">
@@ -875,7 +875,15 @@
 
                 <!-- Weight Sub-Panel -->
                 <div id="sub-panel-weight" role="tabpanel" aria-labelledby="sub-tab-weight-btn" class="progress-grid">
-                    <div class="card">
+                    <div class="card span-full" id="weight-trend-card">
+                        <div class="card-head"><h3 class="card-title"><span>Weight trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
+                        <div class="chart-kpis" id="weight-kpis"></div>
+                        <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 8px"></p>
+                        <div class="chart" id="weight-chart"></div>
+                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
+                    </div>
+
+                    <div class="card" id="log-weight-card">
                         <div class="card-head">
                             <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M5 20V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v12"/><path d="M9 11a3 3 0 0 1 6 0"/><path d="m12 11 1.5-2"/></svg><span>Log weight</span></h3>
                         </div>
@@ -941,14 +949,6 @@
                             <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
                             <p class="tiny faint">Based on your simulated pace, recent trend, or calorie target.</p>
                         </div>
-                    </div>
-
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Weight trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
-                        <div class="chart-kpis" id="weight-kpis"></div>
-                        <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 10px"></p>
-                        <div class="chart" id="weight-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
                     </div>
 
                     <div class="card span-full" id="measurements-card">
@@ -1032,10 +1032,18 @@
                         <div class="card-head">
                             <div class="min-w-0">
                                 <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>Key Lifts &amp; Estimated 1RM</span></h3>
-                                <p class="tiny muted mt-0.5">Track top working sets with automatic Epley 1RM, PR badges, and strength-to-bodyweight ratio</p>
+                                <p class="tiny muted mt-0.5">Auto Epley 1RM, PR badges &amp; strength-to-bodyweight ratio</p>
                             </div>
                         </div>
-                        <form class="space-y-2.5" onsubmit="event.preventDefault(); logLiftEntry()">
+                        <div id="lift-pr-grid" class="lift-pr-grid"></div>
+                        <div class="pt-1">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="tiny muted" id="lift-chart-title">Estimated 1RM trend</span>
+                                <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
+                            </div>
+                            <div class="chart" id="lift-1rm-chart"></div>
+                        </div>
+                        <form class="space-y-2 pt-2" style="border-top:1px solid var(--line)" onsubmit="event.preventDefault(); logLiftEntry()">
                             <div class="lift-form-grid">
                                 <div class="field lift-name-field">
                                     <label for="lift-name-select">Lift</label>
@@ -1068,15 +1076,7 @@
                                 <button type="submit" class="btn btn-primary btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Log top set</span></button>
                             </div>
                         </form>
-                        <div id="lift-pr-grid" class="lift-pr-grid"></div>
-                        <div class="pt-2" style="border-top:1px solid var(--line)">
-                            <div class="flex items-center justify-between gap-2 mb-1.5">
-                                <span class="tiny muted" id="lift-chart-title">Estimated 1RM trend</span>
-                                <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
-                            </div>
-                            <div class="chart" id="lift-1rm-chart"></div>
-                        </div>
-                        <div id="lift-history-list" class="max-h-[240px] overflow-y-auto"></div>
+                        <div id="lift-history-list" class="max-h-[220px] overflow-y-auto"></div>
                     </div>
 
                     <div class="card space-y-3.5">

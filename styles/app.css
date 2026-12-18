@@ -14656,3 +14656,423 @@ html #modal-log .routine-shortcut-row {
     #tab-content-nutrition .macro-meters .hm { padding: 8px 10px !important; }
     #tab-content-nutrition .macro-meters .hm-top .v { font-size: 15px !important; }
 }
+
+/* ---- B12. Compact sticky topbars (especially on scroll & sub-tabs) +
+        high-density scannable Nutrition, Progress & Today layouts ---- */
+.topbar {
+    padding: calc(6px + var(--safe-top)) 16px 4px !important;
+    border-bottom: 1px solid transparent !important;
+    transition: padding 0.16s ease, border-color 0.16s ease;
+}
+.topbar-row {
+    align-items: center !important;
+    padding: 0 !important;
+    gap: 8px !important;
+}
+.page-brand {
+    font-size: 11px !important;
+    line-height: 1.1 !important;
+    margin-bottom: 0 !important;
+}
+.page-title {
+    font-size: 26px !important;
+    line-height: 1.06 !important;
+}
+.page-sub {
+    font-size: 12.5px !important;
+    line-height: 1.2 !important;
+}
+.topbar-streak {
+    height: 30px !important;
+    padding: 0 10px 0 8px !important;
+    font-size: 14px !important;
+}
+.topbar-strip {
+    margin: 0 !important;
+    padding: 2px 0 4px !important;
+}
+.topbar-strip.hidden,
+.week.hidden {
+    display: none !important;
+}
+.week {
+    padding: 0 !important;
+}
+.week .day {
+    padding: 3px 0 4px !important;
+    gap: 2px !important;
+}
+.week .day .dnum {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 13px !important;
+}
+.week .day .dow {
+    font-size: 10.5px !important;
+}
+.week-nav {
+    height: 36px !important;
+}
+
+/* Ultra-slim single-row sticky topbar (~38-40px) whenever scrolled OR on Nutrition / Progress */
+.topbar.is-scrolled,
+body[data-active-tab="dashboard"] .topbar,
+body[data-active-tab="progress"] .topbar {
+    padding: calc(6px + var(--safe-top)) 16px 6px !important;
+    border-bottom-color: var(--b-card-border) !important;
+}
+.topbar.is-scrolled .page-brand,
+body[data-active-tab="dashboard"] .topbar .page-brand,
+body[data-active-tab="progress"] .topbar .page-brand {
+    display: none !important;
+}
+.topbar.is-scrolled .title-btn,
+body[data-active-tab="dashboard"] .topbar .title-btn,
+body[data-active-tab="progress"] .topbar .title-btn {
+    flex-direction: row !important;
+    align-items: baseline !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+.topbar.is-scrolled .page-title,
+body[data-active-tab="dashboard"] .topbar .page-title,
+body[data-active-tab="progress"] .topbar .page-title {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+    flex-shrink: 0 !important;
+}
+.topbar.is-scrolled .page-sub,
+body[data-active-tab="dashboard"] .topbar .page-sub,
+body[data-active-tab="progress"] .topbar .page-sub {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    min-width: 0 !important;
+}
+.topbar.is-scrolled .topbar-streak {
+    height: 26px !important;
+    padding: 0 9px 0 7px !important;
+    font-size: 13px !important;
+}
+.topbar.is-scrolled .topbar-streak svg {
+    width: 14px !important;
+    height: 14px !important;
+}
+.topbar.is-scrolled #topbar-today-btn {
+    min-height: 26px !important;
+    padding: 0 9px !important;
+    font-size: 12px !important;
+}
+
+/* Slightly sleeker floating bottom tab bar to free extra viewport height */
+.bottom-nav {
+    padding: 4px 14px calc(8px + var(--safe-bottom)) !important;
+}
+.bottom-nav .inner {
+    min-height: 54px !important;
+}
+.bottom-nav .nav-btn {
+    min-height: 44px !important;
+}
+.app-shell {
+    padding: 0 16px calc(76px + var(--safe-bottom)) !important;
+}
+.workspace-main {
+    padding-top: 6px !important;
+}
+
+/* Today below-the-fold: side-by-side copy pills & sleeker water card */
+#tab-content-nutrition .ledger-foot {
+    margin: 2px 0 0 !important;
+    padding: 0 !important;
+}
+#tab-content-nutrition .ledger-foot-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 8px !important;
+    width: 100% !important;
+}
+#tab-content-nutrition .ledger-foot-actions .copy-day {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 10px !important;
+    border-radius: 14px !important;
+    font-size: 12.5px !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+}
+#tab-content-nutrition .ledger-foot-actions .copy-day.hidden {
+    display: none !important;
+}
+#tab-content-nutrition #water-section {
+    padding: 11px 14px !important;
+    border-radius: 18px !important;
+}
+#tab-content-nutrition #water-section .water-head {
+    gap: 10px !important;
+}
+#tab-content-nutrition #water-section .water-ico {
+    width: 34px !important;
+    height: 34px !important;
+}
+#tab-content-nutrition #water-section .water-bar {
+    margin: 8px 0 !important;
+    height: 6px !important;
+}
+#tab-content-nutrition #water-section .water-actions {
+    gap: 6px !important;
+}
+#tab-content-nutrition #water-section .water-btn {
+    min-height: 34px !important;
+    height: 34px !important;
+    font-size: 12.5px !important;
+    padding: 0 10px !important;
+}
+#tab-content-nutrition .more-tools-btn {
+    padding: 10px 14px !important;
+    border-radius: 18px !important;
+}
+
+/* Nutrition & Progress: scannable, high-density above-the-fold layout */
+#tab-content-dashboard .view-toolbar,
+#tab-content-progress .view-toolbar {
+    margin-bottom: 8px !important;
+    padding-bottom: 0 !important;
+    border-bottom: 0 !important;
+    gap: 6px !important;
+}
+#tab-content-dashboard .view-toolbar-wrap {
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+}
+#tab-content-dashboard .view-toolbar .mono-kicker {
+    font-size: 10.5px !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
+}
+#tab-content-dashboard .view-toolbar-controls {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+}
+#tab-content-dashboard .seg,
+#tab-content-progress .seg,
+#tab-content-progress .underline-tabs {
+    padding: 2px !important;
+    min-height: 32px !important;
+}
+#tab-content-dashboard #insights-range-seg {
+    display: flex !important;
+    width: 100% !important;
+    justify-content: space-between !important;
+    gap: 2px !important;
+}
+#tab-content-dashboard #insights-range-seg button {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    min-height: 28px !important;
+    padding: 4px 5px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+}
+#tab-content-progress .seg button,
+#tab-content-progress .underline-tabs button {
+    min-height: 28px !important;
+    padding: 4px 6px !important;
+    font-size: 12px !important;
+}
+#tab-content-dashboard .stat-tiles,
+#tab-content-progress .stat-tiles {
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+}
+#tab-content-dashboard .stat-tiles .tile,
+#tab-content-progress .stat-tiles .tile {
+    padding: 9px 11px !important;
+    border-radius: 16px !important;
+}
+#tab-content-dashboard .stat-tiles .tile .k,
+#tab-content-progress .stat-tiles .tile .k {
+    font-size: 10.5px !important;
+    margin-bottom: 2px !important;
+}
+#tab-content-dashboard .stat-tiles .tile .v,
+#tab-content-progress .stat-tiles .tile .v {
+    font-size: 20px !important;
+    line-height: 1.12 !important;
+}
+#tab-content-dashboard .stat-tiles .tile .v small,
+#tab-content-progress .stat-tiles .tile .v small {
+    font-size: 12px !important;
+}
+#tab-content-dashboard .stat-tiles .tile .s,
+#tab-content-progress .stat-tiles .tile .s {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+    line-height: 1.25 !important;
+}
+#tab-content-dashboard .nutrition-jump-strip {
+    margin: 0 0 8px !important;
+    gap: 6px !important;
+}
+#tab-content-dashboard .nutrition-jump-pill {
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+}
+#tab-content-dashboard .insights-grid,
+#tab-content-progress .progress-grid {
+    gap: 10px !important;
+}
+#tab-content-dashboard .card,
+#tab-content-progress .card {
+    padding: 12px 13px !important;
+    border-radius: 18px !important;
+    scroll-margin-top: 48px !important;
+}
+#tab-content-dashboard .card-head,
+#tab-content-progress .card-head {
+    margin-bottom: 6px !important;
+    gap: 6px !important;
+}
+#tab-content-dashboard .card-title,
+#tab-content-progress .card-title {
+    font-size: 15px !important;
+}
+#tab-content-dashboard .chart-kpis,
+#tab-content-progress .chart-kpis {
+    gap: 10px !important;
+    margin-bottom: 6px !important;
+}
+#tab-content-dashboard .chart-kpis b,
+#tab-content-progress .chart-kpis b {
+    font-size: 16px !important;
+    line-height: 1.15 !important;
+}
+#tab-content-dashboard .chart-kpis span,
+#tab-content-progress .chart-kpis span {
+    font-size: 10.5px !important;
+}
+#tab-content-dashboard .chart-legend,
+#tab-content-progress .chart-legend {
+    margin-top: 4px !important;
+    gap: 10px !important;
+    font-size: 11px !important;
+}
+#ins-split-donut > svg {
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+}
+#ins-macro-split-card .legend-row {
+    padding: 3px 0 !important;
+    font-size: 13px !important;
+}
+#ins-macro-split-card #ins-split-bars {
+    margin-top: 8px !important;
+}
+#nutrition-insights-card .daily-insights-list {
+    gap: 6px !important;
+}
+#nutrition-insights-card .daily-insight-item {
+    padding: 7px 0 !important;
+    gap: 9px !important;
+}
+#nutrition-insights-card .daily-insight-item p {
+    font-size: 12.5px !important;
+    line-height: 1.3 !important;
+}
+#ins-tdee-card .coaching-banner {
+    padding: 10px 11px !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+}
+#ins-tdee-card #ins-tdee-note {
+    margin-top: 6px !important;
+    font-size: 11.5px !important;
+    line-height: 1.3 !important;
+}
+
+/* Compact 2-column Micronutrient preview + tight zero-overflow gap chips */
+#ins-micro-advisor-card .micro-status-strip {
+    margin: 6px 0 8px !important;
+    gap: 6px !important;
+}
+#ins-micro-advisor-card .micro-stat-pill {
+    min-height: 28px !important;
+    padding: 3px 8px !important;
+    font-size: 11.5px !important;
+}
+#ins-micro-advisor-card .micro-bars-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px 10px !important;
+}
+#ins-micro-advisor-card .micro-bar-cell {
+    padding: 4px 0 !important;
+}
+#ins-micro-advisor-card .micro-gaps-section {
+    margin-top: 10px !important;
+    padding-top: 8px !important;
+}
+#ins-micro-advisor-card .micro-gaps-list {
+    gap: 8px !important;
+}
+#ins-micro-advisor-card .micro-gap-row {
+    padding: 8px 10px !important;
+    gap: 5px !important;
+}
+#ins-micro-advisor-card .gap-food-stack {
+    gap: 4px !important;
+}
+#ins-micro-advisor-card .gap-food-btn {
+    padding: 5px 8px !important;
+    min-height: 36px !important;
+}
+#ins-micro-advisor-card .gap-food-name {
+    font-size: 12px !important;
+}
+#ins-micro-advisor-card .gap-food-sub {
+    font-size: 10.5px !important;
+}
+#ins-micro-advisor-card .gap-food-cta {
+    height: 24px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+}
+
+/* Compact Log weight & Goal pace forms on Progress */
+#log-weight-card .weight-log-form {
+    gap: 8px !important;
+}
+#log-weight-card .weight-log-row {
+    gap: 8px !important;
+}
+#log-weight-card .input,
+#goal-simulator-card .input {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 6px 10px !important;
+    font-size: 13.5px !important;
+}
+#log-weight-card .btn,
+#goal-simulator-card .btn {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 12px !important;
+    font-size: 13.5px !important;
+}
+@media (max-width: 359px) {
+    #tab-content-dashboard .view-toolbar .mono-kicker { display: none !important; }
+    #ins-micro-advisor-card .micro-bars-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

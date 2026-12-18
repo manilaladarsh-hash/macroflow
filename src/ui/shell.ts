@@ -187,24 +187,24 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <button type="button" class="icon-btn topbar-copy-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary">${svgIcon('copy')}<span class="topbar-copy-label">Copy</span></button>
                     </div>
                 </div>
-                <div class="topbar-strip">
-                    <div class="week" id="date-bar" role="group" aria-label="Choose day">
-                        <button type="button" class="week-nav" onclick="shiftWeek(-1)" aria-label="Previous week">${svgIcon('chevron-left')}</button>
-                        <div id="week-days" class="contents"></div>
-                        <button type="button" class="week-nav" onclick="shiftWeek(1)" aria-label="Next week">${svgIcon('chevron-right')}</button>
-                    </div>
-                    <div class="day-type-bar" id="day-type-bar" aria-label="Day-type macro cycling">
-                        <div class="seg day-type-seg" id="day-type-seg" role="group" aria-label="Day type">
-                            <button type="button" id="day-type-standard" data-day-type="standard" class="is-active" onclick="setDayType('standard')">Standard</button>
-                            <button type="button" id="day-type-training" data-day-type="training" onclick="setDayType('training')">Training</button>
-                            <button type="button" id="day-type-rest" data-day-type="rest" onclick="setDayType('rest')">Rest</button>
-                            <button type="button" id="day-type-refeed" data-day-type="refeed" onclick="setDayType('refeed')">Refeed</button>
-                        </div>
-                        <span id="day-type-badge" class="tiny muted day-type-badge"></span>
-                    </div>
-                </div>
             </div>
         </header>
+        <div class="topbar-strip" id="topbar-strip">
+            <div class="week" id="date-bar" role="group" aria-label="Choose day">
+                <button type="button" class="week-nav" onclick="shiftWeek(-1)" aria-label="Previous week">${svgIcon('chevron-left')}</button>
+                <div id="week-days" class="contents"></div>
+                <button type="button" class="week-nav" onclick="shiftWeek(1)" aria-label="Next week">${svgIcon('chevron-right')}</button>
+            </div>
+            <div class="day-type-bar" id="day-type-bar" aria-label="Day-type macro cycling">
+                <div class="seg day-type-seg" id="day-type-seg" role="group" aria-label="Day type">
+                    <button type="button" id="day-type-standard" data-day-type="standard" class="is-active" onclick="setDayType('standard')">Standard</button>
+                    <button type="button" id="day-type-training" data-day-type="training" onclick="setDayType('training')">Training</button>
+                    <button type="button" id="day-type-rest" data-day-type="rest" onclick="setDayType('rest')">Rest</button>
+                    <button type="button" id="day-type-refeed" data-day-type="refeed" onclick="setDayType('refeed')">Refeed</button>
+                </div>
+                <span id="day-type-badge" class="tiny muted day-type-badge"></span>
+            </div>
+        </div>
 
         <main class="workspace-main">
 
@@ -653,13 +653,39 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
 
                 <div class="nutrition-jump-strip" id="nutrition-jump-strip" role="navigation" aria-label="Jump to nutrition section">
-                    <button type="button" class="nutrition-jump-pill is-active" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Insights</button>
+                    <button type="button" class="nutrition-jump-pill is-active" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Charts</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Insights</button>
                     <button type="button" class="nutrition-jump-pill" data-jump="ins-tdee-card" onclick="scrollToNutritionSection('ins-tdee-card')">TDEE</button>
                     <button type="button" class="nutrition-jump-pill" data-jump="ins-micro-advisor-card" onclick="scrollToNutritionSection('ins-micro-advisor-card')">Vitamins</button>
-                    <button type="button" class="nutrition-jump-pill" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Charts</button>
                 </div>
 
                 <div class="insights-grid">
+                    <div class="card" id="ins-calories-card">
+                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
+                        <div class="chart-kpis" id="ins-cal-kpis"></div>
+                        <div class="chart" id="ins-cal-chart"></div>
+                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
+                    </div>
+
+                    <div class="card" id="ins-macro-split-card">
+                        <div class="card-head"><h3 class="card-title"><span>Macro distribution</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
+                        <div class="flex items-center gap-4">
+                            <div class="shrink-0" id="ins-split-donut" style="width:86px;height:86px"></div>
+                            <div class="legend flex-1">
+                                <div class="legend-row"><span class="sw" style="background:var(--protein)"></span>Protein<b><span id="pie-protein-pct">0</span>%</b></div>
+                                <div class="legend-row"><span class="sw" style="background:var(--carbs)"></span>Carbs<b><span id="pie-carbs-pct">0</span>%</b></div>
+                                <div class="legend-row"><span class="sw" style="background:var(--fat)"></span>Fat<b><span id="pie-fats-pct">0</span>%</b></div>
+                            </div>
+                        </div>
+                        <div class="mt-3" id="ins-split-bars"></div>
+                    </div>
+
+                    <div class="card" id="ins-protein-card">
+                        <div class="card-head"><h3 class="card-title"><span>Protein intake</span></h3><span class="small muted" id="ins-protein-target">target 150 g</span></div>
+                        <div class="chart-kpis" id="ins-protein-kpis"></div>
+                        <div class="chart" id="ins-protein-chart"></div>
+                    </div>
+
                     <div class="card span-full insights-card" id="nutrition-insights-card">
                         <div class="card-head insights-card-head">
                             <div class="min-w-0">
@@ -695,6 +721,44 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <p class="small muted mt-2" id="ins-tdee-note">Back-calculated from your logged calories and smoothed scale trend.</p>
                     </div>
 
+                    <div class="card span-full" id="ins-averages-card">
+                        <div class="card-head">
+                            <h3 class="card-title">${svgIcon('calendar-range')}<span>Weekly &amp; Monthly Nutritional Averages</span></h3>
+                            <span class="small muted" id="ins-averages-sub">Logged days compared to targets</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="table averages-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nutrient</th>
+                                        <th class="text-right">Range</th>
+                                        <th class="text-right">7D</th>
+                                        <th class="text-right">30D</th>
+                                        <th class="text-right">Goal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ins-averages-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span>Eaten vs burned</span></h3><span class="small muted">finished days</span></div>
+                        <div class="chart-kpis" id="ins-bal-kpis"></div>
+                        <div class="chart" id="ins-bal-chart"></div>
+                        <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
+                    </div>
+
+                    <div class="card hidden" id="ins-steps-card">
+                        <div class="card-head"><h3 class="card-title"><span>Steps</span></h3><span class="small muted" id="ins-steps-avg"></span></div>
+                        <div class="chart" id="ins-steps-chart"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-head"><h3 class="card-title"><span id="weekly-report-title">Last 7 days</span></h3><span class="small muted">summary</span></div>
+                        <div class="detail-list" id="weekly-report"></div>
+                    </div>
+
                     <div class="card span-full micro-advisor-card" id="ins-micro-advisor-card">
                         <div class="card-head">
                             <div class="min-w-0">
@@ -727,70 +791,6 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
                             </button>
                         </div>
-                    </div>
-
-                    <div class="card" id="ins-calories-card">
-                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
-                        <div class="chart-kpis" id="ins-cal-kpis"></div>
-                        <div class="chart" id="ins-cal-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Eaten vs burned</span></h3><span class="small muted">finished days</span></div>
-                        <div class="chart-kpis" id="ins-bal-kpis"></div>
-                        <div class="chart" id="ins-bal-chart"></div>
-                        <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Protein intake</span></h3><span class="small muted" id="ins-protein-target">target 150 g</span></div>
-                        <div class="chart-kpis" id="ins-protein-kpis"></div>
-                        <div class="chart" id="ins-protein-chart"></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Macro distribution</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
-                        <div class="flex items-center gap-5">
-                            <div class="shrink-0" id="ins-split-donut" style="width:112px;height:112px"></div>
-                            <div class="legend flex-1">
-                                <div class="legend-row"><span class="sw" style="background:var(--protein)"></span>Protein<b><span id="pie-protein-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--carbs)"></span>Carbs<b><span id="pie-carbs-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--fat)"></span>Fat<b><span id="pie-fats-pct">0</span>%</b></div>
-                            </div>
-                        </div>
-                        <div class="mt-4" id="ins-split-bars"></div>
-                    </div>
-
-                    <div class="card span-full" id="ins-averages-card">
-                        <div class="card-head">
-                            <h3 class="card-title">${svgIcon('calendar-range')}<span>Weekly &amp; Monthly Nutritional Averages</span></h3>
-                            <span class="small muted" id="ins-averages-sub">Logged days compared to targets</span>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="table averages-table">
-                                <thead>
-                                    <tr>
-                                        <th>Nutrient</th>
-                                        <th class="text-right">Range</th>
-                                        <th class="text-right">7D</th>
-                                        <th class="text-right">30D</th>
-                                        <th class="text-right">Goal</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="ins-averages-tbody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="card hidden" id="ins-steps-card">
-                        <div class="card-head"><h3 class="card-title"><span>Steps</span></h3><span class="small muted" id="ins-steps-avg"></span></div>
-                        <div class="chart" id="ins-steps-chart"></div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span id="weekly-report-title">Last 7 days</span></h3><span class="small muted">summary</span></div>
-                        <div class="detail-list" id="weekly-report"></div>
                     </div>
 
                     <div class="card">
@@ -849,7 +849,15 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
                 <!-- Weight Sub-Panel -->
                 <div id="sub-panel-weight" role="tabpanel" aria-labelledby="sub-tab-weight-btn" class="progress-grid">
-                    <div class="card">
+                    <div class="card span-full" id="weight-trend-card">
+                        <div class="card-head"><h3 class="card-title"><span>Weight trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
+                        <div class="chart-kpis" id="weight-kpis"></div>
+                        <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 8px"></p>
+                        <div class="chart" id="weight-chart"></div>
+                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
+                    </div>
+
+                    <div class="card" id="log-weight-card">
                         <div class="card-head">
                             <h3 class="card-title">${svgIcon('weight-scale')}<span>Log weight</span></h3>
                         </div>
@@ -915,14 +923,6 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
                             <p class="tiny faint">Based on your simulated pace, recent trend, or calorie target.</p>
                         </div>
-                    </div>
-
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Weight trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
-                        <div class="chart-kpis" id="weight-kpis"></div>
-                        <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 10px"></p>
-                        <div class="chart" id="weight-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
                     </div>
 
                     <div class="card span-full" id="measurements-card">
@@ -1006,10 +1006,18 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="card-head">
                             <div class="min-w-0">
                                 <h3 class="card-title">${svgIcon('trophy')}<span>Key Lifts &amp; Estimated 1RM</span></h3>
-                                <p class="tiny muted mt-0.5">Track top working sets with automatic Epley 1RM, PR badges, and strength-to-bodyweight ratio</p>
+                                <p class="tiny muted mt-0.5">Auto Epley 1RM, PR badges &amp; strength-to-bodyweight ratio</p>
                             </div>
                         </div>
-                        <form class="space-y-2.5" onsubmit="event.preventDefault(); logLiftEntry()">
+                        <div id="lift-pr-grid" class="lift-pr-grid"></div>
+                        <div class="pt-1">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="tiny muted" id="lift-chart-title">Estimated 1RM trend</span>
+                                <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
+                            </div>
+                            <div class="chart" id="lift-1rm-chart"></div>
+                        </div>
+                        <form class="space-y-2 pt-2" style="border-top:1px solid var(--line)" onsubmit="event.preventDefault(); logLiftEntry()">
                             <div class="lift-form-grid">
                                 <div class="field lift-name-field">
                                     <label for="lift-name-select">Lift</label>
@@ -1042,15 +1050,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <button type="submit" class="btn btn-primary btn-block">${svgIcon('plus')}<span>Log top set</span></button>
                             </div>
                         </form>
-                        <div id="lift-pr-grid" class="lift-pr-grid"></div>
-                        <div class="pt-2" style="border-top:1px solid var(--line)">
-                            <div class="flex items-center justify-between gap-2 mb-1.5">
-                                <span class="tiny muted" id="lift-chart-title">Estimated 1RM trend</span>
-                                <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
-                            </div>
-                            <div class="chart" id="lift-1rm-chart"></div>
-                        </div>
-                        <div id="lift-history-list" class="max-h-[240px] overflow-y-auto"></div>
+                        <div id="lift-history-list" class="max-h-[220px] overflow-y-auto"></div>
                     </div>
 
                     <div class="card space-y-3.5">
@@ -3694,8 +3694,34 @@ function initSimpleMobileMode(): void {
     }
 }
 
+function installCompactTopbarOnScroll(): void {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const ws = document.querySelector('.app-workspace') as HTMLElement | null;
+    const topbar = document.querySelector('.topbar') as HTMLElement | null;
+    if (!topbar || !topbar.classList) return;
+    let scrolled: boolean = false;
+    const sync = (): void => {
+        const y: number = (ws ? ws.scrollTop : 0) || (typeof window !== 'undefined' ? window.scrollY || 0 : 0);
+        if (!scrolled && y > 44) {
+            scrolled = true;
+            topbar.classList.add('is-scrolled');
+        } else if (scrolled && y < 10) {
+            scrolled = false;
+            topbar.classList.remove('is-scrolled');
+        }
+    };
+    if (ws && typeof ws.addEventListener === 'function') {
+        ws.addEventListener('scroll', sync, { passive: true });
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('scroll', sync, { passive: true });
+    }
+    sync();
+}
+
 mountAppShell();
 initSimpleMobileMode();
+installCompactTopbarOnScroll();
 ensureOverlayFocusTrapInstalled();
 installCspEventFallbackIfNeeded();
 installInteractiveChartTooltips();

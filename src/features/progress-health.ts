@@ -337,7 +337,7 @@ function drawWeightChart(): void {
     renderBodyFatLine();
 
     const width: number = chartWidthOf(chartEl);
-    const height: number = 200;
+    const height: number = 138;
     const padL: number = 38;
     const padR: number = 10;
     const padT: number = 16;
@@ -662,7 +662,7 @@ function drawStrengthChart(): void {
 
     const cfg: DualLineChartConfig = {
         width: chartWidthOf(chartEl),
-        height: 176,
+        height: 130,
         points,
         rawColor: 'var(--brand)',
         dotColor: 'var(--brand)',
@@ -885,7 +885,7 @@ function drawCalorieTrendChart(): void {
 
     chartEl.innerHTML = barChartSvg({
         width: chartWidthOf(chartEl),
-        height: 200,
+        height: 138,
         bars: series.map((d: DailySeriesEntry): BarChartBar => ({
             key: d.key,
             label: d.label,

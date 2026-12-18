@@ -467,7 +467,7 @@ function renderAdaptiveInsightsCard(): void {
             });
             const cfg: DualLineChartConfig = {
                 width: chartWidthOf(chartEl),
-                height: 184,
+                height: 132,
                 points,
                 rawColor: 'var(--ink-kcal)',
                 dotColor: 'var(--ink-kcal)',
@@ -924,6 +924,7 @@ function renderInsightsCharts(): void {
         calEl.innerHTML = logged.length
             ? barChartSvg({
                   width: chartWidthOf(calEl),
+                  height: 136,
                   bars: series.map((d: DailySeriesEntry): BarChartBar => ({
                       key: d.key,
                       label: d.label,
@@ -974,6 +975,7 @@ function renderInsightsCharts(): void {
         if (balEl) {
             balEl.innerHTML = pairBarChartSvg({
                 width: chartWidthOf(balEl),
+                height: 132,
                 items: series.map((d: DailySeriesEntry): PairBarChartItem => {
                     const eatenVal = d.key < today && d.burned ? d.kcal : 0;
                     const burnedVal = d.key < today ? d.burned || 0 : 0;
@@ -1033,7 +1035,7 @@ function renderInsightsCharts(): void {
         proteinEl.innerHTML = logged.length
             ? barChartSvg({
                   width: chartWidthOf(proteinEl),
-                  height: 150,
+                  height: 126,
                   bars: series.map((d: DailySeriesEntry): BarChartBar => ({
                       key: d.key,
                       label: d.label,
@@ -1104,7 +1106,7 @@ function renderInsightsCharts(): void {
         if (stepsEl) {
             stepsEl.innerHTML = barChartSvg({
                 width: chartWidthOf(stepsEl),
-                height: 140,
+                height: 120,
                 bars: series.map((d: DailySeriesEntry): BarChartBar => ({
                     key: d.key,
                     label: d.label,
@@ -1138,11 +1140,15 @@ function renderMacroPieChart(pGrams: number, cGrams: number, fGrams: number): vo
 
     const donutEl: HTMLElement | null = byId('ins-split-donut');
     if (donutEl) {
-        donutEl.innerHTML = donutSvg([
-            { value: kcalP, color: 'var(--protein)' },
-            { value: kcalC, color: 'var(--carbs)' },
-            { value: kcalF, color: 'var(--fat)' }
-        ]);
+        donutEl.innerHTML = donutSvg(
+            [
+                { value: kcalP, color: 'var(--protein)' },
+                { value: kcalC, color: 'var(--carbs)' },
+                { value: kcalF, color: 'var(--fat)' }
+            ],
+            86,
+            13
+        );
     }
 }
 

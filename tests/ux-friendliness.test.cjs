@@ -224,3 +224,48 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     assert.equal(bf.classList.contains('is-open'), false, 'tapping again collapses it');
     assert.equal(a.run('shortFoodName("Greek Yogurt (Plain, 0% Fat)")'), 'Greek Yogurt');
 });
+
+test('v3.29.0 compact topbars & above-the-fold priority: week strip hidden on sub-tabs, charts prioritized on Nutrition & Progress', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // Week calendar strip sits outside sticky <header class="topbar"> so scrolling down stays ultra-compact
+    const headerClose = html.indexOf('</header>');
+    const stripPos = html.indexOf('id="topbar-strip"');
+    assert.ok(headerClose > 0 && stripPos > headerClose, '#topbar-strip must sit outside sticky </header>');
+    assert.match(css, /\.topbar\.is-scrolled[\s\S]*body\[data-active-tab="dashboard"\] \.topbar/);
+
+    // Nutrition puts Daily calories & Macro distribution ahead of Insights & Micronutrients
+    assert.ok(
+        html.indexOf('id="ins-calories-card"') < html.indexOf('id="nutrition-insights-card"'),
+        'Daily calories chart should appear above Nutrition Insights'
+    );
+    assert.ok(
+        html.indexOf('id="ins-macro-split-card"') < html.indexOf('id="ins-micro-advisor-card"'),
+        'Macro distribution should appear above Micronutrients'
+    );
+
+    // Progress puts Weight trend chart ahead of Log weight & Goal pace forms; Strength puts PRs ahead of form
+    assert.ok(
+        html.indexOf('id="weight-trend-card"') < html.indexOf('id="log-weight-card"'),
+        'Weight trend chart should appear above Log weight form'
+    );
+    assert.ok(
+        html.indexOf('id="lift-pr-grid"') < html.indexOf('id="lift-name-select"'),
+        'Key Lift PRs should appear above the lift entry form'
+    );
+
+    // Switching tabs hides the week strip on Nutrition and Progress, and shows it on Today
+    const a = app();
+    a.run('switchTab("nutrition");');
+    assert.equal(a.document.getElementById('topbar-strip').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('date-bar').classList.contains('hidden'), false);
+    a.run('switchTab("dashboard");');
+    assert.equal(a.document.getElementById('topbar-strip').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('date-bar').classList.contains('hidden'), true);
+    a.run('switchTab("progress");');
+    assert.equal(a.document.getElementById('topbar-strip').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('date-bar').classList.contains('hidden'), true);
+    a.run('switchTab("nutrition");');
+    assert.equal(a.document.getElementById('topbar-strip').classList.contains('hidden'), false);
+});

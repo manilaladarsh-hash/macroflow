@@ -35,6 +35,13 @@ function navigateDate(offset: number): void {
 
 function jumpToToday(): void {
     const todayKey: string = localDateKey();
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const ws = document.querySelector('.app-workspace') as HTMLElement | null;
+        if (ws && ws.scrollTop > 10) {
+            if (typeof ws.scrollTo === 'function') ws.scrollTo({ top: 0, behavior: 'smooth' });
+            else ws.scrollTop = 0;
+        }
+    }
     if (appState.currentDate === todayKey) return;
     selectDate(todayKey);
 }
@@ -88,6 +95,10 @@ function renderDateNavigator(): void {
         day: 'numeric'
     });
     const tab: string = appState.activeTab || 'nutrition';
+    const resolvedPanel: string = tab === 'diary' ? 'nutrition' : tab;
+    if (typeof document !== 'undefined' && document.body && document.body.dataset) {
+        document.body.dataset.activeTab = resolvedPanel;
+    }
     const titleEl = domEl('header-title');
     const eyebrowEl = domEl('header-eyebrow');
 
@@ -262,12 +273,22 @@ function switchTab(tabId: string): void {
 
     syncNavButtons(resolvedTab);
 
+    const isTodayTab: boolean = resolvedTab === 'nutrition' || resolvedTab === 'diary';
+    if (typeof document !== 'undefined' && document.body && document.body.dataset) {
+        document.body.dataset.activeTab = visiblePanelId;
+    }
+
     const dateBar = domEl('date-bar');
-    if (dateBar) dateBar.classList.toggle('hidden', resolvedTab === 'progress');
+    if (dateBar) dateBar.classList.toggle('hidden', !isTodayTab);
+    const topbarStrip = domEl('topbar-strip');
+    if (topbarStrip) topbarStrip.classList.toggle('hidden', !isTodayTab);
 
     const topbarActions = domEl('topbar-actions');
     if (topbarActions) {
-        topbarActions.classList.toggle('hidden', resolvedTab !== 'nutrition' && resolvedTab !== 'diary');
+        topbarActions.classList.toggle('hidden', !isTodayTab);
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        document.querySelector('.topbar')?.classList?.remove('is-scrolled');
     }
 
     // Render only the active tab + renderDateNavigator() ONCE

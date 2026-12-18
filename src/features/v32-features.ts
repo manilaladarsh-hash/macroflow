@@ -621,7 +621,7 @@ function renderLiftTracker(): void {
     if (prGrid) {
         if (liftNames.length === 0) {
             prGrid.innerHTML =
-                '<p class="tiny muted" style="grid-column:1/-1">Log your first working set above to track estimated 1RM and PRs.</p>';
+                '<p class="tiny muted" style="grid-column:1/-1">Log your first working set below to track estimated 1RM and PRs.</p>';
         } else {
             prGrid.innerHTML = liftNames
                 .map((name: string, idx: number): string => {
@@ -685,7 +685,7 @@ function renderLiftTracker(): void {
             });
             const cfg: DualLineChartConfig = {
                 width: chartWidthOf(chartEl),
-                height: 168,
+                height: 130,
                 points: pts,
                 rawColor: 'var(--fat)',
                 dotColor: 'var(--fat)',
