@@ -28,8 +28,8 @@ test('UK Encyclopedia: 201 new UK foods (208 British / 255 European / 1,574 tota
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1729);
-    assert.equal(fFull.length, 1729);
+    assert.equal(wFull.length, 1735);
+    assert.equal(fFull.length, 1735);
 
     const ukNew = wFull.slice(1262, 1463);
     assert.equal(ukNew.length, 201);

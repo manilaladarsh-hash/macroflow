@@ -40,6 +40,8 @@ interface CompactWorldNutrientArchive {
 interface WorldNutrientsIndexState {
     archive: CompactWorldNutrientArchive;
     foldedNames: string[];
+    headSegments: string[];
+    rowFlags: Uint8Array;
     tokenMap: Map<string, number[]>;
     uniqueTokens: string[];
     validMicroKeys: Set<string>;
@@ -199,12 +201,17 @@ function isValidWorldNutrientArchive(obj: unknown): obj is CompactWorldNutrientA
 function buildWorldNutrientsIndex(archive: CompactWorldNutrientArchive): WorldNutrientsIndexState {
     const rows = archive.d;
     const foldedNames: string[] = new Array(rows.length);
+    const headSegments: string[] = new Array(rows.length);
+    const rowFlags = new Uint8Array(rows.length);
     const tokenMap = new Map<string, number[]>();
     const validMicroKeys = new Set<string>(USDA_VALID_MICRO_KEYS);
 
     for (let i = 0; i < rows.length; i++) {
-        const folded = foldWorldArchiveText(rows[i][1]);
+        const rawName = rows[i][1];
+        const folded = foldWorldArchiveText(rawName);
         foldedNames[i] = folded;
+        headSegments[i] = extractArchiveHeadSegment(rawName) || folded;
+        rowFlags[i] = computeArchiveRowFlags(folded, archive.t[rows[i][2]] || '');
         if (!folded) continue;
         const parts = folded.split(' ');
         const seenInRow = new Set<string>();
@@ -234,7 +241,7 @@ function buildWorldNutrientsIndex(archive: CompactWorldNutrientArchive): WorldNu
     }
 
     const uniqueTokens = Array.from(tokenMap.keys()).sort();
-    return { archive, foldedNames, tokenMap, uniqueTokens, validMicroKeys };
+    return { archive, foldedNames, headSegments, rowFlags, tokenMap, uniqueTokens, validMicroKeys };
 }
 
 function setOfflineWorldNutrientsArchive(archive: unknown): boolean {
@@ -432,10 +439,15 @@ function searchOfflineWorldNutrientsArchive(
         }
     }
 
-    const userAskedRaw = /\braw\b|\buncooked\b|\bdry\b|\bfrozen\b/.test(normQ);
+    const userAskedRaw = /\braw\b|\buncooked\b|\bdry\b|\bfrozen\b|\bpowder\b/.test(normQ);
+    const userAskedNoisy = RE_ARCHIVE_NOISY_COMPOUND.test(normQ);
+    const isSingle = rawTokens.length === 1;
+    const singleStem = isSingle ? singularizeWorldToken(rawTokens[0]) : '';
     const scored: { rowIdx: number; score: number }[] = [];
     const archive = idx.archive;
     const rows = archive.d;
+    const headSegments = idx.headSegments;
+    const rowFlags = idx.rowFlags;
 
     hitCounts.forEach((hits: number, rowIdx: number): void => {
         if (hits < minHits) return;
@@ -446,28 +458,53 @@ function searchOfflineWorldNutrientsArchive(
             if (reg !== filterLower && cui !== filterLower) return;
         }
         const foldedName = idx.foldedNames[rowIdx];
+        const head = headSegments[rowIdx];
+        const flags = rowFlags[rowIdx];
         const exactHits = exactCounts.get(rowIdx) || 0;
         let score = hits * 110 + exactHits * 45;
         if (hits === rawTokens.length) score += 90;
 
         if (foldedName === normQ) {
             score += 320;
+        } else if (
+            head === normQ ||
+            (isSingle && (head === singleStem || singularizeWorldToken(head) === singleStem))
+        ) {
+            score += 250;
+        } else if (
+            isSingle &&
+            (head.endsWith(' ' + normQ) || (singleStem && head.endsWith(' ' + singleStem))) &&
+            head.indexOf(' ', head.indexOf(' ') + 1) === -1
+        ) {
+            score += 215;
+        } else if (!isSingle && (head === normQ || head.startsWith(normQ + ' ') || head.startsWith(normQ))) {
+            score += 215;
         } else if (foldedName.startsWith(normQ + ' ') || foldedName.startsWith(normQ)) {
-            score += 185;
+            score += isSingle ? 125 : 185;
         } else if (foldedName.includes(' ' + normQ + ' ') || foldedName.endsWith(' ' + normQ)) {
-            score += 120;
+            score += isSingle ? 105 : 120;
         } else if (foldedName.includes(normQ)) {
-            score += 80;
+            score += 75;
         }
 
         // Mild bonus for richer micronutrient coverage (Cronometer-grade lab completeness)
         score += Math.min(28, r[14].length * 0.65);
 
+        // Everyday plain staple preference & noisy compound/novelty demotion
+        if ((flags & ARCHIVE_FLAG_PLAIN_DESC) !== 0) score += 22;
+        if (
+            isSingle &&
+            !userAskedNoisy &&
+            ((flags & ARCHIVE_FLAG_NOISY_COMPOUND) !== 0 || (flags & ARCHIVE_FLAG_COMPOSITE_TYPE) !== 0)
+        ) {
+            score -= 48;
+        }
+
         // Concise, clean title preference
         score -= Math.min(55, foldedName.length * 0.45);
 
-        if (!userAskedRaw && /\b(unprepared|dry mix|refuse|raw)\b/.test(foldedName)) {
-            score -= 14;
+        if (!userAskedRaw && (flags & ARCHIVE_FLAG_RAW_OR_DRY) !== 0) {
+            score -= 18;
         }
 
         scored.push({ rowIdx, score });

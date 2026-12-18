@@ -729,6 +729,7 @@ macro_rules! staple_unit {
     };
 }
 
+pub mod basic_everyday;
 pub mod core;
 pub mod indian;
 pub mod indian_aliases;
@@ -740,6 +741,7 @@ pub mod world;
 pub mod world_aliases;
 pub mod world_expanded;
 
+pub use basic_everyday::BASIC_EVERYDAY_STAPLE_FOODS;
 pub use core::{EXTENDED_STAPLE_FOODS, INITIAL_STAPLE_FOODS};
 pub use indian::INDIAN_STAPLE_FOODS;
 pub use indian_aliases::resolve_indian_alias;
@@ -762,6 +764,7 @@ pub fn all_staple_specs() -> impl Iterator<Item = &'static StapleFoodSpec> {
         .chain(UK_STAPLE_FOODS.iter())
         .chain(USDA_STAPLE_FOODS.iter())
         .chain(WORLD_EXPANDED_STAPLE_FOODS.iter())
+        .chain(BASIC_EVERYDAY_STAPLE_FOODS.iter())
 }
 
 pub fn full_staple_foods_count() -> usize {
@@ -774,6 +777,7 @@ pub fn full_staple_foods_count() -> usize {
         + UK_STAPLE_FOODS.len()
         + USDA_STAPLE_FOODS.len()
         + WORLD_EXPANDED_STAPLE_FOODS.len()
+        + BASIC_EVERYDAY_STAPLE_FOODS.len()
 }
 
 pub fn initial_staple_foods_value() -> Value {

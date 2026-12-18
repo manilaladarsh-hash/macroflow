@@ -543,7 +543,7 @@ test('M2 DQ-11 offline NLP Indian meal parsing & strict-CSP fallback parity', ()
     }
     for (const [phrase, firstExpected] of [
         ['2 eggs, 1 c.', 'Whole Large Egg (Raw)'],
-        ['1 cup tea, 1 g.', 'Masala Chai (Spiced Milk Tea, Sweetened)'],
+        ['1 cup tea, 1 g.', 'Black Tea (Plain, Unsweetened)'],
         ['1 tbsp olive oil, 1 t.', 'Olive Oil (Extra Virgin)'],
         ['1 egg and a.', 'Whole Large Egg (Raw)']
     ]) {

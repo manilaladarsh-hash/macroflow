@@ -33,10 +33,23 @@ interface CompactUsdaArchive {
 interface UsdaOfflineIndexState {
     archive: CompactUsdaArchive;
     foldedNames: string[];
+    headSegments: string[];
+    rowFlags: Uint8Array;
     tokenMap: Map<string, number[]>;
     uniqueTokens: string[];
     validMicroKeys: Set<string>;
 }
+
+const ARCHIVE_FLAG_PLAIN_DESC = 1 << 0;
+const ARCHIVE_FLAG_NOISY_COMPOUND = 1 << 1;
+const ARCHIVE_FLAG_RAW_OR_DRY = 1 << 2;
+const ARCHIVE_FLAG_COMPOSITE_TYPE = 1 << 3;
+
+const RE_ARCHIVE_PLAIN_DESC =
+    /\b(plain|white|brown|whole|black|green|cooked|boiled|brewed|regular|unsweetened|generic|fresh|cheddar|greek|rolled|basmati|jasmine|steamed|baked|grilled|leaf|tap|bottled)\b/;
+const RE_ARCHIVE_NOISY_COMPOUND =
+    /\b(cake|cakes|cookie|cookies|biscuit|biscuits|pie|pudding|mix|powder|instant|flavour|flavoured|flavor|flavored|sweetened|candied|milkshake|shake|nog|roll|rolls|stick|sticks|burrito|sandwich|pizza|soup|salad|dip|sauce|babyfood|infant|tundra|alaska|navajo|hopi|apache|shoshone|chips|crackers|pretzels|cereal|candy|chocolate|bar|bars|breaded|battered|casserole|lasagna|stew|gravy|curry|noodles|pasta|muffin|pancake|waffle|donut|doughnut|pastry|tart|scone|fritter|dumpling|kheer|payasam|halwa|ladoo|barfi|syrup|jam|jelly|gelato|sorbet|spanish|cheese|banana|cornbread|salvadoran|lemon|fruit|strawberry|blueberry|vanilla|cinnamon|coconut)\b/;
+const RE_ARCHIVE_RAW_OR_DRY = /\b(unprepared|dry mix|refuse|raw|uncooked|dehydrated|dried|dry)\b/;
 
 let usdaOfflineIndex: UsdaOfflineIndexState | null = null;
 let usdaOfflineLoadPromise: Promise<boolean> | null = null;
@@ -89,15 +102,41 @@ function singularizeUsdaToken(tok: string): string {
     return tok;
 }
 
+function extractArchiveHeadSegment(rawName: string): string {
+    const raw = String(rawName || '');
+    const cutComma = raw.indexOf(',');
+    const cutParen = raw.indexOf('(');
+    let cut = raw.length;
+    if (cutComma !== -1 && cutComma < cut) cut = cutComma;
+    if (cutParen !== -1 && cutParen < cut) cut = cutParen;
+    return foldUsdaSearchText(raw.slice(0, cut));
+}
+
+function computeArchiveRowFlags(folded: string, foodType: string): number {
+    let flags = 0;
+    if (RE_ARCHIVE_PLAIN_DESC.test(folded)) flags |= ARCHIVE_FLAG_PLAIN_DESC;
+    if (RE_ARCHIVE_NOISY_COMPOUND.test(folded)) flags |= ARCHIVE_FLAG_NOISY_COMPOUND;
+    if (RE_ARCHIVE_RAW_OR_DRY.test(folded)) flags |= ARCHIVE_FLAG_RAW_OR_DRY;
+    if (foodType === 'Mixed Dish' || foodType === 'Sweet' || foodType === 'Snack') {
+        flags |= ARCHIVE_FLAG_COMPOSITE_TYPE;
+    }
+    return flags;
+}
+
 function buildUsdaOfflineIndex(archive: CompactUsdaArchive): UsdaOfflineIndexState {
     const rows = archive.d;
     const foldedNames: string[] = new Array(rows.length);
+    const headSegments: string[] = new Array(rows.length);
+    const rowFlags = new Uint8Array(rows.length);
     const tokenMap = new Map<string, number[]>();
     const validMicroKeys = new Set<string>(USDA_VALID_MICRO_KEYS);
 
     for (let i = 0; i < rows.length; i++) {
-        const folded = foldUsdaSearchText(rows[i][1]);
+        const rawName = rows[i][1];
+        const folded = foldUsdaSearchText(rawName);
         foldedNames[i] = folded;
+        headSegments[i] = extractArchiveHeadSegment(rawName) || folded;
+        rowFlags[i] = computeArchiveRowFlags(folded, archive.t[rows[i][2]] || '');
         if (!folded) continue;
         const parts = folded.split(' ');
         const seenInRow = new Set<string>();
@@ -127,7 +166,7 @@ function buildUsdaOfflineIndex(archive: CompactUsdaArchive): UsdaOfflineIndexSta
     }
 
     const uniqueTokens = Array.from(tokenMap.keys()).sort();
-    return { archive, foldedNames, tokenMap, uniqueTokens, validMicroKeys };
+    return { archive, foldedNames, headSegments, rowFlags, tokenMap, uniqueTokens, validMicroKeys };
 }
 
 function isValidCompactUsdaArchive(obj: unknown): obj is CompactUsdaArchive {
@@ -424,25 +463,45 @@ function searchOfflineUsdaArchive(
         }
     }
 
-    const userAskedRaw = /\braw\b|\buncooked\b|\bdry\b|\bfrozen\b/.test(normQ);
+    const userAskedRaw = /\braw\b|\buncooked\b|\bdry\b|\bfrozen\b|\bpowder\b/.test(normQ);
+    const userAskedNoisy = RE_ARCHIVE_NOISY_COMPOUND.test(normQ);
+    const isSingle = rawTokens.length === 1;
+    const singleStem = isSingle ? postingsPerToken[0].stem : '';
     const scored: { rowIdx: number; score: number }[] = [];
     const rows = idx.archive.d;
+    const headSegments = idx.headSegments;
+    const rowFlags = idx.rowFlags;
 
     hitCounts.forEach((hits: number, rowIdx: number): void => {
         if (hits < minHits) return;
         const foldedName = idx.foldedNames[rowIdx];
+        const head = headSegments[rowIdx];
+        const flags = rowFlags[rowIdx];
         const exactHits = exactCounts.get(rowIdx) || 0;
         let score = hits * 110 + exactHits * 45;
         if (hits === rawTokens.length) score += 90;
 
         if (foldedName === normQ) {
             score += 320;
+        } else if (
+            head === normQ ||
+            (isSingle && (head === singleStem || singularizeUsdaToken(head) === singleStem))
+        ) {
+            score += 250;
+        } else if (
+            isSingle &&
+            (head.endsWith(' ' + normQ) || (singleStem && head.endsWith(' ' + singleStem))) &&
+            head.indexOf(' ', head.indexOf(' ') + 1) === -1
+        ) {
+            score += 215;
+        } else if (!isSingle && (head === normQ || head.startsWith(normQ + ' ') || head.startsWith(normQ))) {
+            score += 215;
         } else if (foldedName.startsWith(normQ + ' ') || foldedName.startsWith(normQ)) {
-            score += 185;
+            score += isSingle ? 125 : 185;
         } else if (foldedName.includes(' ' + normQ + ' ') || foldedName.endsWith(' ' + normQ)) {
-            score += 120;
+            score += isSingle ? 105 : 120;
         } else if (foldedName.includes(normQ)) {
-            score += 80;
+            score += 75;
         }
 
         // Source authority: Foundation (0) > SR Legacy (1) > FNDDS (2)
@@ -451,12 +510,22 @@ function searchOfflineUsdaArchive(
         else if (srcIdx === 1) score += 22;
         else score += 14;
 
+        // Everyday plain staple preference & noisy compound/novelty demotion
+        if ((flags & ARCHIVE_FLAG_PLAIN_DESC) !== 0) score += 22;
+        if (
+            isSingle &&
+            !userAskedNoisy &&
+            ((flags & ARCHIVE_FLAG_NOISY_COMPOUND) !== 0 || (flags & ARCHIVE_FLAG_COMPOSITE_TYPE) !== 0)
+        ) {
+            score -= 48;
+        }
+
         // Concise, clean title preference
         score -= Math.min(55, foldedName.length * 0.45);
 
         // Mild demotion of unprepared/raw/dry variants when user didn't request them
-        if (!userAskedRaw && /\b(unprepared|dry mix|refuse|raw)\b/.test(foldedName)) {
-            score -= 14;
+        if (!userAskedRaw && (flags & ARCHIVE_FLAG_RAW_OR_DRY) !== 0) {
+            score -= 18;
         }
 
         scored.push({ rowIdx, score });

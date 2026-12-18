@@ -1621,7 +1621,7 @@ fn match_food_item(raw_query: &str, extra_foods: &[Value]) -> Option<Value> {
     // Prefer `extra_foods` when it matches all query words or beats staple score
     if let Some((extra_sc, _, all_words_hit, ef)) = best_extra {
         if best_staple_val.is_none()
-            || (all_words_hit && extra_sc + 20 >= best_staple_score)
+            || (all_words_hit && extra_sc + 100 >= best_staple_score)
             || extra_sc >= best_staple_score
         {
             return Some(ef.clone());
@@ -2727,7 +2727,7 @@ mod tests {
         // Abbreviated units after a real food must NOT inject phantom foods
         for (inp, first_expected) in [
             ("2 eggs, 1 c.", "Whole Large Egg (Raw)"),
-            ("1 cup tea, 1 g.", "Masala Chai (Spiced Milk Tea, Sweetened)"),
+            ("1 cup tea, 1 g.", "Black Tea (Plain, Unsweetened)"),
             ("1 tbsp olive oil, 1 t.", "Olive Oil (Extra Virgin)"),
             ("1 egg and a.", "Whole Large Egg (Raw)"),
         ] {

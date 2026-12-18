@@ -576,6 +576,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
     showOverlay('modal-food-search');
     const searchInput: any = domEl('food-search-input');
     if (searchInput) searchInput.value = '';
+    domEl('modal-food-search')?.classList?.remove('is-searching');
     domEl('food-search-clear-btn')?.classList?.add('hidden');
     const resBox: any = domEl('search-results-container');
     if (resBox) resBox.innerHTML = '';
@@ -1081,6 +1082,7 @@ function refreshEmptyQuerySearchResults(): void {
     searchRequestId++;
     lastSearchQueryText = '';
     lastSearchSourceKey = '';
+    domEl('modal-food-search')?.classList?.remove('is-searching');
     const aiBox: any = domEl('search-ai-results');
     if (aiBox) aiBox.innerHTML = '';
     domEl('smart-search-debug')?.classList?.add('hidden');
@@ -1247,6 +1249,7 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
     const rawVal: string = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '');
     domEl('food-search-clear-btn')?.classList?.toggle('hidden', rawVal.length === 0);
     const q: string = rawVal.trim();
+    domEl('modal-food-search')?.classList?.toggle('is-searching', q.length > 0);
     const aiBox: any = domEl('search-ai-results');
     if (aiBox) aiBox.innerHTML = '';
 
@@ -1465,10 +1468,101 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
     }
 }
 
+const MERGE_COMPOSITE_TYPES = new Set<string>(['Mixed Dish', 'Sweet', 'Snack', 'Supplement']);
+const MERGE_BASIC_CUT_WORDS = new Set<string>([
+    'breast', 'thigh', 'wing', 'wings', 'drumstick', 'fillet', 'fillets', 'steak', 'tenderloin',
+    'loin', 'chop', 'chops', 'rib', 'ribs', 'whites', 'white', 'yolk', 'yolks', 'stalks', 'florets', 'leaves'
+]);
+
+function classifySingleTokenMergeTier(
+    food: FoodItem,
+    tok: string,
+    tokStem: string,
+    isLabSource: boolean,
+    userAskedNoisy: boolean
+): number {
+    if (!food) return 3;
+    const rawName = String(food.name || '');
+    const foodType = String(food.type || '');
+    const isComposite = MERGE_COMPOSITE_TYPES.has(foodType);
+    const isPackaged = Boolean(food.barcode && String(food.barcode).trim().length >= 8);
+    const fold = (s: string): string =>
+        typeof foldUsdaSearchText === 'function'
+            ? foldUsdaSearchText(s)
+            : String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+    const baseRaw = rawName.split('(')[0].trim();
+    const baseFolded = fold(baseRaw);
+    const headRaw = rawName.split(/[,(]/)[0].trim();
+    const headFolded = fold(headRaw);
+
+    if (typeof isCustomPackFood === 'function' && isCustomPackFood(food)) {
+        const words = baseFolded.split(' ');
+        if (words.includes(tok) || (tokStem && words.includes(tokStem))) return 0;
+    }
+
+    if (isPackaged) return 3;
+
+    const fullFolded = fold(rawName);
+    const isNoisyLab =
+        isLabSource &&
+        !userAskedNoisy &&
+        typeof RE_ARCHIVE_NOISY_COMPOUND !== 'undefined' &&
+        RE_ARCHIVE_NOISY_COMPOUND.test(fullFolded);
+
+    // Check head-noun / comma-head / exact segment / basic cut match in primary name
+    const segs = baseRaw.split('/');
+    let isPlainHeadHit = false;
+    let isPrimaryWordHit = false;
+    for (let s = 0; s < segs.length; s++) {
+        const segFold = fold(segs[s].split(',')[0].replace(/\s+(?:with|in|on|without|over|under)\b.*/i, ''));
+        const segWords = segFold ? segFold.split(' ') : [];
+        if (segWords.includes(tok) || (tokStem && segWords.includes(tokStem))) {
+            isPrimaryWordHit = true;
+        }
+        let headWord = '';
+        for (let k = segWords.length - 1; k >= 0; k--) {
+            if (!/^[0-9]+$/.test(segWords[k])) {
+                headWord = segWords[k];
+                break;
+            }
+        }
+        const headStem = typeof singularizeUsdaToken === 'function' ? singularizeUsdaToken(headWord) : headWord;
+        if (
+            headWord === tok ||
+            (tokStem && (headWord === tokStem || headStem === tokStem)) ||
+            (s === 0 &&
+                !isComposite &&
+                segWords.length >= 2 &&
+                (segWords[0] === tok || (tokStem && segWords[0] === tokStem)) &&
+                MERGE_BASIC_CUT_WORDS.has(segWords[1]))
+        ) {
+            isPlainHeadHit = true;
+        }
+    }
+    const headFoldStem = typeof singularizeUsdaToken === 'function' ? singularizeUsdaToken(headFolded) : headFolded;
+    if (headFolded === tok || (tokStem && (headFolded === tokStem || headFoldStem === tokStem))) {
+        isPlainHeadHit = true;
+        isPrimaryWordHit = true;
+    }
+
+    if (isPlainHeadHit && !isComposite && !isNoisyLab) {
+        return 1;
+    }
+    if (isPrimaryWordHit && !isNoisyLab) {
+        return 2;
+    }
+    if (Array.isArray(food.aliases) && food.aliases.some((a: string): boolean => fold(a) === tok)) {
+        return 2;
+    }
+    return 3;
+}
+
 function mergeLocalAndOfflineUsda(
     localFoods: FoodItem[],
     usdaHits: FoodItem[],
-    query: string
+    query: string,
+    isBarcodeBucket: boolean = false
 ): FoodItem[] {
     if (!usdaHits.length) return localFoods;
     if (!localFoods.length) return usdaHits;
@@ -1478,7 +1572,35 @@ function mergeLocalAndOfflineUsda(
             : String(query || '').toLowerCase().trim();
     const qTokens: string[] = normQ.split(/\s+/).filter((w: string): boolean => w.length >= 2);
     if (qTokens.length <= 1) {
-        return dedupeFoods([...localFoods, ...usdaHits]);
+        if (isBarcodeBucket || qTokens.length === 0) {
+            return dedupeFoods([...localFoods, ...usdaHits]);
+        }
+        const tok = qTokens[0];
+        const tokStem = typeof singularizeUsdaToken === 'function' ? singularizeUsdaToken(tok) : tok;
+        const userAskedNoisy =
+            typeof RE_ARCHIVE_NOISY_COMPOUND !== 'undefined' && RE_ARCHIVE_NOISY_COMPOUND.test(normQ);
+
+        const localTiers: FoodItem[][] = [[], [], [], []];
+        for (let i = 0; i < localFoods.length; i++) {
+            const tier = classifySingleTokenMergeTier(localFoods[i], tok, tokStem, false, userAskedNoisy);
+            localTiers[tier].push(localFoods[i]);
+        }
+        const labTiers: FoodItem[][] = [[], [], [], []];
+        for (let i = 0; i < usdaHits.length; i++) {
+            const tier = classifySingleTokenMergeTier(usdaHits[i], tok, tokStem, true, userAskedNoisy);
+            labTiers[tier].push(usdaHits[i]);
+        }
+        // Tier 0 (custom) -> Tier 1 (curated plain staples, then official USDA/World plain staples)
+        // -> Tier 2 (dishes & variations) -> Tier 3 (parenthetical, partial & packaged hits)
+        return dedupeFoods([
+            ...localTiers[0],
+            ...localTiers[1],
+            ...labTiers[1],
+            ...localTiers[2],
+            ...labTiers[2],
+            ...localTiers[3],
+            ...labTiers[3]
+        ]);
     }
     const matchesAll = (food: FoodItem, includeAliases: boolean): boolean => {
         const rawText = includeAliases
@@ -1513,14 +1635,15 @@ function mergeOfflineArchiveResults(
     barcodeHits: FoodItem[],
     query: string
 ): FoodItem[] {
-    const withLab: FoodItem[] = mergeLocalAndOfflineUsda(localFoods, labHits, query);
+    const withLab: FoodItem[] = mergeLocalAndOfflineUsda(localFoods, labHits, query, false);
     if (!barcodeHits.length) return withLab;
-    return mergeLocalAndOfflineUsda(withLab, barcodeHits, query);
+    return mergeLocalAndOfflineUsda(withLab, barcodeHits, query, true);
 }
 
 async function triggerMainSearch(): Promise<void> {
     const input: any = domEl('food-search-input');
     const q: string = String(input?.value || '').trim();
+    domEl('modal-food-search')?.classList?.toggle('is-searching', q.length > 0);
     const reqId: number = ++searchRequestId;
     visibleSearchResultLimit = SEARCH_PAGE_SIZE;
     const aiBox: any = domEl('search-ai-results');

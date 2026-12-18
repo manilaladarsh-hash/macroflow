@@ -71,9 +71,9 @@ test('Offline Direct Access: instant live type-ahead, generic packaged search, P
         const oftenList = a.document.getElementById('often-logged-list');
         const browseBtn = (oftenList.children || []).find(c => c.id === 'browse-all-offline-btn');
         assert.ok(browseBtn, `strictCsp=${strictCsp}: missing #browse-all-offline-btn`);
-        assert.match(browseBtn.textContent, /1,729 offline foods/);
+        assert.match(browseBtn.textContent, /1,735 offline foods/);
         browseBtn.onclick();
-        assert.equal(a.run('lastSearchResults.length'), 1729);
+        assert.equal(a.run('lastSearchResults.length'), 1735);
         assert.equal(a.run('lastRenderedPending'), false);
 
         // 2. Packaged chip browses ALL 675 built-in verified offline packaged products (1,172 barcodes) and composes with cuisines

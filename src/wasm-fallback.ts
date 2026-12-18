@@ -1061,8 +1061,49 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return m === 1 ? x === 0 : (x & (x - 1)) === 0;
     };
 
+    const SIMP_PLAIN_WHOLE = 1 << 0;
+    const SIMP_COMPOSITE = 1 << 1;
+    const SIMP_GLOBAL_STAPLE = 1 << 2;
+    const SIMP_DRY_OR_RAW_COOKABLE = 1 << 3;
+    const SIMP_COOKED_OR_PLAIN = 1 << 4;
+    const SIMP_BASE_PLAIN = 1 << 5;
+
+    const PLAIN_WHOLE_TYPES = new Set([
+        'Grain', 'Dairy/Eggs', 'Meat', 'Seafood', 'Fruit', 'Vegetable', 'Legume', 'Nuts/Seeds', 'Fats/Oils', 'Beverage'
+    ]);
+    const COMPOSITE_TYPES = new Set(['Mixed Dish', 'Sweet', 'Snack']);
+    const COOKABLE_TYPES = new Set(['Grain', 'Meat', 'Seafood', 'Legume', 'Dairy/Eggs']);
+    const BASIC_CUT_WORDS = new Set([
+        'breast', 'thigh', 'wing', 'wings', 'drumstick', 'fillet', 'fillets', 'steak', 'tenderloin', 'loin',
+        'chop', 'chops', 'rib', 'ribs', 'shank', 'shoulder', 'belly', 'mince', 'whites', 'white', 'yolk', 'yolks',
+        'stalks', 'florets', 'leaves', 'arils', 'halves'
+    ]);
+    const RAW_OR_DRY_QUERY_WORDS = new Set(['raw', 'dry', 'uncooked', 'unprepared', 'powder', 'flour']);
+    const COOKED_OR_PLAIN_WORDS = new Set([
+        'cooked', 'boiled', 'steamed', 'grilled', 'baked', 'roasted', 'fried', 'scrambled', 'brewed'
+    ]);
+    const PREP_MARKERS = [' with ', ' in ', ' on ', ' without ', ' over ', ' under ', ' de ', ' a la ', ' al ', ' au '];
+    const RE_ALL_ASCII_DIGITS = /^[0-9]+$/;
+
+    const stripPrepClause = (seg: string): string => {
+        let bestEnd = seg.length;
+        for (let i = 0; i < PREP_MARKERS.length; i++) {
+            const pos = seg.indexOf(PREP_MARKERS[i]);
+            if (pos !== -1 && pos < bestEnd) bestEnd = pos;
+        }
+        return seg.slice(0, bestEnd).trim();
+    };
+
+    const isSingularPluralPair = (a: string, b: string): boolean =>
+        a.length >= 3 &&
+        b.length >= 3 &&
+        ((b.endsWith('s') && b.slice(0, -1) === a) || (a.endsWith('s') && a.slice(0, -1) === b));
+
     interface FallbackCandidateFields {
-        nameFolded: string; nameWords: string[]; nameWordMasks: number[]; maxNameWordLen: number;
+        nameFolded: string; baseNameFolded: string; baseWordCount: number;
+        primarySegments: string[]; secondarySegments: string[]; headNouns: string[];
+        cutLeadWord: string | null; simplicityFlags: number;
+        nameWords: string[]; nameWordsInBase: boolean[]; nameWordMasks: number[]; maxNameWordLen: number;
         nameFirstMask: number; nameAllMask: number; aliasesFolded: string[]; maxAliasLen: number;
         aliasWords: string[]; aliasWordMasks: number[]; maxAliasWordLen: number;
         aliasFirstMask: number; aliasAllMask: number; metaWords: string[]; metaFirstMask: number;
@@ -1081,9 +1122,22 @@ function createMacroFlowJsFallback(): RustWasmApi {
     };
 
     const buildCandidateFields = (food: FoodItem): FallbackCandidateFields => {
-        const name = String(food?.name || ''), nameFolded = foldDiacritics(name.trim());
+        const name = String(food?.name || ''), nameTrimmed = name.trim();
+        const nameFolded = foldDiacritics(nameTrimmed);
+        const parenIdx = nameTrimmed.indexOf('(');
+        const baseRaw = (parenIdx === -1 ? nameTrimmed : nameTrimmed.slice(0, parenIdx)).trim();
+        const baseFoldedTmp = foldDiacritics(baseRaw);
+        const baseNameFolded = baseFoldedTmp || nameFolded;
+
+        const baseWordSet = new Set<string>(tokenizeWords(baseNameFolded));
+        const foodType = String(food?.type || '');
+        const isPlainWhole = PLAIN_WHOLE_TYPES.has(foodType);
+        const isComposite = COMPOSITE_TYPES.has(foodType);
+
         const nameWordSet = new Set<string>(tokenizeWords(nameFolded)), nameWords = Array.from(nameWordSet);
+        const nameWordsInBase = nameWords.map(w => baseWordSet.has(w));
         const nm = buildWordMasks(nameWords, alnumAsciiMask(nameFolded));
+
         const aliasesFolded: string[] = [], aliasWordSet = new Set<string>();
         let maxAliasLen = 0;
         const pushAlias = (raw: string): void => {
@@ -1098,6 +1152,89 @@ function createMacroFlowJsFallback(): RustWasmApi {
         };
         if (Array.isArray(food?.aliases)) for (const a of food.aliases) pushAlias(String(a || ''));
         else if (typeof food?.aliases === 'string') for (const part of String(food.aliases).split(',')) pushAlias(part);
+
+        const primarySegments: string[] = [];
+        const secondarySegments: string[] = [];
+        const headNouns: string[] = [];
+        let cutLeadWord: string | null = null;
+        let baseWordCount = 0;
+
+        const rawSegs = baseNameFolded.split('/').map(s => s.trim()).filter(Boolean);
+        let sharedHeadForSeg0: string | null = null;
+        if (rawSegs.length >= 2) {
+            const seg0Comma = rawSegs[0].indexOf(',');
+            const seg0Pre = (seg0Comma === -1 ? rawSegs[0] : rawSegs[0].slice(0, seg0Comma)).trim();
+            const seg0Words = tokenizeWords(stripPrepClause(seg0Pre || rawSegs[0]));
+            const seg1Comma = rawSegs[1].indexOf(',');
+            const seg1Pre = (seg1Comma === -1 ? rawSegs[1] : rawSegs[1].slice(0, seg1Comma)).trim();
+            const seg1Words = tokenizeWords(stripPrepClause(seg1Pre || rawSegs[1]));
+            if (seg0Words.length === 1 && seg1Words.length >= 2) {
+                const s0 = seg0Words[0];
+                let head1: string | null = null;
+                for (let k = seg1Words.length - 1; k >= 0; k--) {
+                    if (!RE_ALL_ASCII_DIGITS.test(seg1Words[k])) { head1 = seg1Words[k]; break; }
+                }
+                if (head1 && !aliasesFolded.includes(s0)) {
+                    const s0Space = s0 + ' ';
+                    const startsAliasAsMod = aliasesFolded.some(a => a.startsWith(s0Space));
+                    const head1IsExactAlias = aliasesFolded.includes(head1);
+                    const anyAliasHasS0Word = aliasesFolded.some(a => tokenizeWords(a).includes(s0));
+                    if (startsAliasAsMod || (head1IsExactAlias && !anyAliasHasS0Word)) {
+                        sharedHeadForSeg0 = head1;
+                    }
+                }
+            }
+        }
+
+        for (let segIdx = 0; segIdx < rawSegs.length; segIdx++) {
+            const seg = rawSegs[segIdx];
+            if (segIdx === 0 && sharedHeadForSeg0) {
+                const expanded = `${seg} ${sharedHeadForSeg0}`;
+                if (!primarySegments.includes(expanded)) primarySegments.push(expanded);
+                baseWordCount = 2;
+                continue;
+            }
+            const targetSegs = segIdx === 0 ? primarySegments : secondarySegments;
+            if (!targetSegs.includes(seg)) targetSegs.push(seg);
+            const commaIdx = seg.indexOf(',');
+            const preComma = (commaIdx === -1 ? seg : seg.slice(0, commaIdx)).trim();
+            if (preComma && preComma !== seg && !targetSegs.includes(preComma)) targetSegs.push(preComma);
+            const core = stripPrepClause(preComma || seg);
+            const coreWords = tokenizeWords(core);
+            if (segIdx === 0) baseWordCount = Math.min(255, coreWords.length);
+            for (let k = coreWords.length - 1; k >= 0; k--) {
+                if (!RE_ALL_ASCII_DIGITS.test(coreWords[k])) {
+                    if (!headNouns.includes(coreWords[k])) headNouns.push(coreWords[k]);
+                    break;
+                }
+            }
+            if (segIdx === 0 && isPlainWhole && coreWords.length >= 2 && BASIC_CUT_WORDS.has(coreWords[1])) {
+                cutLeadWord = coreWords[0];
+            }
+        }
+        if (baseWordCount === 0) baseWordCount = Math.min(255, baseWordSet.size);
+
+        const cuisineFolded = foldDiacritics(String(food?.cuisine || '').trim());
+        const regionFolded = foldDiacritics(String(food?.region || '').trim());
+
+        let simplicityFlags = 0;
+        if (isPlainWhole) simplicityFlags |= SIMP_PLAIN_WHOLE;
+        if (isComposite) simplicityFlags |= SIMP_COMPOSITE;
+        if (regionFolded === 'global staple') simplicityFlags |= SIMP_GLOBAL_STAPLE;
+        let hasCookedWord = false, hasRawDryWord = false;
+        for (let i = 0; i < nameWords.length; i++) {
+            const w = nameWords[i];
+            if (COOKED_OR_PLAIN_WORDS.has(w)) hasCookedWord = true;
+            if (w === 'raw' || w === 'dry' || w === 'uncooked') hasRawDryWord = true;
+        }
+        if (hasCookedWord) simplicityFlags |= SIMP_COOKED_OR_PLAIN;
+        if (baseWordSet.has('plain') || baseWordSet.has('white') || baseWordSet.has('whole')) {
+            simplicityFlags |= SIMP_BASE_PLAIN;
+        }
+        if (hasRawDryWord && !hasCookedWord && COOKABLE_TYPES.has(foodType)) {
+            simplicityFlags |= SIMP_DRY_OR_RAW_COOKABLE;
+        }
+
         const aliasWords = Array.from(aliasWordSet), am = buildWordMasks(aliasWords);
         const metaWordSet = new Set<string>();
         let metaFirstMask = 0;
@@ -1106,12 +1243,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
             if (trimmed) for (const w of tokenizeWords(foldDiacritics(trimmed))) { metaFirstMask |= firstCharBit(w); metaWordSet.add(w); }
         }
         return {
-            nameFolded, nameWords, nameWordMasks: nm.masks, maxNameWordLen: nm.maxLen,
+            nameFolded, baseNameFolded, baseWordCount,
+            primarySegments, secondarySegments, headNouns, cutLeadWord, simplicityFlags,
+            nameWords, nameWordsInBase, nameWordMasks: nm.masks, maxNameWordLen: nm.maxLen,
             nameFirstMask: nm.firstMask, nameAllMask: nm.allMask, aliasesFolded, maxAliasLen,
             aliasWords, aliasWordMasks: am.masks, maxAliasWordLen: am.maxLen,
             aliasFirstMask: am.firstMask, aliasAllMask: am.allMask, metaWords: Array.from(metaWordSet), metaFirstMask,
-            cuisineFolded: foldDiacritics(String(food?.cuisine || '').trim()),
-            regionFolded: foldDiacritics(String(food?.region || '').trim()), nameCharLen: cpLen(name)
+            cuisineFolded, regionFolded, nameCharLen: cpLen(name)
         };
     };
 
@@ -1132,6 +1270,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
     interface FallbackPreparedQuery {
         qFolded: string; qFoldedLen: number; qHasSpace: boolean; qFirstBit: number; qFirstCp: number;
         qAlnumMask: number; qAlnumAscii: boolean; words: FallbackPreparedWord[]; hasLongQword: boolean;
+        hasRawOrDry: boolean; hasPlain: boolean;
     }
 
     const buildPreparedQuery = (qFolded: string, qWords: string[]): FallbackPreparedQuery => {
@@ -1139,9 +1278,12 @@ function createMacroFlowJsFallback(): RustWasmApi {
         const qAlnumAscii = qAlnumMask >= 0 ? (qAlnumMask & NON_ASCII_BIT) === 0 : false;
         const qFoldedLen = qFolded.length > 256 ? 129 : qAlnumAscii ? qFolded.length : cpLen(qFolded);
         const words: FallbackPreparedWord[] = [];
-        let hasLongQword = false;
+        let hasLongQword = false, hasRawOrDry = false, hasPlain = false;
         for (let i = 0; i < qWords.length; i++) {
-            const qw = qWords[i], mask = wordAsciiMask(qw), pureAscii = (mask & NON_ASCII_BIT) === 0;
+            const qw = qWords[i];
+            if (RAW_OR_DRY_QUERY_WORDS.has(qw)) hasRawOrDry = true;
+            if (qw === 'plain') hasPlain = true;
+            const mask = wordAsciiMask(qw), pureAscii = (mask & NON_ASCII_BIT) === 0;
             const len = pureAscii ? qw.length : cpLen(qw);
             if (!len) continue;
             if (len >= 3) hasLongQword = true;
@@ -1153,7 +1295,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return {
             qFolded, qFoldedLen, qHasSpace: qFolded.includes(' '),
             qFirstBit: firstCharBit(qFolded), qFirstCp: qFolded.codePointAt(0) ?? -1,
-            qAlnumMask, qAlnumAscii, words, hasLongQword
+            qAlnumMask, qAlnumAscii, words, hasLongQword, hasRawOrDry, hasPlain
         };
     };
 
@@ -1201,38 +1343,88 @@ function createMacroFlowJsFallback(): RustWasmApi {
         const q = prep.qFolded;
         if (!q || !cand.nameFolded) return 0;
         const qfl = prep.qFoldedLen, qsp = prep.qHasSpace, cna = (cand.nameAllMask & NON_ASCII_BIT) === 0;
-        let score = 0, wholeHit = false, nwScore = 0;
+        let score = 0, wholeHit = false, hasExactDishMatch = false, nwScore = 0;
 
         if (q.length <= cand.nameFolded.length) {
-            if (cand.nameFolded === q) nwScore = 200;
-            else if (startsAtWordBoundary(cand.nameFolded, q)) nwScore = 80;
-            else {
-                let wEx = false, wPre = false;
-                if (!qsp && (cand.nameFirstMask & prep.qFirstBit) !== 0) {
-                    const nw = cand.nameWords;
-                    for (let i = 0; i < nw.length; i++) {
-                        if (nw[i] === q) { wEx = true; break; }
-                        if (!wPre && nw[i].startsWith(q)) wPre = true;
+            if (cand.nameFolded === q) {
+                nwScore = 200;
+                hasExactDishMatch = true;
+            } else if (cand.primarySegments.includes(q)) {
+                nwScore = qsp ? 175 : 160;
+                hasExactDishMatch = true;
+            } else if (cand.secondarySegments.includes(q)) {
+                nwScore = qsp ? 150 : 125;
+                hasExactDishMatch = true;
+            } else if (!qsp) {
+                const headExact = cand.headNouns.includes(q);
+                const cutLead = cand.cutLeadWord === q;
+                if (headExact || cutLead) {
+                    nwScore = 115;
+                } else if (startsAtWordBoundary(cand.baseNameFolded, q)) {
+                    nwScore = 80;
+                } else {
+                    let bEx = false, bPre = false, pEx = false, pPre = false;
+                    if ((cand.nameFirstMask & prep.qFirstBit) !== 0) {
+                        const nw = cand.nameWords, inB = cand.nameWordsInBase;
+                        for (let i = 0; i < nw.length; i++) {
+                            if (nw[i] === q) {
+                                if (inB[i]) { bEx = true; break; }
+                                pEx = true;
+                            } else if (nw[i].startsWith(q)) {
+                                if (inB[i]) bPre = true;
+                                else pPre = true;
+                            }
+                        }
+                    }
+                    if (bEx) nwScore = 65;
+                    else if (cand.baseNameFolded.startsWith(q)) nwScore = 58;
+                    else if (bPre) nwScore = 48;
+                    else if (pEx) nwScore = 36;
+                    else if (cand.nameFolded.startsWith(q)) nwScore = 42;
+                    else if (pPre) nwScore = 34;
+                    else if (qfl >= 4) {
+                        if (prep.qAlnumMask === -1) {
+                            prep.qAlnumMask = alnumAsciiMask(q);
+                            prep.qAlnumAscii = (prep.qAlnumMask & NON_ASCII_BIT) === 0;
+                        }
+                        if ((!prep.qAlnumAscii || !cna || (prep.qAlnumMask & ~cand.nameAllMask) === 0) && cand.nameFolded.includes(q)) {
+                            let ok = qfl >= 6;
+                            if (!ok) for (let i = 0; i < cand.nameWords.length; i++) if (cand.nameWords[i].endsWith(q)) { ok = true; break; }
+                            if (ok) nwScore = 28;
+                        }
                     }
                 }
-                if (wEx) nwScore = 65;
-                else if (cand.nameFolded.startsWith(q)) nwScore = 60;
-                else if (wPre) nwScore = 50;
-                else if (qsp || qfl >= 4) {
-                    if (prep.qAlnumMask === -1) {
-                        prep.qAlnumMask = alnumAsciiMask(q);
-                        prep.qAlnumAscii = (prep.qAlnumMask & NON_ASCII_BIT) === 0;
-                    }
-                    if ((!prep.qAlnumAscii || !cna || (prep.qAlnumMask & ~cand.nameAllMask) === 0) && cand.nameFolded.includes(q)) {
-                        let ok = qsp || qfl >= 6;
-                        if (!ok) for (let i = 0; i < cand.nameWords.length; i++) if (cand.nameWords[i].endsWith(q)) { ok = true; break; }
-                        if (ok) nwScore = 30;
-                    }
+            } else {
+                if (cand.baseNameFolded === q) {
+                    nwScore = 175;
+                    hasExactDishMatch = true;
+                } else if (startsAtWordBoundary(cand.baseNameFolded, q)) {
+                    nwScore = 110;
+                } else if (cand.baseNameFolded.includes(q)) {
+                    nwScore = 85;
+                } else if (startsAtWordBoundary(cand.nameFolded, q)) {
+                    nwScore = 80;
+                } else if (cand.nameFolded.startsWith(q)) {
+                    nwScore = 60;
+                } else if (cand.nameFolded.includes(q)) {
+                    nwScore = 38;
                 }
+            }
+        }
+        if (!qsp && qfl >= 3 && nwScore < 120 && (cand.nameFirstMask & prep.qFirstBit) !== 0) {
+            if (cand.primarySegments.some(seg => isSingularPluralPair(seg, q))) {
+                nwScore = 148;
+                hasExactDishMatch = true;
+            } else if (cand.secondarySegments.some(seg => isSingularPluralPair(seg, q))) {
+                nwScore = 120;
+                hasExactDishMatch = true;
+            } else if (nwScore < 102 && (cand.headNouns.some(h => isSingularPluralPair(h, q)) || (cand.cutLeadWord !== null && isSingularPluralPair(cand.cutLeadWord, q)))) {
+                nwScore = 102;
             }
         }
 
         let alScore = 0;
+        let exactAliasHit = false;
         if (cand.aliasesFolded.length > 0 && q.length <= cand.maxAliasLen) {
             let ex = false, wb = false, mid = false, cont = false;
             const al = cand.aliasesFolded;
@@ -1244,33 +1436,51 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 else if (!mid && a.startsWith(q)) mid = true;
                 else if (qsp && !cont && a.includes(q)) cont = true;
             }
-            alScore = ex ? 115 : wb ? 75 : mid ? 45 : cont ? 32 : 0;
+            if (ex) {
+                alScore = 135;
+                exactAliasHit = true;
+                hasExactDishMatch = true;
+            } else if (wb) {
+                alScore = qsp ? 75 : 42;
+            } else if (mid) {
+                alScore = qsp ? 45 : 34;
+            } else if (cont) {
+                alScore = 32;
+            }
         }
-        const bestWhole = nwScore > alScore ? nwScore : alScore;
+        let bestWhole = nwScore > alScore ? nwScore : alScore;
+        if (exactAliasHit && nwScore >= 160) bestWhole += 18;
         if (bestWhole > 0) { score += bestWhole; wholeHit = true; }
 
-        let matched = 0, matchedLong = 0;
+        let matched = 0, matchedLong = 0, matchedNameOrAlias = wholeHit;
         const pws = prep.words;
         for (let pi = 0; pi < pws.length; pi++) {
             const pw = pws[pi], qw = pw.word, ql = pw.len, qfb = pw.firstBit, qm = pw.mask, qa = pw.pureAscii;
-            let ws = 0, nPre = false, aPre = false;
+            let ws = 0, pEx = false, bPre = false, pPre = false, aPre = false;
             if ((cand.nameFirstMask & qfb) !== 0) {
-                const nw = cand.nameWords;
+                const nw = cand.nameWords, inB = cand.nameWordsInBase;
                 for (let i = 0; i < nw.length; i++) {
-                    if (nw[i] === qw) { ws = 55; break; }
-                    if (!nPre && nw[i].startsWith(qw)) nPre = true;
+                    if (nw[i] === qw) {
+                        if (inB[i]) { ws = 55; break; }
+                        pEx = true;
+                    } else if (nw[i].startsWith(qw)) {
+                        if (inB[i]) bPre = true;
+                        else pPre = true;
+                    }
                 }
             }
-            if (ws === 0 && (cand.aliasFirstMask & qfb) !== 0) {
+            if (ws === 0 && !pEx && !bPre && (cand.aliasFirstMask & qfb) !== 0) {
                 const aw = cand.aliasWords;
                 for (let i = 0; i < aw.length; i++) {
-                    if (aw[i] === qw) { ws = 52; break; }
-                    if (!nPre && !aPre && aw[i].startsWith(qw)) aPre = true;
+                    if (aw[i] === qw) { ws = 36; break; }
+                    if (!aPre && aw[i].startsWith(qw)) aPre = true;
                 }
             }
             if (ws === 0) {
-                if (nPre) ws = 50;
-                else if (aPre) ws = 45;
+                if (bPre) ws = 44;
+                else if (pEx) ws = 38;
+                else if (aPre) ws = 32;
+                else if (pPre) ws = 28;
                 else if (ql >= 5 && qw.length <= cand.nameFolded.length && (!qa || !cna || (qm & ~cand.nameAllMask) === 0)) {
                     let ok = ql >= 6 && cand.nameFolded.includes(qw);
                     if (!ok) for (let i = 0; i < cand.nameWords.length; i++) if (cand.nameWords[i].endsWith(qw)) { ok = true; break; }
@@ -1306,7 +1516,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     }
                 }
             }
-            if (ws > 0) { matched++; if (ql >= 3) matchedLong++; score += ws; }
+            if (ws > 0) { matched++; if (ql >= 3) matchedLong++; if (ws > 24) matchedNameOrAlias = true; score += ws; }
         }
 
         if (pws.length >= 2 && prep.hasLongQword && matchedLong === 0 && !wholeHit) return 0;
@@ -1314,10 +1524,38 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const nl = cand.nameCharLen;
             if (prep.qFirstCp === cand.nameFolded.codePointAt(0) && (qfl < nl ? qfl : nl) * 3 >= (qfl > nl ? qfl : nl) * 2) {
                 const fd = diceSimilarity(q, cand.nameFolded);
-                if (fd >= 0.65) score += Math.round(fd * 32);
+                if (fd >= 0.65) { score += Math.round(fd * 32); matchedNameOrAlias = true; }
             }
         }
         if (pws.length > 1 && matched === pws.length) score += 25;
+
+        if (score > 0 && matchedNameOrAlias) {
+            const flags = cand.simplicityFlags;
+            const isPlainWhole = (flags & SIMP_PLAIN_WHOLE) !== 0;
+            const isComposite = (flags & SIMP_COMPOSITE) !== 0;
+            const isGlobal = (flags & SIMP_GLOBAL_STAPLE) !== 0;
+            const isCooked = (flags & SIMP_COOKED_OR_PLAIN) !== 0;
+            const isRawCookable = (flags & SIMP_DRY_OR_RAW_COOKABLE) !== 0;
+
+            let adj = 0;
+            if (isPlainWhole) {
+                adj += 10;
+                if (isGlobal && cand.baseWordCount <= 3) adj += 10;
+                if (!prep.hasRawOrDry) {
+                    if (isCooked) adj += 8;
+                    else if (isRawCookable) adj -= 8;
+                }
+                if (prep.hasPlain) adj += 16;
+            }
+            if ((flags & SIMP_BASE_PLAIN) !== 0 && !prep.hasRawOrDry && !isRawCookable) {
+                adj += 6;
+            }
+            if (isComposite && !hasExactDishMatch && (!qsp || prep.hasPlain)) {
+                adj -= 24;
+            }
+            score = Math.max(1, score + adj);
+        }
+
         return score;
     };
 
@@ -1390,8 +1628,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
         const index = getStapleIndex();
         const scored: { score: number; len: number; idx: number }[] = [];
         for (let idx = 0; idx < index.length; idx++) {
-            const s = scoreCandidate(prep, index[idx].fields);
-            if (s > 0) scored.push({ score: s, len: index[idx].fields.nameCharLen, idx });
+            const f = index[idx].fields;
+            const s = scoreCandidate(prep, f);
+            if (s > 0) scored.push({ score: s, len: f.nameCharLen, idx });
         }
         scored.sort((a, b) => b.score - a.score || a.len - b.len || a.idx - b.idx);
         return scored.slice(0, cap).map(x => clone(index[x.idx].food));
@@ -1422,8 +1661,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
         const scored: { score: number; len: number; idx: number }[] = [];
         for (let idx = 0; idx < index.length; idx++) {
             if (!matchesFilter(index[idx])) continue;
-            const s = scoreCandidate(prep, index[idx].fields);
-            if (s > 0) scored.push({ score: s, len: index[idx].fields.nameCharLen, idx });
+            const f = index[idx].fields;
+            const s = scoreCandidate(prep, f);
+            if (s > 0) scored.push({ score: s, len: f.nameCharLen, idx });
         }
         scored.sort((a, b) => b.score - a.score || a.len - b.len || a.idx - b.idx);
         return scored.slice(0, cap).map(x => clone(index[x.idx].food));
@@ -2492,7 +2732,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
             if (
                 bestExtra &&
                 (!bestStapleVal ||
-                    (bestExtra.allHit && bestExtra.score + 20 >= bestStapleScore) ||
+                    (bestExtra.allHit && bestExtra.score + 100 >= bestStapleScore) ||
                     bestExtra.score >= bestStapleScore)
             ) {
                 return clone(bestExtra.food);

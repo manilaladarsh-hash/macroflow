@@ -27,8 +27,8 @@ test('Kerala Encyclopedia: 196 new Kerala foods (866 Indian / 1,463 total) with 
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1729);
-    assert.equal(fFull.length, 1729);
+    assert.equal(wFull.length, 1735);
+    assert.equal(fFull.length, 1735);
 
     const keralaNew = wFull.slice(1066, 1262);
     assert.equal(keralaNew.length, 196);

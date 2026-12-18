@@ -293,7 +293,20 @@ function searchLocalUnified(
         });
     if (freqEntries.length > 0) {
         const freqFoods: FoodItem[] = freqEntries.map((entry: FoodFrequencyEntry): FoodItem => entry.food);
-        prioritizedFoods.push(...rustWasm.localFuzzyMatches(normQuery, freqFoods));
+        const rawFreqMatches: FoodItem[] = rustWasm.localFuzzyMatches(normQuery, freqFoods);
+        const primaryFreqMatches: FoodItem[] = rawFreqMatches.filter((f: FoodItem): boolean => {
+            const baseRaw: string = String(f.name || '').split('(')[0].toLowerCase();
+            const brandRaw: string = String(f.brand || '').toLowerCase();
+            const primaryHay: string = `${baseRaw} ${brandRaw}`;
+            if (normWords.length > 0 && normWords.every((w: string): boolean => primaryHay.includes(w))) {
+                return true;
+            }
+            if (Array.isArray(f.aliases)) {
+                return f.aliases.some((a: string): boolean => String(a || '').toLowerCase().trim() === normLower);
+            }
+            return false;
+        });
+        prioritizedFoods.push(...primaryFreqMatches);
     }
 
     // 4. Barcode Cache (`appState.barcodeCache`)

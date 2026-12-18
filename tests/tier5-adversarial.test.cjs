@@ -500,7 +500,7 @@ test('T5-C1-GAP-02: Zalgo combining-mark flood (<50ms) & repeat-token search/NLP
         const rDosaAnd = measureRaw(`rustWasm.parseNaturalMeal('dosa and '.repeat(1500), [])`);
         assert.ok(rDosaAnd.ms < 50, `${label} dosa-and(1500) NLP took ${rDosaAnd.ms.toFixed(2)}ms`);
         assert.equal(rDosaAnd.raw.items.length, 1500);
-        assert.equal(rDosaAnd.raw.totals.calories, 272919);
+        assert.equal(rDosaAnd.raw.totals.calories, 273000);
         assert.notEqual(rDosaAnd.raw.items[0].food, rDosaAnd.raw.items[1].food, `${label} dosa-and food objects must be distinct`);
         repeatResults[`${label}_dosaAnd`] = JSON.stringify(rDosaAnd.raw);
 

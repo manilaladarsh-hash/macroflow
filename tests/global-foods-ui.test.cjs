@@ -924,7 +924,7 @@ test('F17: <span class="badge cuisine"> renders on regional foods, omits Global 
 test('F17: zero NDB/generic store strings leak across #review-brand, Diary rows, or #label-food-brand while commercial brands stay intact', () => {
     const a = createApp();
     const allFoods = plain(a.run('localFoodDatabase'));
-    assert.equal(allFoods.length, 1729);
+    assert.equal(allFoods.length, 1735);
 
     // Collect 1 representative food for every distinct built-in store
     const byStore = new Map();
@@ -1382,7 +1382,7 @@ test('F17-F19: strict-CSP JS fallback (WebAssembly undefined & CompileError) mai
         const fb = createApp({ wasmMode: mode });
         assert.notEqual(fb.run('typeof rustWasm.raw?.wasm_alloc'), 'function',
             `Expected pure-TS fallback engine in wasmMode=${mode}`);
-        assert.equal(fb.run('localFoodDatabase.length'), 1729);
+        assert.equal(fb.run('localFoodDatabase.length'), 1735);
 
         fb.run('openFoodSearchModal("lunch")');
         const chips = fb.document.getElementById('search-cuisine-chips').querySelectorAll('button[data-cuisine]');

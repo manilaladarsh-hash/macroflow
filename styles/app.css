@@ -12024,6 +12024,24 @@ button.chip.gap-food-btn:active {
     font-size: 12.5px;
 }
 
+#modal-food-search.is-searching .action-grid {
+    display: none !important;
+}
+
+#modal-food-search.is-searching details.options {
+    margin: 2px 0 4px !important;
+}
+
+#modal-food-search.is-searching details.options summary {
+    min-height: 30px;
+    font-size: 12px;
+}
+
+#modal-food-search.is-searching .filter-chips {
+    margin-top: 4px;
+    margin-bottom: 2px;
+}
+
 /* Clean 2-row recipe / saved meal row in Search */
 .result.result-recipe {
     display: flex !important;

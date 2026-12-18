@@ -616,10 +616,11 @@ pub(crate) struct WordMeta {
     char_len: u16,
     first_byte: u8, // ASCII byte (< 0x80), or 0xFF if non-ASCII
     is_stop: bool,
+    in_base: bool,
 }
 
 impl WordMeta {
-    fn from_word(w: &str) -> Self {
+    fn from_word(w: &str, in_base: bool) -> Self {
         let first_byte = match w.as_bytes().first() {
             Some(&b) if b < 0x80 => b,
             _ => 0xFF,
@@ -636,8 +637,78 @@ impl WordMeta {
             char_len: str_char_len(w).min(u16::MAX as usize) as u16,
             first_byte,
             is_stop: is_fuzzy_stop_word(w),
+            in_base,
         }
     }
+}
+
+const SIMP_PLAIN_WHOLE: u8 = 1 << 0;
+const SIMP_COMPOSITE: u8 = 1 << 1;
+const SIMP_GLOBAL_STAPLE: u8 = 1 << 2;
+const SIMP_DRY_OR_RAW_COOKABLE: u8 = 1 << 3;
+const SIMP_COOKED_OR_PLAIN: u8 = 1 << 4;
+const SIMP_BASE_PLAIN: u8 = 1 << 5;
+
+#[inline]
+fn is_basic_cut_word(w: &str) -> bool {
+    matches!(
+        w,
+        "breast"
+            | "thigh"
+            | "wing"
+            | "wings"
+            | "drumstick"
+            | "fillet"
+            | "fillets"
+            | "steak"
+            | "tenderloin"
+            | "loin"
+            | "chop"
+            | "chops"
+            | "rib"
+            | "ribs"
+            | "shank"
+            | "shoulder"
+            | "belly"
+            | "mince"
+            | "whites"
+            | "white"
+            | "yolk"
+            | "yolks"
+            | "stalks"
+            | "florets"
+            | "leaves"
+            | "arils"
+            | "halves"
+    )
+}
+
+#[inline]
+fn is_raw_or_dry_query_word(w: &str) -> bool {
+    matches!(w, "raw" | "dry" | "uncooked" | "unprepared" | "powder" | "flour")
+}
+
+#[inline]
+fn strip_prep_clause(seg: &str) -> &str {
+    let mut best_end = seg.len();
+    for marker in [
+        " with ", " in ", " on ", " without ", " over ", " under ", " de ", " a la ", " al ",
+        " au ",
+    ] {
+        if let Some(pos) = seg.find(marker) {
+            if pos < best_end {
+                best_end = pos;
+            }
+        }
+    }
+    seg[..best_end].trim()
+}
+
+#[inline]
+fn is_singular_plural_pair(a: &str, b: &str) -> bool {
+    a.len() >= 3
+        && b.len() >= 3
+        && (b.strip_suffix('s') == Some(a) || a.strip_suffix('s') == Some(b))
 }
 
 fn push_unique(vec: &mut Vec<String>, s: String) {
@@ -648,6 +719,13 @@ fn push_unique(vec: &mut Vec<String>, s: String) {
 
 pub(crate) struct CandidateFields {
     pub(crate) name_folded: String,
+    pub(crate) base_name_folded: String,
+    base_word_count: u8,
+    primary_segments: Vec<String>,
+    secondary_segments: Vec<String>,
+    head_nouns: Vec<String>,
+    cut_lead_word: Option<String>,
+    simplicity_flags: u8,
     name_str_bigram_mask: u64,
     pub(crate) name_words: Vec<String>,
     name_word_meta: Vec<WordMeta>,
@@ -683,7 +761,38 @@ impl CandidateFields {
         let cuisine = food.get("cuisine").and_then(|v| v.as_str()).unwrap_or("");
         let region = food.get("region").and_then(|v| v.as_str()).unwrap_or("");
 
-        let name_folded = fold_diacritics(name.trim());
+        let name_trimmed = name.trim();
+        let name_folded = fold_diacritics(name_trimmed);
+        let base_raw = name_trimmed.split('(').next().unwrap_or("").trim();
+        let base_name_folded = {
+            let b = fold_diacritics(base_raw);
+            if b.is_empty() {
+                name_folded.clone()
+            } else {
+                b
+            }
+        };
+
+        let mut base_words = Vec::new();
+        for w in tokenize_words(&base_name_folded) {
+            push_unique(&mut base_words, w);
+        }
+
+        let is_plain_whole = matches!(
+            food_type,
+            "Grain"
+                | "Dairy/Eggs"
+                | "Meat"
+                | "Seafood"
+                | "Fruit"
+                | "Vegetable"
+                | "Legume"
+                | "Nuts/Seeds"
+                | "Fats/Oils"
+                | "Beverage"
+        );
+        let is_composite = matches!(food_type, "Mixed Dish" | "Sweet" | "Snack");
+
         let mut name_words = Vec::new();
         for w in tokenize_words(&name_folded) {
             push_unique(&mut name_words, w);
@@ -699,21 +808,19 @@ impl CandidateFields {
         let mut name_bigram_mask = 0u64;
         let mut name_len_mask = 0u32;
         for w in &name_words {
-            let wm = WordMeta::from_word(w);
+            let in_base = base_words.iter().any(|bw| bw == w);
+            let wm = WordMeta::from_word(w, in_base);
             name_first_mask |= first_char_bit(w);
             name_all_mask |= wm.mask;
             name_bigram_mask |= wm.bigram_mask;
             name_len_mask |= word_len_bit(wm.char_len as usize);
             name_word_meta.push(wm);
         }
-        let cuisine_folded = fold_diacritics(cuisine.trim());
-        let region_folded = fold_diacritics(region.trim());
 
         let mut aliases_folded = Vec::new();
         let mut alias_words = Vec::new();
         // Exclude alias words already present in name_words: name_words always scores strictly
-        // higher than alias_words across exact (55>52), prefix (50>45), Levenshtein (42>38),
-        // and Dice (34>30), preserving 100% mathematically identical scores while avoiding redundant scans.
+        // higher than alias_words across exact, prefix, Levenshtein, and Dice, avoiding redundant scans.
         match food.get("aliases") {
             Some(Value::Array(arr)) => {
                 for item in arr {
@@ -745,13 +852,153 @@ impl CandidateFields {
             }
             _ => {}
         }
+
+        let mut primary_segments = Vec::new();
+        let mut secondary_segments = Vec::new();
+        let mut head_nouns = Vec::new();
+        let mut cut_lead_word: Option<String> = None;
+        let mut base_word_count: u8 = 0;
+
+        let raw_segs: Vec<&str> = base_name_folded
+            .split('/')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        // Detect shared-head-noun modifier slashes ("A / B C" -> "A C" & "B C"), e.g.
+        // "Chicken / Beef Burrito", "Onion / Vegetable Pakora", "Cherry / Grape Tomatoes",
+        // while preserving true synonym slashes like "Chole / Chana Masala" and "Khichdi / Moong Dal Khichuri".
+        let mut shared_head_for_seg0: Option<String> = None;
+        if raw_segs.len() >= 2 {
+            let seg0_pre = raw_segs[0].split(',').next().unwrap_or("").trim();
+            let seg0_words = tokenize_words(strip_prep_clause(if seg0_pre.is_empty() {
+                raw_segs[0]
+            } else {
+                seg0_pre
+            }));
+            let seg1_pre = raw_segs[1].split(',').next().unwrap_or("").trim();
+            let seg1_words = tokenize_words(strip_prep_clause(if seg1_pre.is_empty() {
+                raw_segs[1]
+            } else {
+                seg1_pre
+            }));
+            if seg0_words.len() == 1 && seg1_words.len() >= 2 {
+                let s0 = &seg0_words[0];
+                if let Some(head1) = seg1_words
+                    .iter()
+                    .rev()
+                    .find(|w| !w.bytes().all(|b| b.is_ascii_digit()))
+                {
+                    let exact_s0_alias = aliases_folded.iter().any(|a| a == s0);
+                    if !exact_s0_alias {
+                        let s0_space = format!("{} ", s0);
+                        let starts_alias_as_mod =
+                            aliases_folded.iter().any(|a| a.starts_with(&s0_space));
+                        let head1_is_exact_alias = aliases_folded.iter().any(|a| a == head1);
+                        let any_alias_has_s0_word = aliases_folded
+                            .iter()
+                            .any(|a| tokenize_words(a).iter().any(|w| w == s0));
+                        if starts_alias_as_mod || (head1_is_exact_alias && !any_alias_has_s0_word) {
+                            shared_head_for_seg0 = Some(head1.clone());
+                        }
+                    }
+                }
+            }
+        }
+
+        for (seg_idx, &seg) in raw_segs.iter().enumerate() {
+            if seg_idx == 0 {
+                if let Some(ref shared_head) = shared_head_for_seg0 {
+                    push_unique(&mut primary_segments, format!("{} {}", seg, shared_head));
+                    base_word_count = 2;
+                    continue;
+                }
+            }
+            let target_segs = if seg_idx == 0 {
+                &mut primary_segments
+            } else {
+                &mut secondary_segments
+            };
+            push_unique(target_segs, seg.to_string());
+            let pre_comma = seg.split(',').next().unwrap_or("").trim();
+            if !pre_comma.is_empty() && pre_comma != seg {
+                push_unique(target_segs, pre_comma.to_string());
+            }
+            let core = strip_prep_clause(if pre_comma.is_empty() { seg } else { pre_comma });
+            let core_words = tokenize_words(core);
+            if seg_idx == 0 {
+                base_word_count = core_words.len().min(u8::MAX as usize) as u8;
+            }
+            if let Some(last_alpha) = core_words
+                .iter()
+                .rev()
+                .find(|w| !w.bytes().all(|b| b.is_ascii_digit()))
+            {
+                push_unique(&mut head_nouns, last_alpha.clone());
+            }
+            if seg_idx == 0
+                && is_plain_whole
+                && core_words.len() >= 2
+                && is_basic_cut_word(&core_words[1])
+            {
+                cut_lead_word = Some(core_words[0].clone());
+            }
+        }
+        if base_word_count == 0 {
+            base_word_count = base_words.len().min(u8::MAX as usize) as u8;
+        }
+
+        let cuisine_folded = fold_diacritics(cuisine.trim());
+        let region_folded = fold_diacritics(region.trim());
+
+        let mut simplicity_flags: u8 = 0;
+        if is_plain_whole {
+            simplicity_flags |= SIMP_PLAIN_WHOLE;
+        }
+        if is_composite {
+            simplicity_flags |= SIMP_COMPOSITE;
+        }
+        if region_folded == "global staple" {
+            simplicity_flags |= SIMP_GLOBAL_STAPLE;
+        }
+        let has_cooked_word = name_words.iter().any(|w| {
+            matches!(
+                w.as_str(),
+                "cooked"
+                    | "boiled"
+                    | "steamed"
+                    | "grilled"
+                    | "baked"
+                    | "roasted"
+                    | "fried"
+                    | "scrambled"
+                    | "brewed"
+            )
+        });
+        let has_raw_dry_word = name_words
+            .iter()
+            .any(|w| matches!(w.as_str(), "raw" | "dry" | "uncooked"));
+        if has_cooked_word {
+            simplicity_flags |= SIMP_COOKED_OR_PLAIN;
+        }
+        if base_words
+            .iter()
+            .any(|w| matches!(w.as_str(), "plain" | "white" | "whole"))
+        {
+            simplicity_flags |= SIMP_BASE_PLAIN;
+        }
+        if has_raw_dry_word
+            && !has_cooked_word
+            && matches!(food_type, "Grain" | "Meat" | "Seafood" | "Legume" | "Dairy/Eggs")
+        {
+            simplicity_flags |= SIMP_DRY_OR_RAW_COOKABLE;
+        }
         let mut alias_word_meta = Vec::with_capacity(alias_words.len());
         let mut alias_first_mask = 0u32;
         let mut alias_all_mask = 0u32;
         let mut alias_bigram_mask = 0u64;
         let mut alias_len_mask = 0u32;
         for w in &alias_words {
-            let wm = WordMeta::from_word(w);
+            let wm = WordMeta::from_word(w, false);
             alias_first_mask |= first_char_bit(w);
             alias_all_mask |= wm.mask;
             alias_bigram_mask |= wm.bigram_mask;
@@ -792,6 +1039,13 @@ impl CandidateFields {
 
         Self {
             name_folded,
+            base_name_folded,
+            base_word_count,
+            primary_segments,
+            secondary_segments,
+            head_nouns,
+            cut_lead_word,
+            simplicity_flags,
             name_str_bigram_mask,
             name_words,
             name_word_meta,
@@ -868,6 +1122,8 @@ pub(crate) struct PreparedQuery<'a> {
     q_folded_first_char: Option<char>,
     words: Vec<PreparedWord<'a>>,
     has_long_qword: bool,
+    has_raw_or_dry: bool,
+    has_plain: bool,
 }
 
 impl<'a> PreparedQuery<'a> {
@@ -893,8 +1149,16 @@ impl<'a> PreparedQuery<'a> {
 
         let mut words = Vec::with_capacity(q_words.len());
         let mut has_long_qword = false;
+        let mut has_raw_or_dry = false;
+        let mut has_plain = false;
         for qw in q_words {
             let text = qw.as_str();
+            if is_raw_or_dry_query_word(text) {
+                has_raw_or_dry = true;
+            }
+            if text == "plain" {
+                has_plain = true;
+            }
             let mask = word_ascii_mask(text);
             let pure_ascii = (mask & NON_ASCII_BIT) == 0;
             let char_len = if pure_ascii {
@@ -972,6 +1236,8 @@ impl<'a> PreparedQuery<'a> {
             q_folded_first_char,
             words,
             has_long_qword,
+            has_raw_or_dry,
+            has_plain,
         }
     }
 }
@@ -994,61 +1260,139 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
 
     let mut score: i32 = 0;
     let mut whole_query_hit = false;
+    let mut has_exact_dish_match = false;
 
-    // 1. Whole-query boosts: max(name_whole, alias_whole) so exact alias ranks directly below exact name
+    // 1. Whole-query boosts: primary base-name & head-noun aware
     let mut name_whole = 0i32;
     let name_first_matches_q =
         pq.q_folded_first_byte == cand.name_folded.as_bytes().first().copied();
-    if q_folded.len() <= cand.name_folded.len()
+    let cand_can_contain_q = q_folded.len() <= cand.name_folded.len()
         && (!q_folded_alnum_ascii
             || !cand_name_alnum_ascii
             || ((q_folded_alnum_mask & !cand.name_all_mask) == 0
-                && (q_folded_bigram_mask & !cand.name_str_bigram_mask) == 0))
-    {
-        if name_first_matches_q {
-            if cand.name_folded == q_folded {
-                name_whole = 200;
-            } else if starts_at_word_boundary(&cand.name_folded, q_folded) {
-                name_whole = 80;
-            }
-        }
-        if name_whole == 0 {
-            let mut word_exact = false;
-            let mut word_prefix = false;
-            if !q_folded_has_space
-                && (cand.name_first_mask & q_folded_first_bit) != 0
-                && (!q_folded_alnum_ascii
-                    || !cand_name_alnum_ascii
-                    || (q_folded_bigram_mask & !cand.name_bigram_mask) == 0)
+                && (q_folded_bigram_mask & !cand.name_str_bigram_mask) == 0));
+
+    if cand_can_contain_q {
+        if name_first_matches_q && cand.name_folded == q_folded {
+            name_whole = 200;
+            has_exact_dish_match = true;
+        } else if cand.primary_segments.iter().any(|seg| seg == q_folded) {
+            name_whole = if q_folded_has_space { 175 } else { 160 };
+            has_exact_dish_match = true;
+        } else if cand.secondary_segments.iter().any(|seg| seg == q_folded) {
+            name_whole = if q_folded_has_space { 150 } else { 125 };
+            has_exact_dish_match = true;
+        } else if !q_folded_has_space {
+            let head_exact = cand.head_nouns.iter().any(|h| h == q_folded);
+            let cut_lead = cand.cut_lead_word.as_deref() == Some(q_folded);
+            if head_exact || cut_lead {
+                name_whole = 115;
+            } else if name_first_matches_q && starts_at_word_boundary(&cand.base_name_folded, q_folded)
             {
-                for w in &cand.name_words {
-                    if w == q_folded {
-                        word_exact = true;
-                        break;
-                    }
-                    if !word_prefix && w.starts_with(q_folded) {
-                        word_prefix = true;
+                name_whole = 80;
+            } else {
+                let mut base_exact = false;
+                let mut base_prefix = false;
+                let mut paren_exact = false;
+                let mut paren_prefix = false;
+                if (cand.name_first_mask & q_folded_first_bit) != 0
+                    && (!q_folded_alnum_ascii
+                        || !cand_name_alnum_ascii
+                        || (q_folded_bigram_mask & !cand.name_bigram_mask) == 0)
+                {
+                    for (w, wm) in cand.name_words.iter().zip(cand.name_word_meta.iter()) {
+                        if w == q_folded {
+                            if wm.in_base {
+                                base_exact = true;
+                                break;
+                            } else {
+                                paren_exact = true;
+                            }
+                        } else if w.starts_with(q_folded) {
+                            if wm.in_base {
+                                base_prefix = true;
+                            } else {
+                                paren_prefix = true;
+                            }
+                        }
                     }
                 }
+                if base_exact {
+                    name_whole = 65;
+                } else if name_first_matches_q && cand.base_name_folded.starts_with(q_folded) {
+                    name_whole = 58;
+                } else if base_prefix {
+                    name_whole = 48;
+                } else if paren_exact {
+                    name_whole = 36;
+                } else if name_first_matches_q && cand.name_folded.starts_with(q_folded) {
+                    name_whole = 42;
+                } else if paren_prefix {
+                    name_whole = 34;
+                } else if q_folded_len >= 4
+                    && cand.name_folded.contains(q_folded)
+                    && (q_folded_len >= 6
+                        || cand.name_words.iter().any(|w| w.ends_with(q_folded)))
+                {
+                    name_whole = 28;
+                }
             }
-            if word_exact {
-                name_whole = 65;
+        } else {
+            // Multi-word phrase query
+            if cand.base_name_folded == q_folded {
+                name_whole = 175;
+                has_exact_dish_match = true;
+            } else if name_first_matches_q && starts_at_word_boundary(&cand.base_name_folded, q_folded)
+            {
+                name_whole = 110;
+            } else if cand.base_name_folded.contains(q_folded) {
+                name_whole = 85;
+            } else if name_first_matches_q && starts_at_word_boundary(&cand.name_folded, q_folded) {
+                name_whole = 80;
             } else if name_first_matches_q && cand.name_folded.starts_with(q_folded) {
                 name_whole = 60;
-            } else if word_prefix {
-                name_whole = 50;
-            } else if (q_folded_has_space || q_folded_len >= 4)
-                && cand.name_folded.contains(q_folded)
-                && (q_folded_has_space
-                    || q_folded_len >= 6
-                    || (q_folded_len >= 4 && cand.name_words.iter().any(|w| w.ends_with(q_folded))))
-            {
-                name_whole = 30;
+            } else if cand.name_folded.contains(q_folded) {
+                name_whole = 38;
             }
+        }
+    }
+    if !q_folded_has_space
+        && q_folded_len >= 3
+        && name_whole < 120
+        && (cand.name_first_mask & q_folded_first_bit) != 0
+    {
+        // Singular/plural single-word query matching exact segment, head noun, or cut lead
+        // (e.g., "eggs" -> "Whole Large Egg", "crumpets" -> "Crumpet", "oat" -> "Rolled Oats")
+        if cand
+            .primary_segments
+            .iter()
+            .any(|seg| is_singular_plural_pair(seg, q_folded))
+        {
+            name_whole = 148;
+            has_exact_dish_match = true;
+        } else if cand
+            .secondary_segments
+            .iter()
+            .any(|seg| is_singular_plural_pair(seg, q_folded))
+        {
+            name_whole = 120;
+            has_exact_dish_match = true;
+        } else if name_whole < 102
+            && (cand
+                .head_nouns
+                .iter()
+                .any(|h| is_singular_plural_pair(h, q_folded))
+                || cand
+                    .cut_lead_word
+                    .as_deref()
+                    .is_some_and(|w| is_singular_plural_pair(w, q_folded)))
+        {
+            name_whole = 102;
         }
     }
 
     let mut alias_whole = 0i32;
+    let mut exact_alias_hit = false;
     if !cand.aliases_folded.is_empty()
         && q_folded.len() <= cand.max_alias_byte_len
         && (!q_folded_alnum_ascii
@@ -1077,25 +1421,31 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
             }
         }
         if exact_a {
-            alias_whole = 115;
+            alias_whole = 135;
+            exact_alias_hit = true;
+            has_exact_dish_match = true;
         } else if wb_prefix_a {
-            alias_whole = 75;
+            alias_whole = if q_folded_has_space { 75 } else { 42 };
         } else if mid_prefix_a {
-            alias_whole = 45;
+            alias_whole = if q_folded_has_space { 45 } else { 34 };
         } else if contains_a {
             alias_whole = 32;
         }
     }
 
-    let best_whole = name_whole.max(alias_whole);
+    let mut best_whole = name_whole.max(alias_whole);
+    if exact_alias_hit && name_whole >= 160 {
+        best_whole += 18;
+    }
     if best_whole > 0 {
         score += best_whole;
         whole_query_hit = true;
     }
 
-    // 2. Per-word scoring cascade
+    // 2. Per-word scoring cascade (primary base words > parenthetical displayed words > hidden alias words)
     let mut matched_words = 0usize;
     let mut matched_long_words = 0usize;
+    let mut matched_name_or_alias = whole_query_hit;
 
     for pw in &pq.words {
         let qw = pw.text;
@@ -1108,7 +1458,9 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
         let qw_first_byte = pw.first_byte;
 
         let mut word_score = 0i32;
-        let mut name_prefix = false;
+        let mut paren_exact = false;
+        let mut base_prefix = false;
+        let mut paren_prefix = false;
         let mut alias_prefix = false;
 
         if (cand.name_first_mask & qw_first_bit) != 0
@@ -1128,15 +1480,23 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                 }
                 if nlen == qlen {
                     if nw == qw {
-                        word_score = 55;
-                        break;
+                        if wm.in_base {
+                            word_score = 55;
+                            break;
+                        } else {
+                            paren_exact = true;
+                        }
                     }
-                } else if !name_prefix && nw.starts_with(qw) {
-                    name_prefix = true;
+                } else if nw.starts_with(qw) {
+                    if wm.in_base {
+                        base_prefix = true;
+                    } else {
+                        paren_prefix = true;
+                    }
                 }
             }
         }
-        if word_score == 0
+        if word_score == 0 && !paren_exact && !base_prefix
             && (cand.alias_first_mask & qw_first_bit) != 0
             && (cand.alias_len_mask & pw.prefix_len_mask) != 0
             && (!qw_pure_ascii
@@ -1154,19 +1514,23 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
                 }
                 if alen == qlen {
                     if aw == qw {
-                        word_score = 52;
+                        word_score = 36;
                         break;
                     }
-                } else if !name_prefix && !alias_prefix && aw.starts_with(qw) {
+                } else if !alias_prefix && aw.starts_with(qw) {
                     alias_prefix = true;
                 }
             }
         }
         if word_score == 0 {
-            if name_prefix {
-                word_score = 50;
+            if base_prefix {
+                word_score = 44;
+            } else if paren_exact {
+                word_score = 38;
             } else if alias_prefix {
-                word_score = 45;
+                word_score = 32;
+            } else if paren_prefix {
+                word_score = 28;
             } else if qlen >= 5
                 && qw.len() <= cand.name_folded.len()
                 && (!qw_pure_ascii
@@ -1442,6 +1806,9 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
             if qlen >= 3 {
                 matched_long_words += 1;
             }
+            if word_score > 24 {
+                matched_name_or_alias = true;
+            }
             score += word_score;
         }
     }
@@ -1460,12 +1827,48 @@ pub(crate) fn score_candidate_prepared(pq: &PreparedQuery<'_>, cand: &CandidateF
             let full_dice = dice_similarity(q_folded, &cand.name_folded);
             if full_dice >= 0.65 {
                 score += (full_dice * 32.0).round() as i32;
+                matched_name_or_alias = true;
             }
         }
     }
 
     if pq.words.len() > 1 && matched_words == pq.words.len() {
         score += 25;
+    }
+
+    // 5. Plain whole-food vs composite-dish simplicity adjustment (only when name or alias matched)
+    if score > 0 && matched_name_or_alias {
+        let flags = cand.simplicity_flags;
+        let is_plain_whole = (flags & SIMP_PLAIN_WHOLE) != 0;
+        let is_composite = (flags & SIMP_COMPOSITE) != 0;
+        let is_global = (flags & SIMP_GLOBAL_STAPLE) != 0;
+        let is_cooked = (flags & SIMP_COOKED_OR_PLAIN) != 0;
+        let is_raw_cookable = (flags & SIMP_DRY_OR_RAW_COOKABLE) != 0;
+
+        let mut adj: i32 = 0;
+        if is_plain_whole {
+            adj += 10;
+            if is_global && cand.base_word_count <= 3 {
+                adj += 10;
+            }
+            if !pq.has_raw_or_dry {
+                if is_cooked {
+                    adj += 8;
+                } else if is_raw_cookable {
+                    adj -= 8;
+                }
+            }
+            if pq.has_plain {
+                adj += 16;
+            }
+        }
+        if (flags & SIMP_BASE_PLAIN) != 0 && !pq.has_raw_or_dry && !is_raw_cookable {
+            adj += 6;
+        }
+        if is_composite && !has_exact_dish_match && (!q_folded_has_space || pq.has_plain) {
+            adj -= 24;
+        }
+        score = (score + adj).max(1);
     }
 
     score
@@ -2052,5 +2455,43 @@ mod tests {
         assert_eq!(capped_words.len(), 24);
         assert_eq!(capped_words[0], "tok00");
         assert_eq!(capped_words[23], "tok23");
+    }
+
+    #[test]
+    fn basic_everyday_staples_outrank_composite_dishes_and_parentheticals() {
+        let names_for = |q: &str, lim: usize| -> Vec<String> {
+            search_staples(q, lim)
+                .into_iter()
+                .filter_map(|v| v.get("name").and_then(|s| s.as_str()).map(|s| s.to_string()))
+                .collect()
+        };
+
+        let rice = names_for("rice", 6);
+        assert!(rice[0].starts_with("White Rice (Cooked"), "rice[0]={:?}", rice);
+        assert!(rice.iter().take(5).any(|n| n.starts_with("Basmati Rice (Cooked)")), "rice={:?}", rice);
+        assert!(rice.iter().take(5).any(|n| n.starts_with("Jasmine Rice (Cooked")), "rice={:?}", rice);
+        assert!(!rice.iter().take(5).any(|n| n.contains("Payasam") || n.contains("Akki Roti") || n.contains("Rice Cakes")), "rice={:?}", rice);
+
+        let tea = names_for("tea", 8);
+        assert!(tea.iter().take(3).any(|n| n.starts_with("Black Tea (Plain")), "tea={:?}", tea);
+        assert!(tea.iter().take(3).any(|n| n.starts_with("Green Tea (Plain")), "tea={:?}", tea);
+        assert!(tea.iter().take(3).any(|n| n.starts_with("Milk Tea (Plain")), "tea={:?}", tea);
+        assert!(!tea.iter().any(|n| n.contains("Bara Brith") || n.contains("Rich Tea Biscuit")), "tea={:?}", tea);
+
+        assert!(names_for("plain rice", 3)[0].starts_with("White Rice (Cooked"));
+        assert!(names_for("milk", 3)[0].starts_with("Whole Milk"));
+        let oats = names_for("oats", 3);
+        assert!(oats.iter().take(2).any(|n| n.starts_with("Rolled Oats")), "oats={:?}", oats);
+        assert!(oats.iter().take(2).any(|n| n.starts_with("Steel-Cut Oats")), "oats={:?}", oats);
+        assert!(names_for("bread", 3)[0].starts_with("White Bread"));
+        assert!(names_for("egg", 3)[0].starts_with("Whole Large Egg (Boiled)"));
+        assert!(names_for("yogurt", 3)[0].starts_with("Plain Greek Yogurt"));
+        assert!(names_for("salmon", 3)[0].starts_with("Atlantic Salmon (Grilled"));
+        let chicken = names_for("chicken", 3);
+        assert!(chicken.iter().take(2).any(|n| n.starts_with("Chicken Breast (Grilled")), "chicken={:?}", chicken);
+        assert!(chicken.iter().all(|n| !n.contains("Curry") && !n.contains("Biryani") && !n.contains("Tikka")), "chicken={:?}", chicken);
+        assert!(names_for("sugar", 3)[0].starts_with("White Sugar"));
+        assert!(names_for("water", 3)[0].starts_with("Water (Plain"));
+        assert!(names_for("jamón", 3)[0].starts_with("Jamon Serrano"));
     }
 }

@@ -383,7 +383,7 @@ mod tests {
         );
 
         let total_all = all_staple_specs().count();
-        assert_eq!(total_all, 1729);
+        assert_eq!(total_all, 1735);
     }
 
     #[test]

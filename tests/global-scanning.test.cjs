@@ -177,7 +177,7 @@ test('GS1 global prefix classifier & in-store variable-weight deli/bakery guard 
         const resultHtml = a.document.getElementById('scanner-result').innerHTML;
         assert.match(statusTxt, /Store-weighed|deli|bakery/i, `[${label}] Missing variable-weight title`);
         assert.match(hintTxt, /variable-weight|in-store/i, `[${label}] Missing variable-weight explanation`);
-        assert.match(resultHtml, /Browse 1729 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
+        assert.match(resultHtml, /Browse 1735 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
 
         // Direct barcode paste in Food Search shows variable-weight explanation note & banner
         a.run('openFoodSearchModal("lunch")');

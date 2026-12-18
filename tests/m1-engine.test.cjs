@@ -787,7 +787,7 @@ test('M1 Iteration 2: full strict-CSP fallback NLP parity, negative/zero qty rej
         ['a half avocado, a dozen eggs', null, [['Avocado (Hass, Raw)', 68], ['Whole Large Egg (Raw)', 600]]],
         ['eleven almonds', null, [['Whole Almonds (Raw)', 13.2]]],
         ['0% greek yogurt', null, [['Plain Greek Yogurt (Nonfat)', 170]]],
-        ['plain rice', null, [['White Rice (Cooked, Japanese Short Grain)', 158]]],
+        ['plain rice', null, [['White Rice (Cooked, Steamed Long-Grain)', 158]]],
         ['2 scrambled eggs', null, [['Whole Large Egg (Raw)', 100]]]
     ];
 

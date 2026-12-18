@@ -124,7 +124,7 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
     assert.equal(wFull.length, fFull.length);
     assert.ok(wFull.length >= 1000, `expected >= 1000 built-in staples, got ${wFull.length}`);
-    assert.equal(wFull.length, 1729);
+    assert.equal(wFull.length, 1735);
 
     // Zero case-insensitive duplicates across entire built-in catalog
     const lowerNames = wFull.map(f => f.name.toLowerCase());
@@ -505,7 +505,7 @@ test('M3 DQ-11 offline NLP global meal parsing, alias fallback parity, voice pun
     const wTea = plain(a.run(`rustWasm.parseNaturalMeal('1 cup tea, 1 g.')`));
     const fTea = plain(a.run(`__fb.parseNaturalMeal('1 cup tea, 1 g.')`));
     assert.deepEqual(fTea, wTea);
-    assert.equal(wTea.items[0].food.name, 'Masala Chai (Spiced Milk Tea, Sweetened)');
+    assert.equal(wTea.items[0].food.name, 'Black Tea (Plain, Unsweetened)');
     assert.equal(wTea.items[1].matched, false);
 
     const wGohan = plain(a.run(`rustWasm.parseNaturalMeal('1 gōhan')`));

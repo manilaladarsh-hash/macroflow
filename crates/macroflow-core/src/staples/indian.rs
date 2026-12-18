@@ -248,7 +248,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 160.0, lbl: "1 katori (160 g)",
         kind: "Mixed Dish", store: "IFCT (Indian)",
         cuisine: "North Indian", region: "Indian",
-        aliases: "rajmah,punjabi rajma",
+        aliases: "rajma,rajmah,punjabi rajma",
         micros: &[
             ("folate", 84.0), ("iron", 1.88), ("potassium", 324.0), ("magnesium", 42.0),
             ("phosphorus", 112.0), ("calcium", 36.0), ("sodium", 335.0), ("zinc", 0.86),
@@ -419,7 +419,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 180.0, lbl: "1 bowl (180 g)",
         kind: "Mixed Dish", store: "USDA (Indian)",
         cuisine: "North Indian", region: "Indian",
-        aliases: "tikka masala,ctm",
+        aliases: "tikka,tikka masala,ctm",
         micros: &[
             ("niacin", 4.9), ("vitb6", 0.34), ("phosphorus", 138.0), ("selenium", 16.8),
             ("vita", 84.0), ("potassium", 268.0), ("sodium", 455.0), ("zinc", 1.28),
@@ -997,7 +997,7 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
         unit: "g", qty: 180.0, lbl: "1 bowl (180 g)",
         kind: "Mixed Dish", store: "IFCT (Indian)",
         cuisine: "South Indian", region: "Indian",
-        aliases: "elumichai sadam,nimmakaya pulihora",
+        aliases: "chitranna,elumichai sadam,nimmakaya pulihora",
         micros: &[
             ("vitc", 9.6), ("niacin", 1.85), ("magnesium", 29.0), ("phosphorus", 68.0),
             ("potassium", 124.0), ("iron", 0.98), ("calcium", 22.0), ("vite", 0.95),
