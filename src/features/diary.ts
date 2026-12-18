@@ -350,6 +350,32 @@ function setRing(name: string, fraction: number): void {
     lap.style.opacity = m.lapOpacity;
 }
 
+function setMacroLiquidFill(tileId: string, value: number, goal: number): void {
+    const tile: any = domEl(tileId);
+    if (!tile) return;
+    const safeGoal: number = Number.isFinite(goal) && goal > 0 ? goal : 1;
+    const safeVal: number = Number.isFinite(value) && value > 0 ? value : 0;
+    const rawPct: number = Math.min(100, Math.max(0, (safeVal / safeGoal) * 100));
+    const state: 'empty' | 'partial' | 'full' =
+        rawPct <= 0.05 ? 'empty' : rawPct >= 99.5 ? 'full' : 'partial';
+    // Keep very small positive values visible as a subtle shallow ripple (~8%+)
+    const visualPct: number =
+        state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(94, Math.max(8, rawPct));
+    if (tile.style && typeof tile.style.setProperty === 'function') {
+        tile.style.setProperty('--hm-fill', `${visualPct.toFixed(1)}%`);
+    } else if (tile.style) {
+        tile.style['--hm-fill'] = `${visualPct.toFixed(1)}%`;
+    }
+    if (tile.dataset) {
+        tile.dataset.fillState = state;
+        tile.dataset.fillPct = String(Math.round(rawPct));
+    }
+    if (typeof tile.setAttribute === 'function') {
+        tile.setAttribute('data-fill-state', state);
+        tile.setAttribute('data-fill-pct', String(Math.round(rawPct)));
+    }
+}
+
 function renderSecondaryMacrosStrip(totals: DayTotalsSummary, targets: MacroTargets): void {
     const fiberTarget: number = Number(targets.fiber) || 28;
     const netCarbTarget: number = Math.max(10, (Number(targets.carbs) || 200) - fiberTarget);
@@ -373,6 +399,7 @@ function renderSecondaryMacrosStrip(totals: DayTotalsSummary, targets: MacroTarg
         fiberBarEl.style.background =
             totals.fiber >= fiberTarget ? 'var(--brand)' : 'var(--fiber)';
     }
+    setMacroLiquidFill('hm-fiber', totals.fiber, fiberTarget || 1);
 
     const netLoggedEl: any = domEl('netcarbs-logged');
     const netTargetEl: any = domEl('netcarbs-target-display');
@@ -762,6 +789,7 @@ function renderAll(): void {
             const pct: number = Math.min(100, Math.max(0, (value / Math.max(1, goal)) * 100));
             barEl.style.width = `${pct.toFixed(1)}%`;
         }
+        setMacroLiquidFill(`hm-${key}`, value, goal);
     });
 
     renderSecondaryMacrosStrip(totals, targets);

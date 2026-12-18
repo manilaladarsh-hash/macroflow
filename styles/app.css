@@ -16432,3 +16432,281 @@ html:not(.is-native-app) .nav-fab:active {
     }
 }
 
+/* ==========================================================================
+   v3.36.0 LIQUID WATER-FILL MACRO TILES (Protein, Carbs, Fat, Fiber)
+   Each Today macro card fills organically from the bottom like tinted liquid
+   in a richer, deeper shade of its color, with dual counter-drifting seamless
+   SVG sine waves, a delicate meniscus highlight rim, WCAG AA+ contrast at
+   every fill level (0%–100%+), and graceful prefers-reduced-motion fallback.
+   ========================================================================== */
+:root {
+    --hm-pro-empty: #FEF3F6;
+    --hm-pro-liq-top: #F9BCCB;
+    --hm-pro-liq-bot: #F39DB5;
+    --hm-pro-wave-back: rgba(219, 39, 99, 0.22);
+    --hm-pro-rim: rgba(255, 255, 255, 0.72);
+    --hm-pro-ink: #881337;
+
+    --hm-carb-empty: #F0F7FF;
+    --hm-carb-liq-top: #BEDBFE;
+    --hm-carb-liq-bot: #98C5FC;
+    --hm-carb-wave-back: rgba(37, 99, 235, 0.20);
+    --hm-carb-rim: rgba(255, 255, 255, 0.78);
+    --hm-carb-ink: #1E3A8A;
+
+    --hm-fat-empty: #FFF9EB;
+    --hm-fat-liq-top: #FDE09B;
+    --hm-fat-liq-bot: #F8CA69;
+    --hm-fat-wave-back: rgba(217, 119, 6, 0.22);
+    --hm-fat-rim: rgba(255, 255, 255, 0.76);
+    --hm-fat-ink: #78350F;
+
+    --hm-fib-empty: #EFFBF3;
+    --hm-fib-liq-top: #B2E8C5;
+    --hm-fib-liq-bot: #8AD9A7;
+    --hm-fib-wave-back: rgba(21, 128, 61, 0.20);
+    --hm-fib-rim: rgba(255, 255, 255, 0.74);
+    --hm-fib-ink: #14532D;
+
+    --hm-val-ink: #111827;
+    --hm-val-sub: rgba(17, 24, 39, 0.64);
+    --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+:root[data-theme="dark"] {
+    --hm-pro-empty: #24171D;
+    --hm-pro-liq-top: #842038;
+    --hm-pro-liq-bot: #5B1125;
+    --hm-pro-wave-back: rgba(244, 63, 94, 0.28);
+    --hm-pro-rim: rgba(253, 164, 175, 0.56);
+    --hm-pro-ink: #FDA4AF;
+
+    --hm-carb-empty: #161E2B;
+    --hm-carb-liq-top: #20458F;
+    --hm-carb-liq-bot: #152F68;
+    --hm-carb-wave-back: rgba(59, 130, 246, 0.28);
+    --hm-carb-rim: rgba(147, 197, 253, 0.56);
+    --hm-carb-ink: #93C5FD;
+
+    --hm-fat-empty: #241D14;
+    --hm-fat-liq-top: #7A4B11;
+    --hm-fat-liq-bot: #56310A;
+    --hm-fat-wave-back: rgba(245, 158, 11, 0.26);
+    --hm-fat-rim: rgba(252, 211, 77, 0.54);
+    --hm-fat-ink: #FCD34D;
+
+    --hm-fib-empty: #15231B;
+    --hm-fib-liq-top: #196537;
+    --hm-fib-liq-bot: #104224;
+    --hm-fib-wave-back: rgba(34, 197, 94, 0.26);
+    --hm-fib-rim: rgba(134, 239, 172, 0.54);
+    --hm-fib-ink: #86EFAC;
+
+    --hm-val-ink: #FFFFFF;
+    --hm-val-sub: rgba(255, 255, 255, 0.78);
+    --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --hm-pro-empty: #24171D;
+        --hm-pro-liq-top: #842038;
+        --hm-pro-liq-bot: #5B1125;
+        --hm-pro-wave-back: rgba(244, 63, 94, 0.28);
+        --hm-pro-rim: rgba(253, 164, 175, 0.56);
+        --hm-pro-ink: #FDA4AF;
+
+        --hm-carb-empty: #161E2B;
+        --hm-carb-liq-top: #20458F;
+        --hm-carb-liq-bot: #152F68;
+        --hm-carb-wave-back: rgba(59, 130, 246, 0.28);
+        --hm-carb-rim: rgba(147, 197, 253, 0.56);
+        --hm-carb-ink: #93C5FD;
+
+        --hm-fat-empty: #241D14;
+        --hm-fat-liq-top: #7A4B11;
+        --hm-fat-liq-bot: #56310A;
+        --hm-fat-wave-back: rgba(245, 158, 11, 0.26);
+        --hm-fat-rim: rgba(252, 211, 77, 0.54);
+        --hm-fat-ink: #FCD34D;
+
+        --hm-fib-empty: #15231B;
+        --hm-fib-liq-top: #196537;
+        --hm-fib-liq-bot: #104224;
+        --hm-fib-wave-back: rgba(34, 197, 94, 0.26);
+        --hm-fib-rim: rgba(134, 239, 172, 0.54);
+        --hm-fib-ink: #86EFAC;
+
+        --hm-val-ink: #FFFFFF;
+        --hm-val-sub: rgba(255, 255, 255, 0.78);
+        --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+}
+
+#tab-content-nutrition .macro-meters .hm {
+    position: relative !important;
+    overflow: hidden !important;
+    isolation: isolate;
+    min-height: 60px !important;
+    box-shadow: var(--hm-glass-sheen) !important;
+}
+
+#tab-content-nutrition .macro-meters .hm.protein {
+    background: var(--hm-pro-empty) !important;
+    --hm-liq-top: var(--hm-pro-liq-top);
+    --hm-liq-bot: var(--hm-pro-liq-bot);
+    --hm-wave-back: var(--hm-pro-wave-back);
+    --hm-liq-rim: var(--hm-pro-rim);
+    --hm-wave-dur: 5.6s;
+    --hm-wave-dur-back: 8.4s;
+    --hm-wave-delay: 0s;
+}
+
+#tab-content-nutrition .macro-meters .hm.carbs {
+    background: var(--hm-carb-empty) !important;
+    --hm-liq-top: var(--hm-carb-liq-top);
+    --hm-liq-bot: var(--hm-carb-liq-bot);
+    --hm-wave-back: var(--hm-carb-wave-back);
+    --hm-liq-rim: var(--hm-carb-rim);
+    --hm-wave-dur: 6.2s;
+    --hm-wave-dur-back: 9.1s;
+    --hm-wave-delay: -1.6s;
+}
+
+#tab-content-nutrition .macro-meters .hm.fat {
+    background: var(--hm-fat-empty) !important;
+    --hm-liq-top: var(--hm-fat-liq-top);
+    --hm-liq-bot: var(--hm-fat-liq-bot);
+    --hm-wave-back: var(--hm-fat-wave-back);
+    --hm-liq-rim: var(--hm-fat-rim);
+    --hm-wave-dur: 5.9s;
+    --hm-wave-dur-back: 8.8s;
+    --hm-wave-delay: -3.1s;
+}
+
+#tab-content-nutrition .macro-meters .hm.fiber {
+    background: var(--hm-fib-empty) !important;
+    --hm-liq-top: var(--hm-fib-liq-top);
+    --hm-liq-bot: var(--hm-fib-liq-bot);
+    --hm-wave-back: var(--hm-fib-wave-back);
+    --hm-liq-rim: var(--hm-fib-rim);
+    --hm-wave-dur: 6.5s;
+    --hm-wave-dur-back: 9.4s;
+    --hm-wave-delay: -2.2s;
+}
+
+/* Crisp WCAG AA/AAA labels & numbers floating cleanly above the liquid */
+#tab-content-nutrition .macro-meters .hm-top {
+    position: relative !important;
+    z-index: 2 !important;
+}
+
+#tab-content-nutrition .macro-meters .hm.protein .k { color: var(--hm-pro-ink) !important; }
+#tab-content-nutrition .macro-meters .hm.carbs .k,
+#tab-content-nutrition .macro-meters .hm.carbs .carb-toggle-btn { color: var(--hm-carb-ink) !important; }
+#tab-content-nutrition .macro-meters .hm.fat .k { color: var(--hm-fat-ink) !important; }
+#tab-content-nutrition .macro-meters .hm.fiber .k { color: var(--hm-fib-ink) !important; }
+
+#tab-content-nutrition .macro-meters .hm-top .v {
+    color: var(--hm-val-ink) !important;
+}
+
+#tab-content-nutrition .macro-meters .hm-top .v small {
+    color: var(--hm-val-sub) !important;
+}
+
+/* Liquid vessel container & rising body */
+.hm-liquid {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.hm-liquid-level {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--hm-fill, 0%);
+    transition: height 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+    will-change: height;
+}
+
+.hm-liquid-body {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, var(--hm-liq-top) 0px, var(--hm-liq-top) 5px, var(--hm-liq-bot) 100%);
+}
+
+/* Seamless dual-period SVG sine waves riding right atop the liquid body */
+.hm-wave {
+    position: absolute;
+    left: 0;
+    width: 200%;
+    height: 11px;
+    bottom: calc(100% - 1px);
+    display: block;
+    overflow: visible;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    will-change: transform;
+}
+
+.hm-wave-back {
+    z-index: 0;
+    bottom: calc(100% - 1px);
+    height: 12px;
+    fill: var(--hm-wave-back);
+    animation: hmWaveDriftBack var(--hm-wave-dur-back, 8.6s) linear infinite;
+    animation-delay: var(--hm-wave-delay, 0s);
+}
+
+.hm-wave-front {
+    z-index: 2;
+    animation: hmWaveDriftFront var(--hm-wave-dur, 6s) linear infinite;
+    animation-delay: var(--hm-wave-delay, 0s);
+}
+
+.hm-wave-front .hm-wave-fill {
+    fill: var(--hm-liq-top);
+}
+
+.hm-wave-front .hm-wave-rim {
+    stroke: var(--hm-liq-rim);
+    stroke-width: 1.35;
+    vector-effect: non-scaling-stroke;
+}
+
+/* Clean 0% empty and 100% full edge states */
+.hm[data-fill-state="empty"] .hm-liquid-level {
+    opacity: 0;
+    height: 0% !important;
+}
+
+.hm[data-fill-state="full"] .hm-wave {
+    opacity: 0;
+}
+
+@keyframes hmWaveDriftFront {
+    0% { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes hmWaveDriftBack {
+    0% { transform: translate3d(-50%, 0, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hm-wave-front,
+    .hm-wave-back {
+        animation: none !important;
+    }
+    .hm-liquid-level {
+        transition: height 0.2s ease, opacity 0.2s ease;
+    }
+}
+

@@ -395,7 +395,14 @@
                             </div>
 
                             <div class="macro-meters">
-                                <div class="hm protein">
+                                <div class="hm protein" id="hm-protein" data-fill-state="empty">
+                                    <div class="hm-liquid" id="hero-pro-liquid" aria-hidden="true">
+                                        <div class="hm-liquid-level">
+                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
+                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
+                                            <div class="hm-liquid-body"></div>
+                                        </div>
+                                    </div>
                                     <div class="hm-top">
                                         <span class="k"><i class="m-dot" style="background:var(--protein)"></i><span class="hm-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/></svg></span>Protein</span>
                                         <span class="v"><span id="protein-logged">0</span><small>/<span id="protein-target-display">150</span>g</small></span>
@@ -403,7 +410,14 @@
                                     </div>
                                     <div class="bar"><div id="hero-pro-bar" style="width:0%;background:var(--protein)"></div></div>
                                 </div>
-                                <div class="hm carbs">
+                                <div class="hm carbs" id="hm-carbs" data-fill-state="empty">
+                                    <div class="hm-liquid" id="hero-carb-liquid" aria-hidden="true">
+                                        <div class="hm-liquid-level">
+                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
+                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
+                                            <div class="hm-liquid-body"></div>
+                                        </div>
+                                    </div>
                                     <div class="hm-top">
                                         <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
                                             <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg></span><span class="k" id="carbs-label-text">Carbs</span><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
@@ -413,7 +427,14 @@
                                     </div>
                                     <div class="bar"><div id="hero-carb-bar" style="width:0%;background:var(--carbs)"></div></div>
                                 </div>
-                                <div class="hm fat">
+                                <div class="hm fat" id="hm-fats" data-fill-state="empty">
+                                    <div class="hm-liquid" id="hero-fat-liquid" aria-hidden="true">
+                                        <div class="hm-liquid-level">
+                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
+                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
+                                            <div class="hm-liquid-body"></div>
+                                        </div>
+                                    </div>
                                     <div class="hm-top">
                                         <span class="k"><i class="m-dot" style="background:var(--fat)"></i><span class="hm-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>Fat</span>
                                         <span class="v"><span id="fats-logged">0</span><small>/<span id="fats-target-display">65</span>g</small></span>
@@ -421,7 +442,14 @@
                                     </div>
                                     <div class="bar"><div id="hero-fat-bar" style="width:0%;background:var(--fat)"></div></div>
                                 </div>
-                                <div class="hm fiber">
+                                <div class="hm fiber" id="hm-fiber" data-fill-state="empty">
+                                    <div class="hm-liquid" id="hero-fiber-liquid" aria-hidden="true">
+                                        <div class="hm-liquid-level">
+                                            <svg class="hm-wave hm-wave-back" viewBox="0 0 200 12" preserveAspectRatio="none"><path d="M0,6 C16,10.5 34,10.5 50,6 C66,1.5 84,1.5 100,6 C116,10.5 134,10.5 150,6 C166,1.5 184,1.5 200,6 L200,14 L0,14 Z"/></svg>
+                                            <svg class="hm-wave hm-wave-front" viewBox="0 0 200 12" preserveAspectRatio="none"><path class="hm-wave-fill" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6 L200,14 L0,14 Z"/><path class="hm-wave-rim" d="M0,6 C16,1.5 34,1.5 50,6 C66,10.5 84,10.5 100,6 C116,1.5 134,1.5 150,6 C166,10.5 184,10.5 200,6" fill="none"/></svg>
+                                            <div class="hm-liquid-body"></div>
+                                        </div>
+                                    </div>
                                     <div class="hm-top">
                                         <span class="k"><i class="m-dot" style="background:var(--fiber)"></i><span class="hm-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></span>Fiber</span>
                                         <span class="v"><span id="fiber-logged">0</span><small>/<span id="fiber-target-display">28</span>g</small></span>

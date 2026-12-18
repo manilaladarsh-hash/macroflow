@@ -298,7 +298,8 @@ test('v3.33.0 unified green buttons: flat matte emerald CTAs & FAB, borderless s
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
     const i = css.indexOf('v3.33.0 UNIFIED GREEN BUTTON HARMONIZATION');
     assert.ok(i > 0, 'v3.33.0 green button harmonization block must exist');
-    const block = css.slice(i);
+    const end = css.indexOf('v3.35.0 RECIPES STUDIO & CREATE FOOD FULL UI OVERHAUL');
+    const block = css.slice(i, end > i ? end : undefined);
 
     // Harmonized tokens across Light, explicit Dark, and system Dark
     assert.match(block, /--mf-cta-bg:\s*#1B8750/);
@@ -363,4 +364,39 @@ test('v3.35.0 Recipes Studio & Create Food UI overhaul: two-tab recipes studio, 
     assert.equal(a.document.getElementById('cf-live-kcal').innerText, '201');
     a.run('closeCustomFoodModal();');
 });
+
+test('v3.36.0 liquid water-fill macro tiles: empty, partial, full states across Protein/Carbs/Fat/Fiber in Light & Dark', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // Dual-wave liquid SVG layers exist in all 4 Today macro tiles
+    for (const id of ['hm-protein', 'hm-carbs', 'hm-fats', 'hm-fiber']) {
+        assert.match(html, new RegExp(`id="${id}"`), `missing macro tile #${id}`);
+    }
+    assert.equal((html.match(/class="hm-liquid"/g) || []).length, 4);
+    assert.match(css, /v3\.36\.0 LIQUID WATER-FILL MACRO TILES/);
+    assert.match(css, /:root\[data-theme="dark"\][\s\S]*--hm-pro-liq-bot:/);
+    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.hm-wave-front/);
+
+    const a = app();
+    // 1. Empty day -> all 4 tiles are in 'empty' state at 0%
+    a.run('renderAll();');
+    for (const id of ['hm-protein', 'hm-carbs', 'hm-fats', 'hm-fiber']) {
+        const tile = a.document.getElementById(id);
+        assert.equal(tile.style['--hm-fill'], '0.0%');
+    }
+
+    // 2. Partial fill -> demo day fills all 4 tiles proportionally
+    a.run('loadSampleWeekDemo(); renderAll();');
+    for (const id of ['hm-protein', 'hm-carbs', 'hm-fats', 'hm-fiber']) {
+        const tile = a.document.getElementById(id);
+        const pct = parseFloat(String(tile.style['--hm-fill'] || '0'));
+        assert.ok(pct > 0 && pct <= 100, `expected positive fill on #${id}, got ${tile.style['--hm-fill']}`);
+    }
+
+    // 3. Full (100%+) -> caps cleanly at 100.0% with state="full"
+    a.run('setMacroLiquidFill("hm-protein", 240, 185);');
+    assert.equal(a.document.getElementById('hm-protein').style['--hm-fill'], '100.0%');
+});
+
 
