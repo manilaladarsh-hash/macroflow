@@ -294,3 +294,29 @@ test('Week-strip day rings render dual concentric Calorie + Protein rings with p
     assert.match(weekHtml, /class="prog prog-pro"[^>]*opacity:1/);
 });
 
+test('v3.33.0 unified green buttons: flat matte emerald CTAs & FAB, borderless soft-mint action buttons/pills in Light & Dark', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const i = css.indexOf('v3.33.0 UNIFIED GREEN BUTTON HARMONIZATION');
+    assert.ok(i > 0, 'v3.33.0 green button harmonization block must exist');
+    const block = css.slice(i);
+
+    // Harmonized tokens across Light, explicit Dark, and system Dark
+    assert.match(block, /--mf-cta-bg:\s*#1B8750/);
+    assert.match(block, /--mf-fab-bg:\s*#229A5D/);
+    assert.match(block, /:root\[data-theme="dark"\][\s\S]*--mf-cta-bg:/);
+    assert.match(block, /prefers-color-scheme:\s*dark[\s\S]*:root:not\(\[data-theme="light"\]\)[\s\S]*--mf-fab-shadow:/);
+
+    // Zero glossy gradients or shell-repositioning rules inside the v3.33.0 block
+    assert.doesNotMatch(block, /linear-gradient\(/, 'harmonized green buttons must stay flat matte without glossy gradients');
+    assert.doesNotMatch(block, /position:\s*(fixed|absolute|relative)/, 'harmonized block must not alter layout positioning');
+    assert.doesNotMatch(block, /\.nav-fab[^{]*\{[^}]*(transform|left|bottom)\s*:/, 'harmonized FAB must not alter position');
+
+    // Primary CTA, FAB, and soft-mint borderless button contracts
+    assert.match(block, /\.btn-primary\s*\{[\s\S]*background:\s*var\(--mf-cta-bg\)\s*!important/);
+    assert.match(block, /\.screen-head \.btn-primary\s*\{[\s\S]*border-radius:\s*999px\s*!important/);
+    assert.match(block, /#modal-log #log-sheet-recent \.meal-plus\s*\{[\s\S]*background:\s*var\(--b-mint\)\s*!important/);
+    assert.match(block, /\.result-add,[\s\S]*border:\s*0\s*!important/);
+    assert.match(block, /\.gap-food-cta,[\s\S]*border:\s*0\s*!important/);
+    assert.match(block, /#modal-log #log-meal-seg button\.is-active\s*\{[\s\S]*border:\s*0\s*!important/);
+    assert.match(block, /\.coaching-banner,\s*\.micro-score-pill\s*\{[\s\S]*border:\s*0\s*!important/);
+});

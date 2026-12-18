@@ -15280,3 +15280,283 @@ body[data-active-tab="progress"] .topbar .page-sub {
     cursor: pointer;
 }
 
+/* ==========================================================================
+   v3.33.0 UNIFIED GREEN BUTTON HARMONIZATION (Light & Dark)
+   Replaces glossy 2-stop gradients, blurry green outer-glow halos, neon
+   #22c55e recent circles, and thin colored green outline borders with one
+   calm matte emerald CTA & borderless soft-mint action system.
+   ========================================================================== */
+:root {
+    --mf-cta-bg: #1B8750;
+    --mf-cta-bg-hover: #167444;
+    --mf-cta-bg-active: #12633A;
+    --mf-cta-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --mf-fab-bg: #229A5D;
+    --mf-fab-bg-active: #1B844E;
+    --mf-fab-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    --mf-mint-hover: #D2EEDD;
+    --mf-mint-active: #C2E6D1;
+}
+
+:root[data-theme="dark"] {
+    --mf-cta-bg: #1B8750;
+    --mf-cta-bg-hover: #21995B;
+    --mf-cta-bg-active: #167545;
+    --mf-cta-shadow: none;
+    --mf-fab-bg: #229A5D;
+    --mf-fab-bg-active: #1B844E;
+    --mf-fab-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    --mf-mint-hover: rgba(48, 209, 88, 0.24);
+    --mf-mint-active: rgba(48, 209, 88, 0.30);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --mf-cta-bg: #1B8750;
+        --mf-cta-bg-hover: #21995B;
+        --mf-cta-bg-active: #167545;
+        --mf-cta-shadow: none;
+        --mf-fab-bg: #229A5D;
+        --mf-fab-bg-active: #1B844E;
+        --mf-fab-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+        --mf-mint-hover: rgba(48, 209, 88, 0.24);
+        --mf-mint-active: rgba(48, 209, 88, 0.30);
+    }
+}
+
+/* 1. Flat Matte Primary CTAs (zero glossy gradient, zero plastic bevel, zero green glow) */
+.btn-primary {
+    background: var(--mf-cta-bg) !important;
+    color: #ffffff !important;
+    border: 1px solid transparent !important;
+    box-shadow: var(--mf-cta-shadow) !important;
+    text-shadow: none !important;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background: var(--mf-cta-bg-hover) !important;
+    border-color: transparent !important;
+    box-shadow: var(--mf-cta-shadow) !important;
+    filter: none !important;
+}
+
+.btn-primary:active:not(:disabled) {
+    background: var(--mf-cta-bg-active) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    filter: none !important;
+}
+
+.btn-primary:disabled {
+    opacity: 0.45 !important;
+    box-shadow: none !important;
+}
+
+/* Clean pill Save button in sheet/screen headers (Profile & Settings, modals) */
+.screen-head .btn-primary {
+    border-radius: 999px !important;
+    padding: 0 16px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    font-size: 14px !important;
+    box-shadow: none !important;
+}
+
+/* Flush matte search submit arrow inside Search pill */
+.search-submit-btn {
+    border-radius: 10px !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Multi-select bottom bar harmonized with matte emerald */
+.multi-bar {
+    background: var(--mf-cta-bg) !important;
+    color: #ffffff !important;
+    box-shadow: var(--mf-fab-shadow) !important;
+}
+
+/* 2. Clean Matte Center + FAB (soft neutral elevation, zero neon green aura) */
+.nav-fab,
+html.is-native-app .nav-fab,
+html:not(.is-native-app) .nav-fab {
+    background: var(--mf-fab-bg) !important;
+    color: #ffffff !important;
+    border: 0 !important;
+    box-shadow: var(--mf-fab-shadow) !important;
+}
+
+.nav-fab:active,
+html.is-native-app .nav-fab:active,
+html:not(.is-native-app) .nav-fab:active {
+    background: var(--mf-fab-bg-active) !important;
+    filter: none !important;
+}
+
+/* 3. Borderless Soft-Mint Action Buttons (+ circles, + Add pills, Quick Add +) */
+#modal-log #log-sheet-recent .meal-plus {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    border-radius: 999px !important;
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#modal-log #log-sheet-recent .meal-plus svg {
+    width: 16px !important;
+    height: 16px !important;
+    color: var(--b-mint-ink) !important;
+}
+
+#modal-log #log-sheet-recent .meal-plus:hover {
+    background: var(--mf-mint-hover) !important;
+    color: var(--b-mint-ink) !important;
+}
+
+#modal-log #log-sheet-recent .meal-plus:active {
+    background: var(--mf-cta-bg) !important;
+    color: #ffffff !important;
+}
+
+#modal-log #log-sheet-recent .meal-plus:active svg {
+    color: #ffffff !important;
+}
+
+.result-add,
+:root[data-theme="dark"] .result-add {
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+.result-add:hover,
+:root[data-theme="dark"] .result-add:hover {
+    background: var(--mf-mint-hover) !important;
+    color: var(--b-mint-ink) !important;
+    border: 0 !important;
+    transform: none !important;
+}
+
+.result-add:active,
+.result-add.is-selected,
+:root[data-theme="dark"] .result-add:active,
+:root[data-theme="dark"] .result-add.is-selected {
+    background: var(--mf-cta-bg) !important;
+    color: #ffffff !important;
+    border: 0 !important;
+}
+
+.gap-food-cta,
+:root[data-theme="dark"] .gap-food-cta {
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    font-weight: 650 !important;
+}
+
+.gap-food-btn:hover .gap-food-cta,
+.gap-food-btn:active .gap-food-cta {
+    background: var(--mf-mint-hover) !important;
+}
+
+#tab-content-nutrition .meal-plus {
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#tab-content-nutrition .meal-plus:hover,
+#tab-content-nutrition .meal-plus:focus-visible {
+    background: var(--mf-mint-hover) !important;
+    color: var(--b-mint-ink) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#tab-content-nutrition .meal-plus:hover svg,
+#tab-content-nutrition .meal-plus:focus-visible svg {
+    color: var(--b-mint-ink) !important;
+}
+
+#tab-content-nutrition .meal-plus:active {
+    background: var(--mf-mint-active) !important;
+}
+
+#tab-content-nutrition .ql-item .ql-add,
+#tab-content-nutrition .ql-item .ql-add:hover {
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+/* 4. Borderless Soft-Mint Active Pills & Coaching/Score Surfaces */
+#modal-log #log-meal-seg button {
+    border: 0 !important;
+}
+
+#modal-log #log-meal-seg button.is-active {
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#modal-food-search .filter-chip.is-active,
+#modal-food-search .cuisine-chips .filter-chip.is-active,
+.result-recipe-foot .recipe-scale-pills button.is-active,
+.nutrition-jump-pill.is-active,
+:root[data-theme="dark"] #modal-food-search .filter-chip.is-active,
+:root[data-theme="dark"] #modal-food-search .cuisine-chips .filter-chip.is-active,
+:root[data-theme="dark"] .result-recipe-foot .recipe-scale-pills button.is-active,
+:root[data-theme="dark"] .nutrition-jump-pill.is-active {
+    background: var(--b-mint) !important;
+    color: var(--b-mint-ink) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .result-add,
+    :root:not([data-theme="light"]) .gap-food-cta {
+        background: var(--b-mint) !important;
+        color: var(--b-mint-ink) !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+    :root:not([data-theme="light"]) .result-add:hover {
+        background: var(--mf-mint-hover) !important;
+        color: var(--b-mint-ink) !important;
+        border: 0 !important;
+    }
+    :root:not([data-theme="light"]) .result-add:active,
+    :root:not([data-theme="light"]) .result-add.is-selected {
+        background: var(--mf-cta-bg) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+    }
+    :root:not([data-theme="light"]) #modal-food-search .filter-chip.is-active,
+    :root:not([data-theme="light"]) #modal-food-search .cuisine-chips .filter-chip.is-active,
+    :root:not([data-theme="light"]) .result-recipe-foot .recipe-scale-pills button.is-active,
+    :root:not([data-theme="light"]) .nutrition-jump-pill.is-active {
+        background: var(--b-mint) !important;
+        color: var(--b-mint-ink) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+    }
+}
+
+.coaching-banner,
+.micro-score-pill {
+    background: var(--b-mint) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+.coaching-banner .btn-soft {
+    background: var(--b-card) !important;
+    border-color: var(--b-card-border) !important;
+    box-shadow: none !important;
+}
