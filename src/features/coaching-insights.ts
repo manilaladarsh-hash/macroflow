@@ -337,6 +337,19 @@ function formatCoachingWeeklyRate(report: AdaptiveExpenditureOutput): string {
     return `${sign}${Math.abs(rateInUnit).toFixed(2)} ${unit}/wk`;
 }
 
+function isCoachingCheckInDismissed(todayKey: string): boolean {
+    const dismissed: string | null | undefined = appState.settings?.coachingDismissedFor;
+    if (!dismissed || typeof dismissed !== 'string') return false;
+    if (dismissed === todayKey) return true;
+    const dismissedDate: Date = parseLocalDate(dismissed);
+    const todayDate: Date = parseLocalDate(todayKey);
+    if (Number.isNaN(dismissedDate.getTime()) || Number.isNaN(todayDate.getTime())) {
+        return false;
+    }
+    const diffDays: number = Math.round((todayDate.getTime() - dismissedDate.getTime()) / 86400000);
+    return diffDays >= 0 && diffDays < 7;
+}
+
 function renderTodayCoachingCard(): void {
     const cardEl: HTMLElement | null = byId('today-coaching-card');
     if (!cardEl) return;
@@ -361,7 +374,7 @@ function renderTodayCoachingCard(): void {
 
     const todayKey: string = localDateKey();
     const showCheckIn: boolean = Boolean(
-        report.checkInReady && appState.settings?.coachingDismissedFor !== todayKey
+        report.checkInReady && !isCoachingCheckInDismissed(todayKey)
     );
 
     if (subEl) {
@@ -406,7 +419,7 @@ function renderAdaptiveInsightsCard(): void {
 
     const bannerEl: HTMLElement | null = byId('ins-checkin-banner');
     const showCheckIn: boolean = Boolean(
-        report.checkInReady && appState.settings?.coachingDismissedFor !== localDateKey()
+        report.checkInReady && !isCoachingCheckInDismissed(localDateKey())
     );
     if (bannerEl) {
         bannerEl.classList.toggle('hidden', !showCheckIn);
@@ -531,6 +544,7 @@ function acceptCoachingCheckIn(): void {
     renderAll();
     renderTodayCoachingCard();
     renderDashboardTab();
+    renderAdaptiveInsightsCard();
 
     showToast('Targets updated to match your expenditure', false, {
         label: 'Undo',
@@ -545,12 +559,14 @@ function acceptCoachingCheckIn(): void {
             renderAll();
             renderTodayCoachingCard();
             renderDashboardTab();
+            renderAdaptiveInsightsCard();
             showToast('Target update undone.');
         }
     });
 }
 
 function dismissCoachingCheckIn(): void {
+    const prevDismissed: string | null = appState.settings?.coachingDismissedFor ?? null;
     appState.settings = {
         ...(appState.settings || {}),
         coachingDismissedFor: localDateKey()
@@ -558,6 +574,20 @@ function dismissCoachingCheckIn(): void {
     saveStateToLocalStorage();
     renderTodayCoachingCard();
     renderAdaptiveInsightsCard();
+
+    showToast('Weekly check-in dismissed', false, {
+        label: 'Undo',
+        onClick: (): void => {
+            appState.settings = {
+                ...(appState.settings || {}),
+                coachingDismissedFor: prevDismissed
+            };
+            saveStateToLocalStorage();
+            renderTodayCoachingCard();
+            renderAdaptiveInsightsCard();
+            showToast('Weekly check-in restored.');
+        }
+    });
 }
 
 // ============================================================================

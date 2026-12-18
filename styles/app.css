@@ -11739,7 +11739,7 @@ html.is-android-native body {
 }
 
 /* 2. Nutrition tab: uncrushed Coaching check-in banner, hairline micros & 2-line gap foods */
-.coaching-banner {
+.coaching-banner:not(.hidden) {
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
@@ -17453,7 +17453,14 @@ html:not(.is-native-app) .nav-fab,
     }
 }
 
-
-
-
-
+/* ==========================================================================
+   v3.43.0 COACHING CHECK-IN BANNER DISMISSAL & .hidden VISIBILITY GUARD
+   Guarantees .coaching-banner and coaching check-in controls always collapse
+   completely when hidden after Accept update or Dismiss.
+   ========================================================================== */
+.coaching-banner.hidden,
+#ins-checkin-banner.hidden,
+#today-checkin-actions.hidden,
+#today-coaching-card.hidden {
+    display: none !important;
+}

@@ -19509,6 +19509,20 @@ const rateInUnit = unit === 'kg' ? report.weeklyRateKg : report.weeklyRateKg * L
 const sign = rateInUnit > 0.005 ? '+' : rateInUnit < -0.005 ? '−' : '';
 return `${sign}${Math.abs(rateInUnit).toFixed(2)} ${unit}/wk`;
 }
+function isCoachingCheckInDismissed(todayKey) {
+const dismissed = appState.settings?.coachingDismissedFor;
+if (!dismissed || typeof dismissed !== 'string')
+return false;
+if (dismissed === todayKey)
+return true;
+const dismissedDate = parseLocalDate(dismissed);
+const todayDate = parseLocalDate(todayKey);
+if (Number.isNaN(dismissedDate.getTime()) || Number.isNaN(todayDate.getTime())) {
+return false;
+}
+const diffDays = Math.round((todayDate.getTime() - dismissedDate.getTime()) / 86400000);
+return diffDays >= 0 && diffDays < 7;
+}
 function renderTodayCoachingCard() {
 const cardEl = byId('today-coaching-card');
 if (!cardEl)
@@ -19529,7 +19543,7 @@ if (valEl) {
 valEl.innerText = `${fmt(report.estimatedTdee)} kcal`;
 }
 const todayKey = localDateKey();
-const showCheckIn = Boolean(report.checkInReady && appState.settings?.coachingDismissedFor !== todayKey);
+const showCheckIn = Boolean(report.checkInReady && !isCoachingCheckInDismissed(todayKey));
 if (subEl) {
 if (report.confidence === 'calibrating') {
 if (report.loggedDays === 0 && report.weighInCount === 0) {
@@ -19570,7 +19584,7 @@ confEl.innerText = coachingConfidenceLabel(report.confidence);
 confEl.className = coachingConfidenceBadgeClass(report.confidence);
 }
 const bannerEl = byId('ins-checkin-banner');
-const showCheckIn = Boolean(report.checkInReady && appState.settings?.coachingDismissedFor !== localDateKey());
+const showCheckIn = Boolean(report.checkInReady && !isCoachingCheckInDismissed(localDateKey()));
 if (bannerEl) {
 bannerEl.classList.toggle('hidden', !showCheckIn);
 }
@@ -19686,6 +19700,7 @@ saveStateToLocalStorage();
 renderAll();
 renderTodayCoachingCard();
 renderDashboardTab();
+renderAdaptiveInsightsCard();
 showToast('Targets updated to match your expenditure', false, {
 label: 'Undo',
 onClick: () => {
@@ -19699,11 +19714,13 @@ saveStateToLocalStorage();
 renderAll();
 renderTodayCoachingCard();
 renderDashboardTab();
+renderAdaptiveInsightsCard();
 showToast('Target update undone.');
 }
 });
 }
 function dismissCoachingCheckIn() {
+const prevDismissed = appState.settings?.coachingDismissedFor ?? null;
 appState.settings = {
 ...(appState.settings || {}),
 coachingDismissedFor: localDateKey()
@@ -19711,6 +19728,19 @@ coachingDismissedFor: localDateKey()
 saveStateToLocalStorage();
 renderTodayCoachingCard();
 renderAdaptiveInsightsCard();
+showToast('Weekly check-in dismissed', false, {
+label: 'Undo',
+onClick: () => {
+appState.settings = {
+...(appState.settings || {}),
+coachingDismissedFor: prevDismissed
+};
+saveStateToLocalStorage();
+renderTodayCoachingCard();
+renderAdaptiveInsightsCard();
+showToast('Weekly check-in restored.');
+}
+});
 }
 function renderDashboardTab() {
 const totals = dayTotals();

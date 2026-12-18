@@ -442,7 +442,44 @@ test('v3.42.0 app-wide Liquid Glass buttons & segmented switchers: glass tokens,
     assert.match(js, /syncAllLiquidGlassSegs/);
 });
 
+test('v3.43.0 coaching check-in banner disappears immediately after Accept update or Dismiss and CSS never overrides .hidden', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
 
+    // Regression guard: .coaching-banner must never force display: flex !important onto .hidden elements
+    assert.doesNotMatch(css, /\.coaching-banner\s*\{\s*display:\s*flex\s*!important/);
+    assert.match(css, /\.coaching-banner:not\(\.hidden\)\s*\{\s*display:\s*flex\s*!important/);
+    assert.match(css, /\.coaching-banner\.hidden,\s*#ins-checkin-banner\.hidden[\s\S]*display:\s*none\s*!important/);
 
+    const a = app();
+    a.run(`
+        appState.bodyProfile = { sex: 'female', age: 30, heightFt: 5, heightIn: 5, heightCm: 165, weight: 132.3, unit: 'kg', activityLevel: 'sedentary', goal: 'maintenance', dietStyle: 'balanced' };
+        appState.weightHistory = [];
+        for (let i = 16; i >= 1; i--) {
+            const d = localDateKey(localDayOffset(-i));
+            appState.dailyLogs[d] = { meals: { breakfast: [{ id: 'f' + i, name: 'Meal', calories: 2500, protein: 140, carbs: 260, fats: 95, servingSize: 1, servingUnit: 'serving' }], lunch: [], dinner: [], snacks: [] }, water: 2 };
+            if (i % 2 === 0) appState.weightHistory.push({ date: d, value: 60.0, unit: 'kg', source: 'manual' });
+        }
+        renderTodayCoachingCard();
+        renderAdaptiveInsightsCard();
+    `);
 
+    const banner = a.document.getElementById('ins-checkin-banner');
+    const todayActions = a.document.getElementById('today-checkin-actions');
+    assert.equal(banner.classList.contains('hidden'), false, 'banner should be visible when check-in is ready');
+    assert.equal(todayActions.classList.contains('hidden'), false, 'today check-in actions should be visible when check-in is ready');
 
+    // Dismiss hides both banners immediately and keeps them hidden for the 7-day cycle
+    a.run('dismissCoachingCheckIn();');
+    assert.equal(banner.classList.contains('hidden'), true, 'banner must hide after Dismiss');
+    assert.equal(todayActions.classList.contains('hidden'), true, 'today actions must hide after Dismiss');
+    assert.equal(a.run('isCoachingCheckInDismissed(localDateKey(localDayOffset(3)))'), true);
+    assert.equal(a.run('isCoachingCheckInDismissed(localDateKey(localDayOffset(7)))'), false);
+
+    // Clearing dismissal brings the check-in back, then Accept hides both banners immediately
+    a.run('appState.settings.coachingDismissedFor = null; renderTodayCoachingCard(); renderAdaptiveInsightsCard();');
+    assert.equal(banner.classList.contains('hidden'), false, 'banner should return when dismissal cleared');
+
+    a.run('acceptCoachingCheckIn();');
+    assert.equal(banner.classList.contains('hidden'), true, 'banner must hide after Accept update');
+    assert.equal(todayActions.classList.contains('hidden'), true, 'today actions must hide after Accept update');
+});
