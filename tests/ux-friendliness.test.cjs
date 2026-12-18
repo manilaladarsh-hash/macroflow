@@ -399,4 +399,32 @@ test('v3.36.0 liquid water-fill macro tiles: empty, partial, full states across 
     assert.equal(a.document.getElementById('hm-protein').style['--hm-fill'], '100.0%');
 });
 
+test('v3.37.0 balanced Today hero card: 4-ring percentage key renders and syncs with Carb/Net Carb mode', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    for (const id of ['hero-ring-key', 'hero-ring-pct-kcal', 'hero-ring-pct-pro', 'hero-ring-pct-carb', 'hero-ring-pct-fat']) {
+        assert.match(html, new RegExp(`id="${id}"`), `missing hero ring key element #${id}`);
+    }
+    assert.match(css, /v3\.37\.0 BALANCED TODAY HERO CARD/);
+
+    const a = app();
+    a.run('renderAll();');
+    assert.equal(a.document.getElementById('hero-ring-pct-kcal').innerText, '0%');
+    assert.equal(a.document.getElementById('hero-ring-lbl-carb').innerText, 'Carb');
+
+    a.run('loadSampleWeekDemo(); renderAll();');
+    for (const id of ['hero-ring-pct-kcal', 'hero-ring-pct-pro', 'hero-ring-pct-carb', 'hero-ring-pct-fat']) {
+        const txt = String(a.document.getElementById(id).innerText || '');
+        assert.match(txt, /^\d+%$/, `expected percentage on #${id}, got ${txt}`);
+        assert.ok(parseInt(txt, 10) > 0, `expected positive % on #${id}, got ${txt}`);
+    }
+
+    a.run('toggleCarbDisplayMode();');
+    assert.equal(a.document.getElementById('hero-ring-lbl-carb').innerText, 'Net');
+    a.run('toggleCarbDisplayMode();');
+    assert.equal(a.document.getElementById('hero-ring-lbl-carb').innerText, 'Carb');
+});
+
+
 

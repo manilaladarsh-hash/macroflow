@@ -761,6 +761,25 @@ function renderAll(): void {
     setRing('carbs', shownCarbs / (activeCarbTarget || 1));
     setRing('fat', totalF / (targets.fats || 1));
 
+    const ringKeyEntries: [string, number, boolean][] = [
+        ['hero-ring-pct-kcal', Math.round((totalKcal / Math.max(1, target)) * 100), true],
+        ['hero-ring-pct-pro', Math.round((totalP / Math.max(1, targets.protein || 1)) * 100), false],
+        ['hero-ring-pct-carb', Math.round((shownCarbs / Math.max(1, activeCarbTarget || 1)) * 100), false],
+        ['hero-ring-pct-fat', Math.round((totalF / Math.max(1, targets.fats || 1)) * 100), false]
+    ];
+    ringKeyEntries.forEach(([id, pctVal, isKcal]: [string, number, boolean]): void => {
+        const el: any = domEl(id);
+        if (!el) return;
+        const clamped: number = Math.max(0, Number.isFinite(pctVal) ? pctVal : 0);
+        el.innerText = `${clamped}%`;
+        if (el.classList) {
+            el.classList.toggle('is-hit', isKcal ? clamped >= 90 && clamped <= 108 : clamped >= 100);
+            el.classList.toggle('is-over', isKcal && clamped > 108);
+        }
+    });
+    const ringCarbLblEl: any = domEl('hero-ring-lbl-carb');
+    if (ringCarbLblEl) ringCarbLblEl.innerText = isNetCarb ? 'Net' : 'Carb';
+
 
     const rings: any = domEl('hero-rings');
     if (rings && typeof rings.setAttribute === 'function') {

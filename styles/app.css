@@ -16710,3 +16710,165 @@ html:not(.is-native-app) .nav-fab:active {
     }
 }
 
+/* ==========================================================================
+   v3.37.0 BALANCED TODAY HERO CARD (Eliminate Right-Side Empty Space)
+   Distributes the Rings | Calorie Readout | 4-Ring Goal % Key cleanly across
+   the full width of the hero card with a hairline divider and responsive fit
+   down to 320px.
+   ========================================================================== */
+#tab-content-nutrition .hero {
+    grid-template-columns: 122px minmax(0, 1fr) !important;
+    column-gap: 14px !important;
+}
+
+#tab-content-nutrition .hero .rings {
+    width: 112px !important;
+    height: 112px !important;
+    margin: 12px 0 12px 14px !important;
+}
+
+#tab-content-nutrition .hero-stats {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: 12px 16px 12px 0 !important;
+    min-width: 0 !important;
+}
+
+#tab-content-nutrition .hero-cal-head {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+}
+
+#tab-content-nutrition .hero-kcal {
+    font-size: 34px !important;
+    line-height: 1.04 !important;
+    white-space: nowrap !important;
+}
+
+#tab-content-nutrition .hero-of {
+    font-size: 13px !important;
+    white-space: nowrap !important;
+}
+
+#tab-content-nutrition .hero-ring-key {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-width: 86px;
+    padding-left: 12px;
+    border-left: 1px solid var(--b-card-border);
+}
+
+#tab-content-nutrition .hero-ring-key .hrk-row {
+    display: grid;
+    grid-template-columns: 7px auto minmax(28px, 1fr);
+    align-items: center;
+    column-gap: 6px;
+    line-height: 1.18;
+    white-space: nowrap;
+}
+
+#tab-content-nutrition .hero-ring-key .hrk-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    display: block;
+}
+
+#tab-content-nutrition .hero-ring-key .hrk-dot.hrk-kcal { background: var(--kcal); }
+#tab-content-nutrition .hero-ring-key .hrk-dot.hrk-pro { background: var(--protein); }
+#tab-content-nutrition .hero-ring-key .hrk-dot.hrk-carb { background: var(--carbs); }
+#tab-content-nutrition .hero-ring-key .hrk-dot.hrk-fat { background: var(--fat); }
+
+#tab-content-nutrition .hero-ring-key .hrk-lbl {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+}
+
+#tab-content-nutrition .hero-ring-key .hrk-pct {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+
+#tab-content-nutrition .hero-ring-key .hrk-pct.is-hit {
+    color: var(--b-mint-ink);
+}
+
+#tab-content-nutrition .hero-ring-key .hrk-pct.is-over {
+    color: var(--b-pink-ink);
+}
+
+@media (max-width: 380px) {
+    #tab-content-nutrition .hero {
+        grid-template-columns: 110px minmax(0, 1fr) !important;
+        column-gap: 10px !important;
+    }
+    #tab-content-nutrition .hero .rings {
+        width: 102px !important;
+        height: 102px !important;
+        margin: 12px 0 12px 12px !important;
+    }
+    #tab-content-nutrition .hero-stats {
+        padding: 12px 12px 12px 0 !important;
+        gap: 8px !important;
+    }
+    #tab-content-nutrition .hero-kcal {
+        font-size: 30px !important;
+    }
+    #tab-content-nutrition .hero-of {
+        font-size: 12px !important;
+    }
+    #tab-content-nutrition .hero-left-pill {
+        font-size: 12px !important;
+        padding: 3px 10px !important;
+    }
+    #tab-content-nutrition .hero-ring-key {
+        min-width: 76px;
+        padding-left: 10px;
+        gap: 5px;
+    }
+    #tab-content-nutrition .hero-ring-key .hrk-lbl {
+        font-size: 11px;
+    }
+    #tab-content-nutrition .hero-ring-key .hrk-pct {
+        font-size: 11.5px;
+    }
+}
+
+@media (max-width: 349px) {
+    #tab-content-nutrition .hero {
+        grid-template-columns: 98px minmax(0, 1fr) !important;
+        column-gap: 8px !important;
+    }
+    #tab-content-nutrition .hero .rings {
+        width: 90px !important;
+        height: 90px !important;
+        margin: 10px 0 10px 10px !important;
+    }
+    #tab-content-nutrition .hero-kcal {
+        font-size: 27px !important;
+    }
+    #tab-content-nutrition .hero-ring-key {
+        min-width: 46px;
+        padding-left: 8px;
+    }
+    #tab-content-nutrition .hero-ring-key .hrk-row {
+        grid-template-columns: 6px minmax(26px, 1fr);
+        column-gap: 5px;
+    }
+    #tab-content-nutrition .hero-ring-key .hrk-lbl {
+        display: none;
+    }
+}
+
+
