@@ -16468,78 +16468,82 @@ html:not(.is-native-app) .nav-fab:active {
     --hm-fib-rim: rgba(255, 255, 255, 0.74);
     --hm-fib-ink: #14532D;
 
+    --hm-pro-border: color-mix(in srgb, var(--b-pink-ink) 22%, transparent);
+    --hm-carb-border: color-mix(in srgb, var(--b-blue-ink) 22%, transparent);
+    --hm-fat-border: color-mix(in srgb, var(--b-yellow-ink) 22%, transparent);
+    --hm-fib-border: color-mix(in srgb, var(--b-mint-ink) 22%, transparent);
     --hm-val-ink: #111827;
     --hm-val-sub: rgba(17, 24, 39, 0.64);
     --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 :root[data-theme="dark"] {
-    --hm-pro-empty: #24171D;
-    --hm-pro-liq-top: #842038;
-    --hm-pro-liq-bot: #5B1125;
-    --hm-pro-wave-back: rgba(244, 63, 94, 0.28);
-    --hm-pro-rim: rgba(253, 164, 175, 0.56);
-    --hm-pro-ink: #FDA4AF;
+    --hm-pro-empty: #1D171D;
+    --hm-pro-liq-top: #822940;
+    --hm-pro-liq-bot: #631D30;
+    --hm-pro-rim: transparent;
+    --hm-pro-ink: #FFB8C6;
+    --hm-pro-border: rgba(255, 184, 198, 0.14);
 
-    --hm-carb-empty: #161E2B;
-    --hm-carb-liq-top: #20458F;
-    --hm-carb-liq-bot: #152F68;
-    --hm-carb-wave-back: rgba(59, 130, 246, 0.28);
-    --hm-carb-rim: rgba(147, 197, 253, 0.56);
-    --hm-carb-ink: #93C5FD;
+    --hm-carb-empty: #161B26;
+    --hm-carb-liq-top: #23509E;
+    --hm-carb-liq-bot: #193C7B;
+    --hm-carb-rim: transparent;
+    --hm-carb-ink: #A5CEFF;
+    --hm-carb-border: rgba(165, 206, 255, 0.14);
 
-    --hm-fat-empty: #241D14;
-    --hm-fat-liq-top: #7A4B11;
-    --hm-fat-liq-bot: #56310A;
-    --hm-fat-wave-back: rgba(245, 158, 11, 0.26);
-    --hm-fat-rim: rgba(252, 211, 77, 0.54);
-    --hm-fat-ink: #FCD34D;
+    --hm-fat-empty: #1E1B16;
+    --hm-fat-liq-top: #845516;
+    --hm-fat-liq-bot: #613C0D;
+    --hm-fat-rim: transparent;
+    --hm-fat-ink: #FDE27E;
+    --hm-fat-border: rgba(253, 226, 126, 0.14);
 
-    --hm-fib-empty: #15231B;
-    --hm-fib-liq-top: #196537;
-    --hm-fib-liq-bot: #104224;
-    --hm-fib-wave-back: rgba(34, 197, 94, 0.26);
-    --hm-fib-rim: rgba(134, 239, 172, 0.54);
-    --hm-fib-ink: #86EFAC;
+    --hm-fib-empty: #151E1A;
+    --hm-fib-liq-top: #1A6A42;
+    --hm-fib-liq-bot: #124E30;
+    --hm-fib-rim: transparent;
+    --hm-fib-ink: #94F2B7;
+    --hm-fib-border: rgba(148, 242, 183, 0.14);
 
     --hm-val-ink: #FFFFFF;
     --hm-val-sub: rgba(255, 255, 255, 0.78);
-    --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-        --hm-pro-empty: #24171D;
-        --hm-pro-liq-top: #842038;
-        --hm-pro-liq-bot: #5B1125;
-        --hm-pro-wave-back: rgba(244, 63, 94, 0.28);
-        --hm-pro-rim: rgba(253, 164, 175, 0.56);
-        --hm-pro-ink: #FDA4AF;
+        --hm-pro-empty: #1D171D;
+        --hm-pro-liq-top: #822940;
+        --hm-pro-liq-bot: #631D30;
+        --hm-pro-rim: transparent;
+        --hm-pro-ink: #FFB8C6;
+        --hm-pro-border: rgba(255, 184, 198, 0.14);
 
-        --hm-carb-empty: #161E2B;
-        --hm-carb-liq-top: #20458F;
-        --hm-carb-liq-bot: #152F68;
-        --hm-carb-wave-back: rgba(59, 130, 246, 0.28);
-        --hm-carb-rim: rgba(147, 197, 253, 0.56);
-        --hm-carb-ink: #93C5FD;
+        --hm-carb-empty: #161B26;
+        --hm-carb-liq-top: #23509E;
+        --hm-carb-liq-bot: #193C7B;
+        --hm-carb-rim: transparent;
+        --hm-carb-ink: #A5CEFF;
+        --hm-carb-border: rgba(165, 206, 255, 0.14);
 
-        --hm-fat-empty: #241D14;
-        --hm-fat-liq-top: #7A4B11;
-        --hm-fat-liq-bot: #56310A;
-        --hm-fat-wave-back: rgba(245, 158, 11, 0.26);
-        --hm-fat-rim: rgba(252, 211, 77, 0.54);
-        --hm-fat-ink: #FCD34D;
+        --hm-fat-empty: #1E1B16;
+        --hm-fat-liq-top: #845516;
+        --hm-fat-liq-bot: #613C0D;
+        --hm-fat-rim: transparent;
+        --hm-fat-ink: #FDE27E;
+        --hm-fat-border: rgba(253, 226, 126, 0.14);
 
-        --hm-fib-empty: #15231B;
-        --hm-fib-liq-top: #196537;
-        --hm-fib-liq-bot: #104224;
-        --hm-fib-wave-back: rgba(34, 197, 94, 0.26);
-        --hm-fib-rim: rgba(134, 239, 172, 0.54);
-        --hm-fib-ink: #86EFAC;
+        --hm-fib-empty: #151E1A;
+        --hm-fib-liq-top: #1A6A42;
+        --hm-fib-liq-bot: #124E30;
+        --hm-fib-rim: transparent;
+        --hm-fib-ink: #94F2B7;
+        --hm-fib-border: rgba(148, 242, 183, 0.14);
 
         --hm-val-ink: #FFFFFF;
         --hm-val-sub: rgba(255, 255, 255, 0.78);
-        --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --hm-glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 }
 
@@ -16553,46 +16557,34 @@ html:not(.is-native-app) .nav-fab:active {
 
 #tab-content-nutrition .macro-meters .hm.protein {
     background: var(--hm-pro-empty) !important;
+    border-color: var(--hm-pro-border) !important;
     --hm-liq-top: var(--hm-pro-liq-top);
     --hm-liq-bot: var(--hm-pro-liq-bot);
-    --hm-wave-back: var(--hm-pro-wave-back);
     --hm-liq-rim: var(--hm-pro-rim);
-    --hm-wave-dur: 5.6s;
-    --hm-wave-dur-back: 8.4s;
-    --hm-wave-delay: 0s;
 }
 
 #tab-content-nutrition .macro-meters .hm.carbs {
     background: var(--hm-carb-empty) !important;
+    border-color: var(--hm-carb-border) !important;
     --hm-liq-top: var(--hm-carb-liq-top);
     --hm-liq-bot: var(--hm-carb-liq-bot);
-    --hm-wave-back: var(--hm-carb-wave-back);
     --hm-liq-rim: var(--hm-carb-rim);
-    --hm-wave-dur: 6.2s;
-    --hm-wave-dur-back: 9.1s;
-    --hm-wave-delay: -1.6s;
 }
 
 #tab-content-nutrition .macro-meters .hm.fat {
     background: var(--hm-fat-empty) !important;
+    border-color: var(--hm-fat-border) !important;
     --hm-liq-top: var(--hm-fat-liq-top);
     --hm-liq-bot: var(--hm-fat-liq-bot);
-    --hm-wave-back: var(--hm-fat-wave-back);
     --hm-liq-rim: var(--hm-fat-rim);
-    --hm-wave-dur: 5.9s;
-    --hm-wave-dur-back: 8.8s;
-    --hm-wave-delay: -3.1s;
 }
 
 #tab-content-nutrition .macro-meters .hm.fiber {
     background: var(--hm-fib-empty) !important;
+    border-color: var(--hm-fib-border) !important;
     --hm-liq-top: var(--hm-fib-liq-top);
     --hm-liq-bot: var(--hm-fib-liq-bot);
-    --hm-wave-back: var(--hm-fib-wave-back);
     --hm-liq-rim: var(--hm-fib-rim);
-    --hm-wave-dur: 6.5s;
-    --hm-wave-dur-back: 9.4s;
-    --hm-wave-delay: -2.2s;
 }
 
 /* Crisp WCAG AA/AAA labels & numbers floating cleanly above the liquid */
@@ -16819,5 +16811,53 @@ html:not(.is-native-app) .nav-fab:active {
         display: none;
     }
 }
+
+/* ==========================================================================
+   v3.39.0 DARK MODE ELEVATION & HARMONY POLISH (Light Mode Untouched)
+   Adds soft glass edge highlights on dark cards, clearer ring-key hairline,
+   and exact ring-dot color sync so Dark mode feels as crisp and layered as Light.
+   ========================================================================== */
+:root[data-theme="dark"] #tab-content-nutrition .hero::before {
+    border-color: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px -18px rgba(0, 0, 0, 0.72);
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .hero-ring-key {
+    border-left-color: rgba(255, 255, 255, 0.11);
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .hero-ring-key .hrk-dot.hrk-kcal {
+    background: #34D399;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .hero-ring-key .hrk-lbl {
+    color: rgba(226, 232, 240, 0.68);
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .meal:has(.entry),
+:root[data-theme="dark"] #tab-content-nutrition .today-search .nlp-quick-input {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .hero::before {
+        border-color: rgba(255, 255, 255, 0.09);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px -18px rgba(0, 0, 0, 0.72);
+    }
+    :root:not([data-theme="light"]) #tab-content-nutrition .hero-ring-key {
+        border-left-color: rgba(255, 255, 255, 0.11);
+    }
+    :root:not([data-theme="light"]) #tab-content-nutrition .hero-ring-key .hrk-dot.hrk-kcal {
+        background: #34D399;
+    }
+    :root:not([data-theme="light"]) #tab-content-nutrition .hero-ring-key .hrk-lbl {
+        color: rgba(226, 232, 240, 0.68);
+    }
+    :root:not([data-theme="light"]) #tab-content-nutrition .meal:has(.entry),
+    :root:not([data-theme="light"]) #tab-content-nutrition .today-search .nlp-quick-input {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+    }
+}
+
 
 
