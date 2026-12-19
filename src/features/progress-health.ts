@@ -37,6 +37,53 @@ function activeWeightUnit(): WeightUnit {
     return appState.bodyProfile?.unit === 'kg' ? 'kg' : 'lbs';
 }
 
+function toggleProgressCard(cardId: string, forceOpen?: boolean): void {
+    const card: any = domEl(cardId);
+    if (!card) return;
+    const isCollapsed: boolean = card.classList?.contains('is-collapsed') ?? true;
+    const nextOpen: boolean = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
+    card.classList?.toggle('is-collapsed', !nextOpen);
+    card.classList?.toggle('is-expanded', nextOpen);
+    const bodyMap: Record<string, string> = {
+        'goal-simulator-card': 'goal-simulator-body',
+        'weight-history-card': 'weight-history-body',
+        'weekly-averages-card': 'weekly-averages-body',
+        'strength-history-card': 'strength-history-body'
+    };
+    const toggleMap: Record<string, string> = {
+        'goal-simulator-card': 'goal-simulator-toggle',
+        'weight-history-card': 'weight-history-toggle',
+        'weekly-averages-card': 'weekly-averages-toggle',
+        'strength-history-card': 'strength-history-toggle'
+    };
+    const body: any = bodyMap[cardId] ? domEl(bodyMap[cardId]) : null;
+    if (body) body.classList?.toggle('hidden', !nextOpen);
+    const btn: any = toggleMap[cardId] ? domEl(toggleMap[cardId]) : null;
+    if (btn && typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-expanded', String(nextOpen));
+    }
+    if (nextOpen && typeof syncAllLiquidGlassSegs === 'function') {
+        syncAllLiquidGlassSegs(false);
+    }
+}
+
+function nudgeWeightLogInput(delta: number): void {
+    const input = domEl('weight-log-input') as HTMLInputElement | null;
+    if (!input) return;
+    const unit: WeightUnit = activeWeightUnit();
+    const pts = weightPointsInUnit(appState.weightHistory, unit);
+    const lastVal: number =
+        pts.length > 0
+            ? pts[pts.length - 1].value
+            : weightToUnit(appState.bodyProfile?.weight || 165, 'lbs', unit);
+    let base: number = delta === 0 ? lastVal : parseFloat(String(input.value || ''));
+    if (!Number.isFinite(base) || base <= 0) {
+        base = lastVal;
+    }
+    const next: number = Math.max(20, Math.round((base + delta) * 10) / 10);
+    input.value = next.toFixed(1);
+}
+
 function setProgressSubTab(sub: string): void {
     const validSub: string = ['weight', 'strength', 'calories'].includes(sub) ? sub : 'weight';
     appState.progressSubTab = validSub;
@@ -60,6 +107,13 @@ function setProgressSubTab(sub: string): void {
         renderStrengthSubTab();
     } else {
         renderCalorieTrends();
+    }
+    if (typeof syncAllLiquidGlassSegs === 'function') {
+        syncAllLiquidGlassSegs(true);
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const ws: any = document.querySelector('.app-workspace');
+        if (ws && typeof ws.scrollTop === 'number') ws.scrollTop = 0;
     }
     saveStateToLocalStorage();
 }
@@ -143,6 +197,10 @@ function editWeightEntry(dateKey: string): void {
             weightInput.focus();
         }
     }
+    const card: any = domEl('log-weight-card');
+    if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
 }
 
 function deleteWeightEntry(dateKey: string): void {
@@ -185,6 +243,7 @@ function deleteWeightEntry(dateKey: string): void {
 
 function renderWeightHistoryList(): void {
     const listEl: HTMLElement | null = byId('weight-history-list');
+    const summaryEl: HTMLElement | null = byId('weight-history-summary');
     if (!listEl) return;
     listEl.innerHTML = '';
 
@@ -197,8 +256,14 @@ function renderWeightHistoryList(): void {
         .sort((a: WeightRecord, b: WeightRecord): number => b.date.localeCompare(a.date));
 
     if (sortedDesc.length === 0) {
+        if (summaryEl) summaryEl.innerText = 'No weigh-ins logged yet';
         listEl.innerHTML = '<p class="state-msg">No weigh-ins logged yet.</p>';
         return;
+    }
+
+    const latestVal: number = Math.round(weightRecordInUnit(sortedDesc[0], unit) * 10) / 10;
+    if (summaryEl) {
+        summaryEl.innerText = `${sortedDesc.length} weigh-in${sortedDesc.length === 1 ? '' : 's'} · Latest ${latestVal.toFixed(1)} ${unit}`;
     }
 
     const isAppleOrigin: boolean = Boolean(
@@ -420,7 +485,7 @@ function calculateWeightStats(): void {
     if (data.length < 2) {
         summaryEl.innerText = '--';
         summaryEl.style.color = '';
-        if (subEl) subEl.innerText = 'Log 2+ weigh-ins for trend rate';
+        if (subEl) subEl.innerText = 'Log 2+ weigh-ins to see trend';
         return;
     }
     const diff: number = data[data.length - 1].value - data[0].value;
@@ -448,7 +513,7 @@ function calculateWeightStats(): void {
             const rate = (tDiff / spanDays) * 7;
             const sgn = (v: number): string => (v > 0.01 ? '+' : v < -0.01 ? '−' : '');
             const rateStr = spanDays >= 7 ? ` · ${sgn(rate)}${Math.abs(rate).toFixed(1)} ${unit}/wk` : '';
-            subEl.innerText = `Smoothed trend: ${sgn(tDiff)}${Math.abs(tDiff).toFixed(1)} ${unit}${rateStr}`;
+            subEl.innerText = `Trend: ${sgn(tDiff)}${Math.abs(tDiff).toFixed(1)} ${unit}${rateStr}`;
         } else {
             subEl.innerText = `${data.length} weigh-ins in range`;
         }
@@ -457,11 +522,13 @@ function calculateWeightStats(): void {
 
 function renderWeeklyAveragesTable(): void {
     const table: HTMLElement | null = byId('weekly-averages-table-body');
+    const summaryEl: HTMLElement | null = byId('weekly-averages-summary');
     if (!table) return;
     table.innerHTML = '';
 
     const data: WeightRecord[] = getFilteredWeightHistory();
     if (data.length === 0) {
+        if (summaryEl) summaryEl.innerText = 'Week-by-week weight averages';
         table.innerHTML =
             '<tr><td colspan="3" class="text-center muted" style="padding:20px">No weigh-ins in this period.</td></tr>';
         return;
@@ -500,6 +567,14 @@ function renderWeeklyAveragesTable(): void {
     });
 
     const unit: WeightUnit = activeWeightUnit();
+    if (summaryEl && rows.length > 0) {
+        const latest: WeeklyAverageRow = rows[rows.length - 1];
+        const diffStr: string =
+            latest.diff !== null
+                ? ` (${latest.diff > 0 ? '+' : latest.diff < 0 ? '−' : ''}${Math.abs(latest.diff).toFixed(1)} ${unit})`
+                : '';
+        summaryEl.innerText = `Latest week ${latest.avg.toFixed(1)} ${unit}${diffStr}`;
+    }
     rows
         .slice()
         .reverse()
@@ -569,16 +644,24 @@ function renderStrengthSubTab(): void {
         renderLiftTracker();
     }
     const list: HTMLElement | null = byId('strength-inputs-list');
+    const summaryEl: HTMLElement | null = byId('strength-history-summary');
     if (!list) return;
     list.innerHTML = '';
 
     const data: StrengthRecord[] = getFilteredStrengthHistory();
+    byId('strength-trend-card')?.classList.toggle('hidden', data.length < 2);
     calculateStrengthStats();
     drawStrengthChart();
 
     if (data.length === 0) {
+        if (summaryEl) summaryEl.innerText = 'No check-ins in this period yet';
         list.innerHTML = '<p class="state-msg">No check-ins in this period yet.</p>';
         return;
+    }
+
+    if (summaryEl) {
+        const ups: number = data.filter((x: StrengthRecord): boolean => x.rating === 1).length;
+        summaryEl.innerText = `${data.length} check-in${data.length === 1 ? '' : 's'} · ${Math.round((ups / data.length) * 100)}% stronger`;
     }
 
     data
@@ -623,8 +706,29 @@ function calculateStrengthStats(): void {
     const subEl: HTMLElement | null = byId('strength-change-sub');
     if (!summaryEl) return;
     if (data.length === 0) {
+        const lifts: LiftEntry[] = Array.isArray(appState.liftHistory) ? appState.liftHistory : [];
+        if (lifts.length > 0) {
+            const unit: WeightUnit = activeWeightUnit();
+            let bestLift: LiftEntry = lifts[0];
+            let best1RM: number = 0;
+            lifts.forEach((entry: LiftEntry): void => {
+                const est: number =
+                    typeof liftEntry1RMInUnit === 'function'
+                        ? liftEntry1RMInUnit(entry, unit)
+                        : weightToUnit(entry.weight, entry.unit || unit, unit) * (1 + Math.max(1, entry.reps || 1) / 30);
+                if (est > best1RM) {
+                    best1RM = est;
+                    bestLift = entry;
+                }
+            });
+            summaryEl.innerHTML = `${lifts.length} <small>lift${lifts.length === 1 ? '' : 's'}</small>`;
+            if (subEl) {
+                subEl.innerText = `Best ${bestLift.lift}: ${best1RM.toFixed(1)} ${unit} est. max`;
+            }
+            return;
+        }
         summaryEl.innerText = '--';
-        if (subEl) subEl.innerText = 'No check-ins in selected range';
+        if (subEl) subEl.innerText = 'Log a lift or workout feel';
         return;
     }
     const ups: number = data.filter((x: StrengthRecord): boolean => x.rating === 1).length;
@@ -683,6 +787,7 @@ function drawStrengthChart(): void {
 
 function renderProgressTab(): void {
     calculateWeightStats();
+    calculateStrengthStats();
     renderWeightHistoryList();
     renderWeeklyAveragesTable();
 
@@ -691,6 +796,17 @@ function renderProgressTab(): void {
     if (wUnitLbl) wUnitLbl.innerText = unit;
     const gUnitLbl: HTMLElement | null = byId('goal-weight-unit-label');
     if (gUnitLbl) gUnitLbl.innerText = unit;
+
+    const allWeightPts = weightPointsInUnit(appState.weightHistory, unit);
+    const lastPt = allWeightPts.length > 0 ? allWeightPts[allWeightPts.length - 1] : null;
+    const lastHintEl: HTMLElement | null = byId('weight-last-hint');
+    if (lastHintEl) {
+        lastHintEl.innerText = lastPt ? `Last: ${lastPt.value.toFixed(1)} ${unit}` : 'Tap a chip or type';
+    }
+    const weightInput = domEl('weight-log-input') as HTMLInputElement | null;
+    if (weightInput) {
+        weightInput.placeholder = lastPt ? `Last: ${lastPt.value.toFixed(1)}` : 'Weight';
+    }
 
     const dateInput = domEl('weight-log-date') as HTMLInputElement | null;
     if (dateInput && !dateInput.value) {
@@ -904,9 +1020,11 @@ function drawCalorieTrendChart(): void {
 
 function renderCalorieHeatmap(): void {
     const grid: HTMLElement | null = byId('weekly-cal-heatmap');
+    const summaryEl: HTMLElement | null = byId('cal-heatmap-summary');
     if (!grid) return;
     grid.innerHTML = '';
 
+    let loggedDays: number = 0;
     for (let i: number = 27; i >= 0; i--) {
         const date: Date = localDayOffset(-i);
         const dateKey: string = localDateKey(date);
@@ -915,11 +1033,34 @@ function renderCalorieHeatmap(): void {
         const pct: number = target > 0 ? kcal / target : 0;
         const box: HTMLElement = document.createElement('div');
         if (kcal > 0) {
+            loggedDays++;
             box.className = pct < 0.5 ? 'h1' : pct < 0.9 ? 'h2' : pct <= 1.05 ? 'h3' : 'h4';
         }
-        box.title = `${date.toLocaleDateString()}: ${kcal} kcal (${Math.round(pct * 100)}%)`;
+        const dateLabel: string = date.toLocaleDateString();
+        box.title = `${dateLabel}: ${kcal} kcal (${Math.round(pct * 100)}%) — tap to view log`;
         box.innerText = String(date.getDate());
+        box.setAttribute('role', 'button');
+        box.tabIndex = 0;
+        box.setAttribute('aria-label', `View ${dateLabel} food log: ${kcal} calories`);
+        const openDay = (): void => {
+            if (typeof selectDate === 'function') selectDate(dateKey);
+            if (typeof switchTab === 'function') switchTab('nutrition');
+        };
+        box.onclick = openDay;
+        box.onkeydown = (ev: KeyboardEvent): void => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                openDay();
+            }
+        };
         grid.appendChild(box);
+    }
+
+    if (summaryEl) {
+        summaryEl.innerText =
+            loggedDays > 0
+                ? `${loggedDays} of 28 days logged`
+                : 'No days logged in the last 4 weeks';
     }
 }
 

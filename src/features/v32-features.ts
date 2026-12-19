@@ -490,20 +490,39 @@ function onLiftSelectChange(val: string): void {
     previewLift1RM();
 }
 
+function setQuickLiftReps(reps: number): void {
+    const clean: number = Math.max(1, Math.min(30, Math.round(Number(reps) || 5)));
+    const inp: any = domEl('lift-reps-input');
+    if (inp) inp.value = String(clean);
+    const wrap: any = domEl('lift-rep-chips');
+    if (wrap && typeof wrap.querySelectorAll === 'function') {
+        Array.from(wrap.querySelectorAll('button[data-reps]')).forEach((b: any): void => {
+            b.classList?.toggle('is-active', Number(b.getAttribute?.('data-reps') ?? b.dataset?.reps) === clean);
+        });
+    }
+    previewLift1RM();
+}
+
 function previewLift1RM(): void {
     const previewEl: any = domEl('lift-1rm-preview');
     if (!previewEl) return;
     const w = parseFloat(String(domEl('lift-weight-input')?.value || ''));
     const reps = parseInt(String(domEl('lift-reps-input')?.value || ''), 10);
     const unit: WeightUnit = activeWeightUnit();
+    const wrap: any = domEl('lift-rep-chips');
+    if (wrap && typeof wrap.querySelectorAll === 'function') {
+        Array.from(wrap.querySelectorAll('button[data-reps]')).forEach((b: any): void => {
+            b.classList?.toggle('is-active', Number(b.getAttribute?.('data-reps') ?? b.dataset?.reps) === reps);
+        });
+    }
     if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(reps) || reps < 1) {
-        previewEl.innerText = 'Enter weight & reps to preview est. 1RM';
+        previewEl.innerText = 'Enter weight & reps to see your estimated max';
         return;
     }
     const e1rm = computeEpley1RM(w, reps);
     const bwInUnit = weightToUnit(currentWeightKg(), 'kg', unit);
     const ratio = bwInUnit > 0 ? (e1rm / bwInUnit).toFixed(2) : null;
-    previewEl.innerHTML = `Est. 1RM: <b>${e1rm.toFixed(1)} ${unit}</b>${ratio ? ` · <span class="muted">${ratio}× BW</span>` : ''}`;
+    previewEl.innerHTML = `Est. max: <b>${e1rm.toFixed(1)} ${unit}</b>${ratio ? ` · <span class="muted">${ratio}× BW</span>` : ''}`;
 }
 
 function logLiftEntry(): LiftEntry | null {
@@ -550,11 +569,12 @@ function logLiftEntry(): LiftEntry | null {
     previewLift1RM();
     saveStateToLocalStorage();
     renderLiftTracker();
+    if (typeof calculateStrengthStats === 'function') calculateStrengthStats();
 
     showToast(
         isPR
-            ? `New ${liftName} PR! Est. 1RM ${new1RM.toFixed(1)} ${unit}`
-            : `Logged ${liftName}: ${entry.weight} ${unit} × ${entry.reps} (1RM ${new1RM.toFixed(1)} ${unit})`
+            ? `New ${liftName} PR! Est. max ${new1RM.toFixed(1)} ${unit}`
+            : `Saved ${liftName}: ${entry.weight} ${unit} × ${entry.reps} (est. max ${new1RM.toFixed(1)} ${unit})`
     );
     return entry;
 }
@@ -564,6 +584,7 @@ function removeLiftEntry(id: string): void {
     appState.liftHistory = appState.liftHistory.filter((l: LiftEntry): boolean => l.id !== id);
     saveStateToLocalStorage();
     renderLiftTracker();
+    if (typeof calculateStrengthStats === 'function') calculateStrengthStats();
     showToast('Lift entry removed.');
 }
 
@@ -621,7 +642,7 @@ function renderLiftTracker(): void {
     if (prGrid) {
         if (liftNames.length === 0) {
             prGrid.innerHTML =
-                '<p class="tiny muted" style="grid-column:1/-1">Log your first working set below to track estimated 1RM and PRs.</p>';
+                '<p class="tiny muted" style="grid-column:1/-1">Log a lift below to track your personal bests and strength progress.</p>';
         } else {
             prGrid.innerHTML = liftNames
                 .map((name: string, idx: number): string => {
@@ -652,21 +673,21 @@ function renderLiftTracker(): void {
         const liftRows = sorted.filter((l: LiftEntry): boolean => l.lift === selectedLiftFilter);
         if (chartTitleEl) {
             chartTitleEl.innerText = selectedLiftFilter
-                ? `${selectedLiftFilter} · Estimated 1RM trend`
-                : 'Estimated 1RM trend';
+                ? `${selectedLiftFilter} · Est. max`
+                : 'Estimated max';
         }
         if (bwRatioEl) {
             const best = selectedLiftFilter && prByLift[selectedLiftFilter] ? prByLift[selectedLiftFilter].best1RM : 0;
             bwRatioEl.innerText =
-                best > 0 && bwInUnit > 0 ? `Best: ${best.toFixed(1)} ${unit} (${(best / bwInUnit).toFixed(2)}× BW)` : '';
+                best > 0 && bwInUnit > 0 ? `${best.toFixed(1)} ${unit} · ${(best / bwInUnit).toFixed(2)}× BW` : '';
         }
 
         if (liftRows.length < 2) {
             chartEl.innerHTML = chartEmpty(
                 'trophy',
                 selectedLiftFilter
-                    ? `Log one more ${selectedLiftFilter} session to chart 1RM progress.`
-                    : 'Log two sessions of a lift to see your 1RM progression.'
+                    ? `Log one more ${selectedLiftFilter} session to see your progress line.`
+                    : 'Log two sessions of a lift to see your strength curve.'
             );
         } else {
             const pts: DualLineChartPoint[] = liftRows.map((item: LiftEntry): DualLineChartPoint => {
@@ -677,7 +698,7 @@ function renderLiftTracker(): void {
                     key: item.id,
                     date: item.date,
                     label: `${d.getMonth() + 1}/${d.getDate()}`,
-                    title: `${formatDateShort(item.date)} · ${wDisp} ${unit} × ${item.reps} (1RM ${est.toFixed(1)} ${unit})`,
+                    title: `${formatDateShort(item.date)} · ${wDisp} ${unit} × ${item.reps} (est. max ${est.toFixed(1)} ${unit})`,
                     raw: est,
                     value: est,
                     trend: est
@@ -715,7 +736,7 @@ function renderLiftTracker(): void {
                                 <span class="tiny muted">${escapeHTML(formatDateShort(item.date))}</span>
                                 ${isPr ? '<span class="pr-badge">PR</span>' : ''}
                             </div>
-                            <p class="tiny muted mt-0.5 num">${wDisp} ${unit} × ${item.reps} reps · Est. 1RM <b>${est.toFixed(1)} ${unit}</b></p>
+                            <p class="tiny muted mt-0.5 num">${wDisp} ${unit} × ${item.reps} reps · Est. max <b>${est.toFixed(1)} ${unit}</b></p>
                         </div>
                         <button type="button" class="entry-del" data-lift-del-idx="${idx}" aria-label="Delete lift">${svgIcon('trash-can')}</button>
                     </div>`;
@@ -784,6 +805,13 @@ function setGoalSimMode(mode: 'pace' | 'date'): void {
     }
     renderGoalSimulator();
     if (typeof drawWeightChart === 'function') drawWeightChart();
+}
+
+function setGoalSimPacePreset(absPct: number): void {
+    const clean = Math.max(0.15, Math.min(1.2, Number(absPct) || 0.5));
+    const slider: any = domEl('goal-sim-pace-slider');
+    if (slider) slider.value = clean.toFixed(2);
+    onGoalSimPaceInput(clean);
 }
 
 function onGoalSimPaceInput(val: string | number): void {
@@ -880,6 +908,7 @@ function getActiveGoalProjectionPoints(unit: WeightUnit): { date: string; value:
 function renderGoalSimulator(): void {
     const controlsEl: any = domEl('goal-sim-controls');
     const zoneEl: any = domEl('goal-sim-zone');
+    const summaryEl: any = domEl('goal-planner-summary');
     const macrosEl: any = domEl('goal-sim-macros');
     const warnEl: any = domEl('goal-sim-warning');
     const refeedRowEl: any = domEl('goal-sim-refeed-row');
@@ -891,6 +920,7 @@ function renderGoalSimulator(): void {
     if (!sim) {
         controlsEl.classList.add('hidden');
         if (zoneEl) zoneEl.classList.add('hidden');
+        if (summaryEl) summaryEl.innerText = 'Set a target weight to plan your weekly pace';
         return;
     }
 
@@ -898,18 +928,41 @@ function renderGoalSimulator(): void {
     const curVal = weightToUnit(currentWeightKg(), 'kg', unit);
     const goalVal = parseFloat(String(domEl('goal-weight-input')?.value || appState.goalWeight || curVal));
     const isCutting = goalVal < curVal - 0.05;
+    const diffAbs = Math.abs(curVal - goalVal);
     controlsEl.classList.remove('hidden');
 
     if (zoneEl) {
+        const niceZone = sim.paceZone
+            ? sim.paceZone.charAt(0).toUpperCase() + sim.paceZone.slice(1)
+            : 'Balanced';
         zoneEl.className = `pace-zone-badge is-${sim.paceZone}`;
-        zoneEl.innerText = sim.paceZone;
+        zoneEl.innerText = niceZone;
         zoneEl.classList.remove('hidden');
     }
 
+    if (summaryEl) {
+        summaryEl.innerText =
+            diffAbs < 0.05
+                ? `Goal ${goalVal.toFixed(1)} ${unit} reached`
+                : `Goal ${goalVal.toFixed(1)} ${unit} · ${diffAbs.toFixed(1)} ${unit} to ${isCutting ? 'lose' : 'gain'}${sim.totalWeeks > 0 ? ` · ~${Math.round(sim.totalWeeks)} wks` : ''}`;
+    }
+
     const rateInUnit = Math.abs(weightToUnit(Math.abs(sim.weeklyRateKg), 'kg', unit));
-    const sign = sim.weeklyRateKg < -0.01 ? '−' : sim.weeklyRateKg > 0.01 ? '+' : '';
+    const actionWord = sim.weeklyRateKg < -0.01 ? 'Lose' : sim.weeklyRateKg > 0.01 ? 'Gain' : 'Hold';
     if (paceLblEl) {
-        paceLblEl.innerText = `${sign}${Math.abs(sim.weeklyRatePct).toFixed(2)}% BW/wk (${sign}${rateInUnit.toFixed(2)} ${unit}/wk)`;
+        paceLblEl.innerText =
+            actionWord === 'Hold'
+                ? 'Maintain weight'
+                : `${actionWord} ${rateInUnit.toFixed(2)} ${unit}/wk (${Math.abs(sim.weeklyRatePct).toFixed(1)}%/wk)`;
+    }
+
+    const presetsWrap: any = domEl('goal-sim-pace-presets');
+    if (presetsWrap && typeof presetsWrap.querySelectorAll === 'function') {
+        const absPct = Math.abs(sim.weeklyRatePct);
+        Array.from(presetsWrap.querySelectorAll('button[data-pace]')).forEach((b: any): void => {
+            const p = Number(b.getAttribute?.('data-pace') ?? b.dataset?.pace);
+            b.classList?.toggle('is-active', Math.abs(absPct - p) <= 0.12);
+        });
     }
 
     if (refeedRowEl) {
@@ -925,7 +978,7 @@ function renderGoalSimulator(): void {
 
     if (macrosEl) {
         macrosEl.innerHTML = `
-            <div class="goal-sim-macro-box"><b class="num" style="color:var(--ink-kcal)">${sim.dietDayCalories.toLocaleString('en-US')}</b><span>${sim.refeedDaysPerWeek > 0 ? 'Diet kcal' : 'Daily kcal'}</span></div>
+            <div class="goal-sim-macro-box"><b class="num" style="color:var(--ink-kcal)">${sim.dietDayCalories.toLocaleString('en-US')}</b><span>${sim.refeedDaysPerWeek > 0 ? 'Regular day' : 'Daily kcal'}</span></div>
             <div class="goal-sim-macro-box"><b class="num" style="color:var(--protein)">${sim.protein}g</b><span>Protein</span></div>
             <div class="goal-sim-macro-box"><b class="num" style="color:var(--carbs)">${sim.carbs}g</b><span>Carbs</span></div>
             <div class="goal-sim-macro-box"><b class="num" style="color:var(--fat)">${sim.fats}g</b><span>Fat</span></div>
@@ -935,7 +988,7 @@ function renderGoalSimulator(): void {
     if (refeedNoteEl) {
         if (sim.refeedDaysPerWeek > 0 && isCutting) {
             refeedNoteEl.classList.remove('hidden');
-            refeedNoteEl.innerText = `Includes ${sim.refeedDaysPerWeek} maintenance refeed day${sim.refeedDaysPerWeek > 1 ? 's' : ''}/wk at ${sim.refeedCalories.toLocaleString('en-US')} kcal (7-day avg: ${sim.dailyCalories.toLocaleString('en-US')} kcal).`;
+            refeedNoteEl.innerText = `Includes ${sim.refeedDaysPerWeek} higher-calorie day${sim.refeedDaysPerWeek > 1 ? 's' : ''}/wk at ${sim.refeedCalories.toLocaleString('en-US')} kcal (weekly avg: ${sim.dailyCalories.toLocaleString('en-US')} kcal).`;
         } else {
             refeedNoteEl.classList.add('hidden');
         }
@@ -956,7 +1009,6 @@ function renderGoalSimulator(): void {
         const etaEl: any = domEl('goal-eta');
         if (curEl) curEl.innerText = `${curVal.toFixed(1)} ${unit}`;
         if (tgtEl) tgtEl.innerText = `${goalVal.toFixed(1)} ${unit}`;
-        const diffAbs = Math.abs(curVal - goalVal);
         if (diffEl) {
             diffEl.innerText =
                 diffAbs < 0.05 ? 'Goal reached!' : `${diffAbs.toFixed(1)} ${unit} to ${curVal > goalVal ? 'lose' : 'gain'}`;

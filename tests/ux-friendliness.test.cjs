@@ -537,3 +537,44 @@ test('v3.44.0 user-friendliness: plain-English Nutrition tab, collapsible second
     assert.equal(String(a.document.getElementById('label-portion-amount').value), '80');
 });
 
+test('v3.45.0 Progress tab user-friendliness: plain English, 1-tap weight nudges, quick reps, pace presets & collapsible cards', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // Plain-English Progress titles & zero intimidating acronyms in headings
+    assert.match(html, />Weight change</);
+    assert.match(html, />Quick Log Weight</);
+    assert.match(html, />Weight Goal Planner</);
+    assert.match(html, />Strength Lifts &amp; Personal Bests</);
+    assert.match(html, />How Did Workouts Feel\?</);
+    assert.match(html, />4-Week Consistency</);
+    assert.doesNotMatch(html, />Raw scale change</);
+    assert.doesNotMatch(html, /Auto Epley 1RM/);
+    assert.doesNotMatch(html, />Goal pace simulator</);
+
+    // Sticky toolbar & collapsible cards CSS
+    assert.match(css, /v3\.45\.0 PROGRESS TAB USER-FRIENDLINESS/);
+    assert.match(css, /#tab-content-progress \.view-toolbar\s*\{[\s\S]*position:\s*sticky/);
+    assert.match(html, /class="card prog-collapsible-card is-collapsed" id="goal-simulator-card"/);
+    assert.match(html, /class="card prog-collapsible-card is-collapsed" id="weight-history-card"/);
+    assert.match(html, /class="card prog-collapsible-card is-collapsed" id="weekly-averages-card"/);
+
+    // Interactive 1-tap helpers: weight nudge, quick reps, collapsible toggle & lift PR fallback
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("progress");');
+    a.run('document.getElementById("weight-log-input").value = ""; nudgeWeightLogInput(0.1);');
+    const nudged = parseFloat(String(a.document.getElementById('weight-log-input').value));
+    assert.ok(Number.isFinite(nudged) && nudged > 40, `Expected valid nudged weight, got ${nudged}`);
+
+    a.run('toggleProgressCard("weight-history-card", true);');
+    assert.equal(a.document.getElementById('weight-history-card').classList.contains('is-expanded'), true);
+    assert.equal(a.document.getElementById('weight-history-body').classList.contains('hidden'), false);
+    a.run('toggleProgressCard("weight-history-card", false);');
+    assert.equal(a.document.getElementById('weight-history-card').classList.contains('is-collapsed'), true);
+    assert.equal(a.document.getElementById('weight-history-body').classList.contains('hidden'), true);
+
+    a.run('setQuickLiftReps(10);');
+    assert.equal(String(a.document.getElementById('lift-reps-input').value), '10');
+});
+
+

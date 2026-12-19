@@ -17584,7 +17584,7 @@ html:not(.is-native-app) .nav-fab,
 /* 4. Sticky Liquid Glass 4-section switcher on Nutrition tab */
 #tab-content-dashboard .nutrition-jump-strip {
     position: sticky;
-    top: 4px;
+    top: calc(40px + var(--safe-top));
     z-index: 6;
     padding: 3px !important;
     border-radius: 999px !important;
@@ -17771,3 +17771,196 @@ html:not(.is-native-app) .nav-fab,
     }
 }
 
+/* ==========================================================================
+   v3.45.0 PROGRESS TAB USER-FRIENDLINESS: STICKY GLASS TOOLBAR, 1-TAP
+   WEIGHT NUDGES, PACE PRESETS, QUICK REPS & COLLAPSIBLE SECONDARY CARDS
+   ========================================================================== */
+.prog-collapse-body.hidden {
+    display: none !important;
+}
+
+#tab-content-progress > #progress-subtab-bar {
+    position: sticky !important;
+    top: calc(40px + var(--safe-top)) !important;
+    z-index: 6 !important;
+    margin: 0 0 8px !important;
+    padding: 3px !important;
+    border-radius: 999px !important;
+    background: var(--lg-dock-bg) !important;
+    border: 1px solid var(--lg-btn-glass-border) !important;
+    box-shadow: var(--lg-btn-glass-shadow) !important;
+    backdrop-filter: blur(22px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(190%) !important;
+}
+
+#tab-content-progress .view-toolbar {
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 0 10px !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* Quick weight nudge chips (−0.5 · −0.1 · Same · +0.1 · +0.5) */
+.weight-nudge-chips {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    margin: 2px 0;
+}
+
+.weight-nudge-chips .chip {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 4px !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+}
+
+.weight-nudge-chips .chip.is-same {
+    color: var(--b-mint-ink) !important;
+    background: var(--lg-btn-mint-bg) !important;
+    border-color: var(--lg-btn-mint-border) !important;
+}
+
+/* Quick weekly pace presets (Gentle · Balanced · Faster) */
+.pace-preset-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.pace-preset-chips .chip {
+    min-height: 30px !important;
+    height: 30px !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+}
+
+.pace-preset-chips .chip.is-active,
+.lift-rep-chips .chip.is-active {
+    background: var(--lg-btn-mint-bg) !important;
+    border-color: var(--lg-btn-mint-border) !important;
+    color: var(--b-mint-ink) !important;
+}
+
+/* Quick gym reps row (3 · 5 · 8 · 10 · 12) */
+.lift-rep-chips {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.lift-rep-chips .chip {
+    min-height: 28px !important;
+    height: 28px !important;
+    min-width: 34px !important;
+    padding: 0 9px !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+}
+
+/* Collapsible Progress secondary cards matching Nutrition style */
+#tab-content-progress .prog-collapsible-card.is-collapsed {
+    padding: 10px 13px !important;
+}
+
+#tab-content-progress .prog-collapse-head {
+    width: 100%;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    cursor: pointer !important;
+    color: inherit !important;
+    min-width: 0;
+}
+
+#tab-content-progress .prog-collapse-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+#tab-content-progress .prog-collapse-sub {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#tab-content-progress .prog-collapse-chev {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--lg-btn-glass-bg);
+    border: 1px solid var(--lg-btn-glass-border);
+    color: var(--muted);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+}
+
+#tab-content-progress .prog-collapse-chev svg {
+    width: 12px;
+    height: 12px;
+}
+
+#tab-content-progress .prog-collapsible-card.is-expanded .prog-collapse-chev {
+    transform: rotate(180deg);
+    color: var(--b-mint-ink);
+}
+
+#tab-content-progress .prog-collapse-body.hidden {
+    display: none !important;
+}
+
+#tab-content-progress .prog-collapse-body:not(.hidden) {
+    margin-top: 10px;
+}
+
+/* Fix Goal Planner segmented controls (2-col By pace / By target date & compact Higher-calorie days picker) */
+#tab-content-progress #goal-sim-mode-seg.seg.seg-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+}
+
+#tab-content-progress #goal-sim-refeed-row {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#tab-content-progress #goal-sim-refeed-seg.seg.seg-compact {
+    width: auto !important;
+    min-width: 118px;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(3, minmax(36px, 1fr)) !important;
+}
+
+/* Make clickable 4-week consistency calendar tiles feel crisp and interactive */
+#tab-content-progress #weekly-cal-heatmap > div {
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+#tab-content-progress #weekly-cal-heatmap > div:active {
+    transform: scale(0.92);
+}

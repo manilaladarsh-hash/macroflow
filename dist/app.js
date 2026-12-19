@@ -7263,12 +7263,12 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
             <!-- ===================== PROGRESS ===================== -->
             <section id="tab-content-progress" class="tab-panel hidden">
+                <div class="underline-tabs" id="progress-subtab-bar" role="tablist" aria-label="Progress view">
+                    <button type="button" role="tab" aria-selected="true" aria-controls="sub-panel-weight" onclick="setProgressSubTab('weight')" id="sub-tab-weight-btn" class="is-active">Weight</button>
+                    <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-strength" onclick="setProgressSubTab('strength')" id="sub-tab-strength-btn">Strength</button>
+                    <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-calories" onclick="setProgressSubTab('calories')" id="sub-tab-calories-btn">Calories</button>
+                </div>
                 <div class="view-toolbar">
-                    <div class="underline-tabs" role="tablist" aria-label="Progress view">
-                        <button type="button" role="tab" aria-selected="true" aria-controls="sub-panel-weight" onclick="setProgressSubTab('weight')" id="sub-tab-weight-btn" class="is-active">Weight</button>
-                        <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-strength" onclick="setProgressSubTab('strength')" id="sub-tab-strength-btn">Strength</button>
-                        <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-calories" onclick="setProgressSubTab('calories')" id="sub-tab-calories-btn">Calories</button>
-                    </div>
                     <div class="seg seg-compact" role="group" aria-label="Time range">
                         <button type="button" onclick="setProgressRange(14)" id="range-btn-14">14D</button>
                         <button type="button" onclick="setProgressRange(30)" id="range-btn-30" class="is-active">30D</button>
@@ -7277,14 +7277,14 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 </div>
 
                 <div class="stat-tiles">
-                    <div class="tile"><div class="k">Raw scale change</div><div class="v" id="weight-change-summary">--</div><div class="s" id="weight-change-sub">Log 2+ weigh-ins for trend rate</div></div>
-                    <div class="tile"><div class="k">Strength trend</div><div class="v" id="strength-change-summary">--</div><div class="s" id="strength-change-sub">Check-in rating over selected range</div></div>
+                    <div class="tile"><div class="k">Weight change</div><div class="v" id="weight-change-summary">--</div><div class="s" id="weight-change-sub">Log 2+ weigh-ins to see trend</div></div>
+                    <div class="tile"><div class="k">Workout strength</div><div class="v" id="strength-change-summary">--</div><div class="s" id="strength-change-sub">Log a lift or workout feel</div></div>
                 </div>
 
                 <!-- Weight Sub-Panel -->
                 <div id="sub-panel-weight" role="tabpanel" aria-labelledby="sub-tab-weight-btn" class="progress-grid">
                     <div class="card span-full" id="weight-trend-card">
-                        <div class="card-head"><h3 class="card-title"><span>Weight trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
+                        <div class="card-head"><h3 class="card-title"><span>Weight Trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
                         <div class="chart-kpis" id="weight-kpis"></div>
                         <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 8px"></p>
                         <div class="chart" id="weight-chart"></div>
@@ -7293,7 +7293,8 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
                     <div class="card" id="log-weight-card">
                         <div class="card-head">
-                            <h3 class="card-title">${svgIcon('weight-scale')}<span>Log weight</span></h3>
+                            <h3 class="card-title">${svgIcon('weight-scale')}<span>Quick Log Weight</span></h3>
+                            <span class="tiny muted" id="weight-last-hint">Tap a chip or type</span>
                         </div>
                         <form class="weight-log-form" onsubmit="event.preventDefault(); logCurrentWeight()">
                             <div class="weight-log-row">
@@ -7303,59 +7304,79 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     <span id="weight-input-unit-label">lbs</span>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-block">Log weigh-in</button>
+                            <div class="weight-nudge-chips" id="weight-nudge-chips" role="group" aria-label="Quick adjust weight from last weigh-in">
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(-0.5)">−0.5</button>
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(-0.1)">−0.1</button>
+                                <button type="button" class="chip is-same" onclick="nudgeWeightLogInput(0)">Same</button>
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(0.1)">+0.1</button>
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(0.5)">+0.5</button>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block">Save weigh-in</button>
                         </form>
                     </div>
 
-                    <div class="card" id="goal-simulator-card">
-                        <div class="card-head">
-                            <h3 class="card-title">${svgIcon('bullseye')}<span>Goal pace simulator</span></h3>
-                            <span id="goal-sim-zone" class="pace-zone-badge is-maintenance hidden">Maintenance</span>
-                        </div>
-                        <form class="flex gap-2" onsubmit="event.preventDefault(); calculateGoalEstimate()">
-                            <div class="input-unit flex-1">
-                                <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" oninput="if (typeof renderGoalSimulator === 'function') renderGoalSimulator()" aria-label="Goal weight">
-                                <span id="goal-weight-unit-label">lbs</span>
-                            </div>
-                            <button type="submit" class="btn btn-soft">Simulate</button>
-                        </form>
-                        <div id="goal-sim-controls" class="goal-sim-controls hidden">
-                            <div class="seg seg-compact" id="goal-sim-mode-seg" role="group" aria-label="Simulation mode">
-                                <button type="button" id="goal-sim-mode-pace" class="is-active" onclick="setGoalSimMode('pace')">By pace</button>
-                                <button type="button" id="goal-sim-mode-date" onclick="setGoalSimMode('date')">By target date</button>
-                            </div>
-                            <div id="goal-sim-pace-wrap">
-                                <div class="goal-sim-slider-row tiny muted">
-                                    <span>Weekly pace</span>
-                                    <b id="goal-sim-pace-label" class="num">−0.50% BW/wk</b>
+                    <div class="card prog-collapsible-card is-collapsed" id="goal-simulator-card">
+                        <button type="button" class="prog-collapse-head" id="goal-simulator-toggle" onclick="toggleProgressCard('goal-simulator-card')" aria-expanded="false" aria-controls="goal-simulator-body">
+                            <div class="prog-collapse-title-wrap">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="card-title">${svgIcon('bullseye')}<span>Weight Goal Planner</span></h3>
+                                    <span id="goal-sim-zone" class="pace-zone-badge is-maintenance hidden">Maintenance</span>
                                 </div>
-                                <input type="range" id="goal-sim-pace-slider" class="goal-sim-range" min="0.15" max="1.20" step="0.05" value="0.50" oninput="onGoalSimPaceInput(this.value)" aria-label="Weekly pace percentage of bodyweight">
+                                <span class="tiny muted prog-collapse-sub" id="goal-planner-summary">Set a target weight to plan your weekly pace</span>
                             </div>
-                            <div id="goal-sim-date-wrap" class="hidden">
-                                <div class="field">
-                                    <label for="goal-sim-date-input">Target date</label>
-                                    <input type="date" id="goal-sim-date-input" class="input" onchange="onGoalSimDateChange(this.value)">
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="goal-simulator-body" class="prog-collapse-body hidden">
+                            <form class="flex gap-2" onsubmit="event.preventDefault(); calculateGoalEstimate()">
+                                <div class="input-unit flex-1">
+                                    <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" oninput="if (typeof renderGoalSimulator === 'function') renderGoalSimulator()" aria-label="Goal weight">
+                                    <span id="goal-weight-unit-label">lbs</span>
                                 </div>
-                            </div>
-                            <div id="goal-sim-refeed-row" class="flex items-center justify-between gap-2 hidden">
-                                <span class="tiny muted">Refeed days / wk</span>
-                                <div class="seg seg-compact" id="goal-sim-refeed-seg" role="group" aria-label="Refeed days per week">
-                                    <button type="button" data-refeed="0" class="is-active" onclick="setGoalSimRefeedDays(0)">0</button>
-                                    <button type="button" data-refeed="1" onclick="setGoalSimRefeedDays(1)">1</button>
-                                    <button type="button" data-refeed="2" onclick="setGoalSimRefeedDays(2)">2</button>
+                                <button type="submit" class="btn btn-soft">Update</button>
+                            </form>
+                            <div id="goal-sim-controls" class="goal-sim-controls hidden">
+                                <div class="seg seg-compact" id="goal-sim-mode-seg" role="group" aria-label="Planning mode">
+                                    <button type="button" id="goal-sim-mode-pace" class="is-active" onclick="setGoalSimMode('pace')">By pace</button>
+                                    <button type="button" id="goal-sim-mode-date" onclick="setGoalSimMode('date')">By target date</button>
                                 </div>
+                                <div id="goal-sim-pace-wrap">
+                                    <div class="pace-preset-chips" id="goal-sim-pace-presets" role="group" aria-label="Quick weekly pace presets">
+                                        <button type="button" class="chip" data-pace="0.30" onclick="setGoalSimPacePreset(0.30)">Gentle</button>
+                                        <button type="button" class="chip is-active" data-pace="0.50" onclick="setGoalSimPacePreset(0.50)">Balanced</button>
+                                        <button type="button" class="chip" data-pace="0.80" onclick="setGoalSimPacePreset(0.80)">Faster</button>
+                                    </div>
+                                    <div class="goal-sim-slider-row tiny muted">
+                                        <span>Weekly pace</span>
+                                        <b id="goal-sim-pace-label" class="num">0.5%/wk</b>
+                                    </div>
+                                    <input type="range" id="goal-sim-pace-slider" class="goal-sim-range" min="0.15" max="1.20" step="0.05" value="0.50" oninput="onGoalSimPaceInput(this.value)" aria-label="Weekly pace percentage of bodyweight">
+                                </div>
+                                <div id="goal-sim-date-wrap" class="hidden">
+                                    <div class="field">
+                                        <label for="goal-sim-date-input">Target date</label>
+                                        <input type="date" id="goal-sim-date-input" class="input" onchange="onGoalSimDateChange(this.value)">
+                                    </div>
+                                </div>
+                                <div id="goal-sim-refeed-row" class="flex items-center justify-between gap-2 hidden">
+                                    <span class="tiny muted">Higher-calorie days / wk</span>
+                                    <div class="seg seg-compact" id="goal-sim-refeed-seg" role="group" aria-label="Higher-calorie days per week">
+                                        <button type="button" data-refeed="0" class="is-active" onclick="setGoalSimRefeedDays(0)">0</button>
+                                        <button type="button" data-refeed="1" onclick="setGoalSimRefeedDays(1)">1</button>
+                                        <button type="button" data-refeed="2" onclick="setGoalSimRefeedDays(2)">2</button>
+                                    </div>
+                                </div>
+                                <div id="goal-sim-macros" class="goal-sim-macros"></div>
+                                <p id="goal-sim-refeed-note" class="tiny muted hidden"></p>
+                                <p id="goal-sim-warning" class="tiny hidden" style="color:var(--danger)"></p>
+                                <button type="button" id="goal-sim-apply-btn" class="btn btn-primary btn-sm btn-block" onclick="applyGoalSimulationTargets()">Use these daily goals</button>
                             </div>
-                            <div id="goal-sim-macros" class="goal-sim-macros"></div>
-                            <p id="goal-sim-refeed-note" class="tiny muted hidden"></p>
-                            <p id="goal-sim-warning" class="tiny hidden" style="color:var(--danger)"></p>
-                            <button type="button" id="goal-sim-apply-btn" class="btn btn-primary btn-sm btn-block" onclick="applyGoalSimulationTargets()">Apply simulated targets</button>
-                        </div>
-                        <div id="goal-weight-result" class="hidden mt-3 space-y-2 small">
-                            <div class="flex justify-between"><span class="muted">Current</span><b id="goal-current-weight">--</b></div>
-                            <div class="flex justify-between"><span class="muted">Goal</span><b id="goal-target-weight" style="color:var(--ink-kcal)">--</b></div>
-                            <div class="flex justify-between"><span class="muted">Difference</span><b id="goal-weight-diff">--</b></div>
-                            <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
-                            <p class="tiny faint">Based on your simulated pace, recent trend, or calorie target.</p>
+                            <div id="goal-weight-result" class="hidden mt-3 space-y-2 small">
+                                <div class="flex justify-between"><span class="muted">Current</span><b id="goal-current-weight">--</b></div>
+                                <div class="flex justify-between"><span class="muted">Goal</span><b id="goal-target-weight" style="color:var(--ink-kcal)">--</b></div>
+                                <div class="flex justify-between"><span class="muted">Difference</span><b id="goal-weight-diff">--</b></div>
+                                <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
+                                <p class="tiny faint">Based on your chosen pace, recent trend, or calorie goal.</p>
+                            </div>
                         </div>
                     </div>
 
@@ -7363,12 +7384,12 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         <div class="card-head">
                             <div class="min-w-0">
                                 <h3 class="card-title">${svgIcon('ruler')}<span>Body Measurements &amp; Body Fat</span></h3>
-                                <p class="tiny muted mt-0.5">U.S. Navy body-fat %, lean mass &amp; waist-to-height ratio</p>
+                                <p class="tiny muted mt-0.5">Body fat %, lean mass &amp; waist size</p>
                             </div>
                         </div>
                         <div id="meas-navy-result" class="meas-navy-result" aria-live="polite"></div>
                         <button type="button" id="meas-form-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn" onclick="toggleMeasurementsForm()" aria-expanded="false" aria-controls="meas-form-fields">
-                            <span id="meas-form-toggle-text">Log tape measurements</span>
+                            <span id="meas-form-toggle-text">Add measurements</span>
                             <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
                         </button>
                         <form class="meas-form hidden" id="meas-form-fields" onsubmit="event.preventDefault(); saveBodyMeasurement()">
@@ -7413,23 +7434,39 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-block">Save tape log</button>
+                            <button type="submit" class="btn btn-primary btn-block">Save measurements</button>
                         </form>
                         <div id="meas-history-list" class="meas-history-list mt-3"></div>
                     </div>
 
-                    <div class="card" id="weight-history-card">
-                        <div class="card-head"><h3 class="card-title"><span>Weigh-in history</span></h3></div>
-                        <div id="weight-history-list" class="max-h-[320px] overflow-y-auto"></div>
+                    <div class="card prog-collapsible-card is-collapsed" id="weight-history-card">
+                        <button type="button" class="prog-collapse-head" id="weight-history-toggle" onclick="toggleProgressCard('weight-history-card')" aria-expanded="false" aria-controls="weight-history-body">
+                            <div class="prog-collapse-title-wrap">
+                                <h3 class="card-title"><span>Weigh-in History</span></h3>
+                                <span class="tiny muted prog-collapse-sub" id="weight-history-summary">No weigh-ins logged yet</span>
+                            </div>
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="weight-history-body" class="prog-collapse-body hidden">
+                            <div id="weight-history-list" class="max-h-[320px] overflow-y-auto"></div>
+                        </div>
                     </div>
 
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Weekly averages</span></h3></div>
-                        <div class="overflow-x-auto">
-                            <table class="table">
-                                <thead><tr><th>Week</th><th class="text-center">Average</th><th class="text-right">Change</th></tr></thead>
-                                <tbody id="weekly-averages-table-body"></tbody>
-                            </table>
+                    <div class="card prog-collapsible-card is-collapsed" id="weekly-averages-card">
+                        <button type="button" class="prog-collapse-head" id="weekly-averages-toggle" onclick="toggleProgressCard('weekly-averages-card')" aria-expanded="false" aria-controls="weekly-averages-body">
+                            <div class="prog-collapse-title-wrap">
+                                <h3 class="card-title"><span>Weekly Averages</span></h3>
+                                <span class="tiny muted prog-collapse-sub" id="weekly-averages-summary">Week-by-week weight averages</span>
+                            </div>
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="weekly-averages-body" class="prog-collapse-body hidden">
+                            <div class="overflow-x-auto">
+                                <table class="table">
+                                    <thead><tr><th>Week</th><th class="text-center">Average</th><th class="text-right">Change</th></tr></thead>
+                                    <tbody id="weekly-averages-table-body"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -7439,14 +7476,14 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <div class="card span-full space-y-3" id="lift-tracker-card">
                         <div class="card-head">
                             <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('trophy')}<span>Strength Lifts &amp; Max Estimate</span></h3>
-                                <p class="tiny muted mt-0.5">Auto Epley 1RM, PR badges &amp; strength-to-bodyweight ratio</p>
+                                <h3 class="card-title">${svgIcon('trophy')}<span>Strength Lifts &amp; Personal Bests</span></h3>
+                                <p class="tiny muted mt-0.5">Track your best sets, personal records &amp; estimated max</p>
                             </div>
                         </div>
                         <div id="lift-pr-grid" class="lift-pr-grid"></div>
                         <div class="pt-1">
                             <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="tiny muted" id="lift-chart-title">Estimated 1RM trend</span>
+                                <span class="tiny muted" id="lift-chart-title">Max strength trend</span>
                                 <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
                             </div>
                             <div class="chart" id="lift-1rm-chart"></div>
@@ -7454,7 +7491,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         <form class="space-y-2 pt-2" style="border-top:1px solid var(--line)" onsubmit="event.preventDefault(); logLiftEntry()">
                             <div class="lift-form-grid">
                                 <div class="field lift-name-field">
-                                    <label for="lift-name-select">Lift</label>
+                                    <label for="lift-name-select">Exercise</label>
                                     <select id="lift-name-select" class="select" onchange="onLiftSelectChange(this.value)">
                                         <option value="Bench Press">Bench Press</option>
                                         <option value="Back Squat">Back Squat</option>
@@ -7479,16 +7516,27 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     <input type="number" id="lift-reps-input" class="input" min="1" max="30" step="1" value="5" inputmode="numeric" oninput="previewLift1RM()">
                                 </div>
                             </div>
+                            <div class="lift-rep-chips" id="lift-rep-chips" role="group" aria-label="Quick reps presets">
+                                <span class="tiny muted shrink-0">Quick reps:</span>
+                                <button type="button" class="chip" data-reps="3" onclick="setQuickLiftReps(3)">3</button>
+                                <button type="button" class="chip is-active" data-reps="5" onclick="setQuickLiftReps(5)">5</button>
+                                <button type="button" class="chip" data-reps="8" onclick="setQuickLiftReps(8)">8</button>
+                                <button type="button" class="chip" data-reps="10" onclick="setQuickLiftReps(10)">10</button>
+                                <button type="button" class="chip" data-reps="12" onclick="setQuickLiftReps(12)">12</button>
+                            </div>
                             <div class="lift-submit-row">
-                                <span id="lift-1rm-preview" class="tiny muted num">Enter weight &amp; reps to preview est. 1RM</span>
-                                <button type="submit" class="btn btn-primary btn-block">${svgIcon('plus')}<span>Log top set</span></button>
+                                <span id="lift-1rm-preview" class="tiny muted num">Enter weight &amp; reps to see your estimated max</span>
+                                <button type="submit" class="btn btn-primary btn-block">${svgIcon('plus')}<span>Save lift</span></button>
                             </div>
                         </form>
                         <div id="lift-history-list" class="max-h-[220px] overflow-y-auto"></div>
                     </div>
 
-                    <div class="card space-y-3.5">
-                        <h3 class="card-title"><span>Strength check-in</span></h3>
+                    <div class="card space-y-3" id="strength-checkin-card">
+                        <div>
+                            <h3 class="card-title"><span>How Did Workouts Feel?</span></h3>
+                            <p class="tiny muted mt-0.5">Quick pulse on your gym strength &amp; energy</p>
+                        </div>
                         <div class="rating-grid">
                             <button type="button" onclick="setStrengthCheckRating(1)" id="strength-btn-up" class="rating up"><span style="color:var(--ink-kcal)">${svgIcon('arrow-trend-up')}</span>Stronger</button>
                             <button type="button" onclick="setStrengthCheckRating(0)" id="strength-btn-same" class="rating same is-active"><span style="color:var(--warn)">${svgIcon('arrow-right')}</span>Same</button>
@@ -7496,35 +7544,55 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         </div>
                         <div class="field">
                             <label for="strength-check-notes">Notes (optional)</label>
-                            <textarea id="strength-check-notes" rows="2" placeholder="e.g. Bench felt strong, deadlift up 5 lbs" class="textarea" style="min-height:70px"></textarea>
+                            <textarea id="strength-check-notes" rows="2" placeholder="e.g. Bench felt strong, deadlift up 5 lbs" class="textarea" style="min-height:60px"></textarea>
                         </div>
                         <button type="button" onclick="saveStrengthCheckIn()" class="btn btn-primary btn-block">Save check-in</button>
                     </div>
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Check-in trend</span></h3></div>
+                    <div class="card" id="strength-trend-card">
+                        <div class="card-head"><h3 class="card-title"><span>Strength Pulse Trend</span></h3></div>
                         <div class="chart" id="strength-chart"></div>
                         <canvas id="strength-chart-canvas" class="hidden"></canvas>
                     </div>
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Check-in history</span></h3></div>
-                        <div id="strength-inputs-list" class="max-h-[320px] overflow-y-auto"></div>
+                    <div class="card span-full prog-collapsible-card is-collapsed" id="strength-history-card">
+                        <button type="button" class="prog-collapse-head" id="strength-history-toggle" onclick="toggleProgressCard('strength-history-card')" aria-expanded="false" aria-controls="strength-history-body">
+                            <div class="prog-collapse-title-wrap">
+                                <h3 class="card-title"><span>Check-in History</span></h3>
+                                <span class="tiny muted prog-collapse-sub" id="strength-history-summary">No check-ins in this period yet</span>
+                            </div>
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="strength-history-body" class="prog-collapse-body hidden">
+                            <div id="strength-inputs-list" class="max-h-[320px] overflow-y-auto"></div>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Calories Sub-Panel -->
                 <div id="sub-panel-calories" role="tabpanel" aria-labelledby="sub-tab-calories-btn" class="hidden progress-grid">
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="cal-trend-avg">Avg: --</span></div>
+                    <div class="card span-full" id="cal-trend-card">
+                        <div class="card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title"><span>Daily Calories Over Time</span></h3>
+                                <p class="tiny muted mt-0.5">Daily intake vs your 7-day rolling average</p>
+                            </div>
+                            <span class="small muted shrink-0" id="cal-trend-avg">Avg: --</span>
+                        </div>
                         <div class="chart" id="calorie-trend-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:var(--text);height:2px;width:14px"></i>7-day average</span></div>
                     </div>
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Last 4 weeks</span></h3></div>
+                    <div class="card span-full" id="cal-heatmap-card">
+                        <div class="card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title"><span>4-Week Consistency</span></h3>
+                                <p class="tiny muted mt-0.5">Tap any day to jump to its food log</p>
+                            </div>
+                            <span class="tiny muted num shrink-0" id="cal-heatmap-summary"></span>
+                        </div>
                         <div class="heat" id="weekly-cal-heatmap"></div>
                         <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 tiny muted">
                             <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(43,122,75,.30)"></span> under goal</span>
                             <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:var(--ink-kcal)"></span> on target</span>
-                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(166,123,46,.55)"></span> over</span>
+                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(166,123,46,.55)"></span> over goal</span>
                         </div>
                     </div>
                 </div>
@@ -20888,6 +20956,53 @@ applyFastingStartInput(String(curHoursAgo + 1));
 function activeWeightUnit() {
 return appState.bodyProfile?.unit === 'kg' ? 'kg' : 'lbs';
 }
+function toggleProgressCard(cardId, forceOpen) {
+const card = domEl(cardId);
+if (!card)
+return;
+const isCollapsed = card.classList?.contains('is-collapsed') ?? true;
+const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
+card.classList?.toggle('is-collapsed', !nextOpen);
+card.classList?.toggle('is-expanded', nextOpen);
+const bodyMap = {
+'goal-simulator-card': 'goal-simulator-body',
+'weight-history-card': 'weight-history-body',
+'weekly-averages-card': 'weekly-averages-body',
+'strength-history-card': 'strength-history-body'
+};
+const toggleMap = {
+'goal-simulator-card': 'goal-simulator-toggle',
+'weight-history-card': 'weight-history-toggle',
+'weekly-averages-card': 'weekly-averages-toggle',
+'strength-history-card': 'strength-history-toggle'
+};
+const body = bodyMap[cardId] ? domEl(bodyMap[cardId]) : null;
+if (body)
+body.classList?.toggle('hidden', !nextOpen);
+const btn = toggleMap[cardId] ? domEl(toggleMap[cardId]) : null;
+if (btn && typeof btn.setAttribute === 'function') {
+btn.setAttribute('aria-expanded', String(nextOpen));
+}
+if (nextOpen && typeof syncAllLiquidGlassSegs === 'function') {
+syncAllLiquidGlassSegs(false);
+}
+}
+function nudgeWeightLogInput(delta) {
+const input = domEl('weight-log-input');
+if (!input)
+return;
+const unit = activeWeightUnit();
+const pts = weightPointsInUnit(appState.weightHistory, unit);
+const lastVal = pts.length > 0
+? pts[pts.length - 1].value
+: weightToUnit(appState.bodyProfile?.weight || 165, 'lbs', unit);
+let base = delta === 0 ? lastVal : parseFloat(String(input.value || ''));
+if (!Number.isFinite(base) || base <= 0) {
+base = lastVal;
+}
+const next = Math.max(20, Math.round((base + delta) * 10) / 10);
+input.value = next.toFixed(1);
+}
 function setProgressSubTab(sub) {
 const validSub = ['weight', 'strength', 'calories'].includes(sub) ? sub : 'weight';
 appState.progressSubTab = validSub;
@@ -20912,6 +21027,14 @@ renderStrengthSubTab();
 }
 else {
 renderCalorieTrends();
+}
+if (typeof syncAllLiquidGlassSegs === 'function') {
+syncAllLiquidGlassSegs(true);
+}
+if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+const ws = document.querySelector('.app-workspace');
+if (ws && typeof ws.scrollTop === 'number')
+ws.scrollTop = 0;
 }
 saveStateToLocalStorage();
 }
@@ -20980,6 +21103,10 @@ if (typeof weightInput.focus === 'function') {
 weightInput.focus();
 }
 }
+const card = domEl('log-weight-card');
+if (card && typeof card.scrollIntoView === 'function') {
+card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
 }
 function deleteWeightEntry(dateKey) {
 const existing = (appState.weightHistory || []).find((x) => x.date === dateKey);
@@ -21011,6 +21138,7 @@ showToast('Weigh-in restored.');
 }
 function renderWeightHistoryList() {
 const listEl = byId('weight-history-list');
+const summaryEl = byId('weight-history-summary');
 if (!listEl)
 return;
 listEl.innerHTML = '';
@@ -21020,8 +21148,14 @@ const sortedDesc = (appState.weightHistory || [])
 .slice()
 .sort((a, b) => b.date.localeCompare(a.date));
 if (sortedDesc.length === 0) {
+if (summaryEl)
+summaryEl.innerText = 'No weigh-ins logged yet';
 listEl.innerHTML = '<p class="state-msg">No weigh-ins logged yet.</p>';
 return;
+}
+const latestVal = Math.round(weightRecordInUnit(sortedDesc[0], unit) * 10) / 10;
+if (summaryEl) {
+summaryEl.innerText = `${sortedDesc.length} weigh-in${sortedDesc.length === 1 ? '' : 's'} · Latest ${latestVal.toFixed(1)} ${unit}`;
 }
 const isAppleOrigin = Boolean(appState.lastHealthSync || appState.lastHealthImport?.origin === 'apple-health');
 sortedDesc.forEach((rec) => {
@@ -21208,7 +21342,7 @@ if (data.length < 2) {
 summaryEl.innerText = '--';
 summaryEl.style.color = '';
 if (subEl)
-subEl.innerText = 'Log 2+ weigh-ins for trend rate';
+subEl.innerText = 'Log 2+ weigh-ins to see trend';
 return;
 }
 const diff = data[data.length - 1].value - data[0].value;
@@ -21230,7 +21364,7 @@ new Date(allPts[idxs[0]].date + 'T12:00:00').getTime()) /
 const rate = (tDiff / spanDays) * 7;
 const sgn = (v) => (v > 0.01 ? '+' : v < -0.01 ? '−' : '');
 const rateStr = spanDays >= 7 ? ` · ${sgn(rate)}${Math.abs(rate).toFixed(1)} ${unit}/wk` : '';
-subEl.innerText = `Smoothed trend: ${sgn(tDiff)}${Math.abs(tDiff).toFixed(1)} ${unit}${rateStr}`;
+subEl.innerText = `Trend: ${sgn(tDiff)}${Math.abs(tDiff).toFixed(1)} ${unit}${rateStr}`;
 }
 else {
 subEl.innerText = `${data.length} weigh-ins in range`;
@@ -21239,11 +21373,14 @@ subEl.innerText = `${data.length} weigh-ins in range`;
 }
 function renderWeeklyAveragesTable() {
 const table = byId('weekly-averages-table-body');
+const summaryEl = byId('weekly-averages-summary');
 if (!table)
 return;
 table.innerHTML = '';
 const data = getFilteredWeightHistory();
 if (data.length === 0) {
+if (summaryEl)
+summaryEl.innerText = 'Week-by-week weight averages';
 table.innerHTML =
 '<tr><td colspan="3" class="text-center muted" style="padding:20px">No weigh-ins in this period.</td></tr>';
 return;
@@ -21277,6 +21414,13 @@ rows.forEach((row, i) => {
 row.diff = i > 0 ? row.avg - rows[i - 1].avg : null;
 });
 const unit = activeWeightUnit();
+if (summaryEl && rows.length > 0) {
+const latest = rows[rows.length - 1];
+const diffStr = latest.diff !== null
+? ` (${latest.diff > 0 ? '+' : latest.diff < 0 ? '−' : ''}${Math.abs(latest.diff).toFixed(1)} ${unit})`
+: '';
+summaryEl.innerText = `Latest week ${latest.avg.toFixed(1)} ${unit}${diffStr}`;
+}
 rows
 .slice()
 .reverse()
@@ -21332,15 +21476,23 @@ if (typeof renderLiftTracker === 'function') {
 renderLiftTracker();
 }
 const list = byId('strength-inputs-list');
+const summaryEl = byId('strength-history-summary');
 if (!list)
 return;
 list.innerHTML = '';
 const data = getFilteredStrengthHistory();
+byId('strength-trend-card')?.classList.toggle('hidden', data.length < 2);
 calculateStrengthStats();
 drawStrengthChart();
 if (data.length === 0) {
+if (summaryEl)
+summaryEl.innerText = 'No check-ins in this period yet';
 list.innerHTML = '<p class="state-msg">No check-ins in this period yet.</p>';
 return;
+}
+if (summaryEl) {
+const ups = data.filter((x) => x.rating === 1).length;
+summaryEl.innerText = `${data.length} check-in${data.length === 1 ? '' : 's'} · ${Math.round((ups / data.length) * 100)}% stronger`;
 }
 data
 .slice()
@@ -21380,9 +21532,29 @@ const subEl = byId('strength-change-sub');
 if (!summaryEl)
 return;
 if (data.length === 0) {
+const lifts = Array.isArray(appState.liftHistory) ? appState.liftHistory : [];
+if (lifts.length > 0) {
+const unit = activeWeightUnit();
+let bestLift = lifts[0];
+let best1RM = 0;
+lifts.forEach((entry) => {
+const est = typeof liftEntry1RMInUnit === 'function'
+? liftEntry1RMInUnit(entry, unit)
+: weightToUnit(entry.weight, entry.unit || unit, unit) * (1 + Math.max(1, entry.reps || 1) / 30);
+if (est > best1RM) {
+best1RM = est;
+bestLift = entry;
+}
+});
+summaryEl.innerHTML = `${lifts.length} <small>lift${lifts.length === 1 ? '' : 's'}</small>`;
+if (subEl) {
+subEl.innerText = `Best ${bestLift.lift}: ${best1RM.toFixed(1)} ${unit} est. max`;
+}
+return;
+}
 summaryEl.innerText = '--';
 if (subEl)
-subEl.innerText = 'No check-ins in selected range';
+subEl.innerText = 'Log a lift or workout feel';
 return;
 }
 const ups = data.filter((x) => x.rating === 1).length;
@@ -21435,6 +21607,7 @@ chartEl.innerHTML = lineChartSvg(cfg);
 }
 function renderProgressTab() {
 calculateWeightStats();
+calculateStrengthStats();
 renderWeightHistoryList();
 renderWeeklyAveragesTable();
 const unit = activeWeightUnit();
@@ -21444,6 +21617,16 @@ wUnitLbl.innerText = unit;
 const gUnitLbl = byId('goal-weight-unit-label');
 if (gUnitLbl)
 gUnitLbl.innerText = unit;
+const allWeightPts = weightPointsInUnit(appState.weightHistory, unit);
+const lastPt = allWeightPts.length > 0 ? allWeightPts[allWeightPts.length - 1] : null;
+const lastHintEl = byId('weight-last-hint');
+if (lastHintEl) {
+lastHintEl.innerText = lastPt ? `Last: ${lastPt.value.toFixed(1)} ${unit}` : 'Tap a chip or type';
+}
+const weightInput = domEl('weight-log-input');
+if (weightInput) {
+weightInput.placeholder = lastPt ? `Last: ${lastPt.value.toFixed(1)}` : 'Weight';
+}
 const dateInput = domEl('weight-log-date');
 if (dateInput && !dateInput.value) {
 dateInput.value = appState.currentDate || localDateKey();
@@ -21625,9 +21808,11 @@ onTap: 'selectInsightsDay'
 }
 function renderCalorieHeatmap() {
 const grid = byId('weekly-cal-heatmap');
+const summaryEl = byId('cal-heatmap-summary');
 if (!grid)
 return;
 grid.innerHTML = '';
+let loggedDays = 0;
 for (let i = 27; i >= 0; i--) {
 const date = localDayOffset(-i);
 const dateKey = localDateKey(date);
@@ -21636,11 +21821,35 @@ const target = dayGoal(dateKey) || 2000;
 const pct = target > 0 ? kcal / target : 0;
 const box = document.createElement('div');
 if (kcal > 0) {
+loggedDays++;
 box.className = pct < 0.5 ? 'h1' : pct < 0.9 ? 'h2' : pct <= 1.05 ? 'h3' : 'h4';
 }
-box.title = `${date.toLocaleDateString()}: ${kcal} kcal (${Math.round(pct * 100)}%)`;
+const dateLabel = date.toLocaleDateString();
+box.title = `${dateLabel}: ${kcal} kcal (${Math.round(pct * 100)}%) — tap to view log`;
 box.innerText = String(date.getDate());
+box.setAttribute('role', 'button');
+box.tabIndex = 0;
+box.setAttribute('aria-label', `View ${dateLabel} food log: ${kcal} calories`);
+const openDay = () => {
+if (typeof selectDate === 'function')
+selectDate(dateKey);
+if (typeof switchTab === 'function')
+switchTab('nutrition');
+};
+box.onclick = openDay;
+box.onkeydown = (ev) => {
+if (ev.key === 'Enter' || ev.key === ' ') {
+ev.preventDefault();
+openDay();
+}
+};
 grid.appendChild(box);
+}
+if (summaryEl) {
+summaryEl.innerText =
+loggedDays > 0
+? `${loggedDays} of 28 days logged`
+: 'No days logged in the last 4 weeks';
 }
 }
 const FFLATE_URL = 'https://cdn.jsdelivr.net/npm/fflate@0.8.3/umd/index.js';
@@ -27835,7 +28044,7 @@ toggleBtn.setAttribute('aria-expanded', String(measurementsFormOpen));
 }
 }
 if (toggleText) {
-toggleText.innerText = measurementsFormOpen ? 'Hide tape form' : 'Log tape measurements';
+toggleText.innerText = measurementsFormOpen ? 'Hide measurements' : 'Add measurements';
 }
 }
 function currentTapeUnit() {
@@ -27878,10 +28087,7 @@ resEl.classList.remove('hidden');
 function formatBodyCompMarkup(out) {
 const parts = [];
 if (out.bodyFatPct !== null && out.bodyFatPct !== undefined) {
-parts.push(`Navy BF: <b>${out.bodyFatPct}%</b>${out.bodyFatCategory ? ` (${escapeHTML(out.bodyFatCategory)})` : ''}`);
-}
-if (out.whtr !== null && out.whtr !== undefined) {
-parts.push(`Waist/Height: <b>${out.whtr}</b>${out.whtrStatus ? ` (${escapeHTML(out.whtrStatus)})` : ''}`);
+parts.push(`Body fat: <b>${out.bodyFatPct}%</b>${out.bodyFatCategory ? ` (${escapeHTML(out.bodyFatCategory)})` : ''}`);
 }
 if (out.leanMassKg !== null && out.leanMassKg !== undefined) {
 const isKg = appState.bodyProfile?.unit === 'kg';
@@ -27890,12 +28096,12 @@ const lbmDisp = isKg
 : `${(out.leanMassKg * LB_PER_KG).toFixed(1)} lbs`;
 parts.push(`Lean mass: <b>${lbmDisp}</b>`);
 }
-if (out.ffmi !== null && out.ffmi !== undefined) {
-parts.push(`FFMI: <b>${out.ffmi}</b>`);
+if (out.whtr !== null && out.whtr !== undefined) {
+parts.push(`Waist ratio: <b>${out.whtr}</b>${out.whtrStatus ? ` (${escapeHTML(out.whtrStatus)})` : ''}`);
 }
 return parts.length
 ? `<div class="small num">${parts.join(' · ')}</div>`
-: `<div class="tiny muted">Enter waist + neck${appState.bodyProfile?.sex === 'female' ? ' + hip' : ''} for U.S. Navy body-fat estimation.</div>`;
+: `<div class="tiny muted">Enter waist &amp; neck${appState.bodyProfile?.sex === 'female' ? ' &amp; hip' : ''} to estimate body fat %.</div>`;
 }
 function renderLatestMeasurementSummary(resEl) {
 const list = appState.measurementHistory || [];
@@ -28003,9 +28209,9 @@ metrics.push(`Chest ${rec.chest}${rec.unit}`);
 if (rec.arm)
 metrics.push(`Arm ${rec.arm}${rec.unit}`);
 if (rec.bodyFatPct)
-metrics.push(`BF ${rec.bodyFatPct}%`);
+metrics.push(`${rec.bodyFatPct}% body fat`);
 if (rec.whtr)
-metrics.push(`WHtR ${rec.whtr}`);
+metrics.push(`Waist ratio ${rec.whtr}`);
 row.innerHTML = `
             <div class="min-w-0 flex-1">
                 <span class="small font-semibold">${escapeHTML(formatDateShort(rec.date))}</span>
@@ -30321,6 +30527,19 @@ customInp.focus();
 }
 previewLift1RM();
 }
+function setQuickLiftReps(reps) {
+const clean = Math.max(1, Math.min(30, Math.round(Number(reps) || 5)));
+const inp = domEl('lift-reps-input');
+if (inp)
+inp.value = String(clean);
+const wrap = domEl('lift-rep-chips');
+if (wrap && typeof wrap.querySelectorAll === 'function') {
+Array.from(wrap.querySelectorAll('button[data-reps]')).forEach((b) => {
+b.classList?.toggle('is-active', Number(b.getAttribute?.('data-reps') ?? b.dataset?.reps) === clean);
+});
+}
+previewLift1RM();
+}
 function previewLift1RM() {
 const previewEl = domEl('lift-1rm-preview');
 if (!previewEl)
@@ -30328,14 +30547,20 @@ return;
 const w = parseFloat(String(domEl('lift-weight-input')?.value || ''));
 const reps = parseInt(String(domEl('lift-reps-input')?.value || ''), 10);
 const unit = activeWeightUnit();
+const wrap = domEl('lift-rep-chips');
+if (wrap && typeof wrap.querySelectorAll === 'function') {
+Array.from(wrap.querySelectorAll('button[data-reps]')).forEach((b) => {
+b.classList?.toggle('is-active', Number(b.getAttribute?.('data-reps') ?? b.dataset?.reps) === reps);
+});
+}
 if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(reps) || reps < 1) {
-previewEl.innerText = 'Enter weight & reps to preview est. 1RM';
+previewEl.innerText = 'Enter weight & reps to see your estimated max';
 return;
 }
 const e1rm = computeEpley1RM(w, reps);
 const bwInUnit = weightToUnit(currentWeightKg(), 'kg', unit);
 const ratio = bwInUnit > 0 ? (e1rm / bwInUnit).toFixed(2) : null;
-previewEl.innerHTML = `Est. 1RM: <b>${e1rm.toFixed(1)} ${unit}</b>${ratio ? ` · <span class="muted">${ratio}× BW</span>` : ''}`;
+previewEl.innerHTML = `Est. max: <b>${e1rm.toFixed(1)} ${unit}</b>${ratio ? ` · <span class="muted">${ratio}× BW</span>` : ''}`;
 }
 function logLiftEntry() {
 const selectVal = String(domEl('lift-name-select')?.value || 'Bench Press');
@@ -30378,9 +30603,11 @@ wInp.value = '';
 previewLift1RM();
 saveStateToLocalStorage();
 renderLiftTracker();
+if (typeof calculateStrengthStats === 'function')
+calculateStrengthStats();
 showToast(isPR
-? `New ${liftName} PR! Est. 1RM ${new1RM.toFixed(1)} ${unit}`
-: `Logged ${liftName}: ${entry.weight} ${unit} × ${entry.reps} (1RM ${new1RM.toFixed(1)} ${unit})`);
+? `New ${liftName} PR! Est. max ${new1RM.toFixed(1)} ${unit}`
+: `Saved ${liftName}: ${entry.weight} ${unit} × ${entry.reps} (est. max ${new1RM.toFixed(1)} ${unit})`);
 return entry;
 }
 function removeLiftEntry(id) {
@@ -30389,6 +30616,8 @@ return;
 appState.liftHistory = appState.liftHistory.filter((l) => l.id !== id);
 saveStateToLocalStorage();
 renderLiftTracker();
+if (typeof calculateStrengthStats === 'function')
+calculateStrengthStats();
 showToast('Lift entry removed.');
 }
 function selectLiftChartFilter(liftName) {
@@ -30440,7 +30669,7 @@ const bwInUnit = weightToUnit(currentWeightKg(), 'kg', unit);
 if (prGrid) {
 if (liftNames.length === 0) {
 prGrid.innerHTML =
-'<p class="tiny muted" style="grid-column:1/-1">Log your first working set below to track estimated 1RM and PRs.</p>';
+'<p class="tiny muted" style="grid-column:1/-1">Log a lift below to track your personal bests and strength progress.</p>';
 }
 else {
 prGrid.innerHTML = liftNames
@@ -30471,18 +30700,18 @@ if (chartEl) {
 const liftRows = sorted.filter((l) => l.lift === selectedLiftFilter);
 if (chartTitleEl) {
 chartTitleEl.innerText = selectedLiftFilter
-? `${selectedLiftFilter} · Estimated 1RM trend`
-: 'Estimated 1RM trend';
+? `${selectedLiftFilter} · Est. max`
+: 'Estimated max';
 }
 if (bwRatioEl) {
 const best = selectedLiftFilter && prByLift[selectedLiftFilter] ? prByLift[selectedLiftFilter].best1RM : 0;
 bwRatioEl.innerText =
-best > 0 && bwInUnit > 0 ? `Best: ${best.toFixed(1)} ${unit} (${(best / bwInUnit).toFixed(2)}× BW)` : '';
+best > 0 && bwInUnit > 0 ? `${best.toFixed(1)} ${unit} · ${(best / bwInUnit).toFixed(2)}× BW` : '';
 }
 if (liftRows.length < 2) {
 chartEl.innerHTML = chartEmpty('trophy', selectedLiftFilter
-? `Log one more ${selectedLiftFilter} session to chart 1RM progress.`
-: 'Log two sessions of a lift to see your 1RM progression.');
+? `Log one more ${selectedLiftFilter} session to see your progress line.`
+: 'Log two sessions of a lift to see your strength curve.');
 }
 else {
 const pts = liftRows.map((item) => {
@@ -30493,7 +30722,7 @@ return {
 key: item.id,
 date: item.date,
 label: `${d.getMonth() + 1}/${d.getDate()}`,
-title: `${formatDateShort(item.date)} · ${wDisp} ${unit} × ${item.reps} (1RM ${est.toFixed(1)} ${unit})`,
+title: `${formatDateShort(item.date)} · ${wDisp} ${unit} × ${item.reps} (est. max ${est.toFixed(1)} ${unit})`,
 raw: est,
 value: est,
 trend: est
@@ -30531,7 +30760,7 @@ return `<div class="log-item">
                                 <span class="tiny muted">${escapeHTML(formatDateShort(item.date))}</span>
                                 ${isPr ? '<span class="pr-badge">PR</span>' : ''}
                             </div>
-                            <p class="tiny muted mt-0.5 num">${wDisp} ${unit} × ${item.reps} reps · Est. 1RM <b>${est.toFixed(1)} ${unit}</b></p>
+                            <p class="tiny muted mt-0.5 num">${wDisp} ${unit} × ${item.reps} reps · Est. max <b>${est.toFixed(1)} ${unit}</b></p>
                         </div>
                         <button type="button" class="entry-del" data-lift-del-idx="${idx}" aria-label="Delete lift">${svgIcon('trash-can')}</button>
                     </div>`;
@@ -30594,6 +30823,13 @@ dInp.value = localDateKey(defDate);
 renderGoalSimulator();
 if (typeof drawWeightChart === 'function')
 drawWeightChart();
+}
+function setGoalSimPacePreset(absPct) {
+const clean = Math.max(0.15, Math.min(1.2, Number(absPct) || 0.5));
+const slider = domEl('goal-sim-pace-slider');
+if (slider)
+slider.value = clean.toFixed(2);
+onGoalSimPaceInput(clean);
 }
 function onGoalSimPaceInput(val) {
 const absPct = Math.max(0.1, Math.min(1.25, Number(val) || 0.5));
@@ -30683,6 +30919,7 @@ value: Math.round(weightToUnit(pt.weightKg, 'kg', unit) * 100) / 100
 function renderGoalSimulator() {
 const controlsEl = domEl('goal-sim-controls');
 const zoneEl = domEl('goal-sim-zone');
+const summaryEl = domEl('goal-planner-summary');
 const macrosEl = domEl('goal-sim-macros');
 const warnEl = domEl('goal-sim-warning');
 const refeedRowEl = domEl('goal-sim-refeed-row');
@@ -30695,22 +30932,45 @@ if (!sim) {
 controlsEl.classList.add('hidden');
 if (zoneEl)
 zoneEl.classList.add('hidden');
+if (summaryEl)
+summaryEl.innerText = 'Set a target weight to plan your weekly pace';
 return;
 }
 const unit = activeWeightUnit();
 const curVal = weightToUnit(currentWeightKg(), 'kg', unit);
 const goalVal = parseFloat(String(domEl('goal-weight-input')?.value || appState.goalWeight || curVal));
 const isCutting = goalVal < curVal - 0.05;
+const diffAbs = Math.abs(curVal - goalVal);
 controlsEl.classList.remove('hidden');
 if (zoneEl) {
+const niceZone = sim.paceZone
+? sim.paceZone.charAt(0).toUpperCase() + sim.paceZone.slice(1)
+: 'Balanced';
 zoneEl.className = `pace-zone-badge is-${sim.paceZone}`;
-zoneEl.innerText = sim.paceZone;
+zoneEl.innerText = niceZone;
 zoneEl.classList.remove('hidden');
 }
+if (summaryEl) {
+summaryEl.innerText =
+diffAbs < 0.05
+? `Goal ${goalVal.toFixed(1)} ${unit} reached`
+: `Goal ${goalVal.toFixed(1)} ${unit} · ${diffAbs.toFixed(1)} ${unit} to ${isCutting ? 'lose' : 'gain'}${sim.totalWeeks > 0 ? ` · ~${Math.round(sim.totalWeeks)} wks` : ''}`;
+}
 const rateInUnit = Math.abs(weightToUnit(Math.abs(sim.weeklyRateKg), 'kg', unit));
-const sign = sim.weeklyRateKg < -0.01 ? '−' : sim.weeklyRateKg > 0.01 ? '+' : '';
+const actionWord = sim.weeklyRateKg < -0.01 ? 'Lose' : sim.weeklyRateKg > 0.01 ? 'Gain' : 'Hold';
 if (paceLblEl) {
-paceLblEl.innerText = `${sign}${Math.abs(sim.weeklyRatePct).toFixed(2)}% BW/wk (${sign}${rateInUnit.toFixed(2)} ${unit}/wk)`;
+paceLblEl.innerText =
+actionWord === 'Hold'
+? 'Maintain weight'
+: `${actionWord} ${rateInUnit.toFixed(2)} ${unit}/wk (${Math.abs(sim.weeklyRatePct).toFixed(1)}%/wk)`;
+}
+const presetsWrap = domEl('goal-sim-pace-presets');
+if (presetsWrap && typeof presetsWrap.querySelectorAll === 'function') {
+const absPct = Math.abs(sim.weeklyRatePct);
+Array.from(presetsWrap.querySelectorAll('button[data-pace]')).forEach((b) => {
+const p = Number(b.getAttribute?.('data-pace') ?? b.dataset?.pace);
+b.classList?.toggle('is-active', Math.abs(absPct - p) <= 0.12);
+});
 }
 if (refeedRowEl) {
 refeedRowEl.classList.toggle('hidden', !isCutting);
@@ -30724,7 +30984,7 @@ b.classList.toggle('is-active', Number(b.dataset?.refeed) === activeRef);
 }
 if (macrosEl) {
 macrosEl.innerHTML = `
-            <div class="goal-sim-macro-box"><b class="num" style="color:var(--ink-kcal)">${sim.dietDayCalories.toLocaleString('en-US')}</b><span>${sim.refeedDaysPerWeek > 0 ? 'Diet kcal' : 'Daily kcal'}</span></div>
+            <div class="goal-sim-macro-box"><b class="num" style="color:var(--ink-kcal)">${sim.dietDayCalories.toLocaleString('en-US')}</b><span>${sim.refeedDaysPerWeek > 0 ? 'Regular day' : 'Daily kcal'}</span></div>
             <div class="goal-sim-macro-box"><b class="num" style="color:var(--protein)">${sim.protein}g</b><span>Protein</span></div>
             <div class="goal-sim-macro-box"><b class="num" style="color:var(--carbs)">${sim.carbs}g</b><span>Carbs</span></div>
             <div class="goal-sim-macro-box"><b class="num" style="color:var(--fat)">${sim.fats}g</b><span>Fat</span></div>
@@ -30733,7 +30993,7 @@ macrosEl.innerHTML = `
 if (refeedNoteEl) {
 if (sim.refeedDaysPerWeek > 0 && isCutting) {
 refeedNoteEl.classList.remove('hidden');
-refeedNoteEl.innerText = `Includes ${sim.refeedDaysPerWeek} maintenance refeed day${sim.refeedDaysPerWeek > 1 ? 's' : ''}/wk at ${sim.refeedCalories.toLocaleString('en-US')} kcal (7-day avg: ${sim.dailyCalories.toLocaleString('en-US')} kcal).`;
+refeedNoteEl.innerText = `Includes ${sim.refeedDaysPerWeek} higher-calorie day${sim.refeedDaysPerWeek > 1 ? 's' : ''}/wk at ${sim.refeedCalories.toLocaleString('en-US')} kcal (weekly avg: ${sim.dailyCalories.toLocaleString('en-US')} kcal).`;
 }
 else {
 refeedNoteEl.classList.add('hidden');
@@ -30754,7 +31014,6 @@ if (curEl)
 curEl.innerText = `${curVal.toFixed(1)} ${unit}`;
 if (tgtEl)
 tgtEl.innerText = `${goalVal.toFixed(1)} ${unit}`;
-const diffAbs = Math.abs(curVal - goalVal);
 if (diffEl) {
 diffEl.innerText =
 diffAbs < 0.05 ? 'Goal reached!' : `${diffAbs.toFixed(1)} ${unit} to ${curVal > goalVal ? 'lose' : 'gain'}`;
@@ -32324,7 +32583,7 @@ syncNavGlassPill(appState.activeTab || 'nutrition', false);
 }
 }
 const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg, #nutrition-jump-strip';
-const LG_BTN_SELECTOR = 'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, .portion-quick-chips button';
+const LG_BTN_SELECTOR = 'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .rating-grid button';
 let lgControlsBound = false;
 const lgSegState = new WeakMap();
 function setLgSegPillStyle(pill, x, y, w, h, sx = 1, sy = 1) {

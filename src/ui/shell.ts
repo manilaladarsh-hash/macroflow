@@ -872,12 +872,12 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <!-- ===================== PROGRESS ===================== -->
             <section id="tab-content-progress" class="tab-panel hidden">
+                <div class="underline-tabs" id="progress-subtab-bar" role="tablist" aria-label="Progress view">
+                    <button type="button" role="tab" aria-selected="true" aria-controls="sub-panel-weight" onclick="setProgressSubTab('weight')" id="sub-tab-weight-btn" class="is-active">Weight</button>
+                    <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-strength" onclick="setProgressSubTab('strength')" id="sub-tab-strength-btn">Strength</button>
+                    <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-calories" onclick="setProgressSubTab('calories')" id="sub-tab-calories-btn">Calories</button>
+                </div>
                 <div class="view-toolbar">
-                    <div class="underline-tabs" role="tablist" aria-label="Progress view">
-                        <button type="button" role="tab" aria-selected="true" aria-controls="sub-panel-weight" onclick="setProgressSubTab('weight')" id="sub-tab-weight-btn" class="is-active">Weight</button>
-                        <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-strength" onclick="setProgressSubTab('strength')" id="sub-tab-strength-btn">Strength</button>
-                        <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-calories" onclick="setProgressSubTab('calories')" id="sub-tab-calories-btn">Calories</button>
-                    </div>
                     <div class="seg seg-compact" role="group" aria-label="Time range">
                         <button type="button" onclick="setProgressRange(14)" id="range-btn-14">14D</button>
                         <button type="button" onclick="setProgressRange(30)" id="range-btn-30" class="is-active">30D</button>
@@ -886,14 +886,14 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
 
                 <div class="stat-tiles">
-                    <div class="tile"><div class="k">Raw scale change</div><div class="v" id="weight-change-summary">--</div><div class="s" id="weight-change-sub">Log 2+ weigh-ins for trend rate</div></div>
-                    <div class="tile"><div class="k">Strength trend</div><div class="v" id="strength-change-summary">--</div><div class="s" id="strength-change-sub">Check-in rating over selected range</div></div>
+                    <div class="tile"><div class="k">Weight change</div><div class="v" id="weight-change-summary">--</div><div class="s" id="weight-change-sub">Log 2+ weigh-ins to see trend</div></div>
+                    <div class="tile"><div class="k">Workout strength</div><div class="v" id="strength-change-summary">--</div><div class="s" id="strength-change-sub">Log a lift or workout feel</div></div>
                 </div>
 
                 <!-- Weight Sub-Panel -->
                 <div id="sub-panel-weight" role="tabpanel" aria-labelledby="sub-tab-weight-btn" class="progress-grid">
                     <div class="card span-full" id="weight-trend-card">
-                        <div class="card-head"><h3 class="card-title"><span>Weight trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
+                        <div class="card-head"><h3 class="card-title"><span>Weight Trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
                         <div class="chart-kpis" id="weight-kpis"></div>
                         <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 8px"></p>
                         <div class="chart" id="weight-chart"></div>
@@ -902,7 +902,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
                     <div class="card" id="log-weight-card">
                         <div class="card-head">
-                            <h3 class="card-title">${svgIcon('weight-scale')}<span>Log weight</span></h3>
+                            <h3 class="card-title">${svgIcon('weight-scale')}<span>Quick Log Weight</span></h3>
+                            <span class="tiny muted" id="weight-last-hint">Tap a chip or type</span>
                         </div>
                         <form class="weight-log-form" onsubmit="event.preventDefault(); logCurrentWeight()">
                             <div class="weight-log-row">
@@ -912,59 +913,79 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     <span id="weight-input-unit-label">lbs</span>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-block">Log weigh-in</button>
+                            <div class="weight-nudge-chips" id="weight-nudge-chips" role="group" aria-label="Quick adjust weight from last weigh-in">
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(-0.5)">−0.5</button>
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(-0.1)">−0.1</button>
+                                <button type="button" class="chip is-same" onclick="nudgeWeightLogInput(0)">Same</button>
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(0.1)">+0.1</button>
+                                <button type="button" class="chip" onclick="nudgeWeightLogInput(0.5)">+0.5</button>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block">Save weigh-in</button>
                         </form>
                     </div>
 
-                    <div class="card" id="goal-simulator-card">
-                        <div class="card-head">
-                            <h3 class="card-title">${svgIcon('bullseye')}<span>Goal pace simulator</span></h3>
-                            <span id="goal-sim-zone" class="pace-zone-badge is-maintenance hidden">Maintenance</span>
-                        </div>
-                        <form class="flex gap-2" onsubmit="event.preventDefault(); calculateGoalEstimate()">
-                            <div class="input-unit flex-1">
-                                <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" oninput="if (typeof renderGoalSimulator === 'function') renderGoalSimulator()" aria-label="Goal weight">
-                                <span id="goal-weight-unit-label">lbs</span>
-                            </div>
-                            <button type="submit" class="btn btn-soft">Simulate</button>
-                        </form>
-                        <div id="goal-sim-controls" class="goal-sim-controls hidden">
-                            <div class="seg seg-compact" id="goal-sim-mode-seg" role="group" aria-label="Simulation mode">
-                                <button type="button" id="goal-sim-mode-pace" class="is-active" onclick="setGoalSimMode('pace')">By pace</button>
-                                <button type="button" id="goal-sim-mode-date" onclick="setGoalSimMode('date')">By target date</button>
-                            </div>
-                            <div id="goal-sim-pace-wrap">
-                                <div class="goal-sim-slider-row tiny muted">
-                                    <span>Weekly pace</span>
-                                    <b id="goal-sim-pace-label" class="num">−0.50% BW/wk</b>
+                    <div class="card prog-collapsible-card is-collapsed" id="goal-simulator-card">
+                        <button type="button" class="prog-collapse-head" id="goal-simulator-toggle" onclick="toggleProgressCard('goal-simulator-card')" aria-expanded="false" aria-controls="goal-simulator-body">
+                            <div class="prog-collapse-title-wrap">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="card-title">${svgIcon('bullseye')}<span>Weight Goal Planner</span></h3>
+                                    <span id="goal-sim-zone" class="pace-zone-badge is-maintenance hidden">Maintenance</span>
                                 </div>
-                                <input type="range" id="goal-sim-pace-slider" class="goal-sim-range" min="0.15" max="1.20" step="0.05" value="0.50" oninput="onGoalSimPaceInput(this.value)" aria-label="Weekly pace percentage of bodyweight">
+                                <span class="tiny muted prog-collapse-sub" id="goal-planner-summary">Set a target weight to plan your weekly pace</span>
                             </div>
-                            <div id="goal-sim-date-wrap" class="hidden">
-                                <div class="field">
-                                    <label for="goal-sim-date-input">Target date</label>
-                                    <input type="date" id="goal-sim-date-input" class="input" onchange="onGoalSimDateChange(this.value)">
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="goal-simulator-body" class="prog-collapse-body hidden">
+                            <form class="flex gap-2" onsubmit="event.preventDefault(); calculateGoalEstimate()">
+                                <div class="input-unit flex-1">
+                                    <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" oninput="if (typeof renderGoalSimulator === 'function') renderGoalSimulator()" aria-label="Goal weight">
+                                    <span id="goal-weight-unit-label">lbs</span>
                                 </div>
-                            </div>
-                            <div id="goal-sim-refeed-row" class="flex items-center justify-between gap-2 hidden">
-                                <span class="tiny muted">Refeed days / wk</span>
-                                <div class="seg seg-compact" id="goal-sim-refeed-seg" role="group" aria-label="Refeed days per week">
-                                    <button type="button" data-refeed="0" class="is-active" onclick="setGoalSimRefeedDays(0)">0</button>
-                                    <button type="button" data-refeed="1" onclick="setGoalSimRefeedDays(1)">1</button>
-                                    <button type="button" data-refeed="2" onclick="setGoalSimRefeedDays(2)">2</button>
+                                <button type="submit" class="btn btn-soft">Update</button>
+                            </form>
+                            <div id="goal-sim-controls" class="goal-sim-controls hidden">
+                                <div class="seg seg-compact" id="goal-sim-mode-seg" role="group" aria-label="Planning mode">
+                                    <button type="button" id="goal-sim-mode-pace" class="is-active" onclick="setGoalSimMode('pace')">By pace</button>
+                                    <button type="button" id="goal-sim-mode-date" onclick="setGoalSimMode('date')">By target date</button>
                                 </div>
+                                <div id="goal-sim-pace-wrap">
+                                    <div class="pace-preset-chips" id="goal-sim-pace-presets" role="group" aria-label="Quick weekly pace presets">
+                                        <button type="button" class="chip" data-pace="0.30" onclick="setGoalSimPacePreset(0.30)">Gentle</button>
+                                        <button type="button" class="chip is-active" data-pace="0.50" onclick="setGoalSimPacePreset(0.50)">Balanced</button>
+                                        <button type="button" class="chip" data-pace="0.80" onclick="setGoalSimPacePreset(0.80)">Faster</button>
+                                    </div>
+                                    <div class="goal-sim-slider-row tiny muted">
+                                        <span>Weekly pace</span>
+                                        <b id="goal-sim-pace-label" class="num">0.5%/wk</b>
+                                    </div>
+                                    <input type="range" id="goal-sim-pace-slider" class="goal-sim-range" min="0.15" max="1.20" step="0.05" value="0.50" oninput="onGoalSimPaceInput(this.value)" aria-label="Weekly pace percentage of bodyweight">
+                                </div>
+                                <div id="goal-sim-date-wrap" class="hidden">
+                                    <div class="field">
+                                        <label for="goal-sim-date-input">Target date</label>
+                                        <input type="date" id="goal-sim-date-input" class="input" onchange="onGoalSimDateChange(this.value)">
+                                    </div>
+                                </div>
+                                <div id="goal-sim-refeed-row" class="flex items-center justify-between gap-2 hidden">
+                                    <span class="tiny muted">Higher-calorie days / wk</span>
+                                    <div class="seg seg-compact" id="goal-sim-refeed-seg" role="group" aria-label="Higher-calorie days per week">
+                                        <button type="button" data-refeed="0" class="is-active" onclick="setGoalSimRefeedDays(0)">0</button>
+                                        <button type="button" data-refeed="1" onclick="setGoalSimRefeedDays(1)">1</button>
+                                        <button type="button" data-refeed="2" onclick="setGoalSimRefeedDays(2)">2</button>
+                                    </div>
+                                </div>
+                                <div id="goal-sim-macros" class="goal-sim-macros"></div>
+                                <p id="goal-sim-refeed-note" class="tiny muted hidden"></p>
+                                <p id="goal-sim-warning" class="tiny hidden" style="color:var(--danger)"></p>
+                                <button type="button" id="goal-sim-apply-btn" class="btn btn-primary btn-sm btn-block" onclick="applyGoalSimulationTargets()">Use these daily goals</button>
                             </div>
-                            <div id="goal-sim-macros" class="goal-sim-macros"></div>
-                            <p id="goal-sim-refeed-note" class="tiny muted hidden"></p>
-                            <p id="goal-sim-warning" class="tiny hidden" style="color:var(--danger)"></p>
-                            <button type="button" id="goal-sim-apply-btn" class="btn btn-primary btn-sm btn-block" onclick="applyGoalSimulationTargets()">Apply simulated targets</button>
-                        </div>
-                        <div id="goal-weight-result" class="hidden mt-3 space-y-2 small">
-                            <div class="flex justify-between"><span class="muted">Current</span><b id="goal-current-weight">--</b></div>
-                            <div class="flex justify-between"><span class="muted">Goal</span><b id="goal-target-weight" style="color:var(--ink-kcal)">--</b></div>
-                            <div class="flex justify-between"><span class="muted">Difference</span><b id="goal-weight-diff">--</b></div>
-                            <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
-                            <p class="tiny faint">Based on your simulated pace, recent trend, or calorie target.</p>
+                            <div id="goal-weight-result" class="hidden mt-3 space-y-2 small">
+                                <div class="flex justify-between"><span class="muted">Current</span><b id="goal-current-weight">--</b></div>
+                                <div class="flex justify-between"><span class="muted">Goal</span><b id="goal-target-weight" style="color:var(--ink-kcal)">--</b></div>
+                                <div class="flex justify-between"><span class="muted">Difference</span><b id="goal-weight-diff">--</b></div>
+                                <div class="flex justify-between pt-2" style="border-top:1px solid var(--line)"><span class="muted">Estimated time</span><b id="goal-eta" class="text-right">--</b></div>
+                                <p class="tiny faint">Based on your chosen pace, recent trend, or calorie goal.</p>
+                            </div>
                         </div>
                     </div>
 
@@ -972,12 +993,12 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="card-head">
                             <div class="min-w-0">
                                 <h3 class="card-title">${svgIcon('ruler')}<span>Body Measurements &amp; Body Fat</span></h3>
-                                <p class="tiny muted mt-0.5">U.S. Navy body-fat %, lean mass &amp; waist-to-height ratio</p>
+                                <p class="tiny muted mt-0.5">Body fat %, lean mass &amp; waist size</p>
                             </div>
                         </div>
                         <div id="meas-navy-result" class="meas-navy-result" aria-live="polite"></div>
                         <button type="button" id="meas-form-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn" onclick="toggleMeasurementsForm()" aria-expanded="false" aria-controls="meas-form-fields">
-                            <span id="meas-form-toggle-text">Log tape measurements</span>
+                            <span id="meas-form-toggle-text">Add measurements</span>
                             <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
                         </button>
                         <form class="meas-form hidden" id="meas-form-fields" onsubmit="event.preventDefault(); saveBodyMeasurement()">
@@ -1022,23 +1043,39 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-block">Save tape log</button>
+                            <button type="submit" class="btn btn-primary btn-block">Save measurements</button>
                         </form>
                         <div id="meas-history-list" class="meas-history-list mt-3"></div>
                     </div>
 
-                    <div class="card" id="weight-history-card">
-                        <div class="card-head"><h3 class="card-title"><span>Weigh-in history</span></h3></div>
-                        <div id="weight-history-list" class="max-h-[320px] overflow-y-auto"></div>
+                    <div class="card prog-collapsible-card is-collapsed" id="weight-history-card">
+                        <button type="button" class="prog-collapse-head" id="weight-history-toggle" onclick="toggleProgressCard('weight-history-card')" aria-expanded="false" aria-controls="weight-history-body">
+                            <div class="prog-collapse-title-wrap">
+                                <h3 class="card-title"><span>Weigh-in History</span></h3>
+                                <span class="tiny muted prog-collapse-sub" id="weight-history-summary">No weigh-ins logged yet</span>
+                            </div>
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="weight-history-body" class="prog-collapse-body hidden">
+                            <div id="weight-history-list" class="max-h-[320px] overflow-y-auto"></div>
+                        </div>
                     </div>
 
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Weekly averages</span></h3></div>
-                        <div class="overflow-x-auto">
-                            <table class="table">
-                                <thead><tr><th>Week</th><th class="text-center">Average</th><th class="text-right">Change</th></tr></thead>
-                                <tbody id="weekly-averages-table-body"></tbody>
-                            </table>
+                    <div class="card prog-collapsible-card is-collapsed" id="weekly-averages-card">
+                        <button type="button" class="prog-collapse-head" id="weekly-averages-toggle" onclick="toggleProgressCard('weekly-averages-card')" aria-expanded="false" aria-controls="weekly-averages-body">
+                            <div class="prog-collapse-title-wrap">
+                                <h3 class="card-title"><span>Weekly Averages</span></h3>
+                                <span class="tiny muted prog-collapse-sub" id="weekly-averages-summary">Week-by-week weight averages</span>
+                            </div>
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="weekly-averages-body" class="prog-collapse-body hidden">
+                            <div class="overflow-x-auto">
+                                <table class="table">
+                                    <thead><tr><th>Week</th><th class="text-center">Average</th><th class="text-right">Change</th></tr></thead>
+                                    <tbody id="weekly-averages-table-body"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1048,14 +1085,14 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <div class="card span-full space-y-3" id="lift-tracker-card">
                         <div class="card-head">
                             <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('trophy')}<span>Strength Lifts &amp; Max Estimate</span></h3>
-                                <p class="tiny muted mt-0.5">Auto Epley 1RM, PR badges &amp; strength-to-bodyweight ratio</p>
+                                <h3 class="card-title">${svgIcon('trophy')}<span>Strength Lifts &amp; Personal Bests</span></h3>
+                                <p class="tiny muted mt-0.5">Track your best sets, personal records &amp; estimated max</p>
                             </div>
                         </div>
                         <div id="lift-pr-grid" class="lift-pr-grid"></div>
                         <div class="pt-1">
                             <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="tiny muted" id="lift-chart-title">Estimated 1RM trend</span>
+                                <span class="tiny muted" id="lift-chart-title">Max strength trend</span>
                                 <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
                             </div>
                             <div class="chart" id="lift-1rm-chart"></div>
@@ -1063,7 +1100,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <form class="space-y-2 pt-2" style="border-top:1px solid var(--line)" onsubmit="event.preventDefault(); logLiftEntry()">
                             <div class="lift-form-grid">
                                 <div class="field lift-name-field">
-                                    <label for="lift-name-select">Lift</label>
+                                    <label for="lift-name-select">Exercise</label>
                                     <select id="lift-name-select" class="select" onchange="onLiftSelectChange(this.value)">
                                         <option value="Bench Press">Bench Press</option>
                                         <option value="Back Squat">Back Squat</option>
@@ -1088,16 +1125,27 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     <input type="number" id="lift-reps-input" class="input" min="1" max="30" step="1" value="5" inputmode="numeric" oninput="previewLift1RM()">
                                 </div>
                             </div>
+                            <div class="lift-rep-chips" id="lift-rep-chips" role="group" aria-label="Quick reps presets">
+                                <span class="tiny muted shrink-0">Quick reps:</span>
+                                <button type="button" class="chip" data-reps="3" onclick="setQuickLiftReps(3)">3</button>
+                                <button type="button" class="chip is-active" data-reps="5" onclick="setQuickLiftReps(5)">5</button>
+                                <button type="button" class="chip" data-reps="8" onclick="setQuickLiftReps(8)">8</button>
+                                <button type="button" class="chip" data-reps="10" onclick="setQuickLiftReps(10)">10</button>
+                                <button type="button" class="chip" data-reps="12" onclick="setQuickLiftReps(12)">12</button>
+                            </div>
                             <div class="lift-submit-row">
-                                <span id="lift-1rm-preview" class="tiny muted num">Enter weight &amp; reps to preview est. 1RM</span>
-                                <button type="submit" class="btn btn-primary btn-block">${svgIcon('plus')}<span>Log top set</span></button>
+                                <span id="lift-1rm-preview" class="tiny muted num">Enter weight &amp; reps to see your estimated max</span>
+                                <button type="submit" class="btn btn-primary btn-block">${svgIcon('plus')}<span>Save lift</span></button>
                             </div>
                         </form>
                         <div id="lift-history-list" class="max-h-[220px] overflow-y-auto"></div>
                     </div>
 
-                    <div class="card space-y-3.5">
-                        <h3 class="card-title"><span>Strength check-in</span></h3>
+                    <div class="card space-y-3" id="strength-checkin-card">
+                        <div>
+                            <h3 class="card-title"><span>How Did Workouts Feel?</span></h3>
+                            <p class="tiny muted mt-0.5">Quick pulse on your gym strength &amp; energy</p>
+                        </div>
                         <div class="rating-grid">
                             <button type="button" onclick="setStrengthCheckRating(1)" id="strength-btn-up" class="rating up"><span style="color:var(--ink-kcal)">${svgIcon('arrow-trend-up')}</span>Stronger</button>
                             <button type="button" onclick="setStrengthCheckRating(0)" id="strength-btn-same" class="rating same is-active"><span style="color:var(--warn)">${svgIcon('arrow-right')}</span>Same</button>
@@ -1105,35 +1153,55 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </div>
                         <div class="field">
                             <label for="strength-check-notes">Notes (optional)</label>
-                            <textarea id="strength-check-notes" rows="2" placeholder="e.g. Bench felt strong, deadlift up 5 lbs" class="textarea" style="min-height:70px"></textarea>
+                            <textarea id="strength-check-notes" rows="2" placeholder="e.g. Bench felt strong, deadlift up 5 lbs" class="textarea" style="min-height:60px"></textarea>
                         </div>
                         <button type="button" onclick="saveStrengthCheckIn()" class="btn btn-primary btn-block">Save check-in</button>
                     </div>
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Check-in trend</span></h3></div>
+                    <div class="card" id="strength-trend-card">
+                        <div class="card-head"><h3 class="card-title"><span>Strength Pulse Trend</span></h3></div>
                         <div class="chart" id="strength-chart"></div>
                         <canvas id="strength-chart-canvas" class="hidden"></canvas>
                     </div>
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Check-in history</span></h3></div>
-                        <div id="strength-inputs-list" class="max-h-[320px] overflow-y-auto"></div>
+                    <div class="card span-full prog-collapsible-card is-collapsed" id="strength-history-card">
+                        <button type="button" class="prog-collapse-head" id="strength-history-toggle" onclick="toggleProgressCard('strength-history-card')" aria-expanded="false" aria-controls="strength-history-body">
+                            <div class="prog-collapse-title-wrap">
+                                <h3 class="card-title"><span>Check-in History</span></h3>
+                                <span class="tiny muted prog-collapse-sub" id="strength-history-summary">No check-ins in this period yet</span>
+                            </div>
+                            <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                        </button>
+                        <div id="strength-history-body" class="prog-collapse-body hidden">
+                            <div id="strength-inputs-list" class="max-h-[320px] overflow-y-auto"></div>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Calories Sub-Panel -->
                 <div id="sub-panel-calories" role="tabpanel" aria-labelledby="sub-tab-calories-btn" class="hidden progress-grid">
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="cal-trend-avg">Avg: --</span></div>
+                    <div class="card span-full" id="cal-trend-card">
+                        <div class="card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title"><span>Daily Calories Over Time</span></h3>
+                                <p class="tiny muted mt-0.5">Daily intake vs your 7-day rolling average</p>
+                            </div>
+                            <span class="small muted shrink-0" id="cal-trend-avg">Avg: --</span>
+                        </div>
                         <div class="chart" id="calorie-trend-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:var(--text);height:2px;width:14px"></i>7-day average</span></div>
                     </div>
-                    <div class="card span-full">
-                        <div class="card-head"><h3 class="card-title"><span>Last 4 weeks</span></h3></div>
+                    <div class="card span-full" id="cal-heatmap-card">
+                        <div class="card-head">
+                            <div class="min-w-0">
+                                <h3 class="card-title"><span>4-Week Consistency</span></h3>
+                                <p class="tiny muted mt-0.5">Tap any day to jump to its food log</p>
+                            </div>
+                            <span class="tiny muted num shrink-0" id="cal-heatmap-summary"></span>
+                        </div>
                         <div class="heat" id="weekly-cal-heatmap"></div>
                         <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 tiny muted">
                             <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(43,122,75,.30)"></span> under goal</span>
                             <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:var(--ink-kcal)"></span> on target</span>
-                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(166,123,46,.55)"></span> over</span>
+                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(166,123,46,.55)"></span> over goal</span>
                         </div>
                     </div>
                 </div>

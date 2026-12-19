@@ -1652,7 +1652,7 @@ function toggleMeasurementsForm(forceState?: boolean): void {
         }
     }
     if (toggleText) {
-        toggleText.innerText = measurementsFormOpen ? 'Hide tape form' : 'Log tape measurements';
+        toggleText.innerText = measurementsFormOpen ? 'Hide measurements' : 'Add measurements';
     }
 }
 
@@ -1706,10 +1706,7 @@ function previewNavyBodyFat(): void {
 function formatBodyCompMarkup(out: BodyCompositionOutput): string {
     const parts: string[] = [];
     if (out.bodyFatPct !== null && out.bodyFatPct !== undefined) {
-        parts.push(`Navy BF: <b>${out.bodyFatPct}%</b>${out.bodyFatCategory ? ` (${escapeHTML(out.bodyFatCategory)})` : ''}`);
-    }
-    if (out.whtr !== null && out.whtr !== undefined) {
-        parts.push(`Waist/Height: <b>${out.whtr}</b>${out.whtrStatus ? ` (${escapeHTML(out.whtrStatus)})` : ''}`);
+        parts.push(`Body fat: <b>${out.bodyFatPct}%</b>${out.bodyFatCategory ? ` (${escapeHTML(out.bodyFatCategory)})` : ''}`);
     }
     if (out.leanMassKg !== null && out.leanMassKg !== undefined) {
         const isKg: boolean = appState.bodyProfile?.unit === 'kg';
@@ -1718,12 +1715,12 @@ function formatBodyCompMarkup(out: BodyCompositionOutput): string {
             : `${(out.leanMassKg * LB_PER_KG).toFixed(1)} lbs`;
         parts.push(`Lean mass: <b>${lbmDisp}</b>`);
     }
-    if (out.ffmi !== null && out.ffmi !== undefined) {
-        parts.push(`FFMI: <b>${out.ffmi}</b>`);
+    if (out.whtr !== null && out.whtr !== undefined) {
+        parts.push(`Waist ratio: <b>${out.whtr}</b>${out.whtrStatus ? ` (${escapeHTML(out.whtrStatus)})` : ''}`);
     }
     return parts.length
         ? `<div class="small num">${parts.join(' · ')}</div>`
-        : `<div class="tiny muted">Enter waist + neck${appState.bodyProfile?.sex === 'female' ? ' + hip' : ''} for U.S. Navy body-fat estimation.</div>`;
+        : `<div class="tiny muted">Enter waist &amp; neck${appState.bodyProfile?.sex === 'female' ? ' &amp; hip' : ''} to estimate body fat %.</div>`;
 }
 
 function renderLatestMeasurementSummary(resEl: any): void {
@@ -1843,8 +1840,8 @@ function renderBodyMeasurementsCard(): void {
         if (rec.hip) metrics.push(`Hip ${rec.hip}${rec.unit}`);
         if (rec.chest) metrics.push(`Chest ${rec.chest}${rec.unit}`);
         if (rec.arm) metrics.push(`Arm ${rec.arm}${rec.unit}`);
-        if (rec.bodyFatPct) metrics.push(`BF ${rec.bodyFatPct}%`);
-        if (rec.whtr) metrics.push(`WHtR ${rec.whtr}`);
+        if (rec.bodyFatPct) metrics.push(`${rec.bodyFatPct}% body fat`);
+        if (rec.whtr) metrics.push(`Waist ratio ${rec.whtr}`);
 
         row.innerHTML = `
             <div class="min-w-0 flex-1">
