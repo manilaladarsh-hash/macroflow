@@ -4438,7 +4438,192 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return micros;
     };
 
-    return {
+    const convertExplicitServingUnitFallback = (
+        qty: number,
+        rawUnit: string
+    ): [number, 'g' | 'ml', boolean] | null => {
+        if (!Number.isFinite(qty) || qty <= 0) return null;
+        const cleaned = rawUnit.trim().toLowerCase().replace(/[^a-z]+/g, '');
+        if (['g', 'gm', 'gms', 'gram', 'grams', 'grm'].includes(cleaned)) return [qty, 'g', false];
+        if (['ml', 'mls', 'mlt', 'millilitre', 'millilitres', 'milliliter', 'milliliters'].includes(cleaned)) {
+            return [qty, 'ml', false];
+        }
+        if (cleaned === 'cl') return [round1(qty * 10), 'ml', true];
+        if (['l', 'liter', 'liters', 'litre', 'litres'].includes(cleaned)) return [round1(qty * 1000), 'ml', true];
+        if (['oz', 'ounce', 'ounces', 'onz'].includes(cleaned)) return [round1(qty * 28.3495), 'g', true];
+        if (['floz', 'fluidounce', 'fluidounces', 'foz'].includes(cleaned)) return [round1(qty * 29.5735), 'ml', true];
+        if (['lb', 'lbs', 'pound', 'pounds'].includes(cleaned)) return [round1(qty * 453.592), 'g', true];
+        if (['tbsp', 'tbs', 'tablespoon', 'tablespoons'].includes(cleaned)) return [round1(qty * 15), 'g', true];
+        if (['tsp', 'teaspoon', 'teaspoons'].includes(cleaned)) return [round1(qty * 5), 'g', true];
+        if (['cup', 'cups'].includes(cleaned)) return [round1(qty * 240), 'ml', true];
+        return null;
+    };
+
+    const parseHouseholdServingFallback = (
+        text: string,
+        isLiquidHint: boolean
+    ): [number, number, 'g' | 'ml'] | null => {
+        const len = text.length;
+        const isDigit = (ch: string): boolean => ch >= '0' && ch <= '9';
+        const isAlpha = (ch: string): boolean => (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+        let i = 0;
+        while (i < len) {
+            if (isDigit(text[i])) {
+                if (i > 0 && isAlpha(text[i - 1])) {
+                    while (i < len && (isDigit(text[i]) || text[i] === '.' || text[i] === ',')) i += 1;
+                    continue;
+                }
+                const start = i;
+                let sawDec = false;
+                while (i < len) {
+                    if (isDigit(text[i])) {
+                        i += 1;
+                    } else if ((text[i] === '.' || text[i] === ',') && !sawDec && i + 1 < len && isDigit(text[i + 1])) {
+                        sawDec = true;
+                        i += 1;
+                    } else {
+                        break;
+                    }
+                }
+                let count = Number(text.slice(start, i).replace(',', '.'));
+                if (i < len && text[i] === '/' && !sawDec) {
+                    const dStart = i + 1;
+                    let dEnd = dStart;
+                    while (dEnd < len && isDigit(text[dEnd])) dEnd += 1;
+                    if (dEnd > dStart) {
+                        const dVal = Number(text.slice(dStart, dEnd));
+                        if (Number.isFinite(count) && Number.isFinite(dVal) && dVal > 0) {
+                            count = count / dVal;
+                            i = dEnd;
+                        }
+                    }
+                }
+                let uStart = i;
+                while (uStart < len && /\s/.test(text[uStart])) uStart += 1;
+                let uEnd = uStart;
+                while (uEnd < len && isAlpha(text[uEnd])) uEnd += 1;
+                if (uEnd > uStart && Number.isFinite(count) && count > 0) {
+                    const word = text.slice(uStart, uEnd).toLowerCase();
+                    let mapped: [number, 'g' | 'ml'] | null = null;
+                    if (['tsp', 'tsps', 'teaspoon', 'teaspoons'].includes(word)) {
+                        mapped = [round1(count * 5), 'g'];
+                    } else if (['tbsp', 'tbsps', 'tbs', 'tablespoon', 'tablespoons'].includes(word)) {
+                        mapped = [round1(count * 15), 'g'];
+                    } else if (['cup', 'cups'].includes(word)) {
+                        mapped = isLiquidHint ? [round1(count * 240), 'ml'] : [round1(count * 150), 'g'];
+                    }
+                    if (mapped && mapped[0] >= 1 && mapped[0] <= 1000) {
+                        return [count, mapped[0], mapped[1]];
+                    }
+                }
+            } else {
+                i += 1;
+            }
+        }
+        return null;
+    };
+
+    const hasAsciiPhraseFallback = (haystackLower: string, phrases: readonly string[]): boolean => {
+        const isAlnum = (ch: string): boolean =>
+            (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
+        for (const p of phrases) {
+            if (!p || p.length > haystackLower.length) continue;
+            let start = 0;
+            while (start <= haystackLower.length - p.length) {
+                const pos = haystackLower.indexOf(p, start);
+                if (pos < 0) break;
+                const beforeOk = pos === 0 || !isAlnum(haystackLower[pos - 1]);
+                const afterIdx = pos + p.length;
+                const afterOk = afterIdx === haystackLower.length || !isAlnum(haystackLower[afterIdx]);
+                if (beforeOk && afterOk) return true;
+                start = pos + 1;
+            }
+        }
+        return false;
+    };
+
+    const isBogusSpoonServingLabelFallback = (label: string, servingQty: number): boolean => {
+        const lower = label.trim().toLowerCase();
+        if (!lower) return false;
+        const hasTsp = hasAsciiPhraseFallback(lower, ['tsp', 'teaspoon', 'teaspoons']);
+        const hasTbsp = hasAsciiPhraseFallback(lower, ['tbsp', 'tablespoon', 'tablespoons']);
+        if (!hasTsp && !hasTbsp) return false;
+        const hh = parseHouseholdServingFallback(lower, false);
+        const count = hh ? hh[0] : 1;
+        if (hasTsp && count <= 2.5 && servingQty > 20) return true;
+        if (hasTbsp && count <= 2.5 && servingQty > 50) return true;
+        return false;
+    };
+
+    const isAlcoholProductNameFallback = (lower: string): boolean =>
+        hasAsciiPhraseFallback(lower, [
+            'beer', 'wine', 'vodka', 'whiskey', 'whisky', 'gin', 'rum', 'tequila', 'brandy',
+            'liqueur', 'cider', 'alcohol', 'sake', 'soju', 'champagne', 'prosecco', 'ale', 'lager',
+            'stout', 'ipa', 'cocktail', 'bourbon', 'scotch', 'cognac', 'vermouth', 'mezcal',
+            'spritz', 'seltzer', 'aperitif', 'biere', 'bière', 'vin', 'cidre', 'birra', 'cerveza',
+            'bier', 'wein', 'extract', 'essence', 'bitters', 'vinegar', 'kombucha', 'blonde',
+            'baileys', 'mirin', 'sangria'
+        ]);
+
+    const isPolyolOrSweetenerNameFallback = (lower: string): boolean =>
+        hasAsciiPhraseFallback(lower, [
+            'sugar free', 'sugar-free', 'sans sucre', 'zuckerfrei', 'sin azucar', 'sin azúcar',
+            'erythritol', 'xylitol', 'sorbitol', 'maltitol', 'stevia', 'monk fruit', 'allulose',
+            'tagatosa', 'tagatose', 'sweetener', 'chewing gum', 'gum', 'mint', 'mints', 'pastille',
+            'lozenge', 'keto', 'low carb', 'zero sugar', 'no added sugar', 'no sugar', 'konjac',
+            'shirataki', 'fiber one', 'fibre one', 'all-bran', 'all bran', 'david protein', 'epg',
+            'pure via', 'alusweet', 'canderel'
+        ]);
+
+    const isNutButterOilOrSweetNameFallback = (lower: string): boolean =>
+        hasAsciiPhraseFallback(lower, [
+            'peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'hazelnut spread',
+            'nutella', 'tahini', 'olive oil', 'coconut oil', 'sunflower oil', 'canola oil',
+            'vegetable oil', 'avocado oil', 'ghee', 'butter', 'chocolate', 'cookie', 'cookies',
+            'biscuit', 'biscuits', 'chips', 'crisps', 'candy', 'gummy', 'gummies', 'ice cream',
+            'mayonnaise', 'mayo'
+        ]);
+
+    const highDensityDryBandFallback = (lower: string): [number, number] | null => {
+        if (hasAsciiPhraseFallback(lower, [
+            'milk', 'almondmilk', 'oatmilk', 'soymilk', 'drink', 'beverage', 'water', 'soda',
+            'juice', 'smoothie', 'shake', 'yogurt', 'yoghurt', 'ice cream', 'gelato', 'soup',
+            'broth', 'stew', 'curry', 'sauce', 'salsa', 'dip', 'dressing', 'ketchup', 'cooked',
+            'boiled', 'steamed', 'prepared', 'bowl', 'meal', 'frozen', 'canned', 'spray', 'tea',
+            'coffee', 'bread', 'bun', 'roll', 'bagel', 'tortilla', 'wrap', 'cake', 'pie', 'pizza',
+            'sandwich', 'burger', 'light', 'lite', 'low fat', 'fat free', 'zero', 'diet',
+            'david protein'
+        ])) {
+            return null;
+        }
+        if (hasAsciiPhraseFallback(lower, [
+            'olive oil', 'coconut oil', 'avocado oil', 'sunflower oil', 'canola oil',
+            'rapeseed oil', 'vegetable oil', 'sesame oil', 'mustard oil', 'peanut oil', 'ghee',
+            'clarified butter'
+        ])) {
+            return [700, 920];
+        }
+        if (hasAsciiPhraseFallback(lower, [
+            'peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'nutella',
+            'hazelnut spread', 'tahini', 'mayonnaise', 'mayo', 'almonds', 'walnuts', 'pecans',
+            'cashews', 'pistachios', 'peanuts', 'hazelnuts', 'macadamia'
+        ])) {
+            return [460, 760];
+        }
+        if (hasAsciiPhraseFallback(lower, [
+            'protein bar', 'energy bar', 'granola bar', 'potato chips', 'tortilla chips',
+            'doritos', 'pringles', 'dark chocolate', 'milk chocolate', 'chocolate bar',
+            'rolled oats', 'instant oats', 'oatmeal', 'granola', 'whey protein', 'whey isolate',
+            'protein powder', 'crackers', 'biscuit', 'biscuits', 'cookie', 'cookies'
+        ])) {
+            return [320, 640];
+        }
+        return null;
+    };
+
+    const isLabelRoundedFallback = (v: number): boolean => Math.abs(v * 2 - Math.round(v * 2)) < 0.02;
+
+    const api = {
         raw: null,
         runSelfTests: (): boolean => true,
         gtinCheckDigit,
@@ -4627,19 +4812,141 @@ function createMacroFlowJsFallback(): RustWasmApi {
         },
         normalizeUsdaNutrients: (f: Record<string, unknown>, id: string): FoodItem => {
             const obj = asObj(f);
-            return {
-                id,
-                name: String(obj.description || 'USDA Food'),
-                calories: 0, protein: 0, carbs: 0, fats: 0, servingSize: 100, servingUnit: 'g', store: 'USDA'
+            const nutrients = Array.isArray(obj.foodNutrients) ? obj.foodNutrients : [];
+            const lookupNutrient = (targetId: number): number | null => {
+                for (const rawN of nutrients) {
+                    const nObj = asObj(rawN);
+                    const inner = asObj(nObj.nutrient);
+                    const nidRaw = valToF64(nObj.nutrientId) ?? valToF64(inner.id);
+                    if (nidRaw !== null && Math.trunc(nidRaw) === targetId) {
+                        const amt = valToF64(nObj.value) ?? valToF64(nObj.amount);
+                        if (amt !== null) return amt;
+                    }
+                }
+                return null;
             };
+            const findNutrient = (ids: readonly number[]): number => {
+                for (const target of ids) {
+                    const v = lookupNutrient(target);
+                    if (v !== null) return v;
+                }
+                return 0;
+            };
+            const rawSize = valToF64(obj.servingSize) ?? 0;
+            const rawUnitStr = valToStr(obj.servingSizeUnit);
+            let size = 100;
+            let servingUnit = 'g';
+            if (rawSize > 0) {
+                const conv = convertExplicitServingUnitFallback(rawSize, rawUnitStr);
+                if (conv) {
+                    size = conv[0];
+                    servingUnit = conv[1];
+                } else {
+                    size = rawSize;
+                    servingUnit = rawUnitStr.trim() || 'g';
+                }
+            } else {
+                const tr = rawUnitStr.trim();
+                const lower = tr.toLowerCase();
+                servingUnit = lower === 'ml' || lower === 'mlt' ? 'ml' : tr || 'g';
+            }
+            const scale = size / 100;
+            const store = valToStr(obj.brandOwner) || 'USDA FDC';
+            const vitaRae = lookupNutrient(1106);
+            const vitaIu = lookupNutrient(1104);
+            const vita = vitaRae !== null ? vitaRae * scale : vitaIu !== null ? vitaIu * 0.3 * scale : 0;
+            const vitdMcg = lookupNutrient(1114);
+            const vitdIu = lookupNutrient(1110);
+            const vitd = vitdMcg !== null ? vitdMcg * scale : vitdIu !== null ? vitdIu * 0.025 * scale : 0;
+            const p100 = Math.max(0, findNutrient([1003]));
+            const c100 = Math.max(0, findNutrient([1005]));
+            const f100 = Math.max(0, findNutrient([1004]));
+            const fib100 = Math.max(0, findNutrient([1079]));
+            let kcalServing = findNutrient([1008, 2047, 2048]) * scale;
+            if (kcalServing <= 0.5 && (p100 > 0 || c100 > 0 || f100 > 0)) {
+                const ln = asObj(obj.labelNutrients);
+                const lnCal = valToF64(asObj(ln.calories).value);
+                if (lnCal !== null && lnCal > 0.5) {
+                    kcalServing = lnCal;
+                } else {
+                    const atw100 = 4 * p100 + 4 * Math.max(0, c100 - fib100) + 2 * fib100 + 9 * f100;
+                    if (atw100 >= 15) kcalServing = atw100 * scale;
+                }
+            }
+            return api.normalizeNutritionObject(
+                {
+                    name: obj.description ?? null,
+                    calories: Math.round(kcalServing),
+                    protein: round1(p100 * scale),
+                    carbs: round1(c100 * scale),
+                    fats: round1(f100 * scale),
+                    fiber: round1(fib100 * scale),
+                    sugar: round1(findNutrient([2000, 1063]) * scale),
+                    addedSugar: round1(findNutrient([1235]) * scale),
+                    saturatedFat: round1(findNutrient([1258]) * scale),
+                    servingSize: size,
+                    servingUnit,
+                    store,
+                    type: 'USDA',
+                    barcode: valToStr(obj.gtinUpc),
+                    micros: {
+                        vita,
+                        vitc: findNutrient([1162]) * scale,
+                        vitd,
+                        vite: findNutrient([1109]) * scale,
+                        vitk: findNutrient([1185]) * scale,
+                        thiamin: findNutrient([1165]) * scale,
+                        riboflavin: findNutrient([1166]) * scale,
+                        niacin: findNutrient([1167]) * scale,
+                        pantothenic: findNutrient([1170]) * scale,
+                        vitb6: findNutrient([1175]) * scale,
+                        biotin: findNutrient([1176]) * scale,
+                        folate: findNutrient([1186, 1187]) * scale,
+                        vitb12: findNutrient([1178]) * scale,
+                        calcium: findNutrient([1087]) * scale,
+                        iron: findNutrient([1089]) * scale,
+                        magnesium: findNutrient([1090]) * scale,
+                        phosphorus: findNutrient([1091]) * scale,
+                        potassium: findNutrient([1092]) * scale,
+                        sodium: findNutrient([1093]) * scale,
+                        zinc: findNutrient([1095]) * scale,
+                        selenium: findNutrient([1103]) * scale,
+                        copper: findNutrient([1098]) * scale,
+                        manganese: findNutrient([1101]) * scale,
+                        iodine: findNutrient([1100]) * scale,
+                        chromium: findNutrient([1096]) * scale,
+                        molybdenum: findNutrient([1102]) * scale
+                    }
+                },
+                id
+            );
         },
         foodFromUsdaBranded: (f: Record<string, unknown>, code: string, id: string): FoodItem => {
             const obj = asObj(f);
-            return {
-                id,
-                name: String(obj.description || 'USDA Branded'),
-                barcode: code, calories: 0, protein: 0, carbs: 0, fats: 0, servingSize: 100, servingUnit: 'g', store: 'USDA'
-            };
+            const rawSize = valToF64(obj.servingSize) ?? 0;
+            const rawUnit = valToStr(obj.servingSizeUnit);
+            const modified: Record<string, unknown> = { ...obj };
+            const conv = convertExplicitServingUnitFallback(rawSize, rawUnit);
+            if (conv) {
+                modified.servingSize = conv[0];
+                modified.servingSizeUnit = conv[1];
+            } else {
+                const lower = rawUnit.trim().toLowerCase();
+                modified.servingSizeUnit = lower === 'ml' || lower === 'mlt' ? 'ml' : 'g';
+            }
+            const food = api.normalizeUsdaNutrients(modified, id);
+            const brandRaw = valToStr(obj.brandName) || valToStr(obj.brandOwner);
+            const brand = titleCaseIfShouting(brandRaw);
+            const desc = titleCaseIfShouting(valToStr(obj.description));
+            const servingSize = typeof food.servingSize === 'number' ? food.servingSize : 100;
+            food.name = desc || 'USDA product';
+            food.brand = brand;
+            food.store = brand || 'USDA';
+            food.type = 'USDA Branded';
+            food.barcode = String(code || '');
+            food.servingQuantity = servingSize;
+            food.servingLabel = valToStr(obj.householdServingFullText).trim();
+            return food;
         },
         offNumber: (n: Record<string, unknown> | null | undefined, key: string): number | null => {
             if (!n || typeof n !== 'object') return null;
@@ -4705,37 +5012,96 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 name = titleCaseIfShouting(rawName.trim());
             }
             const brand = titleCaseIfShouting(valToStr(p.brands).split(',')[0].trim());
+            const nameLower = name.toLowerCase();
             const servingSizeRaw = valToStr(p.serving_size).trim();
             const quantityRaw = valToStr(p.quantity).trim();
-            const explicitQty = valToF64(p.serving_quantity);
-            const hasExplicitQty = explicitQty !== null && explicitQty > 0;
+            const explicitQtyRaw = valToF64(p.serving_quantity);
+            const explicitQty = explicitQtyRaw !== null && explicitQtyRaw > 0 ? explicitQtyRaw : null;
+            const expUnitRaw = valToStr(p.serving_quantity_unit);
+            const productQtyUnitIsMl = valToStr(p.product_quantity_unit).trim().toLowerCase() === 'ml';
+            const isLiquidHint =
+                productQtyUnitIsMl ||
+                hasAsciiPhraseFallback(nameLower, [
+                    'milk', 'almondmilk', 'oatmilk', 'soymilk', 'juice', 'water', 'soda', 'cola',
+                    'drink', 'beverage', 'tea', 'coffee', 'broth', 'lassi', 'shake', 'smoothie',
+                    'kefir', 'beer', 'wine', 'cider', 'oil'
+                ]);
             const parsedServing = parseWeight(servingSizeRaw);
+            const parsedHousehold = !parsedServing
+                ? parseHouseholdServingFallback(servingSizeRaw, isLiquidHint)
+                : null;
             const parsedPackRaw = parseWeight(quantityRaw);
             const parsedPack =
                 parsedPackRaw && parsedPackRaw[0] >= 10 && parsedPackRaw[0] <= (parsedPackRaw[1] === 'ml' ? 500 : 250)
                     ? parsedPackRaw
                     : null;
-            const servingQty = hasExplicitQty
-                ? explicitQty!
-                : parsedServing
-                  ? parsedServing[0]
-                  : parsedPack
-                    ? parsedPack[0]
-                    : 0;
-            const expUnit = valToStr(p.serving_quantity_unit).trim().toLowerCase();
-            const unit =
-                expUnit === 'ml'
-                    ? 'ml'
-                    : expUnit === 'g'
-                      ? 'g'
-                      : parsedServing?.[1] === 'ml'
-                        ? 'ml'
-                        : !servingSizeRaw && parsedPack?.[1] === 'ml'
-                          ? 'ml'
-                          : !servingSizeRaw && valToStr(p.product_quantity_unit).trim().toLowerCase() === 'ml'
+            const explicitConverted =
+                explicitQty !== null ? convertExplicitServingUnitFallback(explicitQty, expUnitRaw) : null;
+
+            let servingQty = 0;
+            let unit: 'g' | 'ml' = 'g';
+            if (explicitConverted) {
+                const [cq, cu, isNonMetric] = explicitConverted;
+                if (isNonMetric) {
+                    if (parsedServing) {
+                        servingQty = parsedServing[0];
+                        unit = parsedServing[1];
+                    } else {
+                        servingQty = cq;
+                        unit = cu;
+                    }
+                } else if (cq <= 4 && parsedServing && parsedServing[0] >= 5) {
+                    servingQty = parsedServing[0];
+                    unit = parsedServing[1];
+                } else if (cq <= 4 && parsedHousehold && Math.abs(cq - parsedHousehold[0]) < 0.05) {
+                    servingQty = parsedHousehold[1];
+                    unit = parsedHousehold[2];
+                } else {
+                    servingQty = cq;
+                    unit = cu;
+                }
+            } else if (explicitQty !== null) {
+                if (parsedServing) {
+                    if (explicitQty <= 4 && parsedServing[0] >= 5) {
+                        servingQty = parsedServing[0];
+                        unit = parsedServing[1];
+                    } else {
+                        servingQty = explicitQty;
+                        unit = parsedServing[1];
+                    }
+                } else if (parsedHousehold && explicitQty <= 4 && Math.abs(explicitQty - parsedHousehold[0]) < 0.05) {
+                    servingQty = parsedHousehold[1];
+                    unit = parsedHousehold[2];
+                } else {
+                    servingQty = explicitQty;
+                    unit =
+                        !servingSizeRaw && parsedPack?.[1] === 'ml'
                             ? 'ml'
-                            : 'g';
-            const servingLabel = servingSizeRaw || (!hasExplicitQty && parsedPack ? quantityRaw : '');
+                            : !servingSizeRaw && productQtyUnitIsMl
+                              ? 'ml'
+                              : 'g';
+                }
+            } else if (parsedServing) {
+                servingQty = parsedServing[0];
+                unit = parsedServing[1];
+            } else if (parsedHousehold) {
+                servingQty = parsedHousehold[1];
+                unit = parsedHousehold[2];
+            } else if (parsedPack) {
+                servingQty = parsedPack[0];
+                unit = parsedPack[1];
+            } else {
+                servingQty = 0;
+                unit = !servingSizeRaw && productQtyUnitIsMl ? 'ml' : 'g';
+            }
+
+            const rawServingLabel = servingSizeRaw || (explicitQty === null && parsedPack ? quantityRaw : '');
+            const servingLabel = isBogusSpoonServingLabelFallback(rawServingLabel, servingQty)
+                ? servingQty > 0 && Math.abs(servingQty - 100) > 0.05
+                    ? `1 serving (${formatAmount(servingQty)} ${unit})`
+                    : ''
+                : rawServingLabel;
+
             const per100 = (k: string): number | null => {
                 const v = offNum(`${k}_100g`);
                 if (v !== null) return v;
@@ -4745,22 +5111,192 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 }
                 return null;
             };
-            const rawP = per100('proteins'), rawC = per100('carbohydrates'), rawF = per100('fat');
-            let kcal =
-                offNum('energy-kcal_100g') ??
+            const rawP = per100('proteins');
+            const rawC = per100('carbohydrates');
+            const rawF = per100('fat');
+            const rawFib = per100('fiber');
+            const rawSug = per100('sugars');
+            const rawAddSug = per100('added-sugars');
+            const rawSat = per100('saturated-fat');
+
+            const kcal100Direct = offNum('energy-kcal_100g');
+            const kcalSrvDirect = offNum('energy-kcal_serving');
+
+            let kcal: number | null =
+                kcal100Direct ??
                 (offNum('energy-kj_100g') !== null ? offNum('energy-kj_100g')! / 4.184 : null) ??
                 (offNum('energy_100g') !== null ? offNum('energy_100g')! / 4.184 : null);
             if (kcal === null && servingQty > 0) {
                 const sk =
-                    offNum('energy-kcal_serving') ??
+                    kcalSrvDirect ??
                     (offNum('energy-kj_serving') !== null ? offNum('energy-kj_serving')! / 4.184 : null) ??
                     (offNum('energy_serving') !== null ? offNum('energy_serving')! / 4.184 : null);
                 if (sk !== null) kcal = (sk * 100) / servingQty;
             }
-            if (kcal === null) {
-                const pv = Math.max(0, rawP ?? 0), cv = Math.max(0, rawC ?? 0), fv = Math.max(0, rawF ?? 0);
-                if (pv > 0 || cv > 0 || fv > 0) kcal = 4 * pv + 4 * cv + 9 * fv;
+
+            let pVal = Math.max(0, rawP ?? 0);
+            let cVal = Math.max(0, rawC ?? 0);
+            let fVal = Math.max(0, rawF ?? 0);
+            let fibVal = Math.max(0, rawFib ?? 0);
+            let sugVal = Math.max(0, rawSug ?? 0);
+            let addSugVal = Math.max(0, rawAddSug ?? 0);
+            let satVal = Math.max(0, rawSat ?? 0);
+
+            const hadExplicitKcal = kcal !== null;
+            if (kcal === null && (pVal > 0 || cVal > 0 || fVal > 0)) {
+                kcal = 4 * pVal + 4 * cVal + 9 * fVal;
             }
+
+            if (kcal !== null) {
+                let k = kcal;
+                const isAlc = isAlcoholProductNameFallback(nameLower);
+                const isPoly = isPolyolOrSweetenerNameFallback(nameLower);
+
+                let mass = pVal + cVal + fVal;
+                if (mass > 103 && fibVal > 0 && pVal + Math.max(0, cVal - fibVal) + fVal <= 102) {
+                    const reduce = Math.min(mass - 100, fibVal);
+                    cVal = Math.max(fibVal, cVal - reduce);
+                    sugVal = Math.min(sugVal, cVal);
+                    mass = pVal + cVal + fVal;
+                }
+                if (mass > 110) {
+                    kcal = null;
+                } else {
+                    if (mass > 103) {
+                        const scaleM = 100 / mass;
+                        pVal *= scaleM;
+                        cVal *= scaleM;
+                        fVal *= scaleM;
+                        fibVal = Math.min(fibVal, cVal);
+                        sugVal = Math.min(sugVal, cVal);
+                        satVal = Math.min(satVal, fVal);
+                        mass = pVal + cVal + fVal;
+                    }
+
+                    const servingMatches100 =
+                        kcal100Direct !== null &&
+                        kcalSrvDirect !== null &&
+                        servingQty >= 5 &&
+                        servingQty <= 75 &&
+                        k > 20 &&
+                        Math.abs(k - kcalSrvDirect) <= Math.max(k * 0.02, 1.5) &&
+                        (k * 100) / servingQty <= 910 &&
+                        (mass * 100) / servingQty <= 104;
+
+                    let dryPerServingSig = false;
+                    if (
+                        !servingMatches100 &&
+                        unit === 'g' &&
+                        servingQty >= 5 &&
+                        servingQty <= 70 &&
+                        mass >= 3 &&
+                        mass < 65 &&
+                        k < 310 &&
+                        isLabelRoundedFallback(pVal) &&
+                        isLabelRoundedFallback(cVal) &&
+                        isLabelRoundedFallback(fVal)
+                    ) {
+                        const band = highDensityDryBandFallback(nameLower);
+                        if (band) {
+                            const factor = 100 / servingQty;
+                            const sc = k * factor;
+                            const sm = mass * factor;
+                            dryPerServingSig = sc >= band[0] && sc <= band[1] && sm >= 55 && sm <= 104;
+                        }
+                    }
+
+                    if (servingMatches100 || dryPerServingSig) {
+                        const factor = 100 / servingQty;
+                        k = Math.min(900, k * factor);
+                        pVal *= factor;
+                        cVal *= factor;
+                        fVal *= factor;
+                        fibVal *= factor;
+                        sugVal *= factor;
+                        addSugVal *= factor;
+                        satVal *= factor;
+                        mass = pVal + cVal + fVal;
+                        if (mass > 100) {
+                            const sm = 100 / mass;
+                            pVal *= sm;
+                            cVal *= sm;
+                            fVal *= sm;
+                            mass = 100;
+                        }
+                        fibVal = Math.min(fibVal, cVal);
+                        sugVal = Math.min(sugVal, cVal);
+                        satVal = Math.min(satVal, fVal);
+                    }
+
+                    const atwG = 4 * pVal + 4 * cVal + 9 * fVal;
+                    const atwUs = 4 * pVal + 4 * Math.max(0, cVal - fibVal) + 2 * fibVal + 9 * fVal;
+                    const atwEu = 4 * pVal + 4 * cVal + 2 * fibVal + 9 * fVal;
+                    const atwLo = Math.min(atwUs, atwG);
+                    const atwHi = Math.max(atwEu, atwG);
+
+                    if (hadExplicitKcal && k <= 0.5 && atwLo >= 20 && !isPoly) {
+                        k = atwUs;
+                    }
+
+                    if (k > 905) {
+                        const asKcal = k / 4.184;
+                        if (asKcal <= 905 && (atwHi < 15 || (asKcal >= atwLo * 0.7 && asKcal <= atwHi * 1.3))) {
+                            k = asKcal;
+                        } else if (atwUs >= 10 && atwUs <= 905) {
+                            k = atwUs;
+                        } else {
+                            kcal = null;
+                        }
+                    } else if (!isAlc && atwHi >= 30 && k / atwHi >= 3.3 && k / Math.max(atwLo, 1) <= 5.2) {
+                        k /= 4.184;
+                    }
+
+                    if (kcal !== null) {
+                        if (
+                            hadExplicitKcal &&
+                            k < atwLo * 0.15 &&
+                            atwLo >= 100 &&
+                            pVal > 55 &&
+                            isNutButterOilOrSweetNameFallback(nameLower)
+                        ) {
+                            kcal = null;
+                        } else if (hadExplicitKcal && !isPoly && atwLo >= 25 && k < atwLo * 0.72 && atwLo - k > 28) {
+                            k = atwUs;
+                            kcal = k;
+                        } else if (hadExplicitKcal && !isAlc && atwHi >= 15 && k > atwHi * 1.32 && k - atwHi > 35) {
+                            let fixedMixed = false;
+                            if (servingQty >= 10 && servingQty <= 80 && mass >= 2) {
+                                const factor = 100 / servingQty;
+                                if (mass * factor <= 102) {
+                                    const sp = pVal * factor;
+                                    const sc = cVal * factor;
+                                    const sf = fVal * factor;
+                                    const sfib = fibVal * factor;
+                                    const slo = 4 * sp + 4 * Math.max(0, sc - sfib) + 2 * sfib + 9 * sf;
+                                    const shi = 4 * sp + 4 * sc + 2 * sfib + 9 * sf;
+                                    if (k >= slo * 0.85 && k <= shi * 1.15) {
+                                        pVal = sp;
+                                        cVal = sc;
+                                        fVal = sf;
+                                        fibVal = Math.min(sfib, cVal);
+                                        sugVal = Math.min(sugVal * factor, cVal);
+                                        addSugVal *= factor;
+                                        satVal = Math.min(satVal * factor, fVal);
+                                        fixedMixed = true;
+                                    }
+                                }
+                            }
+                            if (!fixedMixed && mass >= 5) {
+                                k = atwUs;
+                            }
+                            kcal = k;
+                        } else {
+                            kcal = k;
+                        }
+                    }
+                }
+            }
+
             const pCode = valToStr(p.code);
             const code = pCode || String(scannedCode || '');
             const tags = Array.isArray(p.countries_tags) ? p.countries_tags : [];
@@ -4802,13 +5338,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const sourceUrl = urlCode
                 ? `https://${isIndian ? 'in' : 'world'}.openfoodfacts.org/product/${urlCode}`
                 : '';
-            const protein = round1(rawP ?? 0);
-            const carbs = round1(rawC ?? 0);
-            const fats = round1(rawF ?? 0);
-            const fiber = round1(per100('fiber') ?? 0);
-            const sugar = round1(per100('sugars') ?? 0);
-            const addedSugar = round1(per100('added-sugars') ?? 0);
-            const saturatedFat = round1(per100('saturated-fat') ?? 0);
+            const protein = round1(pVal);
+            const carbs = round1(cVal);
+            const fats = round1(fVal);
+            const fiber = round1(fibVal);
+            const sugar = round1(sugVal);
+            const addedSugar = round1(addSugVal);
+            const saturatedFat = round1(satVal);
             const netCarbs = round1(Math.max(0, carbs - fiber));
             const out: FoodItem = {
                 name: name || `Product ${code}`,
@@ -5222,4 +5758,5 @@ function createMacroFlowJsFallback(): RustWasmApi {
             if (typeof mountAppShell === 'function') mountAppShell();
         }
     };
+    return api;
 }

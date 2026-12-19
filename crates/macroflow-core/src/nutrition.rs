@@ -917,6 +917,33 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
     Value::Object(result)
 }
 
+fn convert_explicit_serving_unit(qty: f64, raw_unit: &str) -> Option<(f64, &'static str, bool)> {
+    if !qty.is_finite() || qty <= 0.0 {
+        return None;
+    }
+    let cleaned: String = raw_unit
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .collect();
+    match cleaned.as_str() {
+        "g" | "gm" | "gms" | "gram" | "grams" | "grm" => Some((qty, "g", false)),
+        "ml" | "mls" | "mlt" | "millilitre" | "millilitres" | "milliliter" | "milliliters" => {
+            Some((qty, "ml", false))
+        }
+        "cl" => Some((round1(qty * 10.0), "ml", true)),
+        "l" | "liter" | "liters" | "litre" | "litres" => Some((round1(qty * 1000.0), "ml", true)),
+        "oz" | "ounce" | "ounces" | "onz" => Some((round1(qty * 28.3495), "g", true)),
+        "floz" | "fluidounce" | "fluidounces" | "foz" => Some((round1(qty * 29.5735), "ml", true)),
+        "lb" | "lbs" | "pound" | "pounds" => Some((round1(qty * 453.592), "g", true)),
+        "tbsp" | "tbs" | "tablespoon" | "tablespoons" => Some((round1(qty * 15.0), "g", true)),
+        "tsp" | "teaspoon" | "teaspoons" => Some((round1(qty * 5.0), "g", true)),
+        "cup" | "cups" => Some((round1(qty * 240.0), "ml", true)),
+        _ => None,
+    }
+}
+
 pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
     let nutrients = fdc_food
         .get("foodNutrients")
@@ -955,17 +982,33 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
     };
 
     let raw_size = val_to_f64(fdc_food.get("servingSize")).unwrap_or(0.0);
-    let size = if raw_size > 0.0 { raw_size } else { 100.0 };
-    let scale = size / 100.0;
-
-    let serving_unit = {
-        let s = val_to_str(fdc_food.get("servingSizeUnit"));
-        if s.is_empty() {
+    let raw_unit_str = val_to_str(fdc_food.get("servingSizeUnit"));
+    let (size, serving_unit) = if raw_size > 0.0 {
+        if let Some((conv_qty, conv_unit, _)) = convert_explicit_serving_unit(raw_size, &raw_unit_str)
+        {
+            (conv_qty, conv_unit.to_string())
+        } else {
+            let u = if raw_unit_str.trim().is_empty() {
+                "g".to_string()
+            } else {
+                raw_unit_str.trim().to_string()
+            };
+            (raw_size, u)
+        }
+    } else {
+        let u = if raw_unit_str.trim().eq_ignore_ascii_case("ml")
+            || raw_unit_str.trim().eq_ignore_ascii_case("mlt")
+        {
+            "ml".to_string()
+        } else if raw_unit_str.trim().is_empty() {
             "g".to_string()
         } else {
-            s
-        }
+            raw_unit_str.trim().to_string()
+        };
+        (100.0, u)
     };
+    let scale = size / 100.0;
+
     let store = {
         let s = val_to_str(fdc_food.get("brandOwner"));
         if s.is_empty() {
@@ -993,13 +1036,34 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
         0.0
     };
 
+    let p_100 = find_nutrient(&[1003]).max(0.0);
+    let c_100 = find_nutrient(&[1005]).max(0.0);
+    let f_100 = find_nutrient(&[1004]).max(0.0);
+    let fib_100 = find_nutrient(&[1079]).max(0.0);
+    let mut kcal_serving = find_nutrient(&[1008, 2047, 2048]) * scale;
+    if kcal_serving <= 0.5 && (p_100 > 0.0 || c_100 > 0.0 || f_100 > 0.0) {
+        let label_cal = fdc_food
+            .get("labelNutrients")
+            .and_then(|ln| ln.get("calories"))
+            .and_then(|c| val_to_f64(c.get("value")))
+            .filter(|&v| v > 0.5);
+        if let Some(lc) = label_cal {
+            kcal_serving = lc;
+        } else {
+            let atw_100 = 4.0 * p_100 + 4.0 * (c_100 - fib_100).max(0.0) + 2.0 * fib_100 + 9.0 * f_100;
+            if atw_100 >= 15.0 {
+                kcal_serving = atw_100 * scale;
+            }
+        }
+    }
+
     let item = json!({
         "name": fdc_food.get("description").cloned().unwrap_or(Value::Null),
-        "calories": js_round(find_nutrient(&[1008, 2047, 2048]) * scale) as i64,
-        "protein": round1(find_nutrient(&[1003]) * scale),
-        "carbs": round1(find_nutrient(&[1005]) * scale),
-        "fats": round1(find_nutrient(&[1004]) * scale),
-        "fiber": round1(find_nutrient(&[1079]) * scale),
+        "calories": js_round(kcal_serving) as i64,
+        "protein": round1(p_100 * scale),
+        "carbs": round1(c_100 * scale),
+        "fats": round1(f_100 * scale),
+        "fiber": round1(fib_100 * scale),
         "sugar": round1(find_nutrient(&[2000, 1063]) * scale),
         "addedSugar": round1(find_nutrient(&[1235]) * scale),
         "saturatedFat": round1(find_nutrient(&[1258]) * scale),
@@ -1041,14 +1105,21 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
 }
 
 pub fn food_from_usda_branded(item: &Value, code: &str, fallback_id: &str) -> Value {
-    let raw_unit = val_to_str(item.get("servingSizeUnit")).to_ascii_lowercase();
-    let unit = if raw_unit == "ml" || raw_unit == "mlt" {
-        "ml"
-    } else {
-        "g"
-    };
+    let raw_size = val_to_f64(item.get("servingSize")).unwrap_or(0.0);
+    let raw_unit = val_to_str(item.get("servingSizeUnit"));
     let mut modified = item.as_object().cloned().unwrap_or_default();
-    modified.insert("servingSizeUnit".to_string(), json!(unit));
+    if let Some((conv_qty, conv_unit, _)) = convert_explicit_serving_unit(raw_size, &raw_unit) {
+        modified.insert("servingSize".to_string(), json!(conv_qty));
+        modified.insert("servingSizeUnit".to_string(), json!(conv_unit));
+    } else {
+        let lower = raw_unit.trim().to_ascii_lowercase();
+        let unit = if lower == "ml" || lower == "mlt" {
+            "ml"
+        } else {
+            "g"
+        };
+        modified.insert("servingSizeUnit".to_string(), json!(unit));
+    }
     let mut food = normalize_usda_nutrients(&Value::Object(modified), fallback_id);
     if let Some(obj) = food.as_object_mut() {
         let brand_raw = {
@@ -1415,6 +1486,235 @@ fn detect_off_product_region(p: &Value, code: &str) -> &'static str {
     ""
 }
 
+fn parse_household_serving_in_text(text: &str, is_liquid_hint: bool) -> Option<(f64, f64, &'static str)> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut i = 0;
+    while i < len {
+        if bytes[i].is_ascii_digit() {
+            if i > 0 && bytes[i - 1].is_ascii_alphabetic() {
+                while i < len && (bytes[i].is_ascii_digit() || bytes[i] == b'.' || bytes[i] == b',') {
+                    i += 1;
+                }
+                continue;
+            }
+            let start = i;
+            let mut saw_dec = false;
+            while i < len {
+                if bytes[i].is_ascii_digit() {
+                    i += 1;
+                } else if (bytes[i] == b'.' || bytes[i] == b',')
+                    && !saw_dec
+                    && i + 1 < len
+                    && bytes[i + 1].is_ascii_digit()
+                {
+                    saw_dec = true;
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            let num_slice = &text[start..i];
+            let mut count = if num_slice.contains(',') {
+                num_slice.replace(',', ".").parse::<f64>().ok()
+            } else {
+                num_slice.parse::<f64>().ok()
+            };
+            // Support simple fractions like "1/2 cup" or "1/4 tsp"
+            if i < len && bytes[i] == b'/' && !saw_dec {
+                let d_start = i + 1;
+                let mut d_end = d_start;
+                while d_end < len && bytes[d_end].is_ascii_digit() {
+                    d_end += 1;
+                }
+                if d_end > d_start {
+                    if let (Some(n_val), Ok(d_val)) = (count, text[d_start..d_end].parse::<f64>()) {
+                        if d_val > 0.0 {
+                            count = Some(n_val / d_val);
+                            i = d_end;
+                        }
+                    }
+                }
+            }
+            let mut u_start = i;
+            while u_start < len && bytes[u_start].is_ascii_whitespace() {
+                u_start += 1;
+            }
+            let mut u_end = u_start;
+            while u_end < len && bytes[u_end].is_ascii_alphabetic() {
+                u_end += 1;
+            }
+            if u_end > u_start {
+                if let Some(c_val) = count.filter(|x| x.is_finite() && *x > 0.0) {
+                    let word = text[u_start..u_end].to_ascii_lowercase();
+                    let mapped: Option<(f64, &'static str)> = match word.as_str() {
+                        "tsp" | "tsps" | "teaspoon" | "teaspoons" => Some((round1(c_val * 5.0), "g")),
+                        "tbsp" | "tbsps" | "tbs" | "tablespoon" | "tablespoons" => {
+                            Some((round1(c_val * 15.0), "g"))
+                        }
+                        "cup" | "cups" => {
+                            if is_liquid_hint {
+                                Some((round1(c_val * 240.0), "ml"))
+                            } else {
+                                Some((round1(c_val * 150.0), "g"))
+                            }
+                        }
+                        _ => None,
+                    };
+                    if let Some((metric_val, unit)) = mapped {
+                        if (1.0..=1000.0).contains(&metric_val) {
+                            return Some((c_val, metric_val, unit));
+                        }
+                    }
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+fn has_ascii_phrase(haystack_lower: &str, phrases: &[&str]) -> bool {
+    let hb = haystack_lower.as_bytes();
+    for &p in phrases {
+        let pb = p.as_bytes();
+        if pb.is_empty() || pb.len() > hb.len() {
+            continue;
+        }
+        let mut start = 0;
+        while let Some(pos) = haystack_lower[start..].find(p) {
+            let abs = start + pos;
+            let before_ok = abs == 0 || !hb[abs - 1].is_ascii_alphanumeric();
+            let after_idx = abs + pb.len();
+            let after_ok = after_idx == hb.len() || !hb[after_idx].is_ascii_alphanumeric();
+            if before_ok && after_ok {
+                return true;
+            }
+            start = abs + 1;
+            if start >= hb.len() {
+                break;
+            }
+        }
+    }
+    false
+}
+
+fn is_bogus_spoon_serving_label(label: &str, serving_qty: f64) -> bool {
+    let lower = label.trim().to_ascii_lowercase();
+    if lower.is_empty() {
+        return false;
+    }
+    let has_tsp = has_ascii_phrase(&lower, &["tsp", "teaspoon", "teaspoons"]);
+    let has_tbsp = has_ascii_phrase(&lower, &["tbsp", "tablespoon", "tablespoons"]);
+    if !has_tsp && !has_tbsp {
+        return false;
+    }
+    let parsed_hh = parse_household_serving_in_text(&lower, false);
+    let count = parsed_hh.map(|(c, _, _)| c).unwrap_or(1.0);
+    if has_tsp && count <= 2.5 && serving_qty > 20.0 {
+        return true;
+    }
+    if has_tbsp && count <= 2.5 && serving_qty > 50.0 {
+        return true;
+    }
+    false
+}
+
+fn is_alcohol_product_name(lower: &str) -> bool {
+    has_ascii_phrase(
+        lower,
+        &[
+            "beer", "wine", "vodka", "whiskey", "whisky", "gin", "rum", "tequila", "brandy",
+            "liqueur", "cider", "alcohol", "sake", "soju", "champagne", "prosecco", "ale", "lager",
+            "stout", "ipa", "cocktail", "bourbon", "scotch", "cognac", "vermouth", "mezcal",
+            "spritz", "seltzer", "aperitif", "biere", "bière", "vin", "cidre", "birra", "cerveza",
+            "bier", "wein", "extract", "essence", "bitters", "vinegar", "kombucha", "blonde",
+            "baileys", "mirin", "sangria",
+        ],
+    )
+}
+
+fn is_polyol_or_sweetener_name(lower: &str) -> bool {
+    has_ascii_phrase(
+        lower,
+        &[
+            "sugar free", "sugar-free", "sans sucre", "zuckerfrei", "sin azucar", "sin azúcar",
+            "erythritol", "xylitol", "sorbitol", "maltitol", "stevia", "monk fruit", "allulose",
+            "tagatosa", "tagatose", "sweetener", "chewing gum", "gum", "mint", "mints", "pastille",
+            "lozenge", "keto", "low carb", "zero sugar", "no added sugar", "no sugar", "konjac",
+            "shirataki", "fiber one", "fibre one", "all-bran", "all bran", "david protein", "epg",
+            "pure via", "alusweet", "canderel",
+        ],
+    )
+}
+
+fn is_nut_butter_oil_or_sweet_name(lower: &str) -> bool {
+    has_ascii_phrase(
+        lower,
+        &[
+            "peanut butter", "almond butter", "cashew butter", "nut butter", "hazelnut spread",
+            "nutella", "tahini", "olive oil", "coconut oil", "sunflower oil", "canola oil",
+            "vegetable oil", "avocado oil", "ghee", "butter", "chocolate", "cookie", "cookies",
+            "biscuit", "biscuits", "chips", "crisps", "candy", "gummy", "gummies", "ice cream",
+            "mayonnaise", "mayo",
+        ],
+    )
+}
+
+fn high_density_dry_band(lower: &str) -> Option<(f64, f64)> {
+    if has_ascii_phrase(
+        lower,
+        &[
+            "milk", "almondmilk", "oatmilk", "soymilk", "drink", "beverage", "water", "soda",
+            "juice", "smoothie", "shake", "yogurt", "yoghurt", "ice cream", "gelato", "soup",
+            "broth", "stew", "curry", "sauce", "salsa", "dip", "dressing", "ketchup", "cooked",
+            "boiled", "steamed", "prepared", "bowl", "meal", "frozen", "canned", "spray", "tea",
+            "coffee", "bread", "bun", "roll", "bagel", "tortilla", "wrap", "cake", "pie", "pizza",
+            "sandwich", "burger", "light", "lite", "low fat", "fat free", "zero", "diet",
+            "david protein",
+        ],
+    ) {
+        return None;
+    }
+    if has_ascii_phrase(
+        lower,
+        &[
+            "olive oil", "coconut oil", "avocado oil", "sunflower oil", "canola oil",
+            "rapeseed oil", "vegetable oil", "sesame oil", "mustard oil", "peanut oil", "ghee",
+            "clarified butter",
+        ],
+    ) {
+        return Some((700.0, 920.0));
+    }
+    if has_ascii_phrase(
+        lower,
+        &[
+            "peanut butter", "almond butter", "cashew butter", "nut butter", "nutella",
+            "hazelnut spread", "tahini", "mayonnaise", "mayo", "almonds", "walnuts", "pecans",
+            "cashews", "pistachios", "peanuts", "hazelnuts", "macadamia",
+        ],
+    ) {
+        return Some((460.0, 760.0));
+    }
+    if has_ascii_phrase(
+        lower,
+        &[
+            "protein bar", "energy bar", "granola bar", "potato chips", "tortilla chips",
+            "doritos", "pringles", "dark chocolate", "milk chocolate", "chocolate bar",
+            "rolled oats", "instant oats", "oatmeal", "granola", "whey protein", "whey isolate",
+            "protein powder", "crackers", "biscuit", "biscuits", "cookie", "cookies",
+        ],
+    ) {
+        return Some((320.0, 640.0));
+    }
+    None
+}
+
+fn is_label_rounded_val(v: f64) -> bool {
+    ((v * 2.0) - (v * 2.0).round()).abs() < 0.02
+}
+
 pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) -> Value {
     let empty_obj = json!({});
     let p = if product.is_object() {
@@ -1468,10 +1768,30 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     let brand_first = brands.split(',').next().unwrap_or("").trim();
     let brand = title_case_if_shouting(brand_first);
 
+    let name_lower = name.to_ascii_lowercase();
     let serving_size_raw = val_to_str(p.get("serving_size")).trim().to_string();
     let quantity_raw = val_to_str(p.get("quantity")).trim().to_string();
     let explicit_serving_qty = val_to_f64(p.get("serving_quantity")).filter(|&x| x > 0.0);
+    let explicit_unit = val_to_str(p.get("serving_quantity_unit"));
+    let product_qty_unit_is_ml = val_to_str(p.get("product_quantity_unit"))
+        .trim()
+        .eq_ignore_ascii_case("ml");
+    let is_liquid_hint = product_qty_unit_is_ml
+        || has_ascii_phrase(
+            &name_lower,
+            &[
+                "milk", "almondmilk", "oatmilk", "soymilk", "juice", "water", "soda", "cola",
+                "drink", "beverage", "tea", "coffee", "broth", "lassi", "shake", "smoothie",
+                "kefir", "beer", "wine", "cider", "oil",
+            ],
+        );
+
     let parsed_serving = parse_metric_weight_from_text(&serving_size_raw);
+    let parsed_household = if parsed_serving.is_none() {
+        parse_household_serving_in_text(&serving_size_raw, is_liquid_hint)
+    } else {
+        None
+    };
     let parsed_pack = parse_metric_weight_from_text(&quantity_raw).filter(|&(q, u)| {
         if u == "ml" {
             (10.0..=500.0).contains(&q)
@@ -1480,36 +1800,94 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         }
     });
 
-    let serving_qty = explicit_serving_qty
-        .or_else(|| parsed_serving.map(|(q, _)| q))
-        .or_else(|| parsed_pack.map(|(q, _)| q))
-        .unwrap_or(0.0);
+    let explicit_converted = explicit_serving_qty
+        .and_then(|q| convert_explicit_serving_unit(q, &explicit_unit));
 
-    let explicit_unit = val_to_str(p.get("serving_quantity_unit"));
-    let unit = if explicit_unit.trim().eq_ignore_ascii_case("ml") {
-        "ml"
-    } else if explicit_unit.trim().eq_ignore_ascii_case("g") {
-        "g"
-    } else if parsed_serving.map(|(_, u)| u) == Some("ml") {
-        "ml"
-    } else if serving_size_raw.is_empty() && parsed_pack.map(|(_, u)| u) == Some("ml") {
-        "ml"
-    } else if serving_size_raw.is_empty()
-        && val_to_str(p.get("product_quantity_unit"))
-            .trim()
-            .eq_ignore_ascii_case("ml")
+    let (serving_qty, unit): (f64, &'static str) = if let Some((cq, cu, is_non_metric)) =
+        explicit_converted
     {
-        "ml"
+        if is_non_metric {
+            // Non-metric explicit unit (tsp/tbsp/oz/fl oz/cup/lb): prefer parenthesized metric in serving_size if present (e.g. "2 tbsp (32 g)")
+            if let Some((pq, pu)) = parsed_serving {
+                (pq, pu)
+            } else {
+                (cq, cu)
+            }
+        } else if cq <= 4.0 && parsed_serving.map(|(pq, _)| pq >= 5.0).unwrap_or(false) {
+            // Fix OFF bug where serving_quantity holds spoon count (e.g. 2) while serving_size is "2 tbsp (32 g)"
+            parsed_serving.unwrap()
+        } else if cq <= 4.0 {
+            if let Some((hh_count, hh_qty, hh_u)) = parsed_household {
+                if (cq - hh_count).abs() < 0.05 {
+                    (hh_qty, hh_u)
+                } else {
+                    (cq, cu)
+                }
+            } else {
+                (cq, cu)
+            }
+        } else {
+            (cq, cu)
+        }
+    } else if let Some(eq) = explicit_serving_qty {
+        if let Some((pq, pu)) = parsed_serving {
+            if eq <= 4.0 && pq >= 5.0 {
+                (pq, pu)
+            } else {
+                (eq, pu)
+            }
+        } else if let Some((hh_count, hh_qty, hh_u)) = parsed_household {
+            if eq <= 4.0 && (eq - hh_count).abs() < 0.05 {
+                // e.g. serving_size: "1 tsp", serving_quantity: 1, serving_quantity_unit: ""
+                (hh_qty, hh_u)
+            } else {
+                let u = if serving_size_raw.is_empty() && product_qty_unit_is_ml {
+                    "ml"
+                } else {
+                    "g"
+                };
+                (eq, u)
+            }
+        } else {
+            let u = if serving_size_raw.is_empty() && parsed_pack.map(|(_, u)| u) == Some("ml") {
+                "ml"
+            } else if serving_size_raw.is_empty() && product_qty_unit_is_ml {
+                "ml"
+            } else {
+                "g"
+            };
+            (eq, u)
+        }
+    } else if let Some((pq, pu)) = parsed_serving {
+        (pq, pu)
+    } else if let Some((_, hh_qty, hh_u)) = parsed_household {
+        (hh_qty, hh_u)
+    } else if let Some((pkq, pku)) = parsed_pack {
+        (pkq, pku)
     } else {
-        "g"
+        let u = if serving_size_raw.is_empty() && product_qty_unit_is_ml {
+            "ml"
+        } else {
+            "g"
+        };
+        (0.0, u)
     };
 
-    let serving_label = if !serving_size_raw.is_empty() {
+    let raw_serving_label = if !serving_size_raw.is_empty() {
         serving_size_raw
     } else if explicit_serving_qty.is_none() && parsed_pack.is_some() {
         quantity_raw
     } else {
         String::new()
+    };
+    let serving_label = if is_bogus_spoon_serving_label(&raw_serving_label, serving_qty) {
+        if serving_qty > 0.0 && (serving_qty - 100.0).abs() > 0.05 {
+            format!("1 serving ({} {})", format_amount(serving_qty), unit)
+        } else {
+            String::new()
+        }
+    } else {
+        raw_serving_label
     };
 
     let per_100 = |key: &str| -> Option<f64> {
@@ -1527,22 +1905,200 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     let raw_protein = per_100("proteins");
     let raw_carbs = per_100("carbohydrates");
     let raw_fats = per_100("fat");
+    let raw_fiber = per_100("fiber");
+    let raw_sugar = per_100("sugars");
+    let raw_added_sugar = per_100("added-sugars");
+    let raw_sat_fat = per_100("saturated-fat");
 
-    let mut kcal = off_number(n, "energy-kcal_100g")
+    let kcal_100_direct = off_number(n, "energy-kcal_100g");
+    let kcal_srv_direct = off_number(n, "energy-kcal_serving");
+
+    let mut kcal = kcal_100_direct
         .or_else(|| off_number(n, "energy-kj_100g").map(|kj| kj / 4.184))
         .or_else(|| off_number(n, "energy_100g").map(|kj| kj / 4.184));
     if kcal.is_none() && serving_qty > 0.0 {
-        kcal = off_number(n, "energy-kcal_serving")
+        kcal = kcal_srv_direct
             .or_else(|| off_number(n, "energy-kj_serving").map(|kj| kj / 4.184))
             .or_else(|| off_number(n, "energy_serving").map(|kj| kj / 4.184))
             .map(|k| k * 100.0 / serving_qty);
     }
-    if kcal.is_none() {
-        let p_val = raw_protein.unwrap_or(0.0).max(0.0);
-        let c_val = raw_carbs.unwrap_or(0.0).max(0.0);
-        let f_val = raw_fats.unwrap_or(0.0).max(0.0);
-        if p_val > 0.0 || c_val > 0.0 || f_val > 0.0 {
-            kcal = Some(4.0 * p_val + 4.0 * c_val + 9.0 * f_val);
+
+    let mut p_val = raw_protein.unwrap_or(0.0).max(0.0);
+    let mut c_val = raw_carbs.unwrap_or(0.0).max(0.0);
+    let mut f_val = raw_fats.unwrap_or(0.0).max(0.0);
+    let mut fib_val = raw_fiber.unwrap_or(0.0).max(0.0);
+    let mut sug_val = raw_sugar.unwrap_or(0.0).max(0.0);
+    let mut add_sug_val = raw_added_sugar.unwrap_or(0.0).max(0.0);
+    let mut sat_val = raw_sat_fat.unwrap_or(0.0).max(0.0);
+
+    // Missing energy -> compute Atwater directly from macros (preserving Pintola 4P+4C+9F contract)
+    let had_explicit_kcal = kcal.is_some();
+    if kcal.is_none() && (p_val > 0.0 || c_val > 0.0 || f_val > 0.0) {
+        kcal = Some(4.0 * p_val + 4.0 * c_val + 9.0 * f_val);
+    }
+
+    // Runtime nutrition-integrity guards (prevent crowdsourced OFF garbage from reaching the diary)
+    if let Some(mut k) = kcal {
+        let is_alc = is_alcohol_product_name(&name_lower);
+        let is_poly = is_polyol_or_sweetener_name(&name_lower);
+
+        // Guard A: Impossible macro mass (> 103 g / 100 g)
+        let mut mass = p_val + c_val + f_val;
+        if mass > 103.0 && fib_val > 0.0 && (p_val + (c_val - fib_val).max(0.0) + f_val) <= 102.0 {
+            let reduce = (mass - 100.0).min(fib_val);
+            c_val = (c_val - reduce).max(fib_val);
+            sug_val = sug_val.min(c_val);
+            mass = p_val + c_val + f_val;
+        }
+        if mass > 110.0 {
+            kcal = None;
+        } else {
+            if mass > 103.0 {
+                let scale_m = 100.0 / mass;
+                p_val *= scale_m;
+                c_val *= scale_m;
+                f_val *= scale_m;
+                fib_val = fib_val.min(c_val);
+                sug_val = sug_val.min(c_val);
+                sat_val = sat_val.min(f_val);
+                mass = p_val + c_val + f_val;
+            }
+
+            // Guard B: Per-serving nutrition typed into _100g fields
+            let serving_matches_100 = kcal_100_direct.is_some()
+                && kcal_srv_direct.is_some()
+                && (5.0..=75.0).contains(&serving_qty)
+                && k > 20.0
+                && ((k - kcal_srv_direct.unwrap()).abs() <= (k * 0.02).max(1.5))
+                && (k * 100.0 / serving_qty) <= 910.0
+                && (mass * 100.0 / serving_qty) <= 104.0;
+            let dry_per_serving_sig = if !serving_matches_100
+                && unit == "g"
+                && (5.0..=70.0).contains(&serving_qty)
+                && mass >= 3.0
+                && mass < 65.0
+                && k < 310.0
+                && is_label_rounded_val(p_val)
+                && is_label_rounded_val(c_val)
+                && is_label_rounded_val(f_val)
+            {
+                if let Some((min_c, max_c)) = high_density_dry_band(&name_lower) {
+                    let factor = 100.0 / serving_qty;
+                    let sc = k * factor;
+                    let sm = mass * factor;
+                    sc >= min_c && sc <= max_c && sm >= 55.0 && sm <= 104.0
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+
+            if serving_matches_100 || dry_per_serving_sig {
+                let factor = 100.0 / serving_qty;
+                k = (k * factor).min(900.0);
+                p_val *= factor;
+                c_val *= factor;
+                f_val *= factor;
+                fib_val *= factor;
+                sug_val *= factor;
+                add_sug_val *= factor;
+                sat_val *= factor;
+                mass = p_val + c_val + f_val;
+                if mass > 100.0 {
+                    let sm = 100.0 / mass;
+                    p_val *= sm;
+                    c_val *= sm;
+                    f_val *= sm;
+                    mass = 100.0;
+                }
+                fib_val = fib_val.min(c_val);
+                sug_val = sug_val.min(c_val);
+                sat_val = sat_val.min(f_val);
+            }
+
+            let atw_g = 4.0 * p_val + 4.0 * c_val + 9.0 * f_val;
+            let atw_us = 4.0 * p_val + 4.0 * (c_val - fib_val).max(0.0) + 2.0 * fib_val + 9.0 * f_val;
+            let atw_eu = 4.0 * p_val + 4.0 * c_val + 2.0 * fib_val + 9.0 * f_val;
+            let atw_lo = atw_us.min(atw_g);
+            let atw_hi = atw_eu.max(atw_g);
+
+            // Guard C: energy-kcal_100g == 0 despite substantial macros
+            if had_explicit_kcal && k <= 0.5 && atw_lo >= 20.0 && !is_poly {
+                k = atw_us;
+            }
+
+            // Guard D: kJ accidentally stored in energy-kcal_100g
+            if k > 905.0 {
+                let as_kcal = k / 4.184;
+                if as_kcal <= 905.0
+                    && (atw_hi < 15.0 || (as_kcal >= atw_lo * 0.70 && as_kcal <= atw_hi * 1.30))
+                {
+                    k = as_kcal;
+                } else if (10.0..=905.0).contains(&atw_us) {
+                    k = atw_us;
+                } else {
+                    kcal = None;
+                }
+            } else if !is_alc && atw_hi >= 30.0 && k / atw_hi >= 3.3 && k / atw_lo.max(1.0) <= 5.2 {
+                k /= 4.184;
+            }
+
+            // Guard E: Corrupt macro+calorie profile vs Atwater-low / Atwater-high repair
+            if kcal.is_some() {
+                if had_explicit_kcal
+                    && k < atw_lo * 0.15
+                    && atw_lo >= 100.0
+                    && p_val > 55.0
+                    && is_nut_butter_oil_or_sweet_name(&name_lower)
+                {
+                    // e.g. American Garden Peanut Butter with cal=9 and P=79 -> reject garbage
+                    kcal = None;
+                } else if had_explicit_kcal
+                    && !is_poly
+                    && atw_lo >= 25.0
+                    && k < atw_lo * 0.72
+                    && (atw_lo - k) > 28.0
+                {
+                    k = atw_us;
+                    kcal = Some(k);
+                } else if had_explicit_kcal
+                    && !is_alc
+                    && atw_hi >= 15.0
+                    && k > atw_hi * 1.32
+                    && (k - atw_hi) > 35.0
+                {
+                    // Check if kcal is per-100g while macros were entered per-serving
+                    let mut fixed_mixed = false;
+                    if (10.0..=80.0).contains(&serving_qty) && mass >= 2.0 {
+                        let factor = 100.0 / serving_qty;
+                        if mass * factor <= 102.0 {
+                            let sp = p_val * factor;
+                            let sc = c_val * factor;
+                            let sf = f_val * factor;
+                            let sfib = fib_val * factor;
+                            let slo = 4.0 * sp + 4.0 * (sc - sfib).max(0.0) + 2.0 * sfib + 9.0 * sf;
+                            let shi = 4.0 * sp + 4.0 * sc + 2.0 * sfib + 9.0 * sf;
+                            if k >= slo * 0.85 && k <= shi * 1.15 {
+                                p_val = sp;
+                                c_val = sc;
+                                f_val = sf;
+                                fib_val = sfib.min(c_val);
+                                sug_val = (sug_val * factor).min(c_val);
+                                add_sug_val *= factor;
+                                sat_val = (sat_val * factor).min(f_val);
+                                fixed_mixed = true;
+                            }
+                        }
+                    }
+                    if !fixed_mixed && mass >= 5.0 {
+                        k = atw_us;
+                    }
+                    kcal = Some(k);
+                } else {
+                    kcal = Some(k);
+                }
+            }
         }
     }
 
@@ -1578,13 +2134,13 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         String::new()
     };
 
-    let protein = round1(raw_protein.unwrap_or(0.0));
-    let carbs = round1(raw_carbs.unwrap_or(0.0));
-    let fats = round1(raw_fats.unwrap_or(0.0));
-    let fiber = round1(per_100("fiber").unwrap_or(0.0));
-    let sugar = round1(per_100("sugars").unwrap_or(0.0));
-    let added_sugar = round1(per_100("added-sugars").unwrap_or(0.0));
-    let saturated_fat = round1(per_100("saturated-fat").unwrap_or(0.0));
+    let protein = round1(p_val);
+    let carbs = round1(c_val);
+    let fats = round1(f_val);
+    let fiber = round1(fib_val);
+    let sugar = round1(sug_val);
+    let added_sugar = round1(add_sug_val);
+    let saturated_fat = round1(sat_val);
     let net_carbs = round1((carbs - fiber).max(0.0));
 
     let mut out = json!({
@@ -2973,5 +3529,231 @@ mod tests {
         assert_eq!(reading.prefill.fiber, Some(11.1));
         assert_eq!(reading.prefill.sugar, Some(5.6));
         assert!(reading.warnings.is_empty());
+    }
+
+    #[test]
+    fn off_and_usda_convert_non_metric_serving_units_and_strip_bogus_spoon_labels() {
+        // 1 tsp with serving_quantity: 1 and serving_quantity_unit: "tsp" MUST map to 5 g (NOT 1 g!)
+        let pb_tsp = food_from_open_food_facts_product(
+            &json!({
+                "code": "0717273501560",
+                "product_name": "American Garden Peanut Butter Creamy",
+                "brands": "American Garden",
+                "serving_size": "1 tsp",
+                "serving_quantity": 1,
+                "serving_quantity_unit": "tsp",
+                "nutriments": {
+                    "energy-kcal_100g": 594,
+                    "proteins_100g": 21.9,
+                    "carbohydrates_100g": 25.0,
+                    "fat_100g": 46.9,
+                    "fiber_100g": 6.2
+                }
+            }),
+            "0717273501560",
+        );
+        assert_eq!(pb_tsp.get("servingQuantity"), Some(&json!(5.0)));
+        assert_eq!(pb_tsp.get("servingUnit"), Some(&json!("g")));
+        let default_pb = default_portion_food(&pb_tsp);
+        assert_eq!(default_pb.get("calories"), Some(&json!(30))); // 594 * 5 / 100 = 29.7 -> 30 kcal (NEVER 2 kcal!)
+
+        // Same case with empty serving_quantity_unit and serving_quantity: 1 for "1 tsp"
+        let pb_tsp_empty_unit = food_from_open_food_facts_product(
+            &json!({
+                "code": "0717273501560",
+                "product_name": "Peanut Butter Creamy",
+                "serving_size": "1 tsp",
+                "serving_quantity": 1,
+                "nutriments": {
+                    "energy-kcal_100g": 594,
+                    "proteins_100g": 22.0,
+                    "carbohydrates_100g": 25.0,
+                    "fat_100g": 47.0
+                }
+            }),
+            "0717273501560",
+        );
+        assert_eq!(pb_tsp_empty_unit.get("servingQuantity"), Some(&json!(5.0)));
+
+        // Bogus "1 tsp (100 g)" serving label gets stripped
+        let bogus_lbl = food_from_open_food_facts_product(
+            &json!({
+                "code": "0012345678905",
+                "product_name": "Chocolate Spread",
+                "serving_size": "1 tsp (100 g)",
+                "serving_quantity": 100,
+                "nutriments": {
+                    "energy-kcal_100g": 540,
+                    "proteins_100g": 6.0,
+                    "carbohydrates_100g": 58.0,
+                    "fat_100g": 31.0
+                }
+            }),
+            "0012345678905",
+        );
+        assert_eq!(bogus_lbl.get("servingLabel"), Some(&json!("")));
+
+        // USDA Branded with non-metric servingSizeUnit: "tbsp" or "oz" converts accurately
+        let usda_oz = food_from_usda_branded(
+            &json!({
+                "description": "CREAMY PEANUT BUTTER",
+                "brandName": "AMERICAN GARDEN",
+                "servingSize": 1,
+                "servingSizeUnit": "tbsp",
+                "householdServingFullText": "1 tbsp",
+                "foodNutrients": [
+                    { "nutrientId": 1008, "value": 594.0 },
+                    { "nutrientId": 1003, "value": 21.9 },
+                    { "nutrientId": 1005, "value": 25.0 },
+                    { "nutrientId": 1004, "value": 46.9 }
+                ]
+            }),
+            "0717273501560",
+            "usda_pb",
+        );
+        assert_eq!(usda_oz.get("servingSize"), Some(&json!(15.0)));
+        assert_eq!(usda_oz.get("servingUnit"), Some(&json!("g")));
+        assert_eq!(usda_oz.get("calories"), Some(&json!(89))); // 594 * 15 / 100 = 89.1 -> 89 kcal
+
+        // USDA with 0 kcal nutrient 1008 falls back to Atwater/labelNutrients
+        let usda_zero_cal = normalize_usda_nutrients(
+            &json!({
+                "description": "Roasted Peanuts",
+                "servingSize": 100,
+                "servingSizeUnit": "g",
+                "foodNutrients": [
+                    { "nutrientId": 1008, "value": 0.0 },
+                    { "nutrientId": 1003, "value": 25.0 },
+                    { "nutrientId": 1005, "value": 16.0 },
+                    { "nutrientId": 1004, "value": 50.0 },
+                    { "nutrientId": 1079, "value": 8.0 }
+                ]
+            }),
+            "usda_zero",
+        );
+        assert_eq!(usda_zero_cal.get("calories"), Some(&json!(598)));
+    }
+
+    #[test]
+    fn off_runtime_guards_repair_or_reject_corrupt_calories_and_macros() {
+        // 1. Corrupt crowdsourced peanut butter (cal=9, P=79, C=8, F=15) -> rejected via missingNutrition: true
+        let corrupt_pb = food_from_open_food_facts_product(
+            &json!({
+                "code": "0717273501560",
+                "product_name": "American Garden Peanut Butter Creamy",
+                "serving_size": "30 g",
+                "nutriments": {
+                    "energy-kcal_100g": 9,
+                    "proteins_100g": 79,
+                    "carbohydrates_100g": 8,
+                    "fat_100g": 15
+                }
+            }),
+            "0717273501560",
+        );
+        assert_eq!(corrupt_pb.get("missingNutrition"), Some(&json!(true)));
+
+        // 2. Per-serving typed into _100g (190 kcal, 7P, 8C, 16F for 2 tbsp 32 g) -> auto-scaled to per-100g
+        let per_srv_pb = food_from_open_food_facts_product(
+            &json!({
+                "code": "0037600106245",
+                "product_name": "Creamy Peanut Butter",
+                "serving_size": "2 tbsp (32 g)",
+                "nutriments": {
+                    "energy-kcal_100g": 190,
+                    "energy-kcal_serving": 190,
+                    "proteins_100g": 7,
+                    "carbohydrates_100g": 8,
+                    "fat_100g": 16,
+                    "fiber_100g": 2
+                }
+            }),
+            "0037600106245",
+        );
+        assert_eq!(per_srv_pb.get("missingNutrition"), Some(&json!(false)));
+        assert_eq!(per_srv_pb.get("calories"), Some(&json!(594)));
+        assert_eq!(per_srv_pb.get("protein"), Some(&json!(21.9)));
+        assert_eq!(per_srv_pb.get("fats"), Some(&json!(50.0)));
+
+        // 3. kJ accidentally typed into energy-kcal_100g (2485 -> 594 kcal)
+        let kj_in_kcal = food_from_open_food_facts_product(
+            &json!({
+                "code": "0011111111116",
+                "product_name": "Roasted Almond Butter",
+                "nutriments": {
+                    "energy-kcal_100g": 2485,
+                    "proteins_100g": 21.0,
+                    "carbohydrates_100g": 19.0,
+                    "fat_100g": 50.0,
+                    "fiber_100g": 10.0
+                }
+            }),
+            "0011111111116",
+        );
+        assert_eq!(kj_in_kcal.get("calories"), Some(&json!(594)));
+
+        // 4. Double-divided kJ / severe Atwater-low calorie typo (25 kcal vs 105 kcal macros)
+        let double_div = food_from_open_food_facts_product(
+            &json!({
+                "code": "9310000000001",
+                "product_name": "Greek Style Yoghurt",
+                "nutriments": {
+                    "energy-kcal_100g": 25.2,
+                    "proteins_100g": 5.5,
+                    "carbohydrates_100g": 5.0,
+                    "fat_100g": 7.0
+                }
+            }),
+            "9310000000001",
+        );
+        assert_eq!(double_div.get("calories"), Some(&json!(105)));
+
+        // 5. energy-kcal_100g == 0 despite real macros -> Atwater repair
+        let zero_kcal_bug = food_from_open_food_facts_product(
+            &json!({
+                "code": "0022222222222",
+                "product_name": "Whole Wheat Pasta",
+                "nutriments": {
+                    "energy-kcal_100g": 0,
+                    "proteins_100g": 13.0,
+                    "carbohydrates_100g": 72.0,
+                    "fat_100g": 2.0,
+                    "fiber_100g": 8.0
+                }
+            }),
+            "0022222222222",
+        );
+        assert_eq!(zero_kcal_bug.get("calories"), Some(&json!(342)));
+
+        // 6. Legitimate Stevia / Erythritol zero-cal sweetener & Belgian Beer alcohol remain untouched
+        let stevia = food_from_open_food_facts_product(
+            &json!({
+                "code": "3329757002998",
+                "product_name": "Pure Via Stevia Sweetener",
+                "nutriments": {
+                    "energy-kcal_100g": 2,
+                    "proteins_100g": 0,
+                    "carbohydrates_100g": 99,
+                    "fat_100g": 0
+                }
+            }),
+            "3329757002998",
+        );
+        assert_eq!(stevia.get("calories"), Some(&json!(2)));
+
+        let beer = food_from_open_food_facts_product(
+            &json!({
+                "code": "3080216049632",
+                "product_name": "Grimbergen Blonde Beer",
+                "nutriments": {
+                    "energy-kcal_100g": 54,
+                    "proteins_100g": 0.6,
+                    "carbohydrates_100g": 3.7,
+                    "fat_100g": 0.1
+                }
+            }),
+            "3080216049632",
+        );
+        assert_eq!(beer.get("calories"), Some(&json!(54)));
     }
 }
