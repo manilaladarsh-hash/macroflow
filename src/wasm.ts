@@ -114,6 +114,8 @@ interface MacroFlowWasmExports {
     wasm_world_archive_count(): number;
     wasm_search_world_archive(qPtr: number, qLen: number, limit: number, cuiPtr: number, cuiLen: number): number;
     wasm_load_global_barcodes_archive(ptr: number, len: number): number;
+    wasm_begin_archive_load(kind: number, ptr: number, len: number): number;
+    wasm_step_archive_load(kind: number, maxRows: number): number;
     wasm_global_barcodes_count(): number;
     wasm_lookup_global_barcode(ptr: number, len: number): number;
     wasm_search_global_barcodes(qPtr: number, qLen: number, limit: number, cuiPtr: number, cuiLen: number): number;
@@ -924,8 +926,28 @@ const rustWasm: RustWasmApi = ((): RustWasmApi => {
             return readResultJson<CuisineSummary[]>() || [];
         },
         dedupeFoods(list: FoodItem[]): FoodItem[] {
-            withStr(JSON.stringify(list || []), (p, l) => raw.wasm_dedupe_foods(p, l));
-            return readResultJson<FoodItem[]>();
+            if (!Array.isArray(list) || list.length <= 1) {
+                return Array.isArray(list) ? list.slice() : [];
+            }
+            const seen = new Set<string>();
+            const out: FoodItem[] = [];
+            for (let i = 0; i < list.length; i++) {
+                const f = list[i];
+                const obj = f && typeof f === 'object' ? f : ({} as Partial<FoodItem>);
+                const nameCompact =
+                    typeof obj.name === 'string' ? obj.name.toLowerCase().replace(/[\s\u0085]+/g, '') : '';
+                const cal = (obj as any).calories;
+                const calStr =
+                    (typeof cal === 'number' && Number.isFinite(cal)) || typeof cal === 'string'
+                        ? String(cal)
+                        : 'undefined';
+                const k = `${nameCompact}|${calStr}`;
+                if (!seen.has(k)) {
+                    seen.add(k);
+                    out.push(f);
+                }
+            }
+            return out;
         },
 
         // Analytics & SVG Charts
@@ -1124,6 +1146,14 @@ const rustWasm: RustWasmApi = ((): RustWasmApi => {
         loadGlobalBarcodesBytes(bytes: Uint8Array): number {
             if (!bytes || !bytes.length) return -1;
             return withBytes(bytes, (p, l) => raw.wasm_load_global_barcodes_archive(p, l));
+        },
+        beginArchiveLoad(kind: number, bytes: Uint8Array): number {
+            if (!bytes || !bytes.length) return -1;
+            return withBytes(bytes, (p, l) => raw.wasm_begin_archive_load(kind >>> 0, p, l));
+        },
+        stepArchiveLoad(kind: number, maxRows: number): number {
+            const cap = Math.max(1, Math.min(50000, Math.floor(Number(maxRows) || 500))) >>> 0;
+            return raw.wasm_step_archive_load(kind >>> 0, cap);
         },
         globalBarcodesCount(): number {
             return raw.wasm_global_barcodes_count() >>> 0;

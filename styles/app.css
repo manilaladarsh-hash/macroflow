@@ -14019,7 +14019,7 @@ html[data-theme="dark"] {
 #meal-cards .meal-head > .mi-lunch { background: var(--b-mint) !important; color: var(--b-mint-ink) !important; }
 #meal-cards .meal-head > .mi-dinner { background: var(--b-lav) !important; color: var(--b-lav-ink) !important; }
 #meal-cards .meal-head > .mi-snacks { background: var(--b-pink) !important; color: var(--b-pink-ink) !important; }
-#tab-content-nutrition .meal:not(:has(.entry)) {
+#tab-content-nutrition .meal:not(.has-entries) {
     background: transparent !important;
     border: 1.5px dashed var(--b-dash) !important;
     box-shadow: none !important;
@@ -14558,13 +14558,13 @@ html #modal-log .routine-shortcut-row {
 #tab-content-nutrition .nlp-quick-input { border-radius: 999px !important; }
 #tab-content-nutrition .today-search .log-scan { border-radius: 999px !important; }
 #meal-cards .meal-head > .meal-ico { border-radius: 999px !important; }
-#meal-cards .meal:not(:has(.entry)) .meal-head > .meal-ico {
+#meal-cards .meal:not(.has-entries) .meal-head > .meal-ico {
     border-radius: 12px !important;
     background: transparent !important;
     border: 1.5px dashed var(--b-dash) !important;
     color: var(--muted) !important;
 }
-#meal-cards .meal:not(:has(.entry)) .meal-head > .meal-ico svg { opacity: 0.28; }
+#meal-cards .meal:not(.has-entries) .meal-head > .meal-ico svg { opacity: 0.28; }
 
 /* ---- B11. Today matches the mockup across phones, tablets & desktop 390px shell:
         no extra header buttons, compact capsule & quick-add pills, tap-to-open meals ---- */
@@ -14732,12 +14732,12 @@ html #modal-log .routine-shortcut-row {
 }
 #tab-content-nutrition .meal .meal-ico,
 #tab-content-nutrition .meal .meal-title { cursor: pointer; }
-#tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-content,
-#tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-plus,
-#tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-copy-today,
-#tab-content-nutrition .meal:has(.entry):not(.is-open) .meal-save { display: none !important; }
-#tab-content-nutrition .meal:not(:has(.entry)) [id^="suggestion-slot-"] { display: none !important; }
-#tab-content-nutrition .meal:has(.entry) .meal-toggle {
+#tab-content-nutrition .meal.has-entries:not(.is-open) .meal-content,
+#tab-content-nutrition .meal.has-entries:not(.is-open) .meal-plus,
+#tab-content-nutrition .meal.has-entries:not(.is-open) .meal-copy-today,
+#tab-content-nutrition .meal.has-entries:not(.is-open) .meal-save { display: none !important; }
+#tab-content-nutrition .meal:not(.has-entries) [id^="suggestion-slot-"] { display: none !important; }
+#tab-content-nutrition .meal.has-entries .meal-toggle {
     display: inline-grid !important;
     place-items: center;
     width: 30px;
@@ -16768,7 +16768,7 @@ html:not(.is-native-app) .nav-fab:active {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px -18px rgba(0, 0, 0, 0.72);
 }
 
-:root[data-theme="dark"] #tab-content-nutrition .meal:has(.entry),
+:root[data-theme="dark"] #tab-content-nutrition .meal.has-entries,
 :root[data-theme="dark"] #tab-content-nutrition .today-search .nlp-quick-input {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
@@ -16778,7 +16778,7 @@ html:not(.is-native-app) .nav-fab:active {
         border-color: rgba(255, 255, 255, 0.09);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px -18px rgba(0, 0, 0, 0.72);
     }
-    :root:not([data-theme="light"]) #tab-content-nutrition .meal:has(.entry),
+    :root:not([data-theme="light"]) #tab-content-nutrition .meal.has-entries,
     :root:not([data-theme="light"]) #tab-content-nutrition .today-search .nlp-quick-input {
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
     }
@@ -16870,7 +16870,7 @@ html:not(.is-native-app) .nav-fab:active {
     left: 0;
     top: 4px;
     bottom: 4px;
-    width: var(--glass-w, 72px);
+    width: 72px;
     border-radius: 999px;
     overflow: hidden;
     z-index: 1;
@@ -16880,17 +16880,12 @@ html:not(.is-native-app) .nav-fab:active {
     box-shadow: var(--lg-pill-rest-shadow);
     backdrop-filter: blur(8px) saturate(185%) brightness(1.06);
     -webkit-backdrop-filter: blur(8px) saturate(185%) brightness(1.06);
-    transform: translate3d(var(--glass-x, 4px), 0, 0) scale(var(--glass-sx, 1), var(--glass-sy, 1));
+    transform: translate3d(4px, 0, 0) scale(1, 1);
     transform-origin: center center;
     transition:
-        transform 0.42s cubic-bezier(0.32, 1.32, 0.56, 1),
-        width 0.34s cubic-bezier(0.32, 1.22, 0.56, 1),
-        top 0.24s cubic-bezier(0.34, 1.42, 0.64, 1),
-        bottom 0.24s cubic-bezier(0.34, 1.42, 0.64, 1),
-        background 0.24s ease,
-        box-shadow 0.24s ease,
-        opacity 0.18s ease;
-    will-change: transform, width;
+        transform 0.38s cubic-bezier(0.32, 1.32, 0.56, 1),
+        opacity 0.16s ease;
+    will-change: transform;
 }
 
 .nav-glass-pill.is-ready {
@@ -16907,7 +16902,7 @@ html:not(.is-native-app) .nav-fab:active {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    padding: 1.25px;
+    padding: 1.35px;
     background: var(--lg-rim-rest);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
@@ -16915,7 +16910,7 @@ html:not(.is-native-app) .nav-fab:active {
     mask-composite: exclude;
     pointer-events: none;
     opacity: 0.72;
-    transition: opacity 0.22s ease, padding 0.22s ease, background 0.22s ease;
+    transition: opacity 0.2s ease;
 }
 
 /* Curved liquid specular meniscus glint clipped cleanly inside the droplet */
@@ -16927,14 +16922,12 @@ html:not(.is-native-app) .nav-fab:active {
     background: var(--lg-sheen);
     opacity: 0.36;
     pointer-events: none;
-    transition: opacity 0.22s ease;
+    transition: opacity 0.2s ease;
 }
 
-/* Active swapping / gliding / finger-scrubbing refractive crystal droplet */
+/* Active swapping / gliding / finger-scrubbing refractive crystal droplet (100% GPU scaleY swell, 0 top/bottom layout reflow) */
 .nav-glass-pill.is-gliding,
 .nav-glass-pill.is-scrubbing {
-    top: -3px;
-    bottom: -3px;
     background: var(--lg-pill-active-bg);
     box-shadow: var(--lg-pill-active-shadow);
     backdrop-filter: blur(4px) brightness(1.18) saturate(215%) contrast(1.06);
@@ -16943,7 +16936,6 @@ html:not(.is-native-app) .nav-fab:active {
 
 .nav-glass-pill.is-gliding::before,
 .nav-glass-pill.is-scrubbing::before {
-    padding: 1.5px;
     background: var(--lg-rim-prism);
     opacity: 0.94;
 }
@@ -16953,23 +16945,14 @@ html:not(.is-native-app) .nav-fab:active {
     opacity: 0.70;
 }
 
-/* Zero-lag real-time finger tracking while scrubbing across the dock */
+/* Zero-lag real-time finger tracking while scrubbing across the dock (120/144/240Hz instant transform) */
 .nav-glass-pill.is-scrubbing {
-    transition:
-        top 0.18s cubic-bezier(0.34, 1.45, 0.64, 1),
-        bottom 0.18s cubic-bezier(0.34, 1.45, 0.64, 1),
-        background 0.16s ease,
-        box-shadow 0.16s ease !important;
+    transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .nav-glass-pill {
         transition: opacity 0.15s ease !important;
-    }
-    .nav-glass-pill.is-gliding,
-    .nav-glass-pill.is-scrubbing {
-        top: 4px;
-        bottom: 4px;
     }
     .bottom-nav .nav-btn.is-lens-over {
         transform: none !important;
@@ -17371,8 +17354,8 @@ html:not(.is-native-app) .nav-fab,
     position: absolute;
     left: 0;
     top: 0;
-    width: var(--lgs-w, 64px);
-    height: var(--lgs-h, 30px);
+    width: 64px;
+    height: 30px;
     border-radius: 999px;
     overflow: hidden;
     z-index: 0;
@@ -17382,16 +17365,12 @@ html:not(.is-native-app) .nav-fab,
     box-shadow: var(--lg-pill-rest-shadow);
     backdrop-filter: blur(8px) saturate(185%) brightness(1.06);
     -webkit-backdrop-filter: blur(8px) saturate(185%) brightness(1.06);
-    transform: translate3d(var(--lgs-x, 3px), var(--lgs-y, 3px), 0) scale(var(--lgs-sx, 1), var(--lgs-sy, 1));
+    transform: translate3d(3px, 3px, 0) scale(1, 1);
     transform-origin: center center;
     transition:
-        transform 0.36s cubic-bezier(0.32, 1.32, 0.56, 1),
-        width 0.30s cubic-bezier(0.32, 1.22, 0.56, 1),
-        height 0.24s ease,
-        background 0.22s ease,
-        box-shadow 0.22s ease,
+        transform 0.34s cubic-bezier(0.32, 1.32, 0.56, 1),
         opacity 0.16s ease;
-    will-change: transform, width;
+    will-change: transform;
 }
 
 .lg-seg-pill.is-ready {
@@ -17407,7 +17386,7 @@ html:not(.is-native-app) .nav-fab,
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    padding: 1.2px;
+    padding: 1.3px;
     background: var(--lg-rim-rest);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
@@ -17427,15 +17406,12 @@ html:not(.is-native-app) .nav-fab,
 
 .lg-seg-pill.is-gliding::before,
 .lg-seg-pill.is-scrubbing::before {
-    padding: 1.5px;
     background: var(--lg-rim-prism);
     opacity: 0.96;
 }
 
 .lg-seg-pill.is-scrubbing {
-    transition:
-        background 0.16s ease,
-        box-shadow 0.16s ease !important;
+    transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -19526,7 +19502,7 @@ html:not(.is-native-app) .app-workspace {
 }
 
 /* 4. Cohesive App-Wide Liquid Glass Cards & Fields (Today, Nutrition, Progress, Profile) */
-#tab-content-nutrition .meal:has(.entry),
+#tab-content-nutrition .meal.has-entries,
 #tab-content-nutrition .inspector-band:not(.hero),
 #tab-content-nutrition .nlp-quick-input,
 #tab-content-dashboard .card,
@@ -19539,7 +19515,7 @@ html:not(.is-native-app) .app-workspace {
     -webkit-backdrop-filter: saturate(185%) blur(20px) !important;
 }
 
-#tab-content-nutrition .meal:not(:has(.entry)) {
+#tab-content-nutrition .meal:not(.has-entries) {
     background: var(--lg-surface-empty-bg) !important;
     backdrop-filter: saturate(165%) blur(14px) !important;
     -webkit-backdrop-filter: saturate(165%) blur(14px) !important;
@@ -19776,7 +19752,7 @@ html:not(.is-native-app) .nav-fab {
 }
 
 /* --- 2. Sculpted iOS 26 Liquid Glass In-App Icons Everywhere --- */
-#meal-cards .meal:has(.entry) .meal-head > .meal-ico,
+#meal-cards .meal.has-entries .meal-head > .meal-ico,
 #tab-content-nutrition .water-ico,
 .caffeine-band .caf-ico,
 #tab-content-nutrition .more-tools-ico,
@@ -19804,14 +19780,14 @@ html:not(.is-native-app) .nav-fab {
     border-radius: 14px !important;
 }
 
-#meal-cards .meal:not(:has(.entry)) .meal-head > .meal-ico {
+#meal-cards .meal:not(.has-entries) .meal-head > .meal-ico {
     background: var(--lg-subtile-bg) !important;
     border: 1px dashed var(--lg-input-border) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
 /* Precision 1.1px diagonal prismatic crystal bevel rim around EVERY Liquid Glass icon */
-#meal-cards .meal:has(.entry) .meal-head > .meal-ico::before,
+#meal-cards .meal.has-entries .meal-head > .meal-ico::before,
 #tab-content-nutrition .water-ico::before,
 .caffeine-band .caf-ico::before,
 #tab-content-nutrition .more-tools-ico::before,
@@ -19842,7 +19818,7 @@ html:not(.is-native-app) .nav-fab {
 }
 
 /* Crisp SVG optical clarity inside Liquid Glass icon medallions */
-#meal-cards .meal:has(.entry) .meal-head > .meal-ico svg,
+#meal-cards .meal.has-entries .meal-head > .meal-ico svg,
 #tab-content-nutrition .water-ico svg,
 .caffeine-band .caf-ico svg,
 #tab-content-progress .prog-icon svg,
@@ -19859,7 +19835,7 @@ html:not(.is-native-app) .nav-fab {
 }
 
 /* Mint / Emerald Crystal Icons */
-#meal-cards .meal:has(.entry) .meal-head > .mi-lunch,
+#meal-cards .meal.has-entries .meal-head > .mi-lunch,
 #tab-content-progress .prog-icon.is-mint,
 #tab-content-progress .prog-tile-ico.is-mint,
 #tab-content-progress .feel-ico.is-mint,
@@ -19876,7 +19852,7 @@ html:not(.is-native-app) .nav-fab {
 }
 
 /* Sky / Cobalt Crystal Icons */
-#meal-cards .meal:has(.entry) .meal-head > .mi-dinner,
+#meal-cards .meal.has-entries .meal-head > .mi-dinner,
 #tab-content-nutrition .water-ico,
 #tab-content-progress .prog-icon.is-sky,
 #modal-settings .prof-icon.is-sky,
@@ -19891,7 +19867,7 @@ html:not(.is-native-app) .nav-fab {
 }
 
 /* Amber / Honey Crystal Icons */
-#meal-cards .meal:has(.entry) .meal-head > .mi-breakfast,
+#meal-cards .meal.has-entries .meal-head > .mi-breakfast,
 .caffeine-band .caf-ico,
 #tab-content-progress .prog-icon.is-amber,
 #tab-content-progress .prog-tile-ico.is-amber,
@@ -19911,7 +19887,7 @@ html:not(.is-native-app) .nav-fab {
 }
 
 /* Coral / Ruby Crystal Icons */
-#meal-cards .meal:has(.entry) .meal-head > .mi-snacks,
+#meal-cards .meal.has-entries .meal-head > .mi-snacks,
 #tab-content-progress .prog-icon.is-coral,
 #tab-content-progress .feel-ico.is-coral,
 #modal-settings .prof-icon.is-coral,
@@ -19951,7 +19927,7 @@ html:not(.is-native-app) .nav-fab {
 
 /* --- 3. All Primary Cards & Metric Tiles Upgraded to Prismatic Liquid Glass Panes --- */
 /* Cards rest over smooth radial ambient light; multi-layer translucent glass dome + 1.2px prismatic bevel yields identical iOS 26 optics at 60fps without redundant GPU readback passes */
-#tab-content-nutrition .meal:has(.entry),
+#tab-content-nutrition .meal.has-entries,
 #tab-content-nutrition .inspector-band:not(.hero),
 #tab-content-dashboard .card,
 #tab-content-dashboard .stat-tiles .tile,
@@ -19972,7 +19948,7 @@ html:not(.is-native-app) .nav-fab {
 }
 
 /* Precision 1.2px diagonal prismatic refractive edge bevel on every primary glass card */
-#tab-content-nutrition .meal:has(.entry)::before,
+#tab-content-nutrition .meal.has-entries::before,
 #tab-content-nutrition .inspector-band:not(.hero)::before,
 #tab-content-dashboard .card::before,
 #tab-content-dashboard .stat-tiles .tile::before,
@@ -23458,8 +23434,8 @@ html body #tab-content-nutrition .hero-main,
 html body #tab-content-nutrition .macro-meters .hm,
 html body #tab-content-nutrition .hero-left-pill,
 html body #tab-content-nutrition .meal,
-html body #tab-content-nutrition .meal:has(.entry),
-html body #tab-content-nutrition .meal:not(:has(.entry)),
+html body #tab-content-nutrition .meal.has-entries,
+html body #tab-content-nutrition .meal:not(.has-entries),
 html body #tab-content-nutrition .meal.is-empty,
 html body #tab-content-nutrition .inspector-band:not(.hero),
 html body #tab-content-nutrition .nlp-quick-input,
@@ -23538,15 +23514,11 @@ html body #modal-recipe-builder .recipe-meal-pills {
 
 .nut-chart-card {
     contain: layout style paint;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 210px;
 }
 
-/* Zero background GPU/CPU drain: pause any infinite animations inside hidden overlays or inactive tabs */
+/* Zero background GPU/CPU drain: pause animations on hidden overlays or inactive tabs without universal * traversal */
 .hidden,
-.hidden *,
-.tab-panel.hidden,
-.tab-panel.hidden * {
+.tab-panel.hidden {
     animation-play-state: paused !important;
 }
 
@@ -23736,7 +23708,7 @@ html.is-native-app body #mb-log.nav-fab {
     opacity: 1 !important;
 }
 
-#meal-cards .meal:has(.entry) .meal-head > .meal-ico::before,
+#meal-cards .meal.has-entries .meal-head > .meal-ico::before,
 #tab-content-nutrition .water-ico::before,
 .caffeine-band .caf-ico::before,
 #tab-content-nutrition .more-tools-ico::before,
@@ -23760,7 +23732,7 @@ html.is-native-app body #mb-log.nav-fab {
     border: 1px solid var(--lg-fast-rim-ico) !important;
 }
 
-#tab-content-nutrition .meal:has(.entry)::before,
+#tab-content-nutrition .meal.has-entries::before,
 #tab-content-nutrition .inspector-band:not(.hero)::before,
 #tab-content-dashboard .card::before,
 #tab-content-dashboard .stat-tiles .tile::before,
@@ -23793,7 +23765,7 @@ html #modal-log .log-water-quick::before,
 }
 
 /* 6. Remove repeating inline SVG filter: drop-shadow passes on scrolling icons/rows */
-#meal-cards .meal:has(.entry) .meal-head > .meal-ico svg,
+#meal-cards .meal.has-entries .meal-head > .meal-ico svg,
 #tab-content-nutrition .water-ico svg,
 .caffeine-band .caf-ico svg,
 #tab-content-progress .prog-icon svg,
@@ -23858,7 +23830,7 @@ html body .topbar #topbar-today-btn {
     font-size: 12px !important;
 }
 
-/* 8. Opaque GPU-Composited Scroll Surfaces & Offscreen content-visibility Virtualization */
+/* 8. Opaque GPU-Composited Scroll Surfaces (Static Compositor Canvas + Zero Mid-Scroll DisplayLock Thrash) */
 .app-workspace,
 html.is-native-app .app-workspace,
 html:not(.is-native-app) .app-workspace,
@@ -23866,7 +23838,7 @@ html:not(.is-native-app) .app-workspace,
 #modal-food-search .screen-body {
     will-change: scroll-position;
     background: var(--lg-ambient-canvas) !important;
-    background-attachment: local !important;
+    background-attachment: scroll !important;
 }
 
 #tab-content-nutrition .meal {
@@ -23874,15 +23846,11 @@ html:not(.is-native-app) .app-workspace,
 }
 
 #tab-content-dashboard .card {
-    contain: layout style;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 230px;
+    contain: layout style paint;
 }
 
 #tab-content-progress .card {
-    contain: layout style;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 220px;
+    contain: layout style paint;
 }
 
 #modal-settings .settings-section {
@@ -23892,6 +23860,17 @@ html:not(.is-native-app) .app-workspace,
 #search-results-container .result,
 #often-logged-list .result {
     contain: layout style;
+}
+
+#micro-table .micro-row {
+    contain: layout style paint;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 44px;
+}
+
+#nav-glass-pill,
+.lg-seg-pill {
+    will-change: transform;
 }
 
 /* ============================================================================

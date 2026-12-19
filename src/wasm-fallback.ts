@@ -5754,6 +5754,8 @@ function createMacroFlowJsFallback(): RustWasmApi {
         worldArchiveCount: (): number => 0,
         searchWorldArchive: (): FoodItem[] => [],
         loadGlobalBarcodesBytes: (): number => -1,
+        beginArchiveLoad: (): number => -1,
+        stepArchiveLoad: (): number => -1,
         globalBarcodesCount: (): number => 0,
         lookupGlobalBarcode: (): FoodItem | null => null,
         searchGlobalBarcodes: (): FoodItem[] => [],

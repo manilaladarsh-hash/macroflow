@@ -103,8 +103,8 @@ test('v3.59.0 CSS GPU compositor budget locks: zero leaking chip blurs, zero nes
     assert.match(css, /\.filter-chip::before[\s\S]*mask:\s*none\s*!important/);
     assert.match(css, /#tab-content-progress \.prog-icon svg[\s\S]*filter:\s*none\s*!important/);
     assert.match(css, /html body \.topbar \{[\s\S]*contain:\s*layout style/);
-    assert.match(css, /#tab-content-dashboard \.card \{[\s\S]*content-visibility:\s*auto/);
-    assert.match(css, /#tab-content-progress \.card \{[\s\S]*content-visibility:\s*auto/);
+    assert.match(css, /#tab-content-dashboard \.card \{[\s\S]*contain:\s*layout style paint/);
+    assert.match(css, /#tab-content-progress \.card \{[\s\S]*contain:\s*layout style paint/);
     assert.match(css, /#modal-settings \.settings-section \{[\s\S]*contain:\s*layout style/);
     assert.match(css, /#search-results-container \.result,[\s\S]*contain:\s*layout style/);
 });

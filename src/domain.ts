@@ -174,7 +174,7 @@ function localFuzzyMatches(query: string, limit: number = 25): FoodItem[] {
 }
 
 function dedupeFoods(list: FoodItem[]): FoodItem[] {
-    return rustWasm.dedupeFoods(list);
+    return rustWasm.dedupeFoods(list || []);
 }
 
 function searchLocalUnified(

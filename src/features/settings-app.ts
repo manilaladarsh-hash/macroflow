@@ -256,6 +256,13 @@ let navGlassBurstTimer: ReturnType<typeof setTimeout> | null = null;
 let navGlassSettleTimer: ReturnType<typeof setTimeout> | null = null;
 let navGlassBound = false;
 let navGlassSuppressClickUntil = 0;
+let navGlassRectCache: Record<string, { x: number; w: number }> | null = null;
+let navGlassRectCacheViewportW = 0;
+
+function invalidateNavGlassRectCache(): void {
+    navGlassRectCache = null;
+    navGlassRectCacheViewportW = 0;
+}
 
 function resolveMobileGlassTabId(activeId: string): string {
     return activeId === 'diary' ? 'nutrition' : MOBILE_NAV_TAB_ORDER.includes(activeId) ? activeId : 'nutrition';
@@ -263,28 +270,17 @@ function resolveMobileGlassTabId(activeId: string): string {
 
 function setNavGlassStyle(pill: any, x: number, w: number, sx = 1, sy = 1): void {
     if (!pill || !pill.style) return;
-    if (typeof pill.style.setProperty === 'function') {
-        pill.style.setProperty('--glass-x', `${x.toFixed(1)}px`);
-        pill.style.setProperty('--glass-w', `${w.toFixed(1)}px`);
-        pill.style.setProperty('--glass-sx', sx.toFixed(3));
-        pill.style.setProperty('--glass-sy', sy.toFixed(3));
-    } else {
-        pill.style['--glass-x'] = `${x.toFixed(1)}px`;
-        pill.style['--glass-w'] = `${w.toFixed(1)}px`;
-        pill.style['--glass-sx'] = sx.toFixed(3);
-        pill.style['--glass-sy'] = sy.toFixed(3);
-    }
+    pill.__mfGlassX = x;
+    const xStr = x.toFixed(1);
+    const wStr = w.toFixed(1);
+    pill.style.width = `${wStr}px`;
+    pill.style.transform = `translate3d(${xStr}px, 0, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
 }
 
 function setNavGlassScale(pill: any, sx: number, sy: number): void {
     if (!pill || !pill.style) return;
-    if (typeof pill.style.setProperty === 'function') {
-        pill.style.setProperty('--glass-sx', sx.toFixed(3));
-        pill.style.setProperty('--glass-sy', sy.toFixed(3));
-    } else {
-        pill.style['--glass-sx'] = sx.toFixed(3);
-        pill.style['--glass-sy'] = sy.toFixed(3);
-    }
+    const x: number = typeof pill.__mfGlassX === 'number' ? pill.__mfGlassX : navGlassLastX;
+    pill.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
 }
 
 function clearNavLensHover(): void {
@@ -305,10 +301,44 @@ function syncNavGlassPill(activeId: string, animate = true): void {
         return;
     }
 
-    const innerW: number = typeof inner.clientWidth === 'number' ? inner.clientWidth : 0;
-    const btnW: number = typeof targetBtn.offsetWidth === 'number' ? targetBtn.offsetWidth : 0;
-    const btnX: number = typeof targetBtn.offsetLeft === 'number' ? targetBtn.offsetLeft : 0;
-    if (innerW <= 0 || btnW <= 0) {
+    const vpW: number = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+    let btnX = 0;
+    let btnW = 0;
+    if (
+        navGlassRectCache &&
+        navGlassRectCache[resolvedId] &&
+        (vpW === 0 || navGlassRectCacheViewportW === vpW)
+    ) {
+        btnX = navGlassRectCache[resolvedId].x;
+        btnW = navGlassRectCache[resolvedId].w;
+    } else {
+        const innerW: number = typeof inner.clientWidth === 'number' ? inner.clientWidth : 0;
+        if (innerW <= 0) {
+            navGlassActiveId = resolvedId;
+            return;
+        }
+        const nextCache: Record<string, { x: number; w: number }> = {};
+        for (let i = 0; i < MOBILE_NAV_TAB_ORDER.length; i++) {
+            const id = MOBILE_NAV_TAB_ORDER[i];
+            const b = domEl(`mb-${id}`);
+            if (b && typeof b.offsetWidth === 'number' && b.offsetWidth > 0) {
+                nextCache[id] = {
+                    x: typeof b.offsetLeft === 'number' ? b.offsetLeft : 0,
+                    w: b.offsetWidth
+                };
+            }
+        }
+        if (nextCache[resolvedId]) {
+            navGlassRectCache = nextCache;
+            navGlassRectCacheViewportW = vpW;
+            btnX = nextCache[resolvedId].x;
+            btnW = nextCache[resolvedId].w;
+        } else {
+            btnW = typeof targetBtn.offsetWidth === 'number' ? targetBtn.offsetWidth : 0;
+            btnX = typeof targetBtn.offsetLeft === 'number' ? targetBtn.offsetLeft : 0;
+        }
+    }
+    if (btnW <= 0) {
         navGlassActiveId = resolvedId;
         return;
     }
@@ -344,12 +374,18 @@ function syncNavGlassPill(activeId: string, animate = true): void {
         clearNavLensHover();
         setNavGlassStyle(pill, x, w, 1, 1);
         if (pill.classList) pill.classList.add('is-ready');
-        if (!wasReady) void pill.offsetWidth;
-        if (pill.classList) pill.classList.remove('is-instant');
+        if (!wasReady && typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame((): void => {
+                if (pill.classList) pill.classList.remove('is-instant');
+            });
+        } else {
+            if (!wasReady) void pill.offsetWidth;
+            if (pill.classList) pill.classList.remove('is-instant');
+        }
     } else if (changed) {
         const dist: number = Math.abs(x - navGlassLastX);
         const stretchX: number = Math.min(1.14, 1.05 + dist / 1100);
-        const swellY: number = 1.06;
+        const swellY: number = 1.13;
         if (pill.classList) {
             pill.classList.remove('is-scrubbing');
             pill.classList.add('is-gliding');
@@ -493,7 +529,7 @@ function initNavGlassBar(): void {
         }
 
         const now: number = Date.now();
-        const dt: number = Math.max(8, now - prevTime);
+        const dt: number = Math.max(4, now - prevTime);
         const vx: number = (ev.clientX - prevX) / dt;
         prevX = ev.clientX;
         prevTime = now;
@@ -560,6 +596,7 @@ function initNavGlassBar(): void {
     if (typeof ResizeObserver !== 'undefined') {
         try {
             const ro = new ResizeObserver((): void => {
+                invalidateNavGlassRectCache();
                 syncNavGlassPill(navGlassActiveId || appState.activeTab || 'nutrition', false);
             });
             ro.observe(inner);
@@ -607,33 +644,19 @@ function setLgSegPillStyle(
 ): void {
     const st: any = pill.style;
     if (!st) return;
-    if (typeof st.setProperty === 'function') {
-        st.setProperty('--lgs-x', `${x.toFixed(1)}px`);
-        st.setProperty('--lgs-y', `${y.toFixed(1)}px`);
-        st.setProperty('--lgs-w', `${w.toFixed(1)}px`);
-        st.setProperty('--lgs-h', `${h.toFixed(1)}px`);
-        st.setProperty('--lgs-sx', sx.toFixed(3));
-        st.setProperty('--lgs-sy', sy.toFixed(3));
-    } else {
-        st['--lgs-x'] = `${x.toFixed(1)}px`;
-        st['--lgs-y'] = `${y.toFixed(1)}px`;
-        st['--lgs-w'] = `${w.toFixed(1)}px`;
-        st['--lgs-h'] = `${h.toFixed(1)}px`;
-        st['--lgs-sx'] = sx.toFixed(3);
-        st['--lgs-sy'] = sy.toFixed(3);
-    }
+    (pill as any).__mfSegX = x;
+    (pill as any).__mfSegY = y;
+    st.width = `${w.toFixed(1)}px`;
+    st.height = `${h.toFixed(1)}px`;
+    st.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
 }
 
 function setLgSegPillScale(pill: HTMLElement, sx: number, sy: number): void {
     const st: any = pill.style;
     if (!st) return;
-    if (typeof st.setProperty === 'function') {
-        st.setProperty('--lgs-sx', sx.toFixed(3));
-        st.setProperty('--lgs-sy', sy.toFixed(3));
-    } else {
-        st['--lgs-sx'] = sx.toFixed(3);
-        st['--lgs-sy'] = sy.toFixed(3);
-    }
+    const x: number = typeof (pill as any).__mfSegX === 'number' ? (pill as any).__mfSegX : 3;
+    const y: number = typeof (pill as any).__mfSegY === 'number' ? (pill as any).__mfSegY : 3;
+    st.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
 }
 
 function getLgSegButtons(container: Element): HTMLElement[] {
@@ -833,24 +856,29 @@ function bindLgSegScrub(
     container.addEventListener('pointercancel', (ev: PointerEvent): void => finish(ev, true));
 }
 
-function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
-    if (!container || container.clientWidth <= 0) return;
-    const buttons = getLgSegButtons(container);
-    if (buttons.length < 2) return;
-    const activeBtn = buttons.find((b: HTMLElement): boolean => b.classList.contains('is-active')) || null;
-    const entry = ensureLgSegEntry(container);
-    if (!entry) return;
+interface LgSegPendingUpdate {
+    container: HTMLElement;
+    entry: NonNullable<ReturnType<typeof ensureLgSegEntry>>;
+    activeBtn: HTMLElement | null;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
 
-    if (!activeBtn || activeBtn.offsetWidth <= 0 || activeBtn.offsetHeight <= 0) {
+function applyLgSegUpdate(
+    upd: LgSegPendingUpdate,
+    animate: boolean,
+    prefersReduced: boolean,
+    instantPillsToRelease: HTMLElement[]
+): void {
+    const { container, entry, activeBtn, x, y, w, h } = upd;
+    if (!activeBtn || w <= 0 || h <= 0) {
         entry.pill.classList.remove('is-ready');
         container.classList.remove('has-lg-seg');
         return;
     }
 
-    const x = activeBtn.offsetLeft;
-    const y = activeBtn.offsetTop;
-    const w = activeBtn.offsetWidth;
-    const h = activeBtn.offsetHeight;
     const wasReady = entry.pill.classList.contains('is-ready');
     const changed = wasReady && entry.activeBtn !== null && entry.activeBtn !== activeBtn;
     if (
@@ -864,10 +892,6 @@ function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
     ) {
         return;
     }
-    const prefersReduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     container.classList.add('has-lg-seg');
 
@@ -885,8 +909,11 @@ function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
         entry.pill.classList.remove('is-gliding', 'is-scrubbing');
         setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
         entry.pill.classList.add('is-ready');
-        if (!wasReady) void entry.pill.offsetWidth;
-        entry.pill.classList.remove('is-instant');
+        if (!wasReady) {
+            instantPillsToRelease.push(entry.pill);
+        } else {
+            entry.pill.classList.remove('is-instant');
+        }
     } else if (changed) {
         const dist = Math.abs(x - entry.lastX);
         const sx = Math.min(1.13, 1.04 + dist / 1100);
@@ -915,23 +942,81 @@ function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
     entry.lastH = h;
 }
 
+function syncSegListBatched(containers: HTMLElement[], animate = false): void {
+    if (!containers.length) return;
+    const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Phase 1 (READ ONLY): measure all visible segmented containers in one single layout pass
+    const updates: LgSegPendingUpdate[] = [];
+    for (let i = 0; i < containers.length; i++) {
+        const container = containers[i];
+        if (!container || container.clientWidth <= 0) continue;
+        const buttons = getLgSegButtons(container);
+        if (buttons.length < 2) continue;
+        const activeBtn = buttons.find((b: HTMLElement): boolean => b.classList.contains('is-active')) || null;
+        const entry = ensureLgSegEntry(container);
+        if (!entry) continue;
+        updates.push({
+            container,
+            entry,
+            activeBtn,
+            x: activeBtn ? activeBtn.offsetLeft : 0,
+            y: activeBtn ? activeBtn.offsetTop : 0,
+            w: activeBtn ? activeBtn.offsetWidth : 0,
+            h: activeBtn ? activeBtn.offsetHeight : 0
+        });
+    }
+
+    // Phase 2 (WRITE ONLY): mutate CSS transforms & classes without interleaving layout reads
+    const instantPillsToRelease: HTMLElement[] = [];
+    for (let i = 0; i < updates.length; i++) {
+        applyLgSegUpdate(updates[i], animate, prefersReduced, instantPillsToRelease);
+    }
+    if (instantPillsToRelease.length > 0) {
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame((): void => {
+                for (let i = 0; i < instantPillsToRelease.length; i++) {
+                    instantPillsToRelease[i].classList.remove('is-instant');
+                }
+            });
+        } else {
+            for (let i = 0; i < instantPillsToRelease.length; i++) {
+                void instantPillsToRelease[i].offsetWidth;
+                instantPillsToRelease[i].classList.remove('is-instant');
+            }
+        }
+    }
+}
+
+function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
+    if (!container) return;
+    syncSegListBatched([container], animate);
+}
+
 function syncSegsInContainer(scope: Element | null, animate = false): void {
     if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    const list: HTMLElement[] = [];
     if (typeof (scope as HTMLElement).matches === 'function' && (scope as HTMLElement).matches(LG_SEG_SELECTOR)) {
-        syncLiquidGlassSeg(scope as HTMLElement, animate);
+        list.push(scope as HTMLElement);
     }
     const nodes = scope.querySelectorAll(LG_SEG_SELECTOR);
     for (let i = 0; i < nodes.length; i++) {
-        syncLiquidGlassSeg(nodes[i] as HTMLElement, animate);
+        list.push(nodes[i] as HTMLElement);
     }
+    syncSegListBatched(list, animate);
 }
 
 function syncAllLiquidGlassSegs(animate = false): void {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     const nodes = document.querySelectorAll(LG_SEG_SELECTOR);
+    const list: HTMLElement[] = [];
     for (let i = 0; i < nodes.length; i++) {
-        syncLiquidGlassSeg(nodes[i] as HTMLElement, animate);
+        list.push(nodes[i] as HTMLElement);
     }
+    syncSegListBatched(list, animate);
 }
 
 function initLiquidGlassControls(): void {
@@ -1189,6 +1274,39 @@ function syncProgressSubTabControls(sub: string): void {
     }
 }
 
+let pendingTabSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let tabSaveUnloadBound = false;
+
+function scheduleTabStateSave(): void {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function' || typeof setTimeout !== 'function') {
+        saveStateToLocalStorage();
+        return;
+    }
+    if (!tabSaveUnloadBound && typeof window.addEventListener === 'function') {
+        tabSaveUnloadBound = true;
+        const flushNow = (): void => {
+            if (pendingTabSaveTimer !== null) {
+                clearTimeout(pendingTabSaveTimer);
+                pendingTabSaveTimer = null;
+                saveStateToLocalStorage();
+            }
+        };
+        window.addEventListener('pagehide', flushNow, { passive: true });
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('visibilitychange', (): void => {
+                if (document.hidden) flushNow();
+            });
+        }
+    }
+    if (pendingTabSaveTimer !== null) {
+        clearTimeout(pendingTabSaveTimer);
+    }
+    pendingTabSaveTimer = setTimeout((): void => {
+        pendingTabSaveTimer = null;
+        saveStateToLocalStorage();
+    }, 180);
+}
+
 function switchTab(tabId: string): void {
     if (typeof hideInteractiveChartTooltip === 'function') {
         hideInteractiveChartTooltip();
@@ -1203,6 +1321,26 @@ function switchTab(tabId: string): void {
     const visiblePanelId: string = resolvedTab === 'diary' ? 'nutrition' : resolvedTab;
     const isDiaryMode: boolean = resolvedTab === 'diary';
 
+    // Reset workspace scroll position without forcing a synchronous layout inside switchTab
+    const resetWorkspaceScroll = (): void => {
+        if (typeof window !== 'undefined') (window as any).__mfWsScrollY = 0;
+        if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+            const ws = document.querySelector('.app-workspace') as HTMLElement | null;
+            if (ws) {
+                if (ws.scrollTop > 0) ws.scrollTop = 0;
+                if (ws.scrollLeft > 0) ws.scrollLeft = 0;
+            }
+        }
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' && (window.scrollY || 0) > 0) {
+            window.scrollTo(0, 0);
+        }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(resetWorkspaceScroll);
+    } else {
+        resetWorkspaceScroll();
+    }
+
     // If Settings was open as an overlay/panel and user clicks another destination, close it cleanly
     const settingsEl = domEl('modal-settings');
     if (
@@ -1214,6 +1352,8 @@ function switchTab(tabId: string): void {
     }
 
     appState.activeTab = resolvedTab;
+    // Start 120Hz GPU-composited Liquid Glass bottom pill glide on Frame 0 before tab DOM writes
+    syncNavButtons(resolvedTab);
 
     for (const id of ['nutrition', 'dashboard', 'progress']) {
         const panel = domEl(`tab-content-${id}`);
@@ -1225,11 +1365,11 @@ function switchTab(tabId: string): void {
     const diaryBanner = domEl('diary-mode-banner');
     if (diaryBanner) diaryBanner.classList.toggle('hidden', !isDiaryMode);
 
-    syncNavButtons(resolvedTab);
-
     const isTodayTab: boolean = resolvedTab === 'nutrition' || resolvedTab === 'diary';
     if (typeof document !== 'undefined' && document.body && document.body.dataset) {
-        document.body.dataset.activeTab = visiblePanelId;
+        if (document.body.dataset.activeTab !== visiblePanelId) {
+            document.body.dataset.activeTab = visiblePanelId;
+        }
     }
 
     const dateBar = domEl('date-bar');
@@ -1264,17 +1404,7 @@ function switchTab(tabId: string): void {
         }
     }
 
-    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-        const ws = document.querySelector('.app-workspace') as HTMLElement | null;
-        if (ws) {
-            ws.scrollTop = 0;
-            ws.scrollLeft = 0;
-        }
-    }
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-        window.scrollTo(0, 0);
-    }
-    saveStateToLocalStorage();
+    scheduleTabStateSave();
 }
 
 // ============================================================================
@@ -2860,22 +2990,65 @@ function bootstrapMacroFlow(): void {
         initAndroidNativeRuntime();
     }
 
-    // User-idle-aware staggered preload of the 3 offline food archives (61,898 foods) into Rust WASM memory.
-    // Never runs while the user is actively scrolling or tapping, preventing main-thread jank on old Android phones.
+    // User-idle-aware staggered preload of the 3 offline food archives (61,898 foods) into Rust WASM memory,
+    // plus passive scroll/activity timestamps and 60/90/120/144/240Hz display refresh-rate detection.
     if (
         typeof window !== 'undefined' &&
         typeof HTMLElement === 'function' &&
         typeof setTimeout === 'function'
     ) {
+        const g: any = window as any;
         let lastInteractionAt = Date.now();
+        g.__mfLastUserActivityAt = lastInteractionAt;
+        g.__mfLastScrollAt = 0;
+
         const markInteraction = (): void => {
-            lastInteractionAt = Date.now();
+            const now = Date.now();
+            lastInteractionAt = now;
+            g.__mfLastUserActivityAt = now;
+        };
+        const markScroll = (): void => {
+            const now = Date.now();
+            lastInteractionAt = now;
+            g.__mfLastUserActivityAt = now;
+            g.__mfLastScrollAt = now;
         };
         if (typeof window.addEventListener === 'function') {
             window.addEventListener('pointerdown', markInteraction, { passive: true, capture: true });
             window.addEventListener('touchstart', markInteraction, { passive: true, capture: true });
-            window.addEventListener('scroll', markInteraction, { passive: true, capture: true });
+            window.addEventListener('input', markInteraction, { passive: true, capture: true });
+            window.addEventListener('scroll', markScroll, { passive: true, capture: true });
         }
+
+        // Silent 12-frame refresh-rate probe (60 / 90 / 120 / 144 / 165 / 240Hz) during post-boot idle
+        const probeDisplayRefreshRate = (): void => {
+            if (typeof requestAnimationFrame !== 'function' || typeof performance === 'undefined') return;
+            const deltas: number[] = [];
+            let prev = 0;
+            const step = (ts: number): void => {
+                if (prev > 0) {
+                    const dt = ts - prev;
+                    if (dt > 2 && dt < 40) deltas.push(dt);
+                }
+                prev = ts;
+                if (deltas.length < 10) {
+                    requestAnimationFrame(step);
+                } else {
+                    deltas.sort((a: number, b: number): number => a - b);
+                    const medianMs = deltas[Math.floor(deltas.length / 2)] || 16.67;
+                    const rawHz = 1000 / medianMs;
+                    const snappedHz =
+                        rawHz >= 210 ? 240 : rawHz >= 155 ? 165 : rawHz >= 134 ? 144 : rawHz >= 105 ? 120 : rawHz >= 80 ? 90 : 60;
+                    g.__mfRefreshRateHz = snappedHz;
+                    if (typeof document !== 'undefined' && document.documentElement?.dataset) {
+                        document.documentElement.dataset.refreshTier = snappedHz >= 85 ? 'high' : 'standard';
+                    }
+                }
+            };
+            requestAnimationFrame(step);
+        };
+        setTimeout(probeDisplayRefreshRate, 450);
+
         const scheduleWhenCalm = (initialDelayMs: number, task: () => void): void => {
             const attempt = (): void => {
                 if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
@@ -2905,6 +3078,12 @@ function bootstrapMacroFlow(): void {
             };
             setTimeout(attempt, initialDelayMs);
         };
+        // Pre-warm the 1,172 built-in packaged SKU index during calm idle so first keystroke pays 0ms build cost
+        scheduleWhenCalm(2200, (): void => {
+            if (typeof searchAllBuiltinPackagedOffline === 'function') {
+                searchAllBuiltinPackagedOffline('milk', 1);
+            }
+        });
         scheduleWhenCalm(6000, (): void => {
             if (typeof preloadOfflineUsdaArchive === 'function') preloadOfflineUsdaArchive();
         });

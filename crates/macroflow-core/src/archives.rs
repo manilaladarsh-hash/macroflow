@@ -2373,6 +2373,902 @@ pub fn browse_global_barcodes(cuisine_filter: &str, limit: usize) -> String {
     })
 }
 
+// ============================================================================
+// v3.62.0: Incremental Time-Sliced Archive Ingestion (<= 4.5 ms/frame @ 120Hz)
+// ============================================================================
+
+struct UsdaIncrementalLoader {
+    bytes: Vec<u8>,
+    pos: usize,
+    in_d: bool,
+    done_parsing: bool,
+    sources: Vec<String>,
+    types: Vec<String>,
+    micros: Vec<String>,
+    units: Vec<String>,
+    rows: Vec<UsdaRow>,
+    token_map: FastMap<String, Vec<u32>>,
+    indexed_count: usize,
+}
+
+struct WorldIncrementalLoader {
+    bytes: Vec<u8>,
+    pos: usize,
+    in_d: bool,
+    done_parsing: bool,
+    sources: Vec<String>,
+    types: Vec<String>,
+    regions: Vec<String>,
+    cuisines: Vec<String>,
+    micros: Vec<String>,
+    rows: Vec<WorldRow>,
+    token_map: FastMap<String, Vec<u32>>,
+    indexed_count: usize,
+}
+
+struct BarcodesIncrementalLoader {
+    bytes: Vec<u8>,
+    pos: usize,
+    in_d: bool,
+    done_parsing: bool,
+    types: Vec<String>,
+    regions: Vec<String>,
+    cuisines: Vec<String>,
+    brands: Vec<String>,
+    brands_folded: Vec<String>,
+    rows: Vec<BarcodeRow>,
+    code_map: FastMap<String, u32>,
+    token_map: FastMap<String, Vec<u32>>,
+    indexed_count: usize,
+}
+
+enum PendingArchiveLoader {
+    Usda(UsdaIncrementalLoader),
+    World(WorldIncrementalLoader),
+    Barcodes(BarcodesIncrementalLoader),
+}
+
+thread_local! {
+    static PENDING_ARCHIVE_LOADERS: RefCell<[Option<PendingArchiveLoader>; 3]> =
+        const { RefCell::new([None, None, None]) };
+}
+
+fn parse_one_usda_row(sc: &mut RawScanner<'_>) -> Option<UsdaRow> {
+    sc.expect(b'[').ok()?;
+    let fdc_id = sc.read_string_or_u32_id().ok()?;
+    sc.expect(b',').ok()?;
+    let name = sc.read_string().ok()?;
+    sc.expect(b',').ok()?;
+    let type_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b',').ok()?;
+    let src_idx = sc.read_u32().ok()? as u8;
+    sc.expect(b',').ok()?;
+    let calories = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let protein = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let carbs = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let fats = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let fiber = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let sugar = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let saturated_fat = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let unit_idx = sc.read_u32().ok()? as u8;
+    sc.expect(b',').ok()?;
+    let serving_qty = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let serving_label = sc.read_string().ok()?;
+    sc.expect(b',').ok()?;
+    let row_micros = sc.read_micro_pairs().ok()?;
+    sc.expect(b']').ok()?;
+
+    let folded_name = fold_archive_text(&name);
+    let head_raw = extract_head_segment(&name);
+    let head_segment = if head_raw.is_empty() {
+        folded_name.clone()
+    } else {
+        head_raw
+    };
+    Some(UsdaRow {
+        fdc_id,
+        name,
+        folded_name,
+        head_segment,
+        type_idx,
+        src_idx,
+        calories,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        sugar,
+        saturated_fat,
+        unit_idx,
+        serving_qty,
+        serving_label,
+        micros: row_micros,
+        flags: 0,
+    })
+}
+
+fn parse_one_world_row(sc: &mut RawScanner<'_>) -> Option<WorldRow> {
+    sc.expect(b'[').ok()?;
+    let id_str = sc.read_string_or_u32_id().ok()?;
+    sc.expect(b',').ok()?;
+    let name = sc.read_string().ok()?;
+    sc.expect(b',').ok()?;
+    let type_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b',').ok()?;
+    let src_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b',').ok()?;
+    let calories = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let protein = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let carbs = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let fats = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let fiber = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let sugar = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let saturated_fat = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let unit_idx = sc.read_u32().ok()? as u8;
+    sc.expect(b',').ok()?;
+    let serving_qty = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let serving_label = sc.read_string().ok()?;
+    sc.expect(b',').ok()?;
+    let row_micros = sc.read_micro_pairs().ok()?;
+    sc.expect(b',').ok()?;
+    let region_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b',').ok()?;
+    let cuisine_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b']').ok()?;
+
+    let folded_name = fold_archive_text(&name);
+    let head_raw = extract_head_segment(&name);
+    let head_segment = if head_raw.is_empty() {
+        folded_name.clone()
+    } else {
+        head_raw
+    };
+    Some(WorldRow {
+        id_str,
+        name,
+        folded_name,
+        head_segment,
+        type_idx,
+        src_idx,
+        calories,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        sugar,
+        saturated_fat,
+        unit_idx,
+        serving_qty,
+        serving_label,
+        micros: row_micros,
+        region_idx,
+        cuisine_idx,
+        flags: 0,
+    })
+}
+
+fn parse_one_barcode_row(sc: &mut RawScanner<'_>) -> Option<BarcodeRow> {
+    sc.expect(b'[').ok()?;
+    let code = sc.read_string_or_u32_id().ok()?;
+    sc.expect(b',').ok()?;
+    let name = sc.read_string().ok()?;
+    sc.expect(b',').ok()?;
+    let brand_idx = sc.read_u32().ok()?;
+    sc.expect(b',').ok()?;
+    let type_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b',').ok()?;
+    let calories = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let protein = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let carbs = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let fats = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let fiber = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let sugar = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let saturated_fat = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let sodium_mg = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let unit_idx = sc.read_u32().ok()? as u8;
+    sc.expect(b',').ok()?;
+    let serving_qty = sc.read_f64().ok()?;
+    sc.expect(b',').ok()?;
+    let serving_label = sc.read_string().ok()?;
+    sc.expect(b',').ok()?;
+    let region_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b',').ok()?;
+    let cuisine_idx = sc.read_u32().ok()? as u16;
+    sc.expect(b']').ok()?;
+
+    let folded_name = fold_archive_text(&name);
+    Some(BarcodeRow {
+        code,
+        name,
+        folded_name,
+        brand_idx,
+        type_idx,
+        calories,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        sugar,
+        saturated_fat,
+        sodium_mg,
+        unit_idx,
+        serving_qty,
+        serving_label,
+        region_idx,
+        cuisine_idx,
+    })
+}
+
+pub fn begin_archive_load(kind: u32, bytes: Vec<u8>) -> i32 {
+    let slot_idx = match kind {
+        0 => 0usize,
+        1 => 1usize,
+        2 => 2usize,
+        _ => return -1,
+    };
+    if bytes.is_empty() {
+        return -1;
+    }
+
+    let loader = match kind {
+        0 => {
+            let mut l = UsdaIncrementalLoader {
+                bytes,
+                pos: 0,
+                in_d: false,
+                done_parsing: false,
+                sources: Vec::new(),
+                types: Vec::new(),
+                micros: Vec::new(),
+                units: Vec::new(),
+                rows: Vec::with_capacity(12400),
+                token_map: FastMap::with_capacity_and_hasher(14000, Default::default()),
+                indexed_count: 0,
+            };
+            let ok = {
+                let mut sc = RawScanner::new(&l.bytes);
+                if sc.expect(b'{').is_err() {
+                    false
+                } else {
+                    let mut valid = true;
+                    if sc.peek() == Some(b'}') {
+                        l.done_parsing = true;
+                    } else {
+                        loop {
+                            let Ok(key) = sc.read_string() else {
+                                valid = false;
+                                break;
+                            };
+                            if sc.expect(b':').is_err() {
+                                valid = false;
+                                break;
+                            }
+                            match key.as_str() {
+                                "s" => match sc.read_string_array() {
+                                    Ok(v) => l.sources = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "t" => match sc.read_string_array() {
+                                    Ok(v) => l.types = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "m" => match sc.read_string_array() {
+                                    Ok(v) => l.micros = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "u" => match sc.read_string_array() {
+                                    Ok(v) => l.units = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "d" => {
+                                    if sc.expect(b'[').is_err() {
+                                        valid = false;
+                                        break;
+                                    }
+                                    if sc.peek() == Some(b']') {
+                                        sc.i += 1;
+                                    } else {
+                                        l.in_d = true;
+                                        l.pos = sc.i;
+                                        break;
+                                    }
+                                }
+                                _ => {
+                                    if sc.skip_value().is_err() {
+                                        valid = false;
+                                        break;
+                                    }
+                                }
+                            }
+                            match sc.peek() {
+                                Some(b',') => sc.i += 1,
+                                Some(b'}') => {
+                                    l.done_parsing = true;
+                                    l.pos = sc.i;
+                                    break;
+                                }
+                                _ => {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    valid
+                }
+            };
+            if !ok {
+                return -1;
+            }
+            PendingArchiveLoader::Usda(l)
+        }
+        1 => {
+            let mut l = WorldIncrementalLoader {
+                bytes,
+                pos: 0,
+                in_d: false,
+                done_parsing: false,
+                sources: Vec::new(),
+                types: Vec::new(),
+                regions: Vec::new(),
+                cuisines: Vec::new(),
+                micros: Vec::new(),
+                rows: Vec::with_capacity(18000),
+                token_map: FastMap::with_capacity_and_hasher(20000, Default::default()),
+                indexed_count: 0,
+            };
+            let ok = {
+                let mut sc = RawScanner::new(&l.bytes);
+                if sc.expect(b'{').is_err() {
+                    false
+                } else {
+                    let mut valid = true;
+                    if sc.peek() == Some(b'}') {
+                        l.done_parsing = true;
+                    } else {
+                        loop {
+                            let Ok(key) = sc.read_string() else {
+                                valid = false;
+                                break;
+                            };
+                            if sc.expect(b':').is_err() {
+                                valid = false;
+                                break;
+                            }
+                            match key.as_str() {
+                                "s" => match sc.read_string_array() {
+                                    Ok(v) => l.sources = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "t" => match sc.read_string_array() {
+                                    Ok(v) => l.types = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "r" => match sc.read_string_array() {
+                                    Ok(v) => l.regions = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "c" => match sc.read_string_array() {
+                                    Ok(v) => l.cuisines = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "m" => match sc.read_string_array() {
+                                    Ok(v) => l.micros = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "d" => {
+                                    if sc.expect(b'[').is_err() {
+                                        valid = false;
+                                        break;
+                                    }
+                                    if sc.peek() == Some(b']') {
+                                        sc.i += 1;
+                                    } else {
+                                        l.in_d = true;
+                                        l.pos = sc.i;
+                                        break;
+                                    }
+                                }
+                                _ => {
+                                    if sc.skip_value().is_err() {
+                                        valid = false;
+                                        break;
+                                    }
+                                }
+                            }
+                            match sc.peek() {
+                                Some(b',') => sc.i += 1,
+                                Some(b'}') => {
+                                    l.done_parsing = true;
+                                    l.pos = sc.i;
+                                    break;
+                                }
+                                _ => {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    valid
+                }
+            };
+            if !ok {
+                return -1;
+            }
+            PendingArchiveLoader::World(l)
+        }
+        2 => {
+            let mut l = BarcodesIncrementalLoader {
+                bytes,
+                pos: 0,
+                in_d: false,
+                done_parsing: false,
+                types: Vec::new(),
+                regions: Vec::new(),
+                cuisines: Vec::new(),
+                brands: Vec::new(),
+                brands_folded: Vec::new(),
+                rows: Vec::with_capacity(32000),
+                code_map: FastMap::with_capacity_and_hasher(64000, Default::default()),
+                token_map: FastMap::with_capacity_and_hasher(32000, Default::default()),
+                indexed_count: 0,
+            };
+            let ok = {
+                let mut sc = RawScanner::new(&l.bytes);
+                if sc.expect(b'{').is_err() {
+                    false
+                } else {
+                    let mut valid = true;
+                    if sc.peek() == Some(b'}') {
+                        l.done_parsing = true;
+                    } else {
+                        loop {
+                            let Ok(key) = sc.read_string() else {
+                                valid = false;
+                                break;
+                            };
+                            if sc.expect(b':').is_err() {
+                                valid = false;
+                                break;
+                            }
+                            match key.as_str() {
+                                "t" => match sc.read_string_array() {
+                                    Ok(v) => l.types = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "r" => match sc.read_string_array() {
+                                    Ok(v) => l.regions = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "c" => match sc.read_string_array() {
+                                    Ok(v) => l.cuisines = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "b" => match sc.read_string_array() {
+                                    Ok(v) => l.brands = v,
+                                    Err(_) => { valid = false; break; }
+                                },
+                                "d" => {
+                                    if sc.expect(b'[').is_err() {
+                                        valid = false;
+                                        break;
+                                    }
+                                    if sc.peek() == Some(b']') {
+                                        sc.i += 1;
+                                    } else {
+                                        l.in_d = true;
+                                        l.pos = sc.i;
+                                        break;
+                                    }
+                                }
+                                _ => {
+                                    if sc.skip_value().is_err() {
+                                        valid = false;
+                                        break;
+                                    }
+                                }
+                            }
+                            match sc.peek() {
+                                Some(b',') => sc.i += 1,
+                                Some(b'}') => {
+                                    l.done_parsing = true;
+                                    l.pos = sc.i;
+                                    break;
+                                }
+                                _ => {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    valid
+                }
+            };
+            if !ok {
+                return -1;
+            }
+            if !l.brands.is_empty() {
+                l.brands_folded = l.brands.iter().map(|s| fold_archive_text(s)).collect();
+            }
+            PendingArchiveLoader::Barcodes(l)
+        }
+        _ => return -1,
+    };
+
+    PENDING_ARCHIVE_LOADERS.with(|slots| {
+        slots.borrow_mut()[slot_idx] = Some(loader);
+    });
+    1
+}
+
+pub fn step_archive_load(kind: u32, max_rows: usize) -> i32 {
+    let slot_idx = match kind {
+        0 => 0usize,
+        1 => 1usize,
+        2 => 2usize,
+        _ => return -1,
+    };
+    let budget = max_rows.max(1);
+
+    let taken = PENDING_ARCHIVE_LOADERS.with(|slots| slots.borrow_mut()[slot_idx].take());
+    let Some(mut pending) = taken else {
+        return -1;
+    };
+
+    match &mut pending {
+        PendingArchiveLoader::Usda(l) => {
+            if l.in_d {
+                let mut parsed = 0usize;
+                let mut sc = RawScanner::new(&l.bytes);
+                sc.i = l.pos;
+                while parsed < budget {
+                    let Some(mut row) = parse_one_usda_row(&mut sc) else {
+                        return -1;
+                    };
+                    let idx_u32 = l.rows.len() as u32;
+                    if !l.types.is_empty() {
+                        let ftype = l.types.get(row.type_idx as usize).map(String::as_str).unwrap_or("");
+                        row.flags = compute_row_flags(&row.folded_name, ftype, Some(&row.name));
+                        if !row.folded_name.is_empty() {
+                            index_row_tokens(&row.folded_name, idx_u32, &mut l.token_map);
+                        }
+                        l.indexed_count = l.rows.len() + 1;
+                    }
+                    l.rows.push(row);
+                    parsed += 1;
+                    match sc.peek() {
+                        Some(b',') => sc.i += 1,
+                        Some(b']') => {
+                            sc.i += 1;
+                            l.in_d = false;
+                            // Drain any trailing object keys after "d"
+                            loop {
+                                match sc.peek() {
+                                    Some(b',') => {
+                                        sc.i += 1;
+                                        let Ok(key) = sc.read_string() else { return -1; };
+                                        if sc.expect(b':').is_err() { return -1; }
+                                        match key.as_str() {
+                                            "s" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.sources = v; }
+                                            "t" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.types = v; }
+                                            "m" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.micros = v; }
+                                            "u" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.units = v; }
+                                            _ => { if sc.skip_value().is_err() { return -1; } }
+                                        }
+                                    }
+                                    Some(b'}') => {
+                                        l.done_parsing = true;
+                                        break;
+                                    }
+                                    _ => return -1,
+                                }
+                            }
+                            break;
+                        }
+                        _ => return -1,
+                    }
+                }
+                l.pos = sc.i;
+                if l.in_d || !l.done_parsing {
+                    PENDING_ARCHIVE_LOADERS.with(|slots| slots.borrow_mut()[slot_idx] = Some(pending));
+                    return 0;
+                }
+                // Yield one frame before sorting unique_tokens
+                PENDING_ARCHIVE_LOADERS.with(|slots| slots.borrow_mut()[slot_idx] = Some(pending));
+                return 0;
+            }
+            if let PendingArchiveLoader::Usda(mut l) = pending {
+                if l.rows.is_empty() || l.sources.is_empty() || l.types.is_empty() || l.micros.is_empty() {
+                    return -1;
+                }
+                if l.indexed_count < l.rows.len() {
+                    l.token_map.clear();
+                    for (i, row) in l.rows.iter_mut().enumerate() {
+                        let ftype = l.types.get(row.type_idx as usize).map(String::as_str).unwrap_or("");
+                        row.flags = compute_row_flags(&row.folded_name, ftype, Some(&row.name));
+                        if !row.folded_name.is_empty() {
+                            index_row_tokens(&row.folded_name, i as u32, &mut l.token_map);
+                        }
+                    }
+                }
+                let mut unique_tokens: Vec<String> = l.token_map.keys().cloned().collect();
+                unique_tokens.sort_unstable();
+                let count = l.rows.len();
+                let idx = UsdaArchiveIndex {
+                    sources: l.sources,
+                    types: l.types,
+                    micros: l.micros,
+                    units: l.units,
+                    rows: l.rows,
+                    token_map: l.token_map,
+                    unique_tokens,
+                };
+                USDA_INDEX.with(|slot| *slot.borrow_mut() = Some(idx));
+                return count as i32;
+            }
+            -1
+        }
+        PendingArchiveLoader::World(l) => {
+            if l.in_d {
+                let mut parsed = 0usize;
+                let mut sc = RawScanner::new(&l.bytes);
+                sc.i = l.pos;
+                while parsed < budget {
+                    let Some(mut row) = parse_one_world_row(&mut sc) else {
+                        return -1;
+                    };
+                    let idx_u32 = l.rows.len() as u32;
+                    if !l.types.is_empty() {
+                        let ftype = l.types.get(row.type_idx as usize).map(String::as_str).unwrap_or("");
+                        row.flags = compute_row_flags(&row.folded_name, ftype, None);
+                        if !row.folded_name.is_empty() {
+                            index_row_tokens(&row.folded_name, idx_u32, &mut l.token_map);
+                        }
+                        l.indexed_count = l.rows.len() + 1;
+                    }
+                    l.rows.push(row);
+                    parsed += 1;
+                    match sc.peek() {
+                        Some(b',') => sc.i += 1,
+                        Some(b']') => {
+                            sc.i += 1;
+                            l.in_d = false;
+                            loop {
+                                match sc.peek() {
+                                    Some(b',') => {
+                                        sc.i += 1;
+                                        let Ok(key) = sc.read_string() else { return -1; };
+                                        if sc.expect(b':').is_err() { return -1; }
+                                        match key.as_str() {
+                                            "s" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.sources = v; }
+                                            "t" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.types = v; }
+                                            "r" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.regions = v; }
+                                            "c" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.cuisines = v; }
+                                            "m" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.micros = v; }
+                                            _ => { if sc.skip_value().is_err() { return -1; } }
+                                        }
+                                    }
+                                    Some(b'}') => {
+                                        l.done_parsing = true;
+                                        break;
+                                    }
+                                    _ => return -1,
+                                }
+                            }
+                            break;
+                        }
+                        _ => return -1,
+                    }
+                }
+                l.pos = sc.i;
+                PENDING_ARCHIVE_LOADERS.with(|slots| slots.borrow_mut()[slot_idx] = Some(pending));
+                return 0;
+            }
+            if let PendingArchiveLoader::World(mut l) = pending {
+                if l.rows.is_empty()
+                    || l.sources.is_empty()
+                    || l.types.is_empty()
+                    || l.regions.is_empty()
+                    || l.cuisines.is_empty()
+                    || l.micros.is_empty()
+                {
+                    return -1;
+                }
+                if l.indexed_count < l.rows.len() {
+                    l.token_map.clear();
+                    for (i, row) in l.rows.iter_mut().enumerate() {
+                        let ftype = l.types.get(row.type_idx as usize).map(String::as_str).unwrap_or("");
+                        row.flags = compute_row_flags(&row.folded_name, ftype, None);
+                        if !row.folded_name.is_empty() {
+                            index_row_tokens(&row.folded_name, i as u32, &mut l.token_map);
+                        }
+                    }
+                }
+                let regions_lower: Vec<String> = l.regions.iter().map(|s| s.to_ascii_lowercase()).collect();
+                let cuisines_lower: Vec<String> = l.cuisines.iter().map(|s| s.to_ascii_lowercase()).collect();
+                let mut unique_tokens: Vec<String> = l.token_map.keys().cloned().collect();
+                unique_tokens.sort_unstable();
+                let count = l.rows.len();
+                let idx = WorldArchiveIndex {
+                    sources: l.sources,
+                    types: l.types,
+                    regions: l.regions,
+                    regions_lower,
+                    cuisines: l.cuisines,
+                    cuisines_lower,
+                    micros: l.micros,
+                    rows: l.rows,
+                    token_map: l.token_map,
+                    unique_tokens,
+                };
+                WORLD_INDEX.with(|slot| *slot.borrow_mut() = Some(idx));
+                return count as i32;
+            }
+            -1
+        }
+        PendingArchiveLoader::Barcodes(l) => {
+            if l.in_d {
+                let mut parsed = 0usize;
+                let mut sc = RawScanner::new(&l.bytes);
+                sc.i = l.pos;
+                while parsed < budget {
+                    let Some(row) = parse_one_barcode_row(&mut sc) else {
+                        return -1;
+                    };
+                    let row_idx = l.rows.len() as u32;
+                    if !l.brands_folded.is_empty() {
+                        let code = row.code.as_str();
+                        if !code.is_empty() {
+                            l.code_map.entry(code.to_string()).or_insert(row_idx);
+                            let stripped = code.trim_start_matches('0');
+                            if !stripped.is_empty() && stripped != code {
+                                l.code_map.entry(stripped.to_string()).or_insert(row_idx);
+                            }
+                            if code.len() == 12 {
+                                l.code_map.entry(format!("0{}", code)).or_insert(row_idx);
+                            } else if code.len() == 13 && code.starts_with('0') {
+                                l.code_map.entry(code[1..].to_string()).or_insert(row_idx);
+                            }
+                        }
+                        if !row.folded_name.is_empty() {
+                            index_row_tokens(&row.folded_name, row_idx, &mut l.token_map);
+                        }
+                        if let Some(fb) = l.brands_folded.get(row.brand_idx as usize) {
+                            if !fb.is_empty() {
+                                index_row_tokens(fb, row_idx, &mut l.token_map);
+                            }
+                        }
+                        l.indexed_count = l.rows.len() + 1;
+                    }
+                    l.rows.push(row);
+                    parsed += 1;
+                    match sc.peek() {
+                        Some(b',') => sc.i += 1,
+                        Some(b']') => {
+                            sc.i += 1;
+                            l.in_d = false;
+                            loop {
+                                match sc.peek() {
+                                    Some(b',') => {
+                                        sc.i += 1;
+                                        let Ok(key) = sc.read_string() else { return -1; };
+                                        if sc.expect(b':').is_err() { return -1; }
+                                        match key.as_str() {
+                                            "t" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.types = v; }
+                                            "r" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.regions = v; }
+                                            "c" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.cuisines = v; }
+                                            "b" => { let Ok(v) = sc.read_string_array() else { return -1; }; l.brands = v; }
+                                            _ => { if sc.skip_value().is_err() { return -1; } }
+                                        }
+                                    }
+                                    Some(b'}') => {
+                                        l.done_parsing = true;
+                                        break;
+                                    }
+                                    _ => return -1,
+                                }
+                            }
+                            break;
+                        }
+                        _ => return -1,
+                    }
+                }
+                l.pos = sc.i;
+                PENDING_ARCHIVE_LOADERS.with(|slots| slots.borrow_mut()[slot_idx] = Some(pending));
+                return 0;
+            }
+            if let PendingArchiveLoader::Barcodes(mut l) = pending {
+                if l.rows.is_empty()
+                    || l.types.is_empty()
+                    || l.regions.is_empty()
+                    || l.cuisines.is_empty()
+                    || l.brands.is_empty()
+                {
+                    return -1;
+                }
+                if l.brands_folded.is_empty() {
+                    l.brands_folded = l.brands.iter().map(|s| fold_archive_text(s)).collect();
+                }
+                if l.indexed_count < l.rows.len() {
+                    l.code_map.clear();
+                    l.token_map.clear();
+                    for (i, row) in l.rows.iter().enumerate() {
+                        let row_idx = i as u32;
+                        let code = row.code.as_str();
+                        if !code.is_empty() {
+                            l.code_map.entry(code.to_string()).or_insert(row_idx);
+                            let stripped = code.trim_start_matches('0');
+                            if !stripped.is_empty() && stripped != code {
+                                l.code_map.entry(stripped.to_string()).or_insert(row_idx);
+                            }
+                            if code.len() == 12 {
+                                l.code_map.entry(format!("0{}", code)).or_insert(row_idx);
+                            } else if code.len() == 13 && code.starts_with('0') {
+                                l.code_map.entry(code[1..].to_string()).or_insert(row_idx);
+                            }
+                        }
+                        if !row.folded_name.is_empty() {
+                            index_row_tokens(&row.folded_name, row_idx, &mut l.token_map);
+                        }
+                        if let Some(fb) = l.brands_folded.get(row.brand_idx as usize) {
+                            if !fb.is_empty() {
+                                index_row_tokens(fb, row_idx, &mut l.token_map);
+                            }
+                        }
+                    }
+                }
+                let regions_lower: Vec<String> = l.regions.iter().map(|s| s.to_ascii_lowercase()).collect();
+                let cuisines_lower: Vec<String> = l.cuisines.iter().map(|s| s.to_ascii_lowercase()).collect();
+                let mut unique_tokens: Vec<String> = l.token_map.keys().cloned().collect();
+                unique_tokens.sort_unstable();
+                let count = l.rows.len();
+                let idx = GlobalBarcodesIndex {
+                    types: l.types,
+                    regions: l.regions,
+                    regions_lower,
+                    cuisines: l.cuisines,
+                    cuisines_lower,
+                    brands: l.brands,
+                    brands_folded: l.brands_folded,
+                    rows: l.rows,
+                    code_map: l.code_map,
+                    token_map: l.token_map,
+                    unique_tokens,
+                };
+                BARCODES_INDEX.with(|slot| *slot.borrow_mut() = Some(idx));
+                return count as i32;
+            }
+            -1
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2402,5 +3298,31 @@ mod tests {
         assert!(hit.contains("\"sodium\":42"));
         let searched = search_global_barcodes("nutella", 5, "French");
         assert!(searched.contains("Nutella Hazelnut Spread"));
+
+        // Incremental 1-row-per-step ingestion must be 100% bit-identical to synchronous ingestion
+        assert_eq!(begin_archive_load(0, usda_json.to_vec()), 1);
+        let mut r0 = 0;
+        while r0 == 0 {
+            r0 = step_archive_load(0, 1);
+        }
+        assert_eq!(r0, 3);
+        assert_eq!(search_usda_archive("rice", 5, ""), rice);
+
+        assert_eq!(begin_archive_load(1, world_json.to_vec()), 1);
+        let mut r1 = 0;
+        while r1 == 0 {
+            r1 = step_archive_load(1, 1);
+        }
+        assert_eq!(r1, 1);
+        assert_eq!(search_world_archive("oats", 5, "British"), oats);
+
+        assert_eq!(begin_archive_load(2, gb_json.to_vec()), 1);
+        let mut r2 = 0;
+        while r2 == 0 {
+            r2 = step_archive_load(2, 1);
+        }
+        assert_eq!(r2, 1);
+        assert_eq!(lookup_global_barcode(&["3017620422003".to_string()]).as_deref(), Some(hit.as_str()));
+        assert_eq!(search_global_barcodes("nutella", 5, "French"), searched);
     }
 }

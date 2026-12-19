@@ -3610,10 +3610,18 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
     const shouldFocus: boolean = options?.focus !== false;
     if (shouldFocus && typeof el.focus === 'function') {
         if (typeof el.setAttribute === 'function') el.setAttribute('tabindex', '-1');
-        try {
-            el.focus({ preventScroll: true });
-        } catch (_err) {
-            el.focus();
+        const applyFocus = (): void => {
+            if (el.classList && el.classList.contains('hidden')) return;
+            try {
+                el.focus({ preventScroll: true });
+            } catch (_err) {
+                el.focus();
+            }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(applyFocus);
+        } else {
+            applyFocus();
         }
     }
 }
@@ -3643,10 +3651,17 @@ function hideOverlay(id: string): void {
         }
         setBackgroundInert(false);
         if (returnTarget && typeof returnTarget.focus === 'function') {
-            try {
-                returnTarget.focus({ preventScroll: true });
-            } catch (_err) {
-                returnTarget.focus();
+            const restoreFocus = (): void => {
+                try {
+                    returnTarget.focus({ preventScroll: true });
+                } catch (_err) {
+                    returnTarget.focus();
+                }
+            };
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(restoreFocus);
+            } else {
+                restoreFocus();
             }
         }
     } else {
@@ -4433,6 +4448,9 @@ function installCompactTopbarOnScroll(): void {
     const sync = (): void => {
         rafPending = false;
         const y: number = (ws ? ws.scrollTop : 0) || (typeof window !== 'undefined' ? window.scrollY || 0 : 0);
+        if (typeof window !== 'undefined') {
+            (window as any).__mfWsScrollY = y;
+        }
         if (!scrolled && y > 44) {
             scrolled = true;
             topbar.classList.add('is-scrolled');

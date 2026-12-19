@@ -816,7 +816,45 @@ function drawStrengthChart(): void {
     chartEl.innerHTML = lineChartSvg(cfg as unknown as LineChartOptions);
 }
 
-function renderProgressTab(): void {
+let lastProgressTabSig = '';
+
+function computeProgressTabRenderSig(): string {
+    const unit: WeightUnit = activeWeightUnit();
+    const wh = Array.isArray(appState.weightHistory) ? appState.weightHistory : [];
+    const lastW = wh.length > 0 ? wh[wh.length - 1] : null;
+    const prevW = wh.length > 1 ? wh[wh.length - 2] : null;
+    const sh = Array.isArray(appState.strengthHistory) ? appState.strengthHistory : [];
+    const lastS = sh.length > 0 ? sh[sh.length - 1] : null;
+    const lifts = Array.isArray(appState.liftHistory) ? appState.liftHistory : [];
+    const lastLift = lifts.length > 0 ? lifts[lifts.length - 1] : null;
+    const meas = Array.isArray(appState.measurementHistory) ? appState.measurementHistory : [];
+    const lastMeas = meas.length > 0 ? meas[meas.length - 1] : null;
+    const theme =
+        typeof document !== 'undefined' && document.documentElement?.dataset
+            ? String(document.documentElement.dataset.theme || '')
+            : '';
+    const t = appState.targets || ({} as any);
+    return [
+        appState.currentDate || '',
+        appState.progressSubTab || 'weight',
+        unit,
+        theme,
+        `${appState.goalWeight || ''}:${appState.weighInFrequency || 7}:${appState.bodyProfile?.weight || ''}`,
+        `${t.calories || 0}:${t.protein || 0}`,
+        `${wh.length}:${lastW?.date || ''}:${lastW?.value ?? ''}:${lastW?.unit || ''}:${prevW?.value ?? ''}`,
+        `${sh.length}:${lastS?.date || ''}:${lastS?.rating ?? ''}`,
+        `${lifts.length}:${lastLift?.date || ''}:${lastLift?.lift || ''}:${lastLift?.weight || ''}:${lastLift?.reps || ''}`,
+        `${meas.length}:${lastMeas?.date || ''}:${lastMeas?.waist || ''}:${lastMeas?.bodyFatPct ?? ''}`
+    ].join('|');
+}
+
+function renderProgressTab(force = false): void {
+    const sig: string = computeProgressTabRenderSig();
+    if (!force && sig === lastProgressTabSig) {
+        return;
+    }
+    lastProgressTabSig = sig;
+
     calculateWeightStats();
     calculateStrengthStats();
     renderWeightHistoryList();

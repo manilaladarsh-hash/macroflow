@@ -934,8 +934,7 @@ pub extern "C" fn wasm_initial_staple_foods() -> usize {
 
 #[no_mangle]
 pub extern "C" fn wasm_full_staple_foods() -> usize {
-    let out = staples::full_staple_foods_value();
-    set_value_result(&out)
+    set_result(search::full_staple_foods_json())
 }
 
 // ============================================================================
@@ -1047,6 +1046,20 @@ pub unsafe extern "C" fn wasm_load_global_barcodes_archive(ptr: *const u8, len: 
     archives::load_global_barcodes_bytes(bytes)
         .map(|n| n as i32)
         .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_begin_archive_load(kind: u32, ptr: *const u8, len: usize) -> i32 {
+    if ptr.is_null() || len == 0 {
+        return -1;
+    }
+    let bytes = unsafe { slice::from_raw_parts(ptr, len) }.to_vec();
+    archives::begin_archive_load(kind, bytes)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_step_archive_load(kind: u32, max_rows: usize) -> i32 {
+    archives::step_archive_load(kind, max_rows)
 }
 
 #[no_mangle]

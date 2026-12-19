@@ -310,16 +310,30 @@ function yieldBeforeArchiveParse(): Promise<void> {
         return Promise.resolve();
     }
     return new Promise<void>((resolve: () => void): void => {
+        const startedAt: number = Date.now();
         let done = false;
         const finish = (): void => {
             if (done) return;
             done = true;
             resolve();
         };
-        requestAnimationFrame((): void => {
-            setTimeout(finish, 0);
-        });
-        setTimeout(finish, 48);
+        const checkAndYield = (): void => {
+            if (done) return;
+            const g: any = window as any;
+            const lastAct: number = typeof g.__mfLastUserActivityAt === 'number' ? g.__mfLastUserActivityAt : 0;
+            const sinceAct: number = lastAct > 0 ? Date.now() - lastAct : 9999;
+            if (sinceAct < 420 && Date.now() - startedAt < 1100) {
+                setTimeout(checkAndYield, Math.max(60, 440 - sinceAct));
+                return;
+            }
+            requestAnimationFrame((): void => {
+                requestAnimationFrame((): void => {
+                    setTimeout(finish, 0);
+                });
+            });
+        };
+        checkAndYield();
+        setTimeout(finish, 1200);
     });
 }
 
@@ -327,6 +341,91 @@ function runSerializedArchiveParse<T>(fn: () => T): Promise<T> {
     const next = offlineArchiveParseChain.then(async (): Promise<T> => {
         await yieldBeforeArchiveParse();
         return fn();
+    });
+    offlineArchiveParseChain = next.then(
+        (): void => undefined,
+        (): void => undefined
+    );
+    return next;
+}
+
+function nextCalmArchiveSlice(): Promise<void> {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') {
+        return Promise.resolve();
+    }
+    return new Promise<void>((resolve: () => void): void => {
+        const startedAt: number = Date.now();
+        let done = false;
+        const finish = (): void => {
+            if (done) return;
+            done = true;
+            resolve();
+        };
+        const schedule = (): void => {
+            if (done) return;
+            const g: any = window as any;
+            const lastScroll: number = typeof g.__mfLastScrollAt === 'number' ? g.__mfLastScrollAt : 0;
+            const sinceScroll: number = lastScroll > 0 ? Date.now() - lastScroll : 9999;
+            // Pause ingestion during active finger/wheel scroll so 120Hz scrolling never drops a frame
+            if (sinceScroll < 200 && Date.now() - startedAt < 1200) {
+                setTimeout(schedule, Math.max(48, 210 - sinceScroll));
+                return;
+            }
+            requestAnimationFrame((): void => {
+                setTimeout(finish, 0);
+            });
+        };
+        schedule();
+        setTimeout(finish, 1400);
+    });
+}
+
+function runChunkedArchiveBytesLoad(kind: 0 | 1 | 2, bytes: Uint8Array): Promise<number> {
+    if (!bytes || !bytes.length) return Promise.resolve(-1);
+    const hasIncremental =
+        !!(
+            rustWasm &&
+            rustWasm.raw &&
+            typeof rustWasm.beginArchiveLoad === 'function' &&
+            typeof rustWasm.stepArchiveLoad === 'function'
+        );
+    const syncFallback = (): number => {
+        if (!rustWasm || !rustWasm.raw) return -1;
+        if (kind === 0) return rustWasm.loadUsdaArchiveBytes(bytes);
+        if (kind === 1) return rustWasm.loadWorldArchiveBytes(bytes);
+        return rustWasm.loadGlobalBarcodesBytes(bytes);
+    };
+    if (!hasIncremental || typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') {
+        return runSerializedArchiveParse(syncFallback);
+    }
+
+    const next = offlineArchiveParseChain.then(async (): Promise<number> => {
+        await yieldBeforeArchiveParse();
+        const started = rustWasm.beginArchiveLoad(kind, bytes);
+        if (started <= 0) {
+            return syncFallback();
+        }
+        // Self-tuning time-slice loop keeping each Rust parse chunk <= 3.8ms (120Hz safe)
+        let batchRows = kind === 2 ? 750 : 450;
+        const targetSliceMs = 3.8;
+        const nowFn =
+            typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? (): number => performance.now()
+                : (): number => Date.now();
+        for (let iter = 0; iter < 1200; iter++) {
+            await nextCalmArchiveSlice();
+            const t0 = nowFn();
+            const status = rustWasm.stepArchiveLoad(kind, batchRows);
+            const dt = nowFn() - t0;
+            if (status > 0) return status;
+            if (status < 0) return -1;
+            if (dt > targetSliceMs * 1.15) {
+                batchRows = Math.max(120, Math.floor(batchRows * (targetSliceMs / Math.max(dt, 0.5))));
+            } else if (dt < targetSliceMs * 0.65) {
+                batchRows = Math.min(2800, Math.ceil(batchRows * 1.35));
+            }
+        }
+        return -1;
     });
     offlineArchiveParseChain = next.then(
         (): void => undefined,
@@ -359,9 +458,14 @@ async function loadOfflineUsdaArchive(
             let ok = false;
             if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
                 const buf = await res.arrayBuffer();
-                ok = await runSerializedArchiveParse((): boolean =>
-                    setOfflineUsdaArchiveBytes(new Uint8Array(buf))
-                );
+                const count = await runChunkedArchiveBytesLoad(0, new Uint8Array(buf));
+                if (count > 0) {
+                    usdaRustReady = true;
+                    usdaRustRowCount = count;
+                    usdaOfflineIndex = null;
+                    usdaOfflineFetchFailed = false;
+                    ok = true;
+                }
             } else {
                 const data: unknown = await res.json();
                 ok = await runSerializedArchiveParse((): boolean => setOfflineUsdaArchive(data));

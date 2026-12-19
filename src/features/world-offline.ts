@@ -366,12 +366,18 @@ async function loadOfflineWorldNutrientsArchive(
             let ok = false;
             if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
                 const buf = await res.arrayBuffer();
-                ok =
-                    typeof runSerializedArchiveParse === 'function'
-                        ? await runSerializedArchiveParse((): boolean =>
-                              setOfflineWorldNutrientsBytes(new Uint8Array(buf))
-                          )
-                        : setOfflineWorldNutrientsBytes(new Uint8Array(buf));
+                if (typeof runChunkedArchiveBytesLoad === 'function') {
+                    const count = await runChunkedArchiveBytesLoad(1, new Uint8Array(buf));
+                    if (count > 0) {
+                        worldNutrientsRustReady = true;
+                        worldNutrientsRustCount = count;
+                        worldNutrientsIndex = null;
+                        worldNutrientsFetchFailed = false;
+                        ok = true;
+                    }
+                } else {
+                    ok = setOfflineWorldNutrientsBytes(new Uint8Array(buf));
+                }
             } else {
                 const data: unknown = await res.json();
                 ok =
@@ -794,12 +800,18 @@ async function loadOfflineGlobalBarcodesArchive(
             let ok = false;
             if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
                 const buf = await res.arrayBuffer();
-                ok =
-                    typeof runSerializedArchiveParse === 'function'
-                        ? await runSerializedArchiveParse((): boolean =>
-                              setOfflineGlobalBarcodesBytes(new Uint8Array(buf))
-                          )
-                        : setOfflineGlobalBarcodesBytes(new Uint8Array(buf));
+                if (typeof runChunkedArchiveBytesLoad === 'function') {
+                    const count = await runChunkedArchiveBytesLoad(2, new Uint8Array(buf));
+                    if (count > 0) {
+                        globalBarcodesRustReady = true;
+                        globalBarcodesRustCount = count;
+                        globalBarcodesIndex = null;
+                        globalBarcodesFetchFailed = false;
+                        ok = true;
+                    }
+                } else {
+                    ok = setOfflineGlobalBarcodesBytes(new Uint8Array(buf));
+                }
             } else {
                 const data: unknown = await res.json();
                 ok =

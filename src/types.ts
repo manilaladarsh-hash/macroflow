@@ -1142,6 +1142,8 @@ interface RustWasmApi {
     worldArchiveCount(): number;
     searchWorldArchive(query: string, limit?: number, cuisineFilter?: string): FoodItem[];
     loadGlobalBarcodesBytes(bytes: Uint8Array): number;
+    beginArchiveLoad(kind: number, bytes: Uint8Array): number;
+    stepArchiveLoad(kind: number, maxRows: number): number;
     globalBarcodesCount(): number;
     lookupGlobalBarcode(candidates: readonly string[]): FoodItem | null;
     searchGlobalBarcodes(query: string, limit?: number, cuisineFilter?: string): FoodItem[];

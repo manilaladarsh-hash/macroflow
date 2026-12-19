@@ -629,6 +629,7 @@ function renderAll(): void {
         const mealCardEl: any = domEl(`meal-${meal}`);
         if (mealCardEl && mealCardEl.classList) {
             mealCardEl.classList.toggle('is-empty', foods.length === 0);
+            mealCardEl.classList.toggle('has-entries', foods.length > 0);
         }
 
         const listContainer: any = domEl(`logged-list-${meal}`);
@@ -1767,7 +1768,15 @@ function openLogSheet(): void {
     renderLogSheetRecent();
     showOverlay('modal-log');
     const scrollBody: any = domEl('log-sheet-scroll-body');
-    if (scrollBody) scrollBody.scrollTop = 0;
+    if (scrollBody) {
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame((): void => {
+                if (scrollBody.scrollTop > 0) scrollBody.scrollTop = 0;
+            });
+        } else if (scrollBody.scrollTop > 0) {
+            scrollBody.scrollTop = 0;
+        }
+    }
 }
 
 function closeLogSheet(): void {

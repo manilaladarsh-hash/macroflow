@@ -692,7 +692,8 @@ function openMacroHelperSearch(macro: MacroHelperKind): void {
 function openFoodSearchModal(meal?: MealSlot): void {
     searchRequestId++;
     currentSearchMealSlot = meal && MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
-    showOverlay('modal-food-search');
+    const shouldFocusInput: boolean = prefersPointer();
+    showOverlay('modal-food-search', { focus: !shouldFocusInput });
     const searchInput: any = domEl('food-search-input');
     if (searchInput) searchInput.value = '';
     domEl('modal-food-search')?.classList?.remove('is-searching');
@@ -722,7 +723,21 @@ function openFoodSearchModal(meal?: MealSlot): void {
     updateMultiAddBar();
     setSearchMeal(currentSearchMealSlot);
     scheduleFoodSearchArchivePreload();
-    if (prefersPointer()) searchInput?.focus?.();
+    if (shouldFocusInput && searchInput && typeof searchInput.focus === 'function') {
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame((): void => {
+                if (isOverlayOpen('modal-food-search')) {
+                    try {
+                        searchInput.focus({ preventScroll: true });
+                    } catch (_e) {
+                        searchInput.focus();
+                    }
+                }
+            });
+        } else {
+            searchInput.focus();
+        }
+    }
 }
 
 let searchArchivePreloadTimers: Array<ReturnType<typeof setTimeout>> = [];
@@ -890,6 +905,7 @@ const STAPLE_ROW_DISPLAY_CACHE: WeakMap<FoodItem, StapleRowDisplayCache> = new W
     FoodItem,
     StapleRowDisplayCache
 >();
+const ROW_META_KEY_CACHE: Map<string, StapleRowDisplayCache> = new Map<string, StapleRowDisplayCache>();
 
 function getFoodRowDisplayMeta(food: FoodItem): {
     kcal: number;
@@ -899,23 +915,40 @@ function getFoodRowDisplayMeta(food: FoodItem): {
     cuisineBadgeHtml: string;
     portionDesc: string;
 } {
-    const isBuiltin: boolean =
-        typeof BUILTIN_STAPLE_REF_NAMES !== 'undefined' &&
-        BUILTIN_STAPLE_REF_NAMES.get(food) === food.name;
-    if (isBuiltin) {
-        const cached: StapleRowDisplayCache | undefined = STAPLE_ROW_DISPLAY_CACHE.get(food);
-        if (
-            cached &&
-            cached.name === food.name &&
-            cached.rawCal === food.calories &&
-            cached.rawPro === food.protein &&
-            cached.rawSize === food.servingSize &&
-            cached.rawUnit === food.servingUnit
-        ) {
-            return cached;
-        }
+    const refCached: StapleRowDisplayCache | undefined = STAPLE_ROW_DISPLAY_CACHE.get(food);
+    if (
+        refCached &&
+        refCached.name === food.name &&
+        refCached.rawCal === food.calories &&
+        refCached.rawPro === food.protein &&
+        refCached.rawSize === food.servingSize &&
+        refCached.rawUnit === food.servingUnit
+    ) {
+        return refCached;
     }
-    const shown: FoodItem = defaultPortionFood(food);
+
+    const cacheKey: string = `${food.name || ''}|${food.calories ?? ''}|${food.protein ?? ''}|${food.servingSize ?? ''}|${food.servingUnit || ''}|${food.servingQuantity ?? ''}|${food.servingLabel || ''}|${food.type || ''}|${food.cuisine || ''}|${food.region || ''}|${food.store || ''}|${food.source || ''}|${food.barcode || ''}`;
+    const keyCached: StapleRowDisplayCache | undefined = ROW_META_KEY_CACHE.get(cacheKey);
+    if (keyCached) {
+        STAPLE_ROW_DISPLAY_CACHE.set(food, keyCached);
+        return keyCached;
+    }
+
+    // Slim payload omits 26-entry micros & aliases for 6x smaller WASM FFI serialization
+    const slimFood: FoodItem = {
+        name: food.name,
+        type: food.type,
+        calories: food.calories,
+        protein: food.protein,
+        carbs: food.carbs,
+        fats: food.fats,
+        fiber: food.fiber,
+        servingSize: food.servingSize,
+        servingUnit: food.servingUnit,
+        servingQuantity: food.servingQuantity,
+        servingLabel: food.servingLabel
+    } as FoodItem;
+    const shown: FoodItem = defaultPortionFood(slimFood);
     const meta: StapleRowDisplayCache = {
         name: String(food.name || ''),
         rawCal: food.calories,
@@ -927,11 +960,13 @@ function getFoodRowDisplayMeta(food: FoodItem): {
         iconHtml: foodIconHtml(food, 'sm'),
         sourceBadgeHtml: sourceBadge(food),
         cuisineBadgeHtml: cuisineBadge(food),
-        portionDesc: portionDescription(food)
+        portionDesc: portionDescription(slimFood)
     };
-    if (isBuiltin) {
-        STAPLE_ROW_DISPLAY_CACHE.set(food, meta);
+    STAPLE_ROW_DISPLAY_CACHE.set(food, meta);
+    if (ROW_META_KEY_CACHE.size >= 500) {
+        ROW_META_KEY_CACHE.clear();
     }
+    ROW_META_KEY_CACHE.set(cacheKey, meta);
     return meta;
 }
 
@@ -1659,7 +1694,7 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
     });
 
     // If running in browser/WebView and any offline archive is still warming up, hydrate once and append seamlessly
-    const pendingArchiveLoaders: Promise<boolean>[] = [];
+    const archiveLoadTasks: Array<() => Promise<boolean>> = [];
     if (
         wantUsdaOffline &&
         !isBarcodeQuery &&
@@ -1668,7 +1703,7 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
         typeof canLoadOfflineUsdaArchive === 'function' &&
         canLoadOfflineUsdaArchive()
     ) {
-        pendingArchiveLoaders.push(loadOfflineUsdaArchive());
+        archiveLoadTasks.push((): Promise<boolean> => loadOfflineUsdaArchive());
     }
     if (
         (wantUsdaOffline || wantStaples) &&
@@ -1678,7 +1713,7 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
         typeof canLoadOfflineWorldNutrients === 'function' &&
         canLoadOfflineWorldNutrients()
     ) {
-        pendingArchiveLoaders.push(loadOfflineWorldNutrientsArchive());
+        archiveLoadTasks.push((): Promise<boolean> => loadOfflineWorldNutrientsArchive());
     }
     if (
         (wantOff || wantStaples || isBarcodeQuery) &&
@@ -1687,12 +1722,12 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
         typeof canLoadOfflineGlobalBarcodes === 'function' &&
         canLoadOfflineGlobalBarcodes()
     ) {
-        pendingArchiveLoaders.push(loadOfflineGlobalBarcodesArchive());
+        archiveLoadTasks.push((): Promise<boolean> => loadOfflineGlobalBarcodesArchive());
     }
-    if (pendingArchiveLoaders.length > 0) {
+    if (archiveLoadTasks.length > 0) {
         const liveReqId: number = searchRequestId;
-        void Promise.all(pendingArchiveLoaders).then((flags: boolean[]): void => {
-            if (!flags.some(Boolean) || liveReqId !== searchRequestId) return;
+        const mergeLateArchives = (): void => {
+            if (liveReqId !== searchRequestId) return;
             if (isBarcodeQuery) {
                 const lateExact: FoodItem | null =
                     typeof lookupOfflineGlobalBarcodeArchive === 'function' &&
@@ -1736,7 +1771,32 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
                 pending: false,
                 matchedMeals: activeSearchDensityFilter === 'all' && !hasCuisine ? lastMatchedMeals : []
             });
-        });
+        };
+        const runTasks = async (): Promise<void> => {
+            let anyLoaded = false;
+            for (let i = 0; i < archiveLoadTasks.length; i++) {
+                if (liveReqId !== searchRequestId) return;
+                const ok = await archiveLoadTasks[i]();
+                if (ok) anyLoaded = true;
+            }
+            if (anyLoaded) mergeLateArchives();
+        };
+        if (typeof window !== 'undefined' && typeof requestAnimationFrame === 'function' && typeof setTimeout === 'function') {
+            const g: any = window as any;
+            g.__mfLastUserActivityAt = Date.now();
+            searchArchivePreloadTimers.push(
+                setTimeout((): void => {
+                    if (liveReqId !== searchRequestId || !isOverlayOpen('modal-food-search')) return;
+                    void runTasks();
+                }, 320)
+            );
+        } else {
+            void Promise.all(archiveLoadTasks.map((fn): Promise<boolean> => fn())).then(
+                (flags: boolean[]): void => {
+                    if (flags.some(Boolean)) mergeLateArchives();
+                }
+            );
+        }
     }
 }
 

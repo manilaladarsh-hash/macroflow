@@ -145,12 +145,48 @@ const CHART: ChartThemeColors = {
     }
 };
 
+let cachedChartWidth = 0;
+let cachedChartWidthKey = '';
+let chartWidthResizeBound = false;
+
 function chartWidthOf(targetEl: HTMLElement | null, fallback: number = 330): number {
+    if (
+        !chartWidthResizeBound &&
+        typeof window !== 'undefined' &&
+        typeof window.addEventListener === 'function'
+    ) {
+        chartWidthResizeBound = true;
+        window.addEventListener(
+            'resize',
+            (): void => {
+                cachedChartWidth = 0;
+                cachedChartWidthKey = '';
+            },
+            { passive: true }
+        );
+    }
+    const vpW: number =
+        typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+    const key: string = vpW > 0 ? `${vpW}|${appState?.activeTab || ''}` : '';
+    if (key && cachedChartWidth > 0 && cachedChartWidthKey === key) {
+        return cachedChartWidth;
+    }
+    if (vpW > 0 && vpW <= 680) {
+        const mobileResolved: number = Math.max(240, Math.round(vpW - 60));
+        cachedChartWidth = mobileResolved;
+        cachedChartWidthKey = key;
+        return mobileResolved;
+    }
     const w: number = targetEl
         ? targetEl.clientWidth ||
           (typeof targetEl.getBoundingClientRect === 'function' ? targetEl.getBoundingClientRect().width : 0)
         : 0;
-    return Math.max(240, Math.round(w > 0 ? w : fallback));
+    const resolved: number = Math.max(240, Math.round(w > 0 ? w : fallback));
+    if (key && w > 0) {
+        cachedChartWidth = resolved;
+        cachedChartWidthKey = key;
+    }
+    return resolved;
 }
 
 function chartEmpty(icon: string, message: string, action: string = ''): string {
@@ -1485,7 +1521,74 @@ function dismissCoachingCheckIn(): void {
 // Insights Dashboard, Charts, Streaks & Weekly Report
 // ============================================================================
 
-function renderDashboardTab(): void {
+let lastDashboardTabSig = '';
+
+function computeDashboardTabRenderSig(): string {
+    const win: InsightsWindowInfo = activeInsightsWindow();
+    const todayKey: string = localDateKey();
+    const t = appState.targets || ({} as any);
+    const s = appState.settings || ({} as any);
+    const f = appState.fasting || ({} as any);
+    const theme =
+        typeof document !== 'undefined' && document.documentElement?.dataset
+            ? String(document.documentElement.dataset.theme || '')
+            : '';
+    const logs = appState.dailyLogs || {};
+    const parts: string[] = [
+        appState.currentDate || '',
+        todayKey,
+        theme,
+        `${win.days}:${win.startKey}:${win.endKey}:${win.isCustom ? 1 : 0}`,
+        `${t.calories || 0}:${t.protein || 0}:${t.carbs || 0}:${t.fats || 0}:${t.fiber || 0}`,
+        `${s.nutritionSection || ''}:${s.nutritionExpanded || ''}:${s.rdaProfile || ''}:${appState.bodyProfile?.sex || ''}`,
+        `${f.isFasting ? 1 : 0}:${f.startDate || ''}:${f.targetHours || 16}:${Array.isArray(f.history) ? f.history.length : 0}`,
+        `${appState.bestStreak || 0}:${Array.isArray(appState.weightHistory) ? appState.weightHistory.length : 0}`
+    ];
+    const activityMap = appState.activity || {};
+    const endDate = parseLocalDate(win.endKey);
+    const span = Math.min(35, Math.max(1, win.days));
+    for (let i = 0; i < span; i++) {
+        const k = localDateKey(localDayOffset(-i, endDate));
+        const dl = logs[k];
+        const act = activityMap[k];
+        if (!dl && !act) continue;
+        let cnt = 0;
+        let cal = 0;
+        let pro = 0;
+        if (dl && dl.meals) {
+            const m = dl.meals as unknown as Record<string, FoodItem[] | undefined>;
+            for (const slot of ['breakfast', 'lunch', 'dinner', 'snacks']) {
+                const arr = m[slot];
+                if (!Array.isArray(arr)) continue;
+                cnt += arr.length;
+                for (let j = 0; j < arr.length; j++) {
+                    const it = arr[j];
+                    if (!it) continue;
+                    cal += Number(it.calories) || 0;
+                    pro += Number(it.protein) || 0;
+                }
+            }
+        }
+        const exLen = dl && Array.isArray(dl.exercise) ? dl.exercise.length : 0;
+        const cafLen = dl && Array.isArray(dl.caffeine) ? dl.caffeine.length : 0;
+        const feelLen = dl && Array.isArray(dl.feelingTags) ? dl.feelingTags.length : 0;
+        parts.push(
+            `${k}=${cnt}:${Math.round(cal)}:${Math.round(pro)}:${dl?.water || 0}:${act?.steps || 0}:${act?.caloriesOut || 0}:${dl?.dayType || ''}:${feelLen}:${exLen}:${cafLen}`
+        );
+    }
+    return parts.join('|');
+}
+
+function renderDashboardTab(force = false): void {
+    const sig: string = computeDashboardTabRenderSig();
+    if (!force && sig === lastDashboardTabSig) {
+        if (appState.fasting?.isFasting) updateFastingTime();
+        applyNutritionSectionFilter(false);
+        return;
+    }
+    lastDashboardTabSig = sig;
+    resetFastingDomCache();
+
     const totals = dayTotals();
     const isToday: boolean = appState.currentDate === localDateKey();
     const dayLabelEl = domEl('dash-day-label');
@@ -1668,7 +1771,13 @@ function applyNutritionSectionFilter(animatePill: boolean = false): void {
             btn.setAttribute?.('aria-pressed', String(match));
         });
         if (typeof syncLiquidGlassSeg === 'function') {
-            syncLiquidGlassSeg(strip, animatePill);
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame((): void => {
+                    syncLiquidGlassSeg(strip, animatePill);
+                });
+            } else {
+                syncLiquidGlassSeg(strip, animatePill);
+            }
         }
     }
 }
@@ -2604,8 +2713,31 @@ function changeFastingProtocol(val: string | number): void {
     saveStateToLocalStorage();
 }
 
+let lastFastingDomTime = '';
+let lastFastingDomPct = '';
+let lastFastingDomOffset = '';
+let lastFastingTodayTime = '';
+let lastFastingTodayBadge = '';
+let lastFastingTodayBadgeCls = '';
+
+function resetFastingDomCache(): void {
+    lastFastingDomTime = '';
+    lastFastingDomPct = '';
+    lastFastingDomOffset = '';
+    lastFastingTodayTime = '';
+    lastFastingTodayBadge = '';
+    lastFastingTodayBadgeCls = '';
+}
+
 function updateFastingTime(): void {
     if (!appState.fasting?.isFasting || !appState.fasting.startDate) return;
+    // Never mutate DOM / SVG inline styles mid-fling during active touch scroll
+    if (typeof window !== 'undefined' && typeof requestAnimationFrame === 'function') {
+        const g: any = window as any;
+        const lastScrollAt: number = typeof g.__mfLastScrollAt === 'number' ? g.__mfLastScrollAt : 0;
+        if (lastScrollAt > 0 && Date.now() - lastScrollAt < 240) return;
+    }
+
     const targetHours: number = Number(appState.fasting.targetHours) || 16;
     const totalSec: number = Math.max(
         0,
@@ -2616,27 +2748,55 @@ function updateFastingTime(): void {
     const mm: string = pad2(Math.floor((totalSec % 3600) / 60));
     const ss: string = pad2(totalSec % 60);
 
-    const timeEl: HTMLElement | null = byId('fasting-time-display');
-    if (timeEl) timeEl.innerText = `${hh}h ${mm}m ${ss}s`;
-
     const pct: number = Math.min(100, (totalSec / (targetHours * 3600)) * 100);
     const pctRounded: number = Math.round(pct);
-    const pctEl: HTMLElement | null = byId('fasting-percent-display');
-    if (pctEl) pctEl.innerText = `${pctRounded}%`;
+    const activeTab: string = String(appState.activeTab || 'nutrition');
+    const isBrowser: boolean = typeof window !== 'undefined' && typeof requestAnimationFrame === 'function';
 
-    const ringEl = domEl('fasting-progress-ring');
-    if (ringEl && ringEl.style) {
-        ringEl.style.strokeDashoffset = 213.6 - (pct / 100) * 213.6;
+    if (!isBrowser || activeTab === 'dashboard') {
+        const timeStr = `${hh}h ${mm}m ${ss}s`;
+        if (timeStr !== lastFastingDomTime) {
+            const timeEl: HTMLElement | null = byId('fasting-time-display');
+            if (timeEl) timeEl.innerText = timeStr;
+            lastFastingDomTime = timeStr;
+        }
+
+        const pctStr = `${pctRounded}%`;
+        if (pctStr !== lastFastingDomPct) {
+            const pctEl: HTMLElement | null = byId('fasting-percent-display');
+            if (pctEl) pctEl.innerText = pctStr;
+            lastFastingDomPct = pctStr;
+        }
+
+        const offsetVal: number = Math.round((213.6 - (pct / 100) * 213.6) * 10) / 10;
+        const offsetStr = String(offsetVal);
+        if (offsetStr !== lastFastingDomOffset) {
+            const ringEl = domEl('fasting-progress-ring');
+            if (ringEl && ringEl.style) {
+                ringEl.style.strokeDashoffset = offsetVal;
+            }
+            lastFastingDomOffset = offsetStr;
+        }
     }
 
-    const todayTimeEl: HTMLElement | null = byId('today-fasting-time');
-    if (todayTimeEl) {
-        todayTimeEl.innerText = `${hh}h ${mm}m / ${targetHours}h`;
-    }
-    const todayBadgeEl: HTMLElement | null = byId('today-fasting-badge');
-    if (todayBadgeEl) {
-        todayBadgeEl.innerText = pct >= 100 ? 'Goal reached' : `Active · ${pctRounded}%`;
-        todayBadgeEl.className = pct >= 100 ? 'badge brand' : 'badge ai';
+    if (!isBrowser || activeTab === 'nutrition' || activeTab === 'diary') {
+        const todayTimeStr = `${hh}h ${mm}m / ${targetHours}h`;
+        if (todayTimeStr !== lastFastingTodayTime) {
+            const todayTimeEl: HTMLElement | null = byId('today-fasting-time');
+            if (todayTimeEl) todayTimeEl.innerText = todayTimeStr;
+            lastFastingTodayTime = todayTimeStr;
+        }
+        const badgeText = pct >= 100 ? 'Goal reached' : `Active · ${pctRounded}%`;
+        const badgeCls = pct >= 100 ? 'badge brand' : 'badge ai';
+        if (badgeText !== lastFastingTodayBadge || badgeCls !== lastFastingTodayBadgeCls) {
+            const todayBadgeEl: HTMLElement | null = byId('today-fasting-badge');
+            if (todayBadgeEl) {
+                todayBadgeEl.innerText = badgeText;
+                todayBadgeEl.className = badgeCls;
+            }
+            lastFastingTodayBadge = badgeText;
+            lastFastingTodayBadgeCls = badgeCls;
+        }
     }
 }
 

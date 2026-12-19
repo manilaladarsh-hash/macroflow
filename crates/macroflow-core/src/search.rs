@@ -2059,6 +2059,33 @@ fn join_indexed_json(index: &[IndexedStaple], indices: &[usize]) -> String {
     out
 }
 
+thread_local! {
+    static FULL_STAPLES_JSON_CACHE: OnceCell<String> = const { OnceCell::new() };
+}
+
+pub fn full_staple_foods_json() -> String {
+    FULL_STAPLES_JSON_CACHE.with(|cell| {
+        cell.get_or_init(|| {
+            with_staple_index(|index| {
+                let total_len: usize = 2
+                    + index.len().saturating_sub(1)
+                    + index.iter().map(|e| e.json_str().len()).sum::<usize>();
+                let mut out = String::with_capacity(total_len);
+                out.push('[');
+                for (i, e) in index.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    out.push_str(e.json_str());
+                }
+                out.push(']');
+                out
+            })
+        })
+        .clone()
+    })
+}
+
 pub fn search_staples(query: &str, limit: usize) -> Vec<Value> {
     let Some((q_folded, q_words)) = prepare_query(query) else {
         return Vec::new();
