@@ -23043,5 +23043,401 @@ html[data-theme="light"] #modal-settings .prof-targets-more-btn {
     }
 }
 
+/* ============================================================================
+ * v3.55.0: Decluttered + Quick-Log Hub & Global API-Key-Gated AI Features
+ * - Hide all Gemini API-key-dependent buttons/options globally unless the user
+ *   saves their own Gemini API key in Profile (html.has-ai-key).
+ * - Streamline #modal-log into a calm 3-zone hub: Search + Scan hero row,
+ *   single-row 4-icon Liquid Glass dock, slim 1-line Water strip, immediately
+ *   visible Recent foods, and collapsed-by-default More tools disclosure.
+ * ============================================================================ */
 
+html:not(.has-ai-key) .ai-key-only {
+    display: none !important;
+}
 
+/* Keep Add Food action grid & Scanner action grid 100% symmetrical when AI items are hidden */
+html:not(.has-ai-key) #modal-food-search .action-grid .quick:first-child {
+    grid-column: span 2;
+}
+
+html:not(.has-ai-key) #modal-scanner .scan-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+/* 1. Unified Hero Row: Search Bar + 1-Tap Barcode Scan Pill */
+#modal-log #log-sheet-scroll-body {
+    padding: 10px 14px 14px !important;
+}
+
+#modal-log .log-hero-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+#modal-log .log-hero-row .log-search-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 46px !important;
+    padding: 0 6px 0 12px !important;
+    border-radius: 16px !important;
+}
+
+#modal-log .log-hero-row .log-search-open {
+    gap: 8px !important;
+    font-size: 14px !important;
+    min-width: 0;
+}
+
+#modal-log .log-hero-row .log-search-open span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#modal-log .log-scan-pill {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 0 13px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(56, 189, 248, 0.28) !important;
+    background:
+        radial-gradient(90% 100% at 20% 0%, rgba(56, 189, 248, 0.24) 0%, transparent 72%),
+        var(--lg-log-tile-bg) !important;
+    box-shadow: var(--lg-log-tile-shadow) !important;
+    color: var(--text) !important;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.22s cubic-bezier(0.34, 1.5, 0.64, 1), filter 0.16s ease !important;
+}
+
+html[data-theme="light"] #modal-log .log-scan-pill {
+    border-color: rgba(2, 132, 199, 0.24) !important;
+    background:
+        radial-gradient(90% 100% at 20% 0%, rgba(56, 189, 248, 0.2) 0%, transparent 72%),
+        var(--lg-log-tile-bg) !important;
+}
+
+#modal-log .log-scan-pill .act-art {
+    width: auto !important;
+    height: auto !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+#modal-log .log-scan-pill .act-art svg {
+    width: 18px !important;
+    height: 18px !important;
+    color: var(--b-blue-ink) !important;
+}
+
+#modal-log .log-scan-pill .act-lbl {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+    color: var(--text) !important;
+}
+
+#modal-log .log-scan-pill:active,
+#modal-log .log-scan-pill.is-lg-pressing {
+    transform: scale(0.95) !important;
+    filter: brightness(1.08);
+}
+
+/* Optional AI Meal Photo Bar (ONLY shown when html.has-ai-key is active) */
+#modal-log .log-ai-photo-bar {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    margin-top: 9px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 10px !important;
+    min-height: 48px !important;
+    padding: 7px 12px 7px 9px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(245, 158, 11, 0.26) !important;
+    background:
+        radial-gradient(64% 120% at 10% 50%, rgba(245, 158, 11, 0.2) 0%, transparent 72%),
+        var(--lg-log-tile-bg) !important;
+    box-shadow: var(--lg-log-tile-shadow) !important;
+    color: var(--text) !important;
+    text-align: left !important;
+    cursor: pointer;
+}
+
+#modal-log .log-ai-photo-bar .act-art {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 10px !important;
+    display: grid !important;
+    place-items: center !important;
+    flex-shrink: 0;
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: var(--b-peach-ink) !important;
+}
+
+#modal-log .log-ai-photo-bar .act-art svg {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+#modal-log .log-ai-photo-bar .act-txt {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#modal-log .log-ai-photo-bar .act-lbl {
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+}
+
+#modal-log .log-ai-photo-bar .act-sub {
+    font-size: 11.5px !important;
+    color: var(--muted) !important;
+}
+
+/* 2. Single-Row Minimalist 4-Icon Liquid Glass Quick Dock */
+html #modal-log .log-grid.log-grid-c.log-dock-4 {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    margin-top: 9px !important;
+}
+
+html #modal-log .log-dock-4 .act-small {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    min-height: 62px !important;
+    padding: 7px 4px 6px !important;
+    gap: 5px !important;
+    border-radius: 15px !important;
+}
+
+html #modal-log .log-dock-4 .act-small .act-ico {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 10px !important;
+    margin: 0 !important;
+}
+
+html #modal-log .log-dock-4 .act-small .act-ico svg {
+    width: 15px !important;
+    height: 15px !important;
+}
+
+html #modal-log .log-dock-4 .act-small .act-lbl {
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+    letter-spacing: -0.01em !important;
+    white-space: nowrap !important;
+}
+
+html #modal-log .log-dock-4 .act-move .act-chev {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 12px !important;
+    height: 12px !important;
+    margin: 0 !important;
+    opacity: 0.65;
+}
+
+/* 3. Slim 1-Line Quick Water Strip */
+#modal-log .log-water-quick {
+    margin-top: 9px !important;
+    padding: 6px 9px !important;
+    min-height: 42px !important;
+    border-radius: 14px !important;
+}
+
+#modal-log .log-water-ico {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 9px !important;
+}
+
+#modal-log .log-water-ico svg {
+    width: 14px !important;
+    height: 14px !important;
+}
+
+#modal-log .log-water-meta {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: baseline !important;
+    gap: 6px !important;
+    flex-wrap: nowrap;
+}
+
+#modal-log .log-water-title {
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+}
+
+#modal-log .log-water-sub {
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    white-space: nowrap;
+}
+
+#modal-log .log-water-btns .chip {
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 0 9px !important;
+    font-size: 11.5px !important;
+}
+
+/* Compact Repeat & Recent spacing so Recent foods sit immediately above the fold */
+#modal-log #log-sheet-recent {
+    margin-top: 9px !important;
+}
+
+#modal-log .repeat-row {
+    padding: 9px 11px !important;
+    border-radius: 15px !important;
+    margin-bottom: 10px !important;
+}
+
+#modal-log .log-recent-head {
+    margin: 2px 2px 6px !important;
+}
+
+/* 4. Collapsible More Tools Disclosure (Minimized by Default) */
+#modal-log .log-shortcuts-section {
+    margin-top: 10px !important;
+}
+
+#modal-log .log-more-tools-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: var(--lg-log-group-bg);
+    box-shadow: var(--lg-log-tile-shadow);
+    color: var(--text);
+    cursor: pointer;
+    transition: filter 0.16s ease, transform 0.18s ease;
+}
+
+html[data-theme="light"] #modal-log .log-more-tools-toggle {
+    border-color: rgba(15, 23, 42, 0.08);
+}
+
+#modal-log .log-more-tools-toggle b {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+#modal-log .log-more-tools-toggle .tiny {
+    font-size: 11px;
+    margin-top: 1px;
+}
+
+#modal-log .log-more-chev {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#modal-log .log-more-chev svg {
+    width: 13px;
+    height: 13px;
+}
+
+#modal-log .log-more-tools-toggle.is-open .log-more-chev {
+    transform: rotate(180deg);
+}
+
+#modal-log #log-more-tools-body {
+    margin-top: 8px;
+}
+
+#modal-log #log-more-tools-body.hidden {
+    display: none !important;
+}
+
+/* Featherlight Slim Footer */
+#modal-log .log-sheet-footer {
+    padding: 7px 14px calc(7px + env(safe-area-inset-bottom)) !important;
+}
+
+#modal-log .log-sheet-back-btn {
+    min-height: 36px !important;
+    height: 36px !important;
+    font-size: 12.5px !important;
+}
+
+@media (max-width: 360px) {
+    #modal-log .log-hero-row {
+        gap: 6px;
+    }
+    #modal-log .log-hero-row .log-search-field {
+        padding: 0 5px 0 10px !important;
+    }
+    #modal-log .log-hero-row .log-search-open {
+        font-size: 13px !important;
+        gap: 6px !important;
+    }
+    #modal-log .log-scan-pill {
+        padding: 0 9px !important;
+        gap: 4px !important;
+    }
+    #modal-log .log-scan-pill .act-lbl {
+        font-size: 12px !important;
+    }
+    html #modal-log .log-dock-4 .act-small .act-lbl {
+        font-size: 10.5px !important;
+    }
+    #modal-log .log-water-title {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #modal-log .log-more-chev,
+    #modal-log .log-scan-pill,
+    #modal-log .log-more-tools-toggle {
+        transition: none !important;
+    }
+}
+
+html:not(.has-ai-key) .ai-key-only,
+html:not(.has-ai-key) #modal-log .ai-key-only,
+html:not(.has-ai-key) #modal-food-search .ai-key-only,
+html:not(.has-ai-key) #modal-describe-meal .ai-key-only,
+html:not(.has-ai-key) #modal-scanner .ai-key-only {
+    display: none !important;
+}

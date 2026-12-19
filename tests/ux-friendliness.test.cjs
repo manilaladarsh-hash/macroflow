@@ -184,7 +184,7 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     assert.match(html, /id="hero-left-pill"/);
     assert.equal((html.match(/class="hm-ico"/g) || []).length, 4);
     assert.match(block, /\.macro-meters \.hm\.fiber\s*\{[\s\S]*display:\s*flex/);
-    assert.match(html, /Scan barcode<\/span>/);
+    assert.match(html, /aria-label="Scan barcode"/);
     assert.match(html, /aria-label="Close"/);
 
     // Behaviour: capsule shows what is left, streak badge appears once a streak exists
@@ -200,7 +200,7 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     assert.match(html, /class="page-brand"[^>]*>MacroFlow</);
     assert.match(html, /Search 63,000\+ foods/);
     for (const k of ['act-scan', 'act-photo', 'act-describe', 'act-quick', 'act-custom', 'act-move']) {
-        assert.match(html, new RegExp(`class="action act-[a-z]+ ${k}"`), `missing ${k} tile`);
+        assert.match(html, new RegExp(`class="action act-[a-z]+ ${k}\\b`), `missing ${k} tile`);
     }
     assert.match(html, /Snap a photo/);
     assert.match(html, /Weight \/ Exercise/);
@@ -814,7 +814,7 @@ test('v3.52.0 complete #modal-log Liquid Glass Studio overhaul: sticky meal seg,
     assert.match(logHtml, /id="log-sheet-budget"/);
     assert.match(logHtml, /id="log-water-live"/);
     assert.match(logHtml, /class="log-shortcuts-section"/);
-    assert.match(logHtml, /class="act-sub">Instant label</);
+    assert.match(logHtml, /class="action act-big act-scan log-scan-pill"/);
     assert.match(logHtml, /class="act-sub">AI meal scan</);
 
     assert.match(css, /v3\.52\.0 COMPLETE #modal-log/);
@@ -989,6 +989,66 @@ test('Minimized Daily Targets card in Profile: collapsed by default with live su
     assert.equal(a.document.getElementById('settings-targets-more-body').classList.contains('hidden'), true);
     assert.equal(a.document.getElementById('settings-targets-chips').classList.contains('hidden'), false);
 });
+
+test('v3.55.0 decluttered + Quick-Log Hub & global API-key-gated AI features: hidden everywhere until Gemini key is added in Profile', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // Frame-0 boot & CSS global gating
+    assert.match(html, /localStorage\.getItem\('macroflow_gemini_key'\)/);
+    assert.match(css, /html:not\(\.has-ai-key\)\s+\.ai-key-only\s*\{\s*display:\s*none\s*!important;/);
+    assert.match(css, /v3\.55\.0:\s*Decluttered \+ Quick-Log Hub & Global API-Key-Gated AI Features/);
+
+    // All AI-key-only triggers carry .ai-key-only across Log Sheet, Search, Describe Meal, and Scanner
+    assert.match(html, /class="action act-big act-photo ai-key-only log-ai-photo-bar"/);
+    assert.match(html, /class="quick ai-key-only" onclick="triggerVisionUpload\(\)"/);
+    assert.match(html, /class="check ai-key-only"><input type="checkbox" id="source-toggle-ai"/);
+    assert.match(html, /class="btn btn-soft ai-key-only" id="describe-submit-btn"/);
+    assert.match(html, /class="btn btn-soft ai-key-only" onclick="startDirectLabelScan\(\)"/);
+    assert.match(html, /class="btn btn-soft ai-key-only" onclick="scanMealPhotoFromScanner\(\)"/);
+
+    // Decluttered Log Sheet structure: Search+Scan hero row, 4-icon dock, collapsed More tools disclosure
+    assert.match(html, /class="log-hero-row"/);
+    assert.match(html, /class="log-grid log-grid-c log-dock-4"/);
+    assert.match(html, /id="log-more-tools-toggle"/);
+    assert.match(html, /id="log-more-tools-body" class="log-shortcuts-grid hidden"/);
+
+    const a = app();
+    a.document.documentElement = a.document.createElement();
+    a.document.documentElement.classList.remove('hidden');
+    a.context.localStorage.removeItem = (k) => a.storage.delete(k);
+    a.run("safeStorageRemove('macroflow_gemini_key'); loadSampleWeekDemo(); openLogSheet();");
+
+    // 1. No API key by default -> html.has-ai-key is OFF, More tools collapsed
+    assert.equal(a.document.documentElement.classList.contains('has-ai-key'), false);
+    assert.equal(a.document.getElementById('log-more-tools-body').classList.contains('hidden'), true);
+    a.run('toggleLogMoreTools();');
+    assert.equal(a.document.getElementById('log-more-tools-body').classList.contains('hidden'), false);
+    a.run('openLogSheet();');
+    assert.equal(a.document.getElementById('log-more-tools-body').classList.contains('hidden'), true, 'More tools resets collapsed on reopen');
+
+    // Describe Meal offline mode omits Gemini AI hints when no key is set
+    a.run('openDescribeModal("lunch"); renderDescribeOfflinePreview("zxqwy unknown dish");');
+    assert.doesNotMatch(a.document.getElementById('describe-subtitle').innerText, /Gemini AI/);
+    assert.doesNotMatch(a.document.getElementById('describe-offline-preview').innerHTML, /Gemini AI/);
+
+    // Scanner photo decode omits AI digit reader button when no key is set
+    a.run('offerAiDigits("photo");');
+    assert.doesNotMatch(a.document.getElementById('scanner-result').innerHTML, /readDigitsWithAI/);
+
+    // 2. Adding a Gemini API key in Profile immediately unlocks html.has-ai-key & AI options everywhere
+    a.run(`document.getElementById('settings-gemini-key').value = 'AIzaTestKey12345'; saveGeminiKeyFromSettings();`);
+    assert.equal(a.document.documentElement.classList.contains('has-ai-key'), true);
+    assert.match(a.document.getElementById('describe-subtitle').innerText, /Gemini AI/);
+    a.run('offerAiDigits("photo");');
+    assert.match(a.document.getElementById('scanner-result').innerHTML, /readDigitsWithAI/);
+
+    // 3. Removing the key hides all AI options immediately again
+    a.run('removeGeminiKey();');
+    assert.equal(a.document.documentElement.classList.contains('has-ai-key'), false);
+    assert.doesNotMatch(a.document.getElementById('describe-subtitle').innerText, /Gemini AI/);
+});
+
 
 
 

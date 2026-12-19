@@ -1605,6 +1605,8 @@ function openLogSheet(): void {
         backLabelEl.innerText = tabLabels[String(appState.activeTab || 'nutrition')] || 'Back';
     }
     toggleLogMoveChoices(false);
+    toggleLogMoreTools(false);
+    if (typeof syncAiFeatureVisibility === 'function') syncAiFeatureVisibility();
     renderLogSheetRecent();
     showOverlay('modal-log');
     const scrollBody: any = domEl('log-sheet-scroll-body');
@@ -1661,6 +1663,18 @@ function toggleLogMoveChoices(force?: boolean): void {
     if (moveBtn) {
         moveBtn.setAttribute?.('aria-expanded', open ? 'true' : 'false');
         moveBtn.classList?.toggle?.('is-expanded', open);
+    }
+}
+
+function toggleLogMoreTools(force?: boolean): void {
+    const body: any = domEl('log-more-tools-body');
+    if (!body || !body.classList) return;
+    const open: boolean = typeof force === 'boolean' ? force : body.classList.contains('hidden');
+    body.classList.toggle('hidden', !open);
+    const toggleBtn: any = domEl('log-more-tools-toggle');
+    if (toggleBtn) {
+        toggleBtn.setAttribute?.('aria-expanded', open ? 'true' : 'false');
+        toggleBtn.classList?.toggle?.('is-open', open);
     }
 }
 

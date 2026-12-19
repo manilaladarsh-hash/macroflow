@@ -2433,6 +2433,7 @@ function openDescribeModal(meal?: MealSlot): void {
     describeMealManuallySet = false;
     if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
     setSegActive('describe-meal-seg', currentSearchMealSlot);
+    if (typeof syncAiFeatureVisibility === 'function') syncAiFeatureVisibility();
     const textarea: any = domEl('describe-meal-textarea');
     if (textarea) {
         updateCharCount(textarea);
@@ -2508,9 +2509,12 @@ function renderDescribeOfflinePreview(rawText: string): void {
 
     describeParsedOfflineItems = matched;
     previewEl.classList.remove('hidden');
+    const hasAiKey: boolean = Boolean(typeof getGeminiKey === 'function' && getGeminiKey());
 
     if (matched.length === 0) {
-        previewEl.innerHTML = `<p class="tiny muted">No built-in staple match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or tap <b>Gemini AI</b> for complex dishes.</p>`;
+        previewEl.innerHTML = hasAiKey
+            ? `<p class="tiny muted">No built-in staple match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or tap <b>Gemini AI</b> for complex dishes.</p>`
+            : `<p class="tiny muted">No built-in match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or search foods directly.</p>`;
         return;
     }
 
@@ -2539,7 +2543,7 @@ function renderDescribeOfflinePreview(rawText: string): void {
 
     const missHtml: string =
         unmatched.length > 0
-            ? `<p class="tiny faint mt-1.5">Unmatched offline: ${escapeHTML(unmatched.join(', '))} (use Gemini AI or log separately)</p>`
+            ? `<p class="tiny faint mt-1.5">Unmatched offline: ${escapeHTML(unmatched.join(', '))} (${hasAiKey ? 'use Gemini AI or log separately' : 'search and log separately'})</p>`
             : '';
 
     previewEl.innerHTML = `
@@ -2563,7 +2567,13 @@ function logDescribeOfflineMeal(): void {
         renderDescribeOfflinePreview(txt);
     }
     if (describeParsedOfflineItems.length === 0) {
-        showToast('No built-in staples matched. Try e.g. "200g chicken breast, 150g rice" or tap Gemini AI.', 'warn');
+        const hasAiKey: boolean = Boolean(typeof getGeminiKey === 'function' && getGeminiKey());
+        showToast(
+            hasAiKey
+                ? 'No built-in staples matched. Try e.g. "200g chicken breast, 150g rice" or tap Gemini AI.'
+                : 'No built-in foods matched. Try e.g. "200g chicken breast, 150g rice" or search directly.',
+            'warn'
+        );
         return;
     }
     const targetMeal: MealSlot =

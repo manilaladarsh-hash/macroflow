@@ -1148,10 +1148,24 @@ function syncThemeOptionAttributes(): void {
     }
 }
 
+function syncAiFeatureVisibility(): boolean {
+    const active: boolean = Boolean(typeof getGeminiKey === 'function' && getGeminiKey());
+    if (typeof document !== 'undefined' && document.documentElement?.classList) {
+        document.documentElement.classList.toggle('has-ai-key', active);
+    }
+    const descSub = domEl('describe-subtitle');
+    if (descSub) {
+        descSub.innerText = active
+            ? 'Parses instantly offline from built-in staples, or estimate complex dishes with Gemini AI.'
+            : 'Type or speak what you ate — parses instantly offline from built-in foods.';
+    }
+    return active;
+}
+
 function refreshGeminiStatus(): void {
     const badge = domEl('gemini-status-badge');
     const fromDevice: boolean = Boolean(safeStorageGet(GEMINI_KEY_STORAGE));
-    const active: boolean = Boolean(getGeminiKey());
+    const active: boolean = syncAiFeatureVisibility();
     if (badge) {
         badge.innerText = active
             ? fromDevice
@@ -2604,6 +2618,7 @@ function applyInitialUI(): void {
     if (typeof renderAndroidHealthConnectUI === 'function') {
         renderAndroidHealthConnectUI();
     }
+    syncAiFeatureVisibility();
 }
 
 function registerServiceWorker(): void {

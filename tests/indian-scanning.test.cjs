@@ -320,7 +320,7 @@ test('lookupBarcode routes unknown 890 codes to in.openfoodfacts.org first with 
         assert.match(noKeyHtml, /P 7\.\dg/, `[${label}] Miss suggestion must show portion-scaled protein (~7.2g for 30g), not per-100g protein`);
         assert.match(noKeyHtml, /Browse 866 Indian foods/i, `[${label}] Expected Indian browse CTA on Indian barcode miss`);
         assert.match(noKeyHtml, /btn-primary[^>]*onclick="createFoodFromScan\(\)"/i, `[${label}] Without Gemini key, Type it in should be primary CTA`);
-        assert.match(noKeyHtml, /btn-soft[^>]*onclick="startLabelCapture\(\)"/i, `[${label}] Without Gemini key, AI label scan should be secondary btn-soft`);
+        assert.doesNotMatch(noKeyHtml, /startLabelCapture/i, `[${label}] Without Gemini key, AI label scan must be hidden until API key is added`);
         const prefill = plain(a.run('missPrefill()'));
         assert.equal(prefill.region, 'Indian', `[${label}] missPrefill must carry region='Indian' for Indian barcode miss`);
         assert.equal(prefill.cuisine, 'Indian');

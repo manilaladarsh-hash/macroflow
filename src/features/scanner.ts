@@ -2884,13 +2884,15 @@ function renderMissPanel(): void {
         setScannerStatus(
             'Store-weighed deli / bakery barcode',
             'error',
-            `${pretty} is a variable-weight in-store sticker (deli, meat, bakery, or produce) encoding tray weight or price rather than a global product ID. Search the food by name, snap its nutrition label, or enter it once.`
+            hasAiKey
+                ? `${pretty} is a variable-weight in-store sticker (deli, meat, bakery, or produce) encoding tray weight or price rather than a global product ID. Search the food by name, snap its nutrition label, or enter it once.`
+                : `${pretty} is a variable-weight in-store sticker (deli, meat, bakery, or produce) encoding tray weight or price rather than a global product ID. Search the food by name or enter it once.`
         );
     } else if (result.status === 'no_nutrition' && result.food) {
         setScannerStatus(
             'No nutrition facts for this product',
             'error',
-            `${result.food.name} (${pretty}) is in Open Food Facts without macros yet.${scannerMissSuggestions.length ? ' Pick a closest verified match below, or add its label once.' : hasAiKey ? " Snap the nutrition label and it's saved for next time." : " Type its macros once and it's saved for next time."}`
+            `${result.food.name} (${pretty}) is in Open Food Facts without macros yet.${scannerMissSuggestions.length ? ' Pick a closest verified match below, or add its nutrition once.' : hasAiKey ? " Snap the nutrition label and it's saved for next time." : " Type its macros once and it's saved for next time."}`
         );
     } else if (result.status === 'not_found') {
         setScannerStatus(
@@ -2924,9 +2926,10 @@ function renderMissPanel(): void {
         : '';
 
     const offline: boolean = result.status === 'error';
-    const labelBtn: string = offline
-        ? ''
-        : `<button type="button" class="btn ${hasAiKey ? 'btn-primary' : 'btn-soft'} btn-block" onclick="startLabelCapture()">${svgIcon('wand-magic-sparkles')}<span>Snap ${isIndianCode ? 'FSSAI ' : ''}nutrition label (AI)</span></button>`;
+    const labelBtn: string =
+        offline || !hasAiKey
+            ? ''
+            : `<button type="button" class="btn btn-primary btn-block" onclick="startLabelCapture()">${svgIcon('wand-magic-sparkles')}<span>Snap ${isIndianCode ? 'FSSAI ' : ''}nutrition label (AI)</span></button>`;
     const typePrimaryBtn: string =
         !hasAiKey && !offline
             ? `<button type="button" class="btn btn-primary btn-block" onclick="createFoodFromScan()">${svgIcon('pen')}<span>Type it in (saves for next scan)</span></button>`
@@ -2947,7 +2950,6 @@ function renderMissPanel(): void {
         <div class="grid gap-2">
             ${suggestionsHtml}
             ${hasAiKey ? labelBtn : typePrimaryBtn}
-            ${hasAiKey ? '' : labelBtn}
             ${regionBrowseBtn}
             ${bottomRow}
         </div>`);
@@ -3197,6 +3199,7 @@ async function readLabelWithAI(): Promise<void> {
 }
 
 function offerAiDigits(source: 'camera' | 'photo'): void {
+    const hasAiKey: boolean = Boolean(typeof getGeminiKey === 'function' && getGeminiKey());
     const box = domEl('scanner-result');
     if (box && String(box.innerHTML || '').trim() && !byId('ai-digits-btn')) {
         if (source !== 'photo') return;
@@ -3205,6 +3208,10 @@ function offerAiDigits(source: 'camera' | 'photo'): void {
         source === 'photo'
             ? `<button type="button" class="btn btn-soft btn-block" onclick="resumeScanning()">${svgIcon('camera')}<span>Back to live camera</span></button>`
             : '';
+    if (!hasAiKey) {
+        if (extra) setScannerResult(`<div class="grid gap-2">${extra}</div>`);
+        return;
+    }
     setScannerResult(`<div class="grid gap-2">
         <button type="button" class="btn btn-soft btn-block" id="ai-digits-btn" onclick="readDigitsWithAI('${source}')">${svgIcon('wand-magic-sparkles')}<span>Read the numbers with AI</span></button>${extra}</div>`);
 }
@@ -3521,10 +3528,13 @@ async function decodeBarcodePhoto(event: Event): Promise<void> {
         if (session !== scanner.session) return;
         if (!code) {
             scanner.lastPhoto = file;
+            const hasAiKey: boolean = Boolean(typeof getGeminiKey === 'function' && getGeminiKey());
             setScannerStatus(
                 'No barcode found in that photo',
                 'error',
-                'Let AI read the printed numbers, take a sharper photo with the barcode filling most of the picture, or type the number.'
+                hasAiKey
+                    ? 'Let AI read the printed numbers, take a sharper photo with the barcode filling most of the picture, or type the number.'
+                    : 'Take a sharper photo with the barcode filling most of the picture, or type the number.'
             );
             offerAiDigits('photo');
             return;

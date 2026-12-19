@@ -1509,23 +1509,26 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </div>
         </div>
         <div class="sheet-scroll-body" id="log-sheet-scroll-body">
-            <div class="log-search-field">
-                <button type="button" class="log-search-open" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search 63,000+ foods</span></button>
-                <button type="button" class="log-search-mic" onclick="logSheetAction('voice')" aria-label="Speak your meal" title="Speak your meal">${svgIcon('microphone')}</button>
-            </div>
-            <div class="log-grid log-grid-c">
-                <button type="button" class="action act-big act-scan" onclick="logSheetAction('scan')">
+            <div class="log-hero-row">
+                <div class="log-search-field">
+                    <button type="button" class="log-search-open" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search 63,000+ foods</span></button>
+                    <button type="button" class="log-search-mic" onclick="logSheetAction('voice')" aria-label="Speak your meal" title="Speak your meal">${svgIcon('microphone')}</button>
+                </div>
+                <button type="button" class="action act-big act-scan log-scan-pill" onclick="logSheetAction('scan')" aria-label="Scan barcode">
                     <span class="act-art" aria-hidden="true">${svgIcon('barcode')}</span>
-                    <span class="act-txt"><span class="act-lbl">Scan barcode</span><span class="act-sub">Instant label</span></span>
+                    <span class="act-lbl">Scan</span>
                 </button>
-                <button type="button" class="action act-big act-photo" onclick="logSheetAction('photo')">
-                    <span class="act-art" aria-hidden="true">${svgIcon('camera')}</span>
-                    <span class="act-txt"><span class="act-lbl">Snap a photo</span><span class="act-sub">AI meal scan</span></span>
-                </button>
+            </div>
+            <button type="button" class="action act-big act-photo ai-key-only log-ai-photo-bar" onclick="logSheetAction('photo')">
+                <span class="act-art" aria-hidden="true">${svgIcon('camera')}</span>
+                <span class="act-txt"><span class="act-lbl">Snap a photo</span><span class="act-sub">AI meal scan</span></span>
+                <span class="faint" aria-hidden="true">${svgIcon('chevron-right')}</span>
+            </button>
+            <div class="log-grid log-grid-c log-dock-4">
                 <button type="button" class="action act-small act-describe" onclick="logSheetAction('describe')"><span class="act-ico">${svgIcon('wand-magic-sparkles')}</span><span class="act-lbl">Describe</span></button>
                 <button type="button" class="action act-small act-quick" onclick="logSheetAction('quick')"><span class="act-ico">${svgIcon('bolt')}</span><span class="act-lbl">Quick add</span></button>
-                <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">Create food</span></button>
-                <button type="button" class="action act-small act-move" id="log-move-btn" onclick="toggleLogMoveChoices()" aria-expanded="false" aria-controls="log-move-choices"><span class="act-ico">${svgIcon('dumbbell')}</span><span class="act-lbl">Weight / Exercise</span><span class="act-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
+                <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">Create</span></button>
+                <button type="button" class="action act-small act-move" id="log-move-btn" onclick="toggleLogMoveChoices()" aria-expanded="false" aria-controls="log-move-choices" aria-label="Weight / Exercise"><span class="act-ico">${svgIcon('dumbbell')}</span><span class="act-lbl">Activity</span><span class="act-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
             </div>
             <div class="log-move-choices hidden" id="log-move-choices">
                 <button type="button" class="chip log-move-ex" onclick="logSheetAction('exercise')"><span class="lm-ico" aria-hidden="true">${svgIcon('person-running')}</span><span>Log exercise</span></button>
@@ -1535,19 +1538,25 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <span class="log-water-lbl">
                     <span class="log-water-ico" aria-hidden="true">${svgIcon('droplet')}</span>
                     <span class="log-water-meta">
-                        <span class="log-water-title">Quick water</span>
+                        <span class="log-water-title">Water</span>
                         <span id="log-water-live" class="log-water-sub">0 / 3,000 ml</span>
                     </span>
                 </span>
                 <div class="log-water-btns">
-                    <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
-                    <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
+                    <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250</button>
+                    <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500</button>
                 </div>
             </div>
             <div id="log-sheet-recent"></div>
-            <div class="log-shortcuts-section">
-                <p class="log-sec-label">More tools</p>
-                <div class="log-shortcuts-grid">
+            <div class="log-shortcuts-section" id="log-shortcuts-section">
+                <button type="button" class="log-more-tools-toggle" id="log-more-tools-toggle" onclick="toggleLogMoreTools()" aria-expanded="false" aria-controls="log-more-tools-body">
+                    <span class="min-w-0 text-left">
+                        <b>More tools</b>
+                        <span class="tiny muted block">Recipes · Daily routine · Meal plan · Health</span>
+                    </span>
+                    <span class="log-more-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                </button>
+                <div id="log-more-tools-body" class="log-shortcuts-grid hidden">
                     <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
                         <span class="fi sm" aria-hidden="true">${svgIcon('repeat')}</span>
                         <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
@@ -1627,7 +1636,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <div class="action-grid">
                 <button type="button" class="quick" onclick="openScannerModal()"><span class="qi green">${svgIcon('barcode')}</span>Scan</button>
-                <button type="button" class="quick" onclick="triggerVisionUpload()"><span class="qi amber">${svgIcon('camera')}</span>Photo</button>
+                <button type="button" class="quick ai-key-only" onclick="triggerVisionUpload()"><span class="qi amber">${svgIcon('camera')}</span>Photo</button>
                 <button type="button" class="quick" onclick="openDescribeModal()"><span class="qi teal">${svgIcon('wand-magic-sparkles')}</span>Describe</button>
                 <button type="button" class="quick" onclick="openQuickLogModal()"><span class="qi rose">${svgIcon('bolt')}</span>Quick add</button>
                 <button type="button" class="quick" onclick="openCustomFoodModal()"><span class="qi blue">${svgIcon('pen')}</span>Create</button>
@@ -1641,7 +1650,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <label class="check"><input type="checkbox" id="source-toggle-custom" onchange="onSearchSourceToggleChange()" checked>My foods</label>
                     <label class="check"><input type="checkbox" id="source-toggle-off" onchange="onSearchSourceToggleChange()" checked>Open Food Facts</label>
                     <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA FoodData Central</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
+                    <label class="check ai-key-only"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
                     <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
                 </div>
             </details>
@@ -1760,7 +1769,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
     <div class="sheet">
         <div class="grabber"></div>
         <div class="sheet-head">
-            <div><h3 id="describe-title">Describe your meal</h3><p>Parses instantly offline from built-in staples, or estimate complex dishes with Gemini AI.</p></div>
+            <div><h3 id="describe-title">Describe your meal</h3><p id="describe-subtitle">Type or speak what you ate — parses instantly offline from built-in foods.</p></div>
             <button type="button" class="icon-btn" onclick="closeDescribeModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="sheet-body">
@@ -1789,7 +1798,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>
         </div>
         <div class="sheet-actions">
-            <button type="button" class="btn btn-soft" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
+            <button type="button" class="btn btn-soft ai-key-only" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
             <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span>Log parsed meal</span></button>
         </div>
     </div>
@@ -2280,10 +2289,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <h3><span>AI Photo &amp; Meal Scan</span></h3>
                             <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
                         </div>
-                        <p class="tiny muted">Optional Google Gemini API key</p>
+                        <p class="tiny muted">Optional Google Gemini API key (unlocks AI features)</p>
                     </div>
                 </div>
-                <p class="tiny muted">Photo estimates and label transcription use your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Offline text meal parsing works without a key. Your key stays on this device only.</p>
+                <p class="tiny muted">Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to unlock Snap a Photo, AI nutrition label scanning, and AI meal estimates. AI options stay hidden across the app until you save a key. Your key stays on this device only.</p>
                 <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
                     <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
                     <button class="btn btn-soft" type="submit">Save</button>
@@ -2771,8 +2780,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div class="scan-actions" id="scanner-actions">
                 <button type="button" class="btn btn-soft" onclick="scanBarcodeFromPhoto()">${svgIcon('image')}<span>From photo</span></button>
                 <button type="button" class="btn btn-soft" onclick="toggleManualBarcode()">${svgIcon('keyboard')}<span>Type number</span></button>
-                <button type="button" class="btn btn-soft" onclick="startDirectLabelScan()">${svgIcon('table-list')}<span>Nutrition label</span></button>
-                <button type="button" class="btn btn-soft" onclick="scanMealPhotoFromScanner()">${svgIcon('camera')}<span>Meal plate</span></button>
+                <button type="button" class="btn btn-soft ai-key-only" onclick="startDirectLabelScan()">${svgIcon('table-list')}<span>Nutrition label</span></button>
+                <button type="button" class="btn btn-soft ai-key-only" onclick="scanMealPhotoFromScanner()">${svgIcon('camera')}<span>Meal plate</span></button>
             </div>
             <form id="manual-barcode-form" class="hidden flex gap-2 mt-3" onsubmit="event.preventDefault(); processManualBarcodeSearch()">
                 <input type="text" id="manual-barcode-input" inputmode="numeric" autocomplete="off" placeholder="EAN / UPC / JAN (8–14)" class="input mono flex-1" aria-label="Barcode number">
