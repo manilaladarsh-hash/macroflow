@@ -522,8 +522,8 @@ function initNavGlassBar(): void {
 
 const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg, #nutrition-jump-strip, #settings-section-bar';
 const LG_BTN_SELECTOR =
-    'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .lift-cat-chips button, .exercise-cat-chips button, .exercise-min-chips button, .rating-grid button, .prog-hero-tiles .tile, .routine-shortcut-row, .ql-item, .ql-add';
-const LG_BLOOM_SELECTOR = 'button.nav-fab, button.meal-plus, button.result-add, .ql-add';
+    'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .lift-cat-chips button, .exercise-cat-chips button, .exercise-min-chips button, .rating-grid button, .prog-hero-tiles .tile, .routine-shortcut-row, .ql-item, .ql-add, .log-search-open, .log-search-mic, .repeat-row';
+const LG_BLOOM_SELECTOR = 'button.nav-fab, button.meal-plus, button.result-add, .ql-add, .log-water-quick .chip';
 
 let lgControlsBound = false;
 const lgSegState = new WeakMap<

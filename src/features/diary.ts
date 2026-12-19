@@ -1568,6 +1568,32 @@ function openLogSheet(): void {
         dateEl.innerText = d === localDateKey() ? 'Today' : formatDiaryDateFallback(d);
         if (dateEl.classList) dateEl.classList.toggle('is-today', d === localDateKey());
     }
+    // Live remaining calorie context right in the Log Studio header
+    const budgetEl: any = domEl('log-sheet-budget');
+    if (budgetEl) {
+        const goalKcal: number = Math.max(0, Number(dayGoal(d)) || 0);
+        const eatenKcal: number = Math.max(0, Number(dayTotals(d).calories) || 0);
+        const rem: number = goalKcal - eatenKcal;
+        if (goalKcal > 0) {
+            budgetEl.innerText =
+                rem >= 0
+                    ? `${Math.round(rem).toLocaleString('en-US')} left`
+                    : `${Math.round(Math.abs(rem)).toLocaleString('en-US')} over`;
+            if (budgetEl.classList) {
+                budgetEl.classList.remove('hidden');
+                budgetEl.classList.toggle('is-over', rem < 0);
+            }
+        } else if (budgetEl.classList) {
+            budgetEl.classList.add('hidden');
+        }
+    }
+    // Live hydration progress inside Quick water strip
+    const waterLiveEl: any = domEl('log-water-live');
+    if (waterLiveEl) {
+        const curMl: number = typeof dayWaterMl === 'function' ? dayWaterMl(d) : 0;
+        const goalMl: number = typeof waterTargetMl === 'function' ? waterTargetMl() : 3000;
+        waterLiveEl.innerText = `${curMl.toLocaleString('en-US')} / ${goalMl.toLocaleString('en-US')} ml`;
+    }
     const backLabelEl: any = domEl('log-sheet-back-label');
     if (backLabelEl) {
         const tabLabels: Record<string, string> = {
@@ -1631,7 +1657,11 @@ function toggleLogMoveChoices(force?: boolean): void {
     if (!box || !box.classList) return;
     const open: boolean = typeof force === 'boolean' ? force : box.classList.contains('hidden');
     box.classList.toggle('hidden', !open);
-    domEl('log-move-btn')?.setAttribute?.('aria-expanded', open ? 'true' : 'false');
+    const moveBtn: any = domEl('log-move-btn');
+    if (moveBtn) {
+        moveBtn.setAttribute?.('aria-expanded', open ? 'true' : 'false');
+        moveBtn.classList?.toggle?.('is-expanded', open);
+    }
 }
 
 function logSheetAction(action: string): void {
@@ -1724,29 +1754,43 @@ function renderLogSheetRecent(): void {
     }
 
     if (foods.length) {
-        const heading: any = document.createElement('p');
-        heading.className = 'list-label mb-1 mt-4';
-        heading.innerText = 'Recent';
-        box.appendChild(heading);
-    }
+        const headRow: any = document.createElement('div');
+        headRow.className = 'log-recent-head';
+        headRow.innerHTML = `<p class="list-label">Recent</p><span class="log-recent-hint">1-tap to add</span>`;
+        box.appendChild(headRow);
 
-    foods.forEach((food: FoodItem): void => {
-        const pinned: boolean = typeof isFavoriteFood === 'function' && isFavoriteFood(food);
-        const row: any = document.createElement('div');
-        row.className = 'entry';
-        row.innerHTML = `${foodIconHtml(food, 'sm')}
-            <div class="entry-main"><p class="entry-name">${escapeHTML(food.name)}${pinned ? ` <span class="ql-pin-ico" title="Pinned usual" aria-hidden="true">${svgIcon('star-solid')}</span>` : ''}</p><p class="entry-meta">${Number(food.calories || 0).toLocaleString('en-US')} kcal · ${escapeHTML(`${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim())}</p></div>
-            <button type="button" class="meal-plus" aria-label="Log ${escapeHTML(food.name)} again">${svgIcon('plus')}</button>`;
-        const plusBtn: any = row.querySelector('.meal-plus');
-        if (plusBtn) {
-            plusBtn.onclick = (event?: any): void => {
-                event?.stopPropagation?.();
+        const group: any = document.createElement('div');
+        group.className = 'log-recent-group';
+
+        foods.forEach((food: FoodItem): void => {
+            const pinned: boolean = typeof isFavoriteFood === 'function' && isFavoriteFood(food);
+            const proG: number = Math.round(Number(food.protein) || 0);
+            const servingStr: string = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
+            const metaParts: string[] = [`${Number(food.calories || 0).toLocaleString('en-US')} kcal`];
+            if (proG > 0) metaParts.push(`${proG}g P`);
+            if (servingStr) metaParts.push(servingStr);
+
+            const row: any = document.createElement('div');
+            row.className = 'entry';
+            row.innerHTML = `${foodIconHtml(food, 'sm')}
+                <div class="entry-main"><p class="entry-name">${escapeHTML(food.name)}${pinned ? ` <span class="ql-pin-ico" title="Pinned usual" aria-hidden="true">${svgIcon('star-solid')}</span>` : ''}</p><p class="entry-meta">${escapeHTML(metaParts.join(' · '))}</p></div>
+                <button type="button" class="meal-plus" aria-label="Log ${escapeHTML(food.name)} again">${svgIcon('plus')}</button>`;
+            const doQuickAdd = (): void => {
                 closeLogSheet();
                 quickLogFood(food, logSheetMeal);
             };
-        }
-        box.appendChild(row);
-    });
+            row.onclick = doQuickAdd;
+            const plusBtn: any = row.querySelector('.meal-plus');
+            if (plusBtn) {
+                plusBtn.onclick = (event?: any): void => {
+                    event?.stopPropagation?.();
+                    doQuickAdd();
+                };
+            }
+            group.appendChild(row);
+        });
+        box.appendChild(group);
+    }
 }
 
 function logFood(

@@ -1423,73 +1423,91 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <div id="modal-log" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="log-title">
     <div class="overlay-backdrop" onclick="closeLogSheet()"></div>
     <div class="sheet sheet-flex log-sheet">
-        <div class="sheet-sticky-top">
+        <div class="sheet-sticky-top log-sticky-head">
             <button type="button" class="grabber-hit" tabindex="-1" onclick="closeLogSheet()" aria-label="Dismiss log menu"><span class="grabber"></span></button>
             <div class="sheet-head log-sheet-head">
                 <button type="button" id="log-sheet-back-btn" class="icon-btn sheet-nav-pill" onclick="closeLogSheet()" aria-label="Back">${svgIcon('arrow-left')}</button>
-                <div class="min-w-0 flex-1">
-                    <h3 id="log-title">Log</h3>
+                <div class="log-head-center min-w-0 flex-1">
+                    <div class="log-title-row">
+                        <h3 id="log-title">Log</h3>
+                        <span id="log-sheet-budget" class="log-budget-pill hidden"></span>
+                    </div>
                     <p id="log-sheet-date">Today</p>
                 </div>
                 <button type="button" id="log-sheet-close-btn" class="icon-btn sheet-close-pill" onclick="closeLogSheet()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
-        </div>
-        <div class="sheet-scroll-body" id="log-sheet-scroll-body">
             <div class="seg" id="log-meal-seg" role="group" aria-label="Meal">
                 <button type="button" data-meal="breakfast" onclick="setLogSheetMeal('breakfast')">Breakfast</button>
                 <button type="button" data-meal="lunch" onclick="setLogSheetMeal('lunch')">Lunch</button>
                 <button type="button" data-meal="dinner" onclick="setLogSheetMeal('dinner')">Dinner</button>
                 <button type="button" data-meal="snacks" onclick="setLogSheetMeal('snacks')">Snacks</button>
             </div>
-            <div class="log-search-field mt-4">
+        </div>
+        <div class="sheet-scroll-body" id="log-sheet-scroll-body">
+            <div class="log-search-field">
                 <button type="button" class="log-search-open" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search 63,000+ foods</span></button>
                 <button type="button" class="log-search-mic" onclick="logSheetAction('voice')" aria-label="Speak your meal" title="Speak your meal">${svgIcon('microphone')}</button>
             </div>
-            <div class="log-grid log-grid-c mt-3">
-                <button type="button" class="action act-big act-scan" onclick="logSheetAction('scan')"><span class="act-txt"><span class="act-ico">${svgIcon('barcode')}</span><span class="act-lbl">Scan barcode</span></span><span class="act-art" aria-hidden="true">${svgIcon('barcode')}</span></button>
-                <button type="button" class="action act-big act-photo" onclick="logSheetAction('photo')"><span class="act-txt"><span class="act-ico">${svgIcon('camera')}</span><span class="act-lbl">Snap a photo</span></span><span class="act-art" aria-hidden="true">${svgIcon('camera')}</span></button>
+            <div class="log-grid log-grid-c">
+                <button type="button" class="action act-big act-scan" onclick="logSheetAction('scan')">
+                    <span class="act-art" aria-hidden="true">${svgIcon('barcode')}</span>
+                    <span class="act-txt"><span class="act-lbl">Scan barcode</span><span class="act-sub">Instant label</span></span>
+                </button>
+                <button type="button" class="action act-big act-photo" onclick="logSheetAction('photo')">
+                    <span class="act-art" aria-hidden="true">${svgIcon('camera')}</span>
+                    <span class="act-txt"><span class="act-lbl">Snap a photo</span><span class="act-sub">AI meal scan</span></span>
+                </button>
                 <button type="button" class="action act-small act-describe" onclick="logSheetAction('describe')"><span class="act-ico">${svgIcon('wand-magic-sparkles')}</span><span class="act-lbl">Describe</span></button>
                 <button type="button" class="action act-small act-quick" onclick="logSheetAction('quick')"><span class="act-ico">${svgIcon('bolt')}</span><span class="act-lbl">Quick add</span></button>
                 <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">Create food</span></button>
-                <button type="button" class="action act-small act-move" id="log-move-btn" onclick="toggleLogMoveChoices()" aria-expanded="false" aria-controls="log-move-choices"><span class="act-ico">${svgIcon('dumbbell')}</span><span class="act-lbl">Weight / Exercise</span></button>
+                <button type="button" class="action act-small act-move" id="log-move-btn" onclick="toggleLogMoveChoices()" aria-expanded="false" aria-controls="log-move-choices"><span class="act-ico">${svgIcon('dumbbell')}</span><span class="act-lbl">Weight / Exercise</span><span class="act-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
             </div>
             <div class="log-move-choices hidden" id="log-move-choices">
-                <button type="button" class="chip" onclick="logSheetAction('exercise')">${svgIcon('person-running')}<span>Log exercise</span></button>
-                <button type="button" class="chip" onclick="logSheetAction('weight')">${svgIcon('weight-scale')}<span>Log weight</span></button>
+                <button type="button" class="chip log-move-ex" onclick="logSheetAction('exercise')"><span class="lm-ico" aria-hidden="true">${svgIcon('person-running')}</span><span>Log exercise</span></button>
+                <button type="button" class="chip log-move-wt" onclick="logSheetAction('weight')"><span class="lm-ico" aria-hidden="true">${svgIcon('weight-scale')}</span><span>Log weight</span></button>
             </div>
-            <div class="log-water-quick mt-3">
-                <span class="log-water-lbl">${svgIcon('droplet')}<span>Quick water</span></span>
-                <div class="flex items-center gap-1.5">
+            <div class="log-water-quick">
+                <span class="log-water-lbl">
+                    <span class="log-water-ico" aria-hidden="true">${svgIcon('droplet')}</span>
+                    <span class="log-water-meta">
+                        <span class="log-water-title">Quick water</span>
+                        <span id="log-water-live" class="log-water-sub">0 / 3,000 ml</span>
+                    </span>
+                </span>
+                <div class="log-water-btns">
                     <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250 ml</button>
                     <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500 ml</button>
                 </div>
             </div>
-            <div id="log-sheet-recent" class="mt-4"></div>
-            <div class="log-shortcuts-grid mt-3">
-                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
-                    <span class="fi sm" aria-hidden="true">${svgIcon('repeat')}</span>
-                    <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
-                    <span class="faint">${svgIcon('chevron-right')}</span>
-                </button>
-                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('recipes')">
-                    <span class="fi sm" aria-hidden="true">${svgIcon('pot-food')}</span>
-                    <span class="min-w-0 flex-1 text-left"><b>Recipes &amp; meal prep</b><span class="tiny muted block">Log servings or weighed grams</span></span>
-                    <span class="faint">${svgIcon('chevron-right')}</span>
-                </button>
-                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('planner')">
-                    <span class="fi sm" aria-hidden="true">${svgIcon('calendar-check')}</span>
-                    <span class="min-w-0 flex-1 text-left"><b>Meal plan &amp; templates</b><span class="tiny muted block">Apply a full day in 1 tap</span></span>
-                    <span class="faint">${svgIcon('chevron-right')}</span>
-                </button>
-                <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
-                    <span class="fi sm" id="log-sheet-health-icon" aria-hidden="true">${svgIcon('apple')}</span>
-                    <span class="min-w-0 flex-1 text-left"><b id="log-sheet-health-label">Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
-                    <span class="faint">${svgIcon('chevron-right')}</span>
-                </button>
+            <div id="log-sheet-recent"></div>
+            <div class="log-shortcuts-section">
+                <p class="log-sec-label">More tools</p>
+                <div class="log-shortcuts-grid">
+                    <button type="button" class="routine-shortcut-row" onclick="logSheetAction('routine')">
+                        <span class="fi sm" aria-hidden="true">${svgIcon('repeat')}</span>
+                        <span class="min-w-0 flex-1 text-left"><b>Daily routine</b><span class="tiny muted block">Auto-log vitamins &amp; staples</span></span>
+                        <span class="faint">${svgIcon('chevron-right')}</span>
+                    </button>
+                    <button type="button" class="routine-shortcut-row" onclick="logSheetAction('recipes')">
+                        <span class="fi sm" aria-hidden="true">${svgIcon('pot-food')}</span>
+                        <span class="min-w-0 flex-1 text-left"><b>Recipes &amp; meal prep</b><span class="tiny muted block">Log servings or weighed grams</span></span>
+                        <span class="faint">${svgIcon('chevron-right')}</span>
+                    </button>
+                    <button type="button" class="routine-shortcut-row" onclick="logSheetAction('planner')">
+                        <span class="fi sm" aria-hidden="true">${svgIcon('calendar-check')}</span>
+                        <span class="min-w-0 flex-1 text-left"><b>Meal plan &amp; templates</b><span class="tiny muted block">Apply a full day in 1 tap</span></span>
+                        <span class="faint">${svgIcon('chevron-right')}</span>
+                    </button>
+                    <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
+                        <span class="fi sm" id="log-sheet-health-icon" aria-hidden="true">${svgIcon('apple')}</span>
+                        <span class="min-w-0 flex-1 text-left"><b id="log-sheet-health-label">Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
+                        <span class="faint">${svgIcon('chevron-right')}</span>
+                    </button>
+                </div>
             </div>
         </div>
         <div class="sheet-sticky-bottom log-sheet-footer">
-            <button type="button" id="log-sheet-close-footer" class="btn btn-soft btn-block log-sheet-back-btn" onclick="closeLogSheet()">
+            <button type="button" id="log-sheet-close-footer" class="btn btn-soft log-sheet-back-btn" onclick="closeLogSheet()">
                 ${svgIcon('arrow-left')}<span id="log-sheet-back-label">Back to Today</span>
             </button>
         </div>

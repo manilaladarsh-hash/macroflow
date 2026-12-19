@@ -803,6 +803,46 @@ test('v3.51.0 translucent Liquid Glass center + orb & click bloom: backdrop refr
     assert.match(settingsTs, /is-lg-bloom/);
 });
 
+test('v3.52.0 complete #modal-log Liquid Glass Studio overhaul: sticky meal seg, live budget & water readouts, serene 2-tier glass deck & grouped Recent/Tools cards', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    const logStart = html.indexOf('id="modal-log"');
+    const logEnd = html.indexOf('id="modal-food-search"');
+    const logHtml = html.slice(logStart, logEnd);
+    assert.match(logHtml, /class="sheet-sticky-top log-sticky-head"[\s\S]*id="log-meal-seg"[\s\S]*id="log-sheet-scroll-body"/);
+    assert.match(logHtml, /id="log-sheet-budget"/);
+    assert.match(logHtml, /id="log-water-live"/);
+    assert.match(logHtml, /class="log-shortcuts-section"/);
+    assert.match(logHtml, /class="act-sub">Instant label</);
+    assert.match(logHtml, /class="act-sub">AI meal scan</);
+
+    assert.match(css, /v3\.52\.0 COMPLETE #modal-log/);
+    assert.match(css, /--lg-log-sheet-bg:/);
+    assert.match(css, /--lg-log-tile-bg:/);
+    assert.match(css, /--lg-log-water-pill-bg:/);
+    assert.match(css, /#modal-log \.log-recent-group,/);
+    assert.match(css, /#modal-log \.log-grid-c \.act-move\.is-expanded \.act-chev/);
+
+    const a = app();
+    a.run('loadSampleWeekDemo(); openLogSheet(); setLogSheetMeal("breakfast");');
+    const budgetText = a.document.getElementById('log-sheet-budget').innerText;
+    assert.match(budgetText, /\d+ (left|over)/);
+    const waterText = a.document.getElementById('log-water-live').innerText;
+    assert.match(waterText, /\/ [\d,]+ ml/);
+
+    const recentBox = a.document.getElementById('log-sheet-recent');
+    const recentGroup = recentBox.children.find((c) => c.className === 'log-recent-group');
+    assert.ok(recentGroup && recentGroup.children.length > 0, 'Recent foods render in inset grouped Liquid Glass card');
+    assert.match(recentGroup.children[0].innerHTML, /\dg P/, 'Recent food subtitles display protein grams');
+
+    a.run('toggleLogMoveChoices(true);');
+    assert.equal(a.document.getElementById('log-move-btn').classList.contains('is-expanded'), true);
+    a.run('toggleLogMoveChoices(false);');
+    assert.equal(a.document.getElementById('log-move-btn').classList.contains('is-expanded'), false);
+});
+
+
 
 
 
