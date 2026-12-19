@@ -717,5 +717,30 @@ test('v3.48.0 Profile & Settings visual overhaul: Hero macro pills, sticky 4-sec
     assert.equal(a.run('setSettingsSection("goals"); activeSettingsSection'), 'goals');
 });
 
+test('v3.49.0 Liquid Glass Hero pane & 4 translucent flat-fill Macro Vessels: optical bevel rims, overhead dome sheen, meniscus & reduced motion', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    assert.match(css, /v3\.49\.0 iOS 26 LIQUID GLASS HERO, MACRO VESSELS & FROSTED GLASS SURFACES/);
+    assert.match(css, /--lg-ambient-canvas:/);
+    assert.match(css, /--lg-hero-bg:/);
+    assert.match(css, /--lg-hero-rim:/);
+    assert.match(css, /--lg-vessel-dome:/);
+    assert.match(css, /--lg-vessel-rim-pro:/);
+    assert.match(css, /--lg-vessel-rim-carb:/);
+    assert.match(css, /--lg-vessel-rim-fat:/);
+    assert.match(css, /--lg-vessel-rim-fib:/);
+    assert.match(css, /#tab-content-nutrition \.hero-main::before[\s\S]*mask-composite:\s*exclude/);
+    assert.match(css, /#tab-content-nutrition \.macro-meters \.hm::before[\s\S]*mask-composite:\s*exclude/);
+    assert.match(css, /#tab-content-nutrition \.macro-meters \.hm::after[\s\S]*var\(--lg-vessel-dome\)/);
+    assert.match(css, /#tab-content-nutrition \.macro-meters \.hm-liquid-body[\s\S]*inset 0 1px 0 var\(--hm-liq-rim\)/);
+    assert.match(css, /#tab-content-nutrition \.hero-left-pill[\s\S]*var\(--lg-left-pill-bg\)/);
+    assert.match(css, /#tab-content-nutrition \.hero-left-pill::before[\s\S]*mask-composite:\s*exclude/);
+    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*#tab-content-nutrition \.hero-main/);
+    // Strictly preserve flat liquid fill (zero waves) and centered rings without percentage legend
+    assert.equal((html.match(/class="hm-wave/g) || []).length, 0);
+    assert.doesNotMatch(html, /id="hero-ring-key"/);
+});
+
 
 

@@ -18975,5 +18975,596 @@ html:not(.is-native-app) .nav-fab,
     }
 }
 
+/* ==========================================================================
+   v3.49.0 iOS 26 LIQUID GLASS HERO, MACRO VESSELS & FROSTED GLASS SURFACES
+   Transforms the Today Hero Card, 4 flat-fill Macro Vessels (Protein, Carbs,
+   Fat, Fiber), 1,443-left capsule, and app-wide cards into true translucent
+   refractive Liquid Glass with precision diagonal specular bevel rims,
+   curved overhead crystal dome reflections, luminous flat liquid meniscus
+   highlights (zero waves), and subtle ambient refractive light pools in both
+   Dark and Light modes.
+   ========================================================================== */
+:root,
+:root[data-theme="light"] {
+    /* Subtle sunlit pastel light canvas behind translucent white crystal glass */
+    --lg-ambient-canvas:
+        radial-gradient(66% 36% at 14% 16%, rgba(52, 211, 153, 0.28) 0%, rgba(167, 243, 208, 0.14) 46%, transparent 78%),
+        radial-gradient(60% 34% at 88% 20%, rgba(96, 165, 250, 0.26) 0%, rgba(191, 219, 254, 0.12) 48%, transparent 78%),
+        radial-gradient(48% 26% at 18% 39%, rgba(251, 113, 133, 0.19) 0%, transparent 72%),
+        radial-gradient(48% 24% at 62% 40%, rgba(251, 191, 36, 0.19) 0%, transparent 72%),
+        radial-gradient(74% 34% at 50% 94%, rgba(52, 211, 153, 0.14) 0%, transparent 70%),
+        #EBF0F7;
+    --lg-topbar-bg: rgba(235, 240, 247, 0.70);
+
+    /* Flagship Today Hero Liquid Glass Pane (Light — crystal translucency) */
+    --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.42) 48%, rgba(242, 248, 255, 0.56) 100%);
+    --lg-hero-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 1),
+        inset 0 -1.5px 2px rgba(15, 23, 42, 0.06),
+        inset 1px 0 1px rgba(255, 255, 255, 0.85),
+        0 18px 42px -18px rgba(15, 23, 42, 0.22),
+        0 2px 10px -2px rgba(15, 23, 42, 0.08);
+    --lg-hero-rim: linear-gradient(135deg,
+        rgba(255, 255, 255, 1) 0%,
+        rgba(147, 197, 253, 0.78) 24%,
+        rgba(255, 255, 255, 0.42) 50%,
+        rgba(110, 231, 183, 0.68) 78%,
+        rgba(255, 255, 255, 0.96) 100%);
+    --lg-hero-sheen:
+        radial-gradient(110% 52% at 20% -14%, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.22) 42%, transparent 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 36%),
+        radial-gradient(62% 48% at 92% 106%, rgba(147, 197, 253, 0.30) 0%, transparent 66%);
+    --lg-ring-well-bg: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.68) 0%, rgba(226, 236, 248, 0.34) 68%, rgba(255, 255, 255, 0.52) 100%);
+    --lg-ring-well-border: rgba(255, 255, 255, 0.94);
+    --lg-ring-well-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -1.5px 3px rgba(15, 23, 42, 0.08), 0 8px 18px -8px rgba(15, 23, 42, 0.16);
+
+    /* Liquid Glass "1,443 left" Jewel Capsule (Light) */
+    --lg-left-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(210, 247, 224, 0.72) 52%, rgba(178, 240, 204, 0.82) 100%);
+    --lg-left-pill-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 2px rgba(21, 128, 61, 0.14),
+        0 6px 16px -6px rgba(21, 128, 61, 0.28),
+        0 0 0 0.75px rgba(21, 128, 61, 0.18);
+    --lg-left-pill-rim: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(110, 231, 183, 0.72) 42%, rgba(255, 255, 255, 0.92) 100%);
+    --lg-left-pill-over-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(254, 222, 232, 0.80) 100%);
+    --lg-left-pill-over-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 2px rgba(214, 31, 90, 0.14),
+        0 6px 16px -6px rgba(214, 31, 90, 0.24),
+        0 0 0 0.75px rgba(214, 31, 90, 0.20);
+
+    /* 4 Translucent Liquid-Fill Macro Glass Vessels (Light) */
+    --lg-vessel-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+        inset 0 -1.5px 2px rgba(15, 23, 42, 0.06),
+        0 10px 24px -14px rgba(15, 23, 42, 0.22),
+        0 1px 4px rgba(15, 23, 42, 0.07);
+    --lg-vessel-dome:
+        radial-gradient(130% 56% at 22% -14%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.22) 44%, transparent 72%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 44%),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0%, transparent 18%, transparent 82%, rgba(255, 255, 255, 0.18) 100%);
+    --lg-vessel-rim-pro: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(253, 164, 185, 0.76) 28%, rgba(255, 255, 255, 0.44) 58%, rgba(244, 114, 150, 0.60) 100%);
+    --lg-vessel-rim-carb: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(147, 197, 253, 0.80) 28%, rgba(255, 255, 255, 0.44) 58%, rgba(96, 165, 250, 0.60) 100%);
+    --lg-vessel-rim-fat: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(252, 211, 77, 0.80) 28%, rgba(255, 255, 255, 0.44) 58%, rgba(245, 158, 11, 0.60) 100%);
+    --lg-vessel-rim-fib: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(110, 231, 183, 0.80) 28%, rgba(255, 255, 255, 0.44) 58%, rgba(52, 211, 153, 0.60) 100%);
+
+    --hm-pro-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.74) 0%, rgba(254, 232, 240, 0.50) 58%, rgba(255, 242, 246, 0.62) 100%);
+    --hm-pro-liq-top: rgba(247, 148, 176, 0.58);
+    --hm-pro-liq-bot: rgba(238, 108, 146, 0.74);
+    --hm-pro-rim: rgba(255, 255, 255, 0.62);
+    --hm-pro-glow: rgba(255, 255, 255, 0.36);
+    --hm-pro-halo: rgba(244, 63, 94, 0.16);
+
+    --hm-carb-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.74) 0%, rgba(226, 240, 255, 0.52) 58%, rgba(240, 247, 255, 0.62) 100%);
+    --hm-carb-liq-top: rgba(132, 190, 254, 0.58);
+    --hm-carb-liq-bot: rgba(92, 162, 250, 0.74);
+    --hm-carb-rim: rgba(255, 255, 255, 0.64);
+    --hm-carb-glow: rgba(255, 255, 255, 0.38);
+    --hm-carb-halo: rgba(59, 130, 246, 0.16);
+
+    --hm-fat-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 243, 216, 0.54) 58%, rgba(255, 249, 232, 0.64) 100%);
+    --hm-fat-liq-top: rgba(252, 206, 104, 0.60);
+    --hm-fat-liq-bot: rgba(245, 174, 56, 0.76);
+    --hm-fat-rim: rgba(255, 255, 255, 0.64);
+    --hm-fat-glow: rgba(255, 255, 255, 0.36);
+    --hm-fat-halo: rgba(245, 158, 11, 0.16);
+
+    --hm-fib-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.74) 0%, rgba(224, 248, 234, 0.52) 58%, rgba(238, 252, 244, 0.62) 100%);
+    --hm-fib-liq-top: rgba(120, 224, 166, 0.58);
+    --hm-fib-liq-bot: rgba(78, 198, 134, 0.74);
+    --hm-fib-rim: rgba(255, 255, 255, 0.62);
+    --hm-fib-glow: rgba(255, 255, 255, 0.36);
+    --hm-fib-halo: rgba(16, 185, 129, 0.16);
+
+    --hm-val-shadow: 0 1px 0 rgba(255, 255, 255, 0.62);
+
+    /* Cohesive Frosted Liquid Glass Cards App-Wide (Light) */
+    --lg-surface-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.58) 100%);
+    --lg-surface-empty-bg: rgba(255, 255, 255, 0.42);
+    --lg-surface-border: rgba(255, 255, 255, 0.88);
+    --lg-surface-shadow:
+        inset 0 1.25px 0 rgba(255, 255, 255, 0.98),
+        0 10px 28px -18px rgba(15, 23, 42, 0.20),
+        0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme="dark"] {
+    /* Subtle atmospheric light pools on deep obsidian so translucent glass refracts real light (zero purple!) */
+    --lg-ambient-canvas:
+        radial-gradient(64% 34% at 16% 17%, rgba(34, 197, 94, 0.16) 0%, rgba(20, 184, 166, 0.07) 44%, transparent 76%),
+        radial-gradient(58% 32% at 88% 21%, rgba(56, 189, 248, 0.15) 0%, rgba(59, 130, 246, 0.06) 46%, transparent 76%),
+        radial-gradient(46% 24% at 18% 38%, rgba(244, 63, 94, 0.12) 0%, transparent 72%),
+        radial-gradient(46% 24% at 64% 39%, rgba(245, 158, 11, 0.11) 0%, transparent 72%),
+        radial-gradient(76% 36% at 50% 94%, rgba(16, 185, 129, 0.09) 0%, transparent 70%),
+        #080A0E;
+    --lg-topbar-bg: rgba(8, 10, 14, 0.68);
+
+    /* Flagship Today Hero Liquid Glass Pane (Dark — optical sapphire crystal) */
+    --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.038) 38%, rgba(14, 18, 26, 0.56) 70%, rgba(255, 255, 255, 0.065) 100%);
+    --lg-hero-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+        inset 0 -1.5px 2.5px rgba(255, 255, 255, 0.10),
+        inset 1px 0 1.5px rgba(255, 255, 255, 0.12),
+        0 22px 48px -18px rgba(0, 0, 0, 0.86),
+        0 4px 14px -4px rgba(0, 0, 0, 0.48);
+    --lg-hero-rim: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.76) 0%,
+        rgba(125, 211, 252, 0.38) 24%,
+        rgba(255, 255, 255, 0.09) 50%,
+        rgba(110, 231, 183, 0.30) 78%,
+        rgba(255, 255, 255, 0.48) 100%);
+    --lg-hero-sheen:
+        radial-gradient(108% 48% at 18% -16%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.045) 42%, transparent 68%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0) 32%),
+        radial-gradient(62% 50% at 92% 106%, rgba(125, 211, 252, 0.13) 0%, transparent 66%);
+    --lg-ring-well-bg: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.09) 0%, rgba(10, 14, 22, 0.42) 68%, rgba(255, 255, 255, 0.05) 100%);
+    --lg-ring-well-border: rgba(255, 255, 255, 0.14);
+    --lg-ring-well-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.22), inset 0 -1.5px 3px rgba(0, 0, 0, 0.46), 0 8px 22px -10px rgba(0, 0, 0, 0.68);
+
+    /* Liquid Glass "1,443 left" Jewel Capsule (Dark) */
+    --lg-left-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(34, 197, 94, 0.20) 48%, rgba(16, 185, 129, 0.32) 100%);
+    --lg-left-pill-shadow:
+        inset 0 1.25px 0 rgba(255, 255, 255, 0.44),
+        inset 0 -1.25px 2px rgba(0, 0, 0, 0.24),
+        0 8px 18px -6px rgba(16, 185, 129, 0.36);
+    --lg-left-pill-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(134, 239, 172, 0.44) 44%, rgba(255, 255, 255, 0.16) 72%, rgba(110, 231, 183, 0.42) 100%);
+    --lg-left-pill-over-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(244, 63, 94, 0.28) 100%);
+    --lg-left-pill-over-shadow:
+        inset 0 1.25px 0 rgba(255, 255, 255, 0.44),
+        inset 0 -1.25px 2px rgba(0, 0, 0, 0.24),
+        0 8px 18px -6px rgba(244, 63, 94, 0.36);
+
+    /* 4 Translucent Liquid-Fill Macro Glass Vessels (Dark) */
+    --lg-vessel-shadow:
+        inset 0 1.5px 0.75px rgba(255, 255, 255, 0.32),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.10),
+        0 14px 30px -14px rgba(0, 0, 0, 0.84),
+        0 2px 8px rgba(0, 0, 0, 0.40);
+    --lg-vessel-dome:
+        radial-gradient(130% 56% at 22% -14%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.065) 44%, transparent 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 42%),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.11) 0%, transparent 16%, transparent 84%, rgba(255, 255, 255, 0.08) 100%);
+    --lg-vessel-rim-pro: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(253, 164, 185, 0.38) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(251, 113, 133, 0.36) 100%);
+    --lg-vessel-rim-carb: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(147, 197, 253, 0.40) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(96, 165, 250, 0.38) 100%);
+    --lg-vessel-rim-fat: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(253, 224, 118, 0.38) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(251, 191, 36, 0.36) 100%);
+    --lg-vessel-rim-fib: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(134, 239, 172, 0.40) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(52, 211, 153, 0.38) 100%);
+
+    --hm-pro-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(244, 63, 94, 0.09) 46%, rgba(18, 16, 22, 0.54) 100%);
+    --hm-pro-liq-top: rgba(232, 68, 108, 0.56);
+    --hm-pro-liq-bot: rgba(154, 24, 62, 0.76);
+    --hm-pro-rim: rgba(255, 196, 214, 0.46);
+    --hm-pro-glow: rgba(255, 130, 168, 0.32);
+    --hm-pro-halo: rgba(244, 63, 94, 0.24);
+    --hm-pro-ink: #FFC4D2;
+
+    --hm-carb-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(56, 152, 255, 0.10) 46%, rgba(14, 18, 28, 0.54) 100%);
+    --hm-carb-liq-top: rgba(56, 146, 248, 0.56);
+    --hm-carb-liq-bot: rgba(28, 76, 178, 0.76);
+    --hm-carb-rim: rgba(190, 228, 255, 0.48);
+    --hm-carb-glow: rgba(125, 200, 255, 0.32);
+    --hm-carb-halo: rgba(59, 130, 246, 0.24);
+    --hm-carb-ink: #B4D8FF;
+
+    --hm-fat-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(245, 158, 11, 0.09) 46%, rgba(22, 19, 14, 0.54) 100%);
+    --hm-fat-liq-top: rgba(228, 148, 24, 0.56);
+    --hm-fat-liq-bot: rgba(146, 78, 12, 0.76);
+    --hm-fat-rim: rgba(254, 236, 168, 0.46);
+    --hm-fat-glow: rgba(253, 210, 108, 0.30);
+    --hm-fat-halo: rgba(245, 158, 11, 0.22);
+    --hm-fat-ink: #FFE68C;
+
+    --hm-fib-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(16, 185, 129, 0.10) 46%, rgba(13, 22, 18, 0.54) 100%);
+    --hm-fib-liq-top: rgba(26, 178, 118, 0.56);
+    --hm-fib-liq-bot: rgba(14, 106, 68, 0.76);
+    --hm-fib-rim: rgba(180, 250, 214, 0.48);
+    --hm-fib-glow: rgba(110, 242, 184, 0.32);
+    --hm-fib-halo: rgba(16, 185, 129, 0.24);
+    --hm-fib-ink: #A2F5C2;
+
+    --hm-val-sub: rgba(255, 255, 255, 0.86);
+    --hm-val-shadow: 0 1px 6px rgba(0, 0, 0, 0.62);
+
+    /* Cohesive Frosted Liquid Glass Cards App-Wide (Dark) */
+    --lg-surface-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.092) 0%, rgba(18, 22, 30, 0.60) 100%);
+    --lg-surface-empty-bg: rgba(255, 255, 255, 0.036);
+    --lg-surface-border: rgba(255, 255, 255, 0.14);
+    --lg-surface-shadow:
+        inset 0 1.25px 0 rgba(255, 255, 255, 0.20),
+        inset 0 -1px 1.5px rgba(0, 0, 0, 0.28),
+        0 14px 32px -18px rgba(0, 0, 0, 0.78);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --lg-ambient-canvas:
+            radial-gradient(64% 34% at 16% 17%, rgba(34, 197, 94, 0.16) 0%, rgba(20, 184, 166, 0.07) 44%, transparent 76%),
+            radial-gradient(58% 32% at 88% 21%, rgba(56, 189, 248, 0.15) 0%, rgba(59, 130, 246, 0.06) 46%, transparent 76%),
+            radial-gradient(46% 24% at 18% 38%, rgba(244, 63, 94, 0.12) 0%, transparent 72%),
+            radial-gradient(46% 24% at 64% 39%, rgba(245, 158, 11, 0.11) 0%, transparent 72%),
+            radial-gradient(76% 36% at 50% 94%, rgba(16, 185, 129, 0.09) 0%, transparent 70%),
+            #080A0E;
+        --lg-topbar-bg: rgba(8, 10, 14, 0.68);
+        --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.038) 38%, rgba(14, 18, 26, 0.56) 70%, rgba(255, 255, 255, 0.065) 100%);
+        --lg-hero-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+            inset 0 -1.5px 2.5px rgba(255, 255, 255, 0.10),
+            inset 1px 0 1.5px rgba(255, 255, 255, 0.12),
+            0 22px 48px -18px rgba(0, 0, 0, 0.86),
+            0 4px 14px -4px rgba(0, 0, 0, 0.48);
+        --lg-hero-rim: linear-gradient(135deg,
+            rgba(255, 255, 255, 0.76) 0%,
+            rgba(125, 211, 252, 0.38) 24%,
+            rgba(255, 255, 255, 0.09) 50%,
+            rgba(110, 231, 183, 0.30) 78%,
+            rgba(255, 255, 255, 0.48) 100%);
+        --lg-hero-sheen:
+            radial-gradient(108% 48% at 18% -16%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.045) 42%, transparent 68%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0) 32%),
+            radial-gradient(62% 50% at 92% 106%, rgba(125, 211, 252, 0.13) 0%, transparent 66%);
+        --lg-ring-well-bg: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.09) 0%, rgba(10, 14, 22, 0.42) 68%, rgba(255, 255, 255, 0.05) 100%);
+        --lg-ring-well-border: rgba(255, 255, 255, 0.14);
+        --lg-ring-well-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.22), inset 0 -1.5px 3px rgba(0, 0, 0, 0.46), 0 8px 22px -10px rgba(0, 0, 0, 0.68);
+        --lg-left-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(34, 197, 94, 0.20) 48%, rgba(16, 185, 129, 0.32) 100%);
+        --lg-left-pill-shadow:
+            inset 0 1.25px 0 rgba(255, 255, 255, 0.44),
+            inset 0 -1.25px 2px rgba(0, 0, 0, 0.24),
+            0 8px 18px -6px rgba(16, 185, 129, 0.36);
+        --lg-left-pill-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(134, 239, 172, 0.44) 44%, rgba(255, 255, 255, 0.16) 72%, rgba(110, 231, 183, 0.42) 100%);
+        --lg-left-pill-over-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(244, 63, 94, 0.28) 100%);
+        --lg-left-pill-over-shadow:
+            inset 0 1.25px 0 rgba(255, 255, 255, 0.44),
+            inset 0 -1.25px 2px rgba(0, 0, 0, 0.24),
+            0 8px 18px -6px rgba(244, 63, 94, 0.36);
+        --lg-vessel-shadow:
+            inset 0 1.5px 0.75px rgba(255, 255, 255, 0.32),
+            inset 0 -1.5px 2px rgba(255, 255, 255, 0.10),
+            0 14px 30px -14px rgba(0, 0, 0, 0.84),
+            0 2px 8px rgba(0, 0, 0, 0.40);
+        --lg-vessel-dome:
+            radial-gradient(130% 56% at 22% -14%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.065) 44%, transparent 70%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 42%),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.11) 0%, transparent 16%, transparent 84%, rgba(255, 255, 255, 0.08) 100%);
+        --lg-vessel-rim-pro: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(253, 164, 185, 0.38) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(251, 113, 133, 0.36) 100%);
+        --lg-vessel-rim-carb: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(147, 197, 253, 0.40) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(96, 165, 250, 0.38) 100%);
+        --lg-vessel-rim-fat: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(253, 224, 118, 0.38) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(251, 191, 36, 0.36) 100%);
+        --lg-vessel-rim-fib: linear-gradient(138deg, rgba(255, 255, 255, 0.74) 0%, rgba(134, 239, 172, 0.40) 28%, rgba(255, 255, 255, 0.10) 56%, rgba(52, 211, 153, 0.38) 100%);
+        --hm-pro-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(244, 63, 94, 0.09) 46%, rgba(18, 16, 22, 0.54) 100%);
+        --hm-pro-liq-top: rgba(232, 68, 108, 0.56);
+        --hm-pro-liq-bot: rgba(154, 24, 62, 0.76);
+        --hm-pro-rim: rgba(255, 196, 214, 0.46);
+        --hm-pro-glow: rgba(255, 130, 168, 0.32);
+        --hm-pro-halo: rgba(244, 63, 94, 0.24);
+        --hm-pro-ink: #FFC4D2;
+        --hm-carb-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(56, 152, 255, 0.10) 46%, rgba(14, 18, 28, 0.54) 100%);
+        --hm-carb-liq-top: rgba(56, 146, 248, 0.56);
+        --hm-carb-liq-bot: rgba(28, 76, 178, 0.76);
+        --hm-carb-rim: rgba(190, 228, 255, 0.48);
+        --hm-carb-glow: rgba(125, 200, 255, 0.32);
+        --hm-carb-halo: rgba(59, 130, 246, 0.24);
+        --hm-carb-ink: #B4D8FF;
+        --hm-fat-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(245, 158, 11, 0.09) 46%, rgba(22, 19, 14, 0.54) 100%);
+        --hm-fat-liq-top: rgba(228, 148, 24, 0.56);
+        --hm-fat-liq-bot: rgba(146, 78, 12, 0.76);
+        --hm-fat-rim: rgba(254, 236, 168, 0.46);
+        --hm-fat-glow: rgba(253, 210, 108, 0.30);
+        --hm-fat-halo: rgba(245, 158, 11, 0.22);
+        --hm-fat-ink: #FFE68C;
+        --hm-fib-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(16, 185, 129, 0.10) 46%, rgba(13, 22, 18, 0.54) 100%);
+        --hm-fib-liq-top: rgba(26, 178, 118, 0.56);
+        --hm-fib-liq-bot: rgba(14, 106, 68, 0.76);
+        --hm-fib-rim: rgba(180, 250, 214, 0.48);
+        --hm-fib-glow: rgba(110, 242, 184, 0.32);
+        --hm-fib-halo: rgba(16, 185, 129, 0.24);
+        --hm-fib-ink: #A2F5C2;
+        --hm-val-sub: rgba(255, 255, 255, 0.86);
+        --hm-val-shadow: 0 1px 6px rgba(0, 0, 0, 0.62);
+        --lg-surface-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.092) 0%, rgba(18, 22, 30, 0.60) 100%);
+        --lg-surface-empty-bg: rgba(255, 255, 255, 0.036);
+        --lg-surface-border: rgba(255, 255, 255, 0.14);
+        --lg-surface-shadow:
+            inset 0 1.25px 0 rgba(255, 255, 255, 0.20),
+            inset 0 -1px 1.5px rgba(0, 0, 0, 0.28),
+            0 14px 32px -18px rgba(0, 0, 0, 0.78);
+    }
+}
+
+/* 1. Ambient Refractive Light Canvas behind Liquid Glass panes */
+#mf-root,
+html.is-native-app #mf-root,
+html:not(.is-native-app) #mf-root {
+    background: var(--lg-ambient-canvas) !important;
+}
+
+.app-workspace,
+html.is-native-app .app-workspace,
+html:not(.is-native-app) .app-workspace {
+    background: transparent !important;
+}
+
+.topbar {
+    background: var(--lg-topbar-bg) !important;
+    backdrop-filter: saturate(190%) blur(22px) !important;
+    -webkit-backdrop-filter: saturate(190%) blur(22px) !important;
+}
+
+.week .day.is-selected {
+    background: var(--lg-left-pill-bg) !important;
+    box-shadow: var(--lg-left-pill-shadow) !important;
+    backdrop-filter: saturate(185%) blur(12px) !important;
+    -webkit-backdrop-filter: saturate(185%) blur(12px) !important;
+}
+
+/* 2. Flagship Today Hero Liquid Glass Pane */
+#tab-content-nutrition .hero::before,
+:root[data-theme="dark"] #tab-content-nutrition .hero::before {
+    display: none !important;
+    content: none !important;
+}
+
+#tab-content-nutrition .hero-main {
+    border-radius: 26px !important;
+    overflow: hidden !important;
+    isolation: isolate !important;
+    background: var(--lg-hero-bg) !important;
+    box-shadow: var(--lg-hero-shadow) !important;
+    backdrop-filter: saturate(210%) blur(28px) !important;
+    -webkit-backdrop-filter: saturate(210%) blur(28px) !important;
+    border: 0 !important;
+    transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), box-shadow 0.24s ease;
+}
+
+/* Precision 1.25px diagonal prismatic refractive edge rim around Hero pane */
+#tab-content-nutrition .hero-main::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.25px;
+    background: var(--lg-hero-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* Curved overhead glass dome gloss & optical caustics inside Hero pane */
+#tab-content-nutrition .hero-main::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--lg-hero-sheen);
+    pointer-events: none;
+    z-index: 0;
+}
+
+#tab-content-nutrition .hero .rings,
+#tab-content-nutrition .hero-stats {
+    position: relative !important;
+    z-index: 2 !important;
+}
+
+/* Recessed translucent crystal lens disc framing the 4 concentric rings */
+#tab-content-nutrition .hero .rings::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    background: var(--lg-ring-well-bg);
+    border: 1px solid var(--lg-ring-well-border);
+    box-shadow: var(--lg-ring-well-shadow);
+    pointer-events: none;
+    z-index: 0;
+}
+
+#tab-content-nutrition .hero .rings svg {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.24));
+}
+
+:root[data-theme="light"] #tab-content-nutrition .hero .rings svg {
+    filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.12));
+}
+
+#tab-content-nutrition .hero .rings .ring-track {
+    opacity: 0.22 !important;
+}
+
+#tab-content-nutrition .hero-kcal {
+    text-shadow: 0 1px 14px rgba(255, 255, 255, 0.10);
+}
+
+:root[data-theme="light"] #tab-content-nutrition .hero-kcal {
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Liquid Glass "1,443 left" Jewel Capsule with refractive diagonal rim */
+#tab-content-nutrition .hero-left-pill {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--lg-left-pill-bg) !important;
+    box-shadow: var(--lg-left-pill-shadow) !important;
+    backdrop-filter: saturate(190%) blur(14px) !important;
+    -webkit-backdrop-filter: saturate(190%) blur(14px) !important;
+    border: 0 !important;
+}
+
+#tab-content-nutrition .hero-left-pill::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.15px;
+    background: var(--lg-left-pill-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 1;
+}
+
+#tab-content-nutrition .hero-left-pill.is-over {
+    background: var(--lg-left-pill-over-bg) !important;
+    box-shadow: var(--lg-left-pill-over-shadow) !important;
+}
+
+/* 3. Four Translucent Liquid-Fill Macro Glass Vessels (Strictly Flat Liquid, Zero Waves) */
+#tab-content-nutrition .macro-meters .hm {
+    border-radius: 21px !important;
+    border: 0 !important;
+    box-shadow: var(--lg-vessel-shadow) !important;
+    backdrop-filter: saturate(205%) blur(22px) !important;
+    -webkit-backdrop-filter: saturate(205%) blur(22px) !important;
+    transition: transform 0.24s cubic-bezier(0.34, 1.52, 0.64, 1), box-shadow 0.22s ease, filter 0.2s ease;
+}
+
+#tab-content-nutrition .macro-meters .hm:active {
+    transform: scale(0.968);
+    filter: brightness(1.07);
+}
+
+/* Precision 1.25px curved glass rim wrapping each macro vessel */
+#tab-content-nutrition .macro-meters .hm::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.25px;
+    background: var(--hm-vessel-rim, var(--lg-rim-rest));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0.94;
+}
+
+/* Front-face curved glass dome gloss shining OVER the liquid (z:2) & UNDER text (z:3) */
+#tab-content-nutrition .macro-meters .hm::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--lg-vessel-dome);
+    pointer-events: none;
+    z-index: 2;
+}
+
+#tab-content-nutrition .macro-meters .hm.protein {
+    --hm-vessel-rim: var(--lg-vessel-rim-pro);
+    --hm-liq-glow: var(--hm-pro-glow);
+    --hm-liq-halo: var(--hm-pro-halo);
+}
+
+#tab-content-nutrition .macro-meters .hm.carbs {
+    --hm-vessel-rim: var(--lg-vessel-rim-carb);
+    --hm-liq-glow: var(--hm-carb-glow);
+    --hm-liq-halo: var(--hm-carb-halo);
+}
+
+#tab-content-nutrition .macro-meters .hm.fat {
+    --hm-vessel-rim: var(--lg-vessel-rim-fat);
+    --hm-liq-glow: var(--hm-fat-glow);
+    --hm-liq-halo: var(--hm-fat-halo);
+}
+
+#tab-content-nutrition .macro-meters .hm.fiber {
+    --hm-vessel-rim: var(--lg-vessel-rim-fib);
+    --hm-liq-glow: var(--hm-fib-glow);
+    --hm-liq-halo: var(--hm-fib-halo);
+}
+
+#tab-content-nutrition .macro-meters .hm-liquid {
+    z-index: 1;
+}
+
+/* Soft glass-subsurface flat meniscus so digits remain effortlessly readable at any fill level */
+#tab-content-nutrition .macro-meters .hm-liquid-body {
+    background: linear-gradient(180deg, var(--hm-liq-top) 0%, var(--hm-liq-bot) 100%);
+    box-shadow:
+        inset 0 1px 0 var(--hm-liq-rim),
+        inset 0 7px 14px -5px var(--hm-liq-glow),
+        0 -3px 10px -2px var(--hm-liq-halo);
+}
+
+#tab-content-nutrition .macro-meters .hm[data-fill-state="full"] .hm-liquid-body {
+    box-shadow: inset 0 7px 14px -5px var(--hm-liq-glow);
+}
+
+#tab-content-nutrition .macro-meters .hm-top {
+    z-index: 3 !important;
+}
+
+#tab-content-nutrition .macro-meters .hm-top .v,
+#tab-content-nutrition .macro-meters .hm-top .k {
+    text-shadow: var(--hm-val-shadow);
+}
+
+/* 4. Cohesive App-Wide Liquid Glass Cards & Fields (Today, Nutrition, Progress, Profile) */
+#tab-content-nutrition .meal:has(.entry),
+#tab-content-nutrition .inspector-band:not(.hero),
+#tab-content-nutrition .nlp-quick-input,
+#tab-content-dashboard .card,
+#tab-content-progress .card,
+#modal-settings .settings-section:not(.prof-danger-card) {
+    background: var(--lg-surface-bg) !important;
+    border-color: var(--lg-surface-border) !important;
+    box-shadow: var(--lg-surface-shadow) !important;
+    backdrop-filter: saturate(185%) blur(20px) !important;
+    -webkit-backdrop-filter: saturate(185%) blur(20px) !important;
+}
+
+#tab-content-nutrition .meal:not(:has(.entry)) {
+    background: var(--lg-surface-empty-bg) !important;
+    backdrop-filter: saturate(165%) blur(14px) !important;
+    -webkit-backdrop-filter: saturate(165%) blur(14px) !important;
+}
+
+#modal-settings .prof-hero-card {
+    backdrop-filter: saturate(195%) blur(24px) !important;
+    -webkit-backdrop-filter: saturate(195%) blur(24px) !important;
+    box-shadow: var(--lg-hero-shadow) !important;
+}
+
+#modal-settings .prof-macro-pill {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #tab-content-nutrition .hero-main,
+    #tab-content-nutrition .macro-meters .hm {
+        transition: none !important;
+    }
+    #tab-content-nutrition .macro-meters .hm:active {
+        transform: none !important;
+    }
+}
+
 
 
