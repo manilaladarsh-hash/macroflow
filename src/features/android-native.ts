@@ -182,6 +182,17 @@ async function refreshAndroidHealthConnectStatus(): Promise<AndroidHealthConnect
     return androidHealthConnectStatus;
 }
 
+function toggleHealthConnectEcoGuide(): void {
+    const guide = byId('hc-ecosystem-guide');
+    const btn = byId('hc-ecosystem-guide-toggle');
+    if (!guide) return;
+    const nextHidden: boolean = !guide.classList.contains('hidden');
+    guide.classList.toggle('hidden', nextHidden);
+    if (btn && typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-expanded', String(!nextHidden));
+    }
+}
+
 function renderAndroidHealthConnectUI(): void {
     const nativeAndroid: boolean = isNativeAndroid();
 
@@ -196,6 +207,22 @@ function renderAndroidHealthConnectUI(): void {
     if (applePasteWrap) applePasteWrap.classList.toggle('hidden', nativeAndroid);
     if (appleGuideToggle) appleGuideToggle.classList.toggle('hidden', nativeAndroid);
     if (appleGuide && nativeAndroid) appleGuide.classList.add('hidden');
+
+    // Tab 2 (Import File): Android-only badges & guide vs Web/iOS Apple Health badges & guide
+    const filePillsApple = byId('health-file-pills-apple');
+    const filePillsAndroid = byId('health-file-pills-android');
+    const fileGuideApple = byId('health-file-guide-apple');
+    const fileGuideAndroid = byId('health-file-guide-android');
+    const sampleJsonLabel = byId('health-sample-json-label');
+    if (filePillsApple) filePillsApple.classList.toggle('hidden', nativeAndroid);
+    if (filePillsAndroid) filePillsAndroid.classList.toggle('hidden', !nativeAndroid);
+    if (fileGuideApple) fileGuideApple.classList.toggle('hidden', nativeAndroid);
+    if (fileGuideAndroid) fileGuideAndroid.classList.toggle('hidden', !nativeAndroid);
+    if (sampleJsonLabel) {
+        sampleJsonLabel.innerText = nativeAndroid
+            ? 'Try Sample Android Export'
+            : 'Try Health Auto Export JSON';
+    }
 
     const titleSpan = byId('health-sync-title-text');
     if (titleSpan) {
@@ -224,17 +251,23 @@ function renderAndroidHealthConnectUI(): void {
 
     // Settings card copy
     const settingsHeading = byId('settings-health-heading');
+    const settingsSub = byId('settings-health-sub');
     const settingsDesc = byId('settings-health-desc');
     const settingsOpenLabel = byId('settings-health-open-label');
     const railHealthLabel = byId('rail-health-label');
     if (settingsHeading) {
         settingsHeading.innerText = nativeAndroid
-            ? 'Health Connect & Wearables'
+            ? 'Google Health Connect & Wearables'
             : 'Apple Health & Wearables';
+    }
+    if (settingsSub) {
+        settingsSub.innerText = nativeAndroid
+            ? 'Google Health Connect, Samsung Health, Fitbit & Wear OS'
+            : 'Sync steps, active burn, weight & nutrition on-device';
     }
     if (settingsDesc) {
         settingsDesc.innerHTML = nativeAndroid
-            ? '<b class="text-strong">Android Health Connect:</b> 2-way sync steps, active calories, weight, body fat, hydration, and daily nutrition across Samsung Health, Fitbit, Pixel Watch, Wear OS &amp; Google Fit.'
+            ? '<b class="text-strong">Google Health Connect:</b> 2-way on-device sync for steps, active &amp; resting calories, weight, body fat, hydration, and daily nutrition across Samsung Health, Fitbit, Google Fit, Pixel Watch, Wear OS &amp; Garmin.'
             : '<b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.';
     }
     if (settingsOpenLabel) {
@@ -247,13 +280,35 @@ function renderAndroidHealthConnectUI(): void {
     if (logSheetHealthLabel) {
         logSheetHealthLabel.innerText = nativeAndroid ? 'Health Connect Hub' : 'Apple Health Hub';
     }
+    const logSheetHealthSub = byId('log-sheet-health-sub');
+    if (logSheetHealthSub) {
+        logSheetHealthSub.innerText = nativeAndroid
+            ? 'Google, Samsung Health, Fitbit & Wear OS'
+            : 'Auto-sync, import & write-back';
+    }
     const logSheetHealthIcon = byId('log-sheet-health-icon');
     if (logSheetHealthIcon) {
         logSheetHealthIcon.innerHTML = svgIcon(nativeAndroid ? 'heart-pulse' : 'apple');
     }
+    const exerciseHealthSyncIcon = byId('exercise-health-sync-icon');
+    if (exerciseHealthSyncIcon) {
+        exerciseHealthSyncIcon.innerHTML = svgIcon(nativeAndroid ? 'heart-pulse' : 'apple');
+    }
+    const exerciseHealthSyncLabel = byId('exercise-health-sync-label');
+    if (exerciseHealthSyncLabel) {
+        exerciseHealthSyncLabel.innerText = nativeAndroid ? 'Sync Health Connect' : 'Sync Health';
+    }
     const exerciseHealthChipLabel = byId('exercise-health-chip-label');
     if (exerciseHealthChipLabel) {
         exerciseHealthChipLabel.innerText = nativeAndroid ? 'Health Connect' : 'Apple Health Hub';
+    }
+    const healthBanner = byId('health-sync-banner');
+    if (healthBanner && typeof healthBanner.setAttribute === 'function') {
+        healthBanner.setAttribute('aria-label', nativeAndroid ? 'Google Health Connect' : 'Apple Health');
+    }
+    const groceryCopyLabel = byId('grocery-copy-reminders-label');
+    if (groceryCopyLabel) {
+        groceryCopyLabel.innerText = nativeAndroid ? 'Copy for Keep / Notes' : 'Copy for Reminders';
     }
 
     if (!nativeAndroid) return;
@@ -277,7 +332,7 @@ function renderAndroidHealthConnectUI(): void {
         }
         if (hintEl) {
             hintEl.innerText =
-                'Install or update Health Connect from Google Play to enable 1-tap sync with Samsung Health, Fitbit, Wear OS & Google Fit.';
+                'Install or update Google Health Connect from Play Store to enable 1-tap sync with Samsung Health, Fitbit, Google Fit, Pixel Watch & Wear OS.';
         }
         connectBtn?.classList.add('hidden');
         syncBtn?.classList.add('hidden');
@@ -289,7 +344,7 @@ function renderAndroidHealthConnectUI(): void {
         }
         if (hintEl) {
             hintEl.innerText =
-                'Health Connect is not available on this Android device. You can still import Fitbit, Google Takeout, or CSV files in the Import File tab.';
+                'Google Health Connect is not available on this Android device. You can still import Samsung Health CSV, Fitbit, or Google Fit Takeout files in the Import File tab.';
         }
         connectBtn?.classList.add('hidden');
         syncBtn?.classList.add('hidden');
@@ -299,9 +354,14 @@ function renderAndroidHealthConnectUI(): void {
             badgeEl.innerText = st.hasWriteAccess ? '2-Way Connected' : 'Read Connected';
             badgeEl.className = 'status-pill on';
         }
+        const hubPill = byId('health-hub-status-pill');
+        if (hubPill && !appState.lastHealthSync) {
+            hubPill.innerText = st.hasWriteAccess ? '2-Way Connected' : 'Connected';
+            hubPill.className = 'status-pill on';
+        }
         if (hintEl) {
             hintEl.innerText =
-                'Connected to Android Health Connect. Sync pulls your last 14 days of steps, active & resting calories, weight, body fat %, and water — 100% locally on your device.';
+                'Connected to Google Health Connect. Sync pulls your last 14 days of steps, active & resting calories, weight, body fat %, and water — 100% locally on your Android device.';
         }
         connectBtn?.classList.toggle('hidden', st.hasWriteAccess);
         syncBtn?.classList.remove('hidden');
@@ -313,7 +373,7 @@ function renderAndroidHealthConnectUI(): void {
         }
         if (hintEl) {
             hintEl.innerText =
-                'Tap Connect Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration & Daily Nutrition write-back.';
+                'Tap Connect Google Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration & Daily Nutrition write-back.';
         }
         connectBtn?.classList.remove('hidden');
         syncBtn?.classList.add('hidden');

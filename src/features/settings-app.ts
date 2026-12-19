@@ -1589,6 +1589,9 @@ function updateSettingsGoalHint(explicitGoal?: string): void {
 
 function openSettingsModal(): void {
     populateSettingsForm();
+    if (typeof renderAndroidHealthConnectUI === 'function') {
+        renderAndroidHealthConnectUI();
+    }
     syncNavButtons('settings');
     showOverlay('modal-settings');
     setSettingsSection('goals', true);

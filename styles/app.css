@@ -21725,6 +21725,254 @@ html #modal-log .log-water-quick .chip.is-lg-pressing {
     }
 }
 
+/* ============================================================================
+ * v3.53.0: Android-Only Google Health Connect & Wearables Liquid Glass Hub
+ * Keeps Apple Health 100% intact on Web/GitHub while guaranteeing zero Apple
+ * flash or UI leak in the Google Play Store Android build (`html.is-android-native`).
+ * ============================================================================ */
 
+html.is-android-native #health-apple-autosync-box,
+html.is-android-native #health-apple-paste-wrap,
+html.is-android-native #health-sync-guide-toggle,
+html.is-android-native #health-sync-guide,
+html.is-android-native #health-apple-writeback-guide,
+html.is-android-native #health-file-pills-apple,
+html.is-android-native #health-file-guide-apple {
+    display: none !important;
+}
 
+html.is-android-native #health-connect-native-box,
+html.is-android-native #health-connect-writeback-guide,
+html.is-android-native #health-file-guide-android {
+    display: block;
+}
 
+html.is-android-native #health-file-pills-android {
+    display: flex;
+}
+
+/* Liquid Glass Health Connect Hub surfaces (Light & Dark) */
+#modal-health-sync .sheet {
+    border-radius: 26px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: min(90dvh, 760px);
+}
+
+#modal-health-sync .health-hub-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+#modal-health-sync .health-hub-tabs {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.86fr) minmax(0, 0.96fr) !important;
+    width: 100%;
+}
+
+#modal-health-sync .health-hub-tabs button {
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    padding: 8px 6px !important;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+@media (max-width: 365px) {
+    #modal-health-sync .health-hub-tabs button {
+        font-size: 10.5px !important;
+        padding: 7px 4px !important;
+    }
+}
+
+#modal-health-sync .mono-kicker {
+    font-size: 10.5px !important;
+    letter-spacing: 0.06em !important;
+    line-height: 1.25 !important;
+}
+
+#modal-health-sync .mono-kicker svg {
+    width: 13px !important;
+    height: 13px !important;
+    flex-shrink: 0;
+}
+
+#modal-health-sync .hc-native-card {
+    position: relative;
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+    background:
+        radial-gradient(120% 85% at 10% 0%, rgba(16, 185, 129, 0.14), transparent 56%),
+        radial-gradient(95% 80% at 96% 6%, rgba(56, 189, 248, 0.12), transparent 58%),
+        var(--surface-2);
+    border: 1px solid rgba(16, 185, 129, 0.24);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 10px 26px rgba(2, 8, 23, 0.16);
+}
+
+html[data-theme="light"] #modal-health-sync .hc-native-card {
+    background:
+        radial-gradient(120% 85% at 8% 0%, rgba(16, 185, 129, 0.11), transparent 58%),
+        radial-gradient(95% 80% at 96% 4%, rgba(59, 130, 246, 0.09), transparent 58%),
+        rgba(255, 255, 255, 0.88);
+    border-color: rgba(16, 185, 129, 0.28);
+    box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+        0 10px 24px rgba(15, 23, 42, 0.07);
+}
+
+#modal-health-sync .hc-native-card .btn-primary,
+#modal-health-sync .hc-native-card .btn-soft {
+    flex: 1 1 140px;
+    justify-content: center;
+    font-size: 13px;
+}
+
+#modal-health-sync .hc-eco-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+#modal-health-sync .hc-eco-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--line);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="light"] #modal-health-sync .hc-eco-chip {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.1);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+#modal-health-sync .hc-eco-chip.is-primary {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.42);
+    box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.28);
+}
+
+html[data-theme="light"] #modal-health-sync .hc-eco-chip.is-primary {
+    color: #047857;
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.34);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+#modal-health-sync .hc-eco-chip svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+}
+
+#modal-health-sync .hc-metrics-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+#modal-health-sync .hc-metrics-chips .badge {
+    border-radius: 999px;
+    font-size: 10.5px;
+    padding: 3px 8px;
+}
+
+#modal-health-sync .hc-eco-guide {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+#modal-health-sync .hc-eco-guide .steps-list {
+    margin: 0;
+    padding-left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+#modal-health-sync .hc-eco-guide .steps-list b {
+    color: var(--text);
+}
+
+#modal-health-sync .hc-native-foot {
+    border-top: 1px solid var(--line);
+}
+
+#modal-health-sync .grid-2 .btn {
+    font-size: 12.5px;
+    padding: 10px 10px;
+    line-height: 1.25;
+}
+
+#modal-health-sync .health-dropzone {
+    border-radius: 20px;
+    border: 1.5px dashed rgba(16, 185, 129, 0.38);
+    background:
+        radial-gradient(100% 90% at 50% 0%, rgba(16, 185, 129, 0.09), transparent 65%),
+        var(--surface-2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] #modal-health-sync .health-dropzone {
+    background:
+        radial-gradient(100% 90% at 50% 0%, rgba(16, 185, 129, 0.08), transparent 65%),
+        rgba(255, 255, 255, 0.85);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+}
+
+#modal-health-sync .health-tip-box {
+    border-radius: 16px;
+    padding: 13px 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] #modal-health-sync .health-tip-box {
+    background: rgba(255, 255, 255, 0.86);
+    border-color: rgba(15, 23, 42, 0.09);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+}
+
+#modal-health-sync .health-wb-cell {
+    border-radius: 14px;
+    padding: 10px 11px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] #modal-health-sync .health-wb-cell {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.09);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+}
+
+@media (max-width: 420px) {
+    #modal-health-sync .health-wb-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

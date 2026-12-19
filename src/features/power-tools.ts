@@ -546,11 +546,16 @@ function renderOmniboxResultsList(query: string, matchedMeals: SavedMeal[] = [])
 
     // Quick Navigation / Action commands when query is empty or matches command keywords
     if (!query) {
+        const isAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
+        const healthCmdLabel: string = isAndroid
+            ? 'Health Connect Hub (Google, Samsung Health, Fitbit &amp; Wear OS)'
+            : 'Apple Health Hub (Auto-Sync URL, file import &amp; write-back)';
+        const healthCmdBadge: string = isAndroid ? 'Health Connect →' : 'Apple Health →';
         const actionsHtml = `
             <div class="omnibox-section-lbl tiny muted" style="padding:6px 12px">Quick actions</div>
             <button type="button" class="omnibox-item" onclick="closeOmniboxModal(); openHealthSync('guide')">
-                <span>Apple Health Hub (Auto-Sync URL, file import &amp; write-back)</span>
-                <span class="tiny muted">Apple Health →</span>
+                <span>${healthCmdLabel}</span>
+                <span class="tiny muted">${healthCmdBadge}</span>
             </button>
             <button type="button" class="omnibox-item" onclick="closeOmniboxModal(); openMealPlannerModal()">
                 <span>Meal Plan &amp; Day Templates (save or apply full-day meals)</span>
@@ -1990,14 +1995,18 @@ function loadSampleWeekDemo(): void {
             water: 2.75,
             exercise: i % 2 === 0 ? [{ id: `demo_ex_${i}`, name: 'Strength Training', calories: 330, minutes: 55, source: 'manual' }] : []
         };
-        appState.activity[d] = { steps: 8900 + (i % 5) * 900, caloriesOut: 2610 + (i % 3) * 75, source: 'apple-health' };
+        const demoHealthSrc: string =
+            typeof isNativeAndroid === 'function' && isNativeAndroid() ? 'health-connect' : 'apple-health';
+        appState.activity[d] = { steps: 8900 + (i % 5) * 900, caloriesOut: 2610 + (i % 3) * 75, source: demoHealthSrc };
         if (i % 2 === 0) {
             const wKg: number = Number((79.9 - (16 - i) * 0.048 + ((i % 3) - 1) * 0.14).toFixed(1));
             appState.weightHistory.push({ date: d, value: wKg, unit: 'kg', source: i % 4 === 0 ? 'import' : 'manual' });
         }
     }
+    const todayDemoHealthSrc: string =
+        typeof isNativeAndroid === 'function' && isNativeAndroid() ? 'health-connect' : 'apple-health';
     appState.weightHistory.push({ date: todayKey, value: 79.0, unit: 'kg', source: 'manual' });
-    appState.activity[todayKey] = { steps: 7640, bodyFat: 15.6, source: 'apple-health' };
+    appState.activity[todayKey] = { steps: 7640, bodyFat: 15.6, source: todayDemoHealthSrc };
     appState.measurementHistory = [
         { date: localDateKey(localDayOffset(-14)), waist: 82.8, neck: 38.5, chest: 101.0, arm: 35.8, unit: 'cm', bodyFatPct: 16.5, whtr: 0.46 },
         { date: todayKey, waist: 81.4, neck: 38.5, chest: 101.5, arm: 36.1, unit: 'cm', bodyFatPct: 15.6, whtr: 0.45 }
@@ -2845,9 +2854,12 @@ async function copyGroceryListForReminders(): Promise<void> {
         showToast('Your unchecked grocery list is empty.', true);
         return;
     }
+    const isAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
     await copyTextWithFallback(
         text,
-        'Grocery checklist copied! Paste straight into Apple Reminders or Notes.',
+        isAndroid
+            ? 'Grocery checklist copied! Paste straight into Google Keep or Notes.'
+            : 'Grocery checklist copied! Paste straight into Apple Reminders or Notes.',
         'Copy Grocery List'
     );
 }

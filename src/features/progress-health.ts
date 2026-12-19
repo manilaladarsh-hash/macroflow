@@ -1110,7 +1110,8 @@ function renderCalorieHeatmap(): void {
 // ============================================================================
 
 const FFLATE_URL = 'https://cdn.jsdelivr.net/npm/fflate@0.8.3/umd/index.js';
-const HEALTH_FILE_HINT: RegExp = /(step|calor|energy|weight|body|activity|daily|metrics|summary|export\.xml)/i;
+const HEALTH_FILE_HINT: RegExp =
+    /(step|calor|energy|weight|body|activity|daily|metrics|summary|export\.xml|samsung|shealth|pedometer|water_intake|hydration)/i;
 const HEALTH_FILE_SKIP: RegExp =
     /(heart|sleep|spo2|oxygen|temperature|ecg|hrv|respirat|location|stress|menstr|mindful|exercise-\d|sedentary|altitude|swim|zone|export_cda)/i;
 const MAX_IMPORT_BYTES = 400 * 1024 * 1024;
@@ -1128,9 +1129,11 @@ function applyHealthImport(
     const activityName: string =
         origin === 'health-connect'
             ? 'Activity from Health Connect'
-            : origin === 'apple-health'
-              ? 'Activity from Apple Health'
-              : 'Activity from your tracker';
+            : origin === 'samsung-health'
+              ? 'Activity from Samsung Health'
+              : origin === 'apple-health'
+                ? 'Activity from Apple Health'
+                : 'Activity from your tracker';
     const daysMap: Record<string, HealthDayData> = summary.days || {};
 
     // 1. Apply weight entries FIRST (never overwriting manual weigh-ins) so BMR/resting kcal estimates use newly synced weight!
@@ -1622,16 +1625,224 @@ function triggerHealthImport(): void {
     if (typeof input.click === 'function') input.click();
 }
 
+// ============================================================================
+// Samsung Health CSV Parser (`com.samsung.shealth.*` / `com.samsung.health.*`)
+// ============================================================================
+
+function splitCsvLineSimple(line: string): string[] {
+    const out: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+                cur += '"';
+                i++;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (ch === ',' && !inQuotes) {
+            out.push(cur.trim());
+            cur = '';
+        } else {
+            cur += ch;
+        }
+    }
+    out.push(cur.trim());
+    return out;
+}
+
+function parseSamsungHealthCsv(fileName: string, text: string): HealthFileParseResult | null {
+    const cleanText: string = String(text || '').replace(/^\uFEFF/, '');
+    const rawLines: string[] = cleanText
+        .split(/\r?\n/)
+        .map((l: string): string => l.trim())
+        .filter(Boolean);
+    if (rawLines.length < 2) return null;
+
+    const firstLine: string = rawLines[0];
+    const hasSamsungMetaLine: boolean = /^com\.samsung\.(?:s?health)\./i.test(firstLine);
+    const isSamsungFileName: boolean = /com\.samsung\.(?:s?health)/i.test(fileName || '');
+    if (!hasSamsungMetaLine && !isSamsungFileName) return null;
+
+    const metaTag: string = (hasSamsungMetaLine ? firstLine.split(',')[0] : fileName || '').toLowerCase();
+    const headerIdx: number = hasSamsungMetaLine ? 1 : 0;
+    if (rawLines.length <= headerIdx + 1) return null;
+
+    const headers: string[] = splitCsvLineSimple(rawLines[headerIdx]).map((h: string): string =>
+        h.toLowerCase().replace(/^com\.samsung\.(?:s?health)\.[a-z0-9_]+\./i, '').trim()
+    );
+    const findCol = (candidates: string[]): number => {
+        for (const c of candidates) {
+            const idx: number = headers.indexOf(c);
+            if (idx >= 0) return idx;
+        }
+        return -1;
+    };
+
+    const dateCol: number = findCol(['day_time', 'start_time', 'create_time', 'update_time', 'date', 'time']);
+    if (dateCol < 0) return null;
+
+    const stepsCol: number = findCol(['count', 'step_count', 'steps']);
+    const activeCalCol: number = findCol(['active_calorie', 'active_calories']);
+    const restCalCol: number = findCol(['rest_calorie', 'basal_calorie', 'resting_calorie']);
+    const calCol: number = findCol(['calorie', 'calories', 'burned_calorie']);
+    const weightCol: number = findCol(['weight', 'body_weight']);
+    const bfCol: number = findCol(['body_fat', 'body_fat_percentage', 'fat_percentage']);
+    const sourceTypeCol: number = findCol(['source_type']);
+    const isWaterFile: boolean = /water_intake|hydration/i.test(metaTag);
+    const waterCol: number = isWaterFile ? findCol(['amount', 'water_intake', 'intake']) : -1;
+
+    if (
+        stepsCol < 0 &&
+        activeCalCol < 0 &&
+        restCalCol < 0 &&
+        calCol < 0 &&
+        weightCol < 0 &&
+        bfCol < 0 &&
+        waterCol < 0
+    ) {
+        return null;
+    }
+
+    const days: Record<string, HealthDayData> = {};
+    const mergedSourceDays: Set<string> = new Set();
+    let parsedRows = 0;
+
+    const parseEpochOrDate = (raw: string): string | null => {
+        const s: string = String(raw || '').trim();
+        if (!s) return null;
+        if (/^\d{10,13}$/.test(s)) {
+            const n: number = Number(s);
+            const ms: number = n < 1e12 ? n * 1000 : n;
+            const d: Date = new Date(ms);
+            if (Number.isNaN(d.getTime())) return null;
+            // Samsung Health day_time is UTC midnight for that calendar day
+            const y: number = d.getUTCFullYear();
+            const m: string = String(d.getUTCMonth() + 1).padStart(2, '0');
+            const day: string = String(d.getUTCDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+        return parseHealthDate(s);
+    };
+
+    const numVal = (cols: string[], idx: number): number | null => {
+        if (idx < 0 || idx >= cols.length) return null;
+        const raw: string = cols[idx];
+        if (!raw) return null;
+        const n: number = Number(raw.replace(/,/g, ''));
+        return Number.isFinite(n) ? n : null;
+    };
+
+    for (let i = headerIdx + 1; i < rawLines.length; i++) {
+        const cols: string[] = splitCsvLineSimple(rawLines[i]);
+        const dateKey: string | null = parseEpochOrDate(cols[dateCol]);
+        if (!dateKey) continue;
+
+        const isMergedAllDevices: boolean =
+            sourceTypeCol >= 0 && String(cols[sourceTypeCol] || '').trim() === '-2';
+        if (sourceTypeCol >= 0 && mergedSourceDays.has(dateKey) && !isMergedAllDevices) {
+            continue;
+        }
+
+        const day: HealthDayData = days[dateKey] || (days[dateKey] = {});
+        let touched = false;
+
+        const steps = numVal(cols, stepsCol);
+        if (steps !== null && steps > 0) {
+            if (isMergedAllDevices) {
+                day.steps = Math.round(steps);
+                mergedSourceDays.add(dateKey);
+            } else {
+                day.steps = Math.max(day.steps || 0, Math.round(steps));
+            }
+            touched = true;
+        }
+
+        const activeCal = numVal(cols, activeCalCol);
+        const restCal = numVal(cols, restCalCol);
+        const genCal = numVal(cols, calCol);
+        if (activeCal !== null && activeCal > 0) {
+            day.active = isMergedAllDevices ? Math.round(activeCal) : Math.max(day.active || 0, Math.round(activeCal));
+            touched = true;
+        }
+        if (restCal !== null && restCal > 0) {
+            day.resting = isMergedAllDevices ? Math.round(restCal) : Math.max(day.resting || 0, Math.round(restCal));
+            touched = true;
+        }
+        if (activeCal !== null && activeCal > 0 && restCal !== null && restCal > 0) {
+            day.total = Math.round((day.active || activeCal) + (day.resting || restCal));
+        } else if (genCal !== null && genCal > 0) {
+            if (isMergedAllDevices) {
+                day.active = Math.round(genCal);
+            } else {
+                day.active = Math.max(day.active || 0, Math.round(genCal));
+            }
+            touched = true;
+        }
+
+        const weight = numVal(cols, weightCol);
+        if (weight !== null && weight > 15 && weight < 400) {
+            day.weight = Math.round(weight * 100) / 100;
+            touched = true;
+        }
+
+        const bf = numVal(cols, bfCol);
+        if (bf !== null && bf >= 2 && bf <= 70) {
+            day.bodyFat = Math.round(bf * 10) / 10;
+            touched = true;
+        }
+
+        const water = numVal(cols, waterCol);
+        if (water !== null && water > 0) {
+            const ml: number = water < 25 ? water * 1000 : water;
+            day.waterMl = Math.round((day.waterMl || 0) + ml);
+            touched = true;
+        }
+
+        if (touched) parsedRows++;
+    }
+
+    const keys: string[] = Object.keys(days);
+    if (!keys.length) return null;
+
+    const metrics: string[] = [];
+    if (keys.some((k: string): boolean => days[k].steps !== undefined)) metrics.push('steps');
+    if (keys.some((k: string): boolean => days[k].active !== undefined || days[k].total !== undefined)) {
+        metrics.push('calories');
+    }
+    if (keys.some((k: string): boolean => days[k].weight !== undefined)) metrics.push('weight');
+    if (keys.some((k: string): boolean => days[k].bodyFat !== undefined)) metrics.push('bodyFat');
+    if (keys.some((k: string): boolean => days[k].waterMl !== undefined)) metrics.push('water');
+
+    const hasTotal: boolean = keys.some((k: string): boolean => days[k].total !== undefined);
+    return {
+        days,
+        metrics,
+        caloriesKind: hasTotal ? 'total' : 'active',
+        weightUnit: 'kg',
+        rows: parsedRows,
+        file: fileName || 'samsung-health.csv',
+        origin: 'samsung-health'
+    };
+}
+
 async function readHealthFiles(
     fileList: File[] | FileList
 ): Promise<{ results: HealthFileParseResult[]; skipped: string[] }> {
     const results: HealthFileParseResult[] = [];
     const skipped: string[] = [];
     const files: File[] = Array.from(fileList);
+    const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
 
     for (const file of files) {
         if (file.size > MAX_IMPORT_BYTES) {
-            skipped.push(`${file.name} (too large — unzip it and choose the steps/weight/export.xml files)`);
+            skipped.push(
+                nativeAndroid
+                    ? `${file.name} (too large — unzip it and choose the Samsung Health, Fitbit, or Google Fit CSV/JSON files)`
+                    : `${file.name} (too large — unzip it and choose the steps/weight/export.xml files)`
+            );
             continue;
         }
         if (/\.zip$/i.test(file.name)) {
@@ -1662,11 +1873,22 @@ async function readHealthFiles(
                         continue;
                     }
                 }
+                if (/\.csv$/i.test(baseName)) {
+                    const samsung: HealthFileParseResult | null = parseSamsungHealthCsv(baseName, decoded);
+                    if (samsung) {
+                        results.push(samsung);
+                        continue;
+                    }
+                }
                 results.push(parseHealthFile(baseName, decoded));
             }
         } else if (/\.xml$/i.test(file.name)) {
             if (file.size > MAX_XML_IMPORT_BYTES) {
-                skipped.push(`${file.name} (XML over 160 MB — use the Apple Health Shortcut for recent days)`);
+                skipped.push(
+                    nativeAndroid
+                        ? `${file.name} (XML over 160 MB — use Google Health Connect sync for recent days)`
+                        : `${file.name} (XML over 160 MB — use the Apple Health Shortcut for recent days)`
+                );
                 continue;
             }
             results.push(parseHealthFile(file.name, await file.text()));
@@ -1679,7 +1901,15 @@ async function readHealthFiles(
                 results.push(parseHealthFile(file.name, text));
             }
         } else if (/\.(csv|txt)$/i.test(file.name)) {
-            results.push(parseHealthFile(file.name, await file.text()));
+            const text: string = await file.text();
+            const samsung: HealthFileParseResult | null = /\.csv$/i.test(file.name)
+                ? parseSamsungHealthCsv(file.name, text)
+                : null;
+            if (samsung) {
+                results.push(samsung);
+            } else {
+                results.push(parseHealthFile(file.name, text));
+            }
         } else {
             skipped.push(`${file.name} (not a CSV, JSON, XML or ZIP file)`);
         }
@@ -1694,8 +1924,11 @@ async function processHealthFileList(files: File[]): Promise<void> {
         const { results, skipped } = await readHealthFiles(files);
         const summary: MergedHealthSummary = mergeHealthResults(results);
         if (!summary.files.length) {
+            const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
             showToast(
-                `No steps, calories, weight or body fat found${skipped.length ? `. Skipped: ${skipped.join(', ')}` : ''}. Choose Health Auto Export JSON, Apple Health export.xml, or CSV.`,
+                nativeAndroid
+                    ? `No steps, calories, weight or body fat found${skipped.length ? `. Skipped: ${skipped.join(', ')}` : ''}. Choose a Samsung Health CSV, Fitbit export, Google Fit Takeout, or JSON/CSV file.`
+                    : `No steps, calories, weight or body fat found${skipped.length ? `. Skipped: ${skipped.join(', ')}` : ''}. Choose Health Auto Export JSON, Apple Health export.xml, or CSV.`,
                 true
             );
             return;
@@ -2045,7 +2278,7 @@ function healthBannerState(): HealthBannerInfo | null {
             ? {
                   mode: 'sync',
                   sub: nativeAndroid
-                      ? `Last synced ${timeAgo(last.at)}. Tap to sync Health Connect.`
+                      ? `Last synced ${timeAgo(last.at)}. Tap to sync Google Health Connect.`
                       : `Last synced ${timeAgo(last.at)}. Tap, then Paste.`
               }
             : null;
@@ -2056,7 +2289,7 @@ function healthBannerState(): HealthBannerInfo | null {
     return {
         mode: 'setup',
         sub: nativeAndroid
-            ? 'Sync steps, calories burned, weight, body fat & nutrition'
+            ? 'Google Health Connect · Samsung Health, Fitbit & Wear OS'
             : 'Steps, calories burned, weight and body fat'
     };
 }
@@ -2128,9 +2361,11 @@ function renderBodyFatLine(): void {
     const src: string =
         sourceVal === 'health-connect'
             ? 'from Health Connect'
-            : sourceVal === 'apple-health'
-              ? 'from Apple Health'
-              : 'imported';
+            : sourceVal === 'samsung-health'
+              ? 'from Samsung Health'
+              : sourceVal === 'apple-health'
+                ? 'from Apple Health'
+                : 'imported';
     bfEl.innerText = `Body fat ${fat.value.toFixed(1)}% · ${formatDateShort(fat.date)}, ${src}`;
 }
 
@@ -2148,7 +2383,13 @@ function renderHealthSyncStatus(): void {
                 : '';
         }
     }
-    const connected: boolean = Boolean(appState.lastHealthSync || appState.lastHealthImport);
+    const hcConnected: boolean =
+        typeof isNativeAndroid === 'function' &&
+        isNativeAndroid() &&
+        typeof androidHealthConnectStatus !== 'undefined' &&
+        Boolean(androidHealthConnectStatus?.available && androidHealthConnectStatus?.hasReadAccess);
+    const hasHealthData: boolean = Boolean(appState.lastHealthSync || appState.lastHealthImport);
+    const connected: boolean = hasHealthData || hcConnected;
     const railDot: HTMLElement | null = byId('rail-health-dot');
     if (railDot) {
         railDot.classList.toggle('is-connected', connected);
@@ -2159,9 +2400,13 @@ function renderHealthSyncStatus(): void {
         hubPill.classList.toggle('off', !connected);
         hubPill.innerText = appState.lastHealthSync
             ? `Synced ${timeAgo(appState.lastHealthSync.at)}`
-            : appState.lastHealthImport
-              ? 'File imported'
-              : 'Ready to connect';
+            : hcConnected
+              ? androidHealthConnectStatus.hasWriteAccess
+                  ? '2-Way Connected'
+                  : 'Connected'
+              : appState.lastHealthImport
+                ? 'File imported'
+                : 'Ready to connect';
     }
     const hubFileStatus: HTMLElement | null = byId('health-hub-file-status');
     if (hubFileStatus) {
@@ -2170,7 +2415,7 @@ function renderHealthSyncStatus(): void {
             ? `Last import ${timeAgo(last.at)} (${last.from ? formatDateShort(last.from) : ''} – ${last.to ? formatDateShort(last.to) : ''})`
             : 'No health files imported yet.';
     }
-    byId('health-hub-remove-btn')?.classList.toggle('hidden', !connected);
+    byId('health-hub-remove-btn')?.classList.toggle('hidden', !hasHealthData);
     renderHealthSyncBanner();
 }
 
@@ -2219,14 +2464,17 @@ function restoreHealthState(snap: HealthStateSnapshot): void {
 }
 
 function applyShortcutSync(summary: ShortcutPayloadSummary): ShortcutPayloadSummary {
-    const snapshot: HealthStateSnapshot = snapshotHealthState(Object.keys(summary.days || {}));
-    applyHealthImport(summary);
+    const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
+    const resolvedOrigin: string = summary.origin || (nativeAndroid ? 'health-connect' : 'apple-health');
+    const normalizedSummary: ShortcutPayloadSummary = { ...summary, origin: resolvedOrigin };
+    const snapshot: HealthStateSnapshot = snapshotHealthState(Object.keys(normalizedSummary.days || {}));
+    applyHealthImport(normalizedSummary);
     appState.lastHealthSync = {
         at: new Date().toISOString(),
-        from: summary.from,
-        to: summary.to,
-        counts: summary.counts,
-        origin: summary.origin || 'apple-health'
+        from: normalizedSummary.from,
+        to: normalizedSummary.to,
+        counts: normalizedSummary.counts,
+        origin: resolvedOrigin
     };
     saveStateToLocalStorage();
     renderAll();
@@ -2241,22 +2489,27 @@ function applyShortcutSync(summary: ShortcutPayloadSummary): ShortcutPayloadSumm
 
     const todayKey: string = localDateKey();
     const today: ActivityRecord = appState.activity?.[todayKey] || {};
-    const details: string[] = summary.days?.[todayKey]
+    const details: string[] = normalizedSummary.days?.[todayKey]
         ? [
               today.caloriesOut
                   ? `${today.caloriesOut.toLocaleString('en-US')} kcal burned${today.caloriesOutEstimated ? ' (est.)' : ''}`
                   : '',
               today.steps !== undefined ? `${today.steps.toLocaleString('en-US')} steps` : '',
-              summary.days[todayKey].waterMl
-                  ? `${Math.round(summary.days[todayKey].waterMl!).toLocaleString('en-US')} ml water`
+              normalizedSummary.days[todayKey].waterMl
+                  ? `${Math.round(normalizedSummary.days[todayKey].waterMl!).toLocaleString('en-US')} ml water`
                   : ''
           ].filter(Boolean)
         : [];
 
-    const fromStr: string = summary.from ? formatDateShort(summary.from) : '';
-    const toStr: string = summary.to ? formatDateShort(summary.to) : '';
-    const span: string = summary.from === summary.to ? fromStr : `${fromStr} – ${toStr}`;
-    const providerName: string = summary.origin === 'health-connect' ? 'Health Connect' : 'Apple Health';
+    const fromStr: string = normalizedSummary.from ? formatDateShort(normalizedSummary.from) : '';
+    const toStr: string = normalizedSummary.to ? formatDateShort(normalizedSummary.to) : '';
+    const span: string = normalizedSummary.from === normalizedSummary.to ? fromStr : `${fromStr} – ${toStr}`;
+    const providerName: string =
+        resolvedOrigin === 'health-connect'
+            ? 'Health Connect'
+            : resolvedOrigin === 'samsung-health'
+              ? 'Samsung Health'
+              : 'Apple Health';
 
     showToast(
         `Synced ${providerName} (${span})${details.length ? `\nToday: ${details.join(', ')}` : ''}`,
@@ -2273,7 +2526,7 @@ function applyShortcutSync(summary: ShortcutPayloadSummary): ShortcutPayloadSumm
         },
         7000
     );
-    return summary;
+    return normalizedSummary;
 }
 
 async function syncFromAppleHealth(): Promise<ShortcutPayloadSummary | null> {
@@ -2415,8 +2668,15 @@ function loadSampleHealthAutoExportJson(): void {
     };
     const parsed: ShortcutPayloadSummary | null = parseHealthAutoExportJson(JSON.stringify(sample));
     if (!parsed) return;
+    const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
+    if (nativeAndroid) {
+        parsed.origin = 'health-connect';
+    }
+    const sampleFileName: string = nativeAndroid
+        ? 'SamsungHealth-Fitbit-Sample.json'
+        : 'HealthAutoExport-Sample.json';
     const summary: MergedHealthSummary = mergeHealthResults([
-        summaryToHealthFileResult(parsed, 'HealthAutoExport-Sample.json')
+        summaryToHealthFileResult(parsed, sampleFileName)
     ]);
     pendingHealthImport = summary;
     if (overlayStack.includes('modal-health-sync')) {
@@ -2480,10 +2740,12 @@ function renderAppleHealthWriteBackPreview(): void {
 
 async function copyTodayForAppleHealth(): Promise<void> {
     const payload: AppleHealthWritePayload = buildTodayAppleHealthExportPayload();
+    const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
+    const targetName: string = nativeAndroid ? 'Health Connect' : 'Apple Health';
     await copyTextWithFallback(
         JSON.stringify(payload, null, 2),
-        `Copied ${formatDateShort(payload.date)} nutrition JSON for Apple Health.`,
-        'Copy Apple Health Nutrition JSON'
+        `Copied ${formatDateShort(payload.date)} nutrition JSON for ${targetName}.`,
+        `Copy ${targetName} Nutrition JSON`
     );
 }
 
@@ -2514,16 +2776,23 @@ async function launchAppleHealthWriteShortcut(): Promise<void> {
 
 function openHealthSync(reason: string = 'guide', prefillText: string = ''): void {
     const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
-    const messages: Record<string, string> = {
-        'no-data':
-            'Your clipboard doesn\'t have Apple Health lines yet. Use Zero-Paste Auto-Sync above, paste Shortcut lines below, or tap Load sample to test.',
-        paste:
-            'Run your "MacroFlow Health" Shortcut on iPhone (Auto-Sync URL or Clipboard), or paste lines below.',
-        diagnose: 'Found Apple Health text on your clipboard, but some lines need attention:',
-        guide: nativeAndroid
-            ? '2-way Android Health Connect sync for Samsung Health, Fitbit, Pixel Watch, Wear OS & Google Fit — 100% private and on-device.'
-            : 'Connect Apple Health in 60 seconds with Zero-Paste Auto-Sync, drag-and-drop file import, or 2-way Nutrition write-back.'
-    };
+    const androidMsg: string =
+        '2-way Google Health Connect sync for Samsung Health, Fitbit, Google Fit, Pixel Watch & Wear OS — 100% private and on-device.';
+    const messages: Record<string, string> = nativeAndroid
+        ? {
+              'no-data': androidMsg,
+              paste: androidMsg,
+              diagnose: androidMsg,
+              guide: androidMsg
+          }
+        : {
+              'no-data':
+                  'Your clipboard doesn\'t have Apple Health lines yet. Use Zero-Paste Auto-Sync above, paste Shortcut lines below, or tap Load sample to test.',
+              paste:
+                  'Run your "MacroFlow Health" Shortcut on iPhone (Auto-Sync URL or Clipboard), or paste lines below.',
+              diagnose: 'Found Apple Health text on your clipboard, but some lines need attention:',
+              guide: 'Connect Apple Health in 60 seconds with Zero-Paste Auto-Sync, drag-and-drop file import, or 2-way Nutrition write-back.'
+          };
     const msgEl: HTMLElement | null = byId('health-sync-message');
     if (msgEl) msgEl.innerText = messages[reason] || messages.guide;
 

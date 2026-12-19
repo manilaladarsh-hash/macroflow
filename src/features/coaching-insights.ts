@@ -1138,8 +1138,12 @@ function renderInsightsCharts(): void {
     } else {
         if (balKpisEl) balKpisEl.innerHTML = '';
         if (balEl) {
+            const isAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
+            const balPrompt: string = isAndroid
+                ? 'Connect Google Health Connect (Samsung Health, Fitbit &amp; Wear OS) to compare calories eaten vs burned.'
+                : 'Connect Health / Fitbit to compare calories eaten vs burned.';
             balEl.innerHTML = `<div class="bal-compact-prompt">
-                <span class="tiny muted flex-1 min-w-0">Connect Health / Fitbit to compare calories eaten vs burned.</span>
+                <span class="tiny muted flex-1 min-w-0">${balPrompt}</span>
                 <button type="button" class="btn btn-soft btn-sm shrink-0" onclick="syncFromAppleHealth()">${svgIcon('heart-pulse')}<span>Sync</span></button>
             </div>`;
         }
@@ -1361,10 +1365,12 @@ function renderWeeklyReport(): void {
             `${r.avgBalance > 0 ? '+' : '−'}${fmt(Math.abs(r.avgBalance))} kcal/day <span class="faint">${r.avgBalance > 0 ? 'surplus' : 'deficit'}</span>`
         ]);
     }
+    const healthIcon: string =
+        typeof isNativeAndroid === 'function' && isNativeAndroid() ? 'heart-pulse' : 'apple';
     containerEl.innerHTML =
         rows.map(([k, v]: [string, string]): string => `<div class="row"><span>${k}</span><span>${v}</span></div>`).join('') +
         (appState.lastHealthSync
-            ? `<p class="small faint pt-3 flex items-center gap-1.5">${svgIcon('apple')}<span>${escapeHTML(healthSyncStatusText())}</span></p>`
+            ? `<p class="small faint pt-3 flex items-center gap-1.5">${svgIcon(healthIcon)}<span>${escapeHTML(healthSyncStatusText())}</span></p>`
             : '');
 }
 

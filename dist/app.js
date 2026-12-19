@@ -7053,7 +7053,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <div id="exercise-list"></div>
                                 <p id="steps-line" class="tiny faint hidden mt-1"></p>
                                 <div id="health-sync-row" class="sync-row">
-                                    <button type="button" class="chip" onclick="syncFromAppleHealth()">${svgIcon('apple')}<span>Sync Health</span></button>
+                                    <button type="button" class="chip" onclick="syncFromAppleHealth()"><span id="exercise-health-sync-icon" aria-hidden="true">${svgIcon('apple')}</span><span id="exercise-health-sync-label">Sync Health</span></button>
                                     <button type="button" class="chip" onclick="openHealthSync('guide')"><span id="exercise-health-chip-label">Apple Health Hub</span></button>
                                     <span class="tiny faint" id="health-sync-status"></span>
                                 </div>
@@ -7946,7 +7946,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     </button>
                     <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
                         <span class="fi sm" id="log-sheet-health-icon" aria-hidden="true">${svgIcon('apple')}</span>
-                        <span class="min-w-0 flex-1 text-left"><b id="log-sheet-health-label">Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
+                        <span class="min-w-0 flex-1 text-left"><b id="log-sheet-health-label">Apple Health Hub</b><span id="log-sheet-health-sub" class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
                         <span class="faint">${svgIcon('chevron-right')}</span>
                     </button>
                 </div>
@@ -8583,7 +8583,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <span class="prof-icon is-coral" aria-hidden="true">${svgIcon('heart-pulse')}</span>
                     <div class="min-w-0">
                         <h3><span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
-                        <p class="tiny muted">Sync steps, active burn, weight &amp; nutrition on-device</p>
+                        <p class="tiny muted" id="settings-health-sub">Sync steps, active burn, weight &amp; nutrition on-device</p>
                     </div>
                 </div>
                 <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
@@ -8917,10 +8917,19 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
         <div id="health-hub-panel-sync" class="sheet-body health-hub-panel mt-3">
             <div id="health-connect-native-box" class="health-feature-box hc-native-card hidden">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="mono-kicker">${svgIcon('heart-pulse')}<span>ANDROID HEALTH CONNECT · ON-DEVICE</span></span>
+                    <span class="mono-kicker">${svgIcon('heart-pulse')}<span>GOOGLE HEALTH CONNECT · ON-DEVICE</span></span>
                     <span id="hc-sdk-status-badge" class="status-pill off">Ready to connect</span>
                 </div>
-                <p id="hc-status-hint" class="small muted mt-2">Tap Connect Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration &amp; Daily Nutrition write-back.</p>
+                <p id="hc-status-hint" class="small muted mt-2">Tap Connect Google Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration &amp; Daily Nutrition write-back.</p>
+                <div class="hc-eco-strip mt-2" aria-label="Compatible Android health apps and wearables">
+                    <span class="hc-eco-chip is-primary">${svgIcon('heart-pulse')}<span>Google Health Connect</span></span>
+                    <span class="hc-eco-chip">Samsung Health</span>
+                    <span class="hc-eco-chip">Fitbit</span>
+                    <span class="hc-eco-chip">Google Fit</span>
+                    <span class="hc-eco-chip">Pixel Watch / Wear OS</span>
+                    <span class="hc-eco-chip">Garmin</span>
+                    <span class="hc-eco-chip">Oura</span>
+                </div>
                 <div class="hc-metrics-chips mt-2" aria-label="Supported Health Connect data types">
                     <span class="badge">Steps</span>
                     <span class="badge">Active &amp; Basal kcal</span>
@@ -8939,8 +8948,17 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <span>Auto-sync last 7 days when opening app</span>
                     <input type="checkbox" id="hc-auto-sync-toggle" onchange="toggleHealthConnectAutoSync(this.checked)">
                 </label>
-                <div class="flex items-center justify-between gap-2 flex-wrap mt-2 pt-2" style="border-top:1px solid var(--border)">
-                    <span class="tiny faint">Samsung Health · Fitbit · Pixel Watch · Wear OS · Google Fit</span>
+                <button type="button" class="disclosure mt-2" id="hc-ecosystem-guide-toggle" onclick="toggleHealthConnectEcoGuide()" aria-expanded="false" aria-controls="hc-ecosystem-guide"><span>Link Samsung Health, Fitbit &amp; Google Fit</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
+                <div id="hc-ecosystem-guide" class="hc-eco-guide hidden">
+                    <p class="tiny muted mb-2">Google Health Connect is Android’s built-in central hub. Link your tracker app once and MacroFlow reads steps, calories burned, weight, body fat &amp; water automatically:</p>
+                    <ol class="steps-list">
+                        <li><b>Samsung Health (Galaxy Watch &amp; phones):</b> Open <b>Samsung Health</b> → Settings → <b>Health Connect</b> → allow Steps, Activity, Weight &amp; Body Fat.</li>
+                        <li><b>Fitbit &amp; Pixel Watch:</b> Open <b>Fitbit</b> → <b>You</b> → <b>Health Connect</b> → turn on <b>Sync with Health Connect</b>.</li>
+                        <li><b>Google Fit, Garmin &amp; Wear OS:</b> Open <b>Google Fit</b> (or <b>Garmin Connect</b> / <b>Oura</b>) → Settings → <b>Sync with Health Connect</b>, then tap <b>Sync Last 14 Days</b> above.</li>
+                    </ol>
+                </div>
+                <div class="flex items-center justify-between gap-2 flex-wrap mt-2 pt-2 hc-native-foot">
+                    <span class="tiny faint">100% private · stays on your Android device</span>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="openPrivacyPolicy()">${svgIcon('circle-info')}<span>Privacy disclosure</span></button>
                 </div>
             </div>
@@ -9015,28 +9033,41 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             </div>
         </div>
 
-        <!-- TAB 2: DIRECT FILE IMPORT (HEALTH AUTO EXPORT JSON / EXPORT.XML / ZIP / CSV) -->
+        <!-- TAB 2: DIRECT FILE IMPORT (SAMSUNG HEALTH / FITBIT / GOOGLE FIT ON ANDROID · FULL SUITE ON WEB) -->
         <div id="health-hub-panel-file" class="sheet-body health-hub-panel hidden mt-3">
             <button type="button" id="health-file-dropzone" class="health-dropzone" onclick="triggerHealthImport()">
                 <span class="health-drop-ico" aria-hidden="true">${svgIcon('upload')}</span>
                 <b class="small">Drop Health files here or tap to browse</b>
                 <p class="tiny muted mt-1">100% private local parsing — nothing leaves your device. Preview before importing.</p>
-                <div class="health-format-pills mt-2">
+                <div id="health-file-pills-apple" class="health-format-pills mt-2">
                     <span class="badge">Health Auto Export .json</span>
                     <span class="badge">Apple Health export.zip / .xml</span>
-                    <span class="badge">Google Takeout / Fitbit CSV</span>
+                    <span class="badge">Samsung Health / Fitbit / Google Fit CSV</span>
                     <span class="badge">Shortcut .txt</span>
+                </div>
+                <div id="health-file-pills-android" class="health-format-pills mt-2 hidden">
+                    <span class="badge">Samsung Health CSV</span>
+                    <span class="badge">Fitbit Export CSV / JSON</span>
+                    <span class="badge">Google Fit Takeout ZIP / CSV</span>
+                    <span class="badge">Health JSON / CSV</span>
                 </div>
             </button>
             <div class="grid-2">
                 <button type="button" class="btn btn-primary" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Choose health files</span></button>
-                <button type="button" class="btn btn-soft" id="health-sample-json-btn" onclick="loadSampleHealthAutoExportJson()">${svgIcon('flask')}<span>Try Health Auto Export JSON</span></button>
+                <button type="button" class="btn btn-soft" id="health-sample-json-btn" onclick="loadSampleHealthAutoExportJson()">${svgIcon('flask')}<span id="health-sample-json-label">Try Health Auto Export JSON</span></button>
             </div>
-            <div class="health-tip-box">
+            <div id="health-file-guide-apple" class="health-tip-box">
                 <b class="tiny uppercase" style="letter-spacing:.05em">How to export health history</b>
                 <ol class="steps-list mt-1">
                     <li><b>iPhone / Apple Health:</b> Open iPhone <b>Health</b> app → tap your profile photo → <b>Export All Health Data</b> → select <span class="mono">export.zip</span> or <span class="mono">export.xml</span>.</li>
-                    <li><b>Google Takeout / Fitbit / Health Auto Export:</b> Drop daily JSON or CSV exports directly above to migrate historical weight, steps, and activity in seconds.</li>
+                    <li><b>Samsung Health / Google Takeout / Fitbit / Health Auto Export:</b> Drop daily JSON or CSV exports directly above to migrate historical weight, steps, and activity in seconds.</li>
+                </ol>
+            </div>
+            <div id="health-file-guide-android" class="health-tip-box hidden">
+                <b class="tiny uppercase" style="letter-spacing:.05em">How to import Android tracker history</b>
+                <ol class="steps-list mt-1">
+                    <li><b>Samsung Health:</b> Open <b>Samsung Health</b> → Settings → <b>Download personal data</b> → choose your <span class="mono">.csv</span> files (<span class="mono">step_daily_trend</span>, <span class="mono">weight</span>, <span class="mono">calories_burned</span>) or <span class="mono">.zip</span> archive above.</li>
+                    <li><b>Google Fit &amp; Fitbit:</b> Download your <b>Google Takeout</b> (Google Fit) or <b>Fitbit</b> CSV/JSON export to import historical steps, calories burned, weight &amp; body fat in seconds.</li>
                 </ol>
             </div>
             <div class="flex items-center justify-between gap-3 pt-1">
@@ -9058,8 +9089,8 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             </div>
             <button type="button" class="btn btn-ghost btn-block" onclick="exportNutritionCsv()">${svgIcon('file-csv')}<span>Download Full Nutrition History (CSV)</span></button>
             <div id="health-connect-writeback-guide" class="health-tip-box hidden">
-                <b class="tiny uppercase" style="letter-spacing:.05em">Native Android Health Connect Write-Back</b>
-                <p class="small muted mt-1">Tapping <b>Write to Health Connect</b> saves today’s calories, protein, carbs, fat, fiber, sugar, saturated fat, sodium, and water directly into Android Health Connect using a deterministic daily ID (updating cleanly without duplicates).</p>
+                <b class="tiny uppercase" style="letter-spacing:.05em">Native Google Health Connect Write-Back</b>
+                <p class="small muted mt-1">Tapping <b>Write to Health Connect</b> saves today’s calories, protein, carbs, fat, fiber, sugar, saturated fat, sodium, and water directly into <b>Google Health Connect</b> (automatically visible to Samsung Health, Fitbit &amp; Google Fit with zero duplicates).</p>
             </div>
             <div id="health-apple-writeback-guide" class="health-tip-box">
                 <b class="tiny uppercase" style="letter-spacing:.05em">2-Way Write-Back Shortcut (3 actions)</b>
@@ -9417,7 +9448,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
         </div>
         <div class="sheet-actions">
             <button type="button" class="btn btn-ghost" style="flex:0 0 auto" onclick="clearCheckedGroceries()">Clear checked</button>
-            <button type="button" class="btn btn-primary" onclick="copyGroceryListForReminders()">${svgIcon('copy')}<span>Copy for Reminders</span></button>
+            <button type="button" class="btn btn-primary" onclick="copyGroceryListForReminders()">${svgIcon('copy')}<span id="grocery-copy-reminders-label">Copy for Reminders</span></button>
         </div>
     </div>
 </div>
@@ -14817,7 +14848,7 @@ row.innerHTML = `
             <span class="fi ${isImport ? 'fi-meat' : 'fi-quick'}" aria-hidden="true">${svgIcon(isImport ? 'heart-pulse' : 'person-running')}</span>
             <button type="button" class="entry-main" aria-label="Edit ${escapeHTML(e.name)}">
                 <p class="entry-name">${escapeHTML(e.name)}</p>
-                <p class="entry-meta">${[e.minutes ? `${e.minutes} min` : '', isImport ? (/Apple Health/.test(e.name) ? 'Synced' : 'Imported') : ''].filter(Boolean).join(' · ')}</p>
+                <p class="entry-meta">${[e.minutes ? `${e.minutes} min` : '', isImport ? (/Apple Health|Health Connect/.test(e.name) ? 'Synced' : 'Imported') : ''].filter(Boolean).join(' · ')}</p>
             </button>
             <span class="entry-kcal">−${Number(e.calories || 0).toLocaleString('en-US')}</span>`;
 row.onclick = () => openExerciseModal(e.id);
@@ -14835,10 +14866,18 @@ if (activity?.steps !== undefined) {
 parts.push(`${Number(activity.steps).toLocaleString('en-US')} steps`);
 }
 if (activity?.caloriesOut) {
-parts.push(`${Number(activity.caloriesOut).toLocaleString('en-US')} kcal burned${appState.currentDate === localDateKey() && activity.source === 'apple-health' ? ' so far' : ' in total'}${activity.caloriesOutEstimated ? ' (incl. estimated resting)' : ''}`);
+const isLiveSync = appState.currentDate === localDateKey() &&
+(activity.source === 'apple-health' || activity.source === 'health-connect');
+parts.push(`${Number(activity.caloriesOut).toLocaleString('en-US')} kcal burned${isLiveSync ? ' so far' : ' in total'}${activity.caloriesOutEstimated ? ' (incl. estimated resting)' : ''}`);
 }
 if (parts.length && activity) {
-parts.push(activity.source === 'apple-health' ? 'from Apple Health' : 'imported');
+parts.push(activity.source === 'health-connect'
+? 'from Health Connect'
+: activity.source === 'samsung-health'
+? 'from Samsung Health'
+: activity.source === 'apple-health'
+? 'from Apple Health'
+: 'imported');
 }
 stepsLine.innerText = parts.join(' · ');
 stepsLine.classList.toggle('hidden', !parts.length);
@@ -20875,8 +20914,12 @@ else {
 if (balKpisEl)
 balKpisEl.innerHTML = '';
 if (balEl) {
+const isAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
+const balPrompt = isAndroid
+? 'Connect Google Health Connect (Samsung Health, Fitbit &amp; Wear OS) to compare calories eaten vs burned.'
+: 'Connect Health / Fitbit to compare calories eaten vs burned.';
 balEl.innerHTML = `<div class="bal-compact-prompt">
-                <span class="tiny muted flex-1 min-w-0">Connect Health / Fitbit to compare calories eaten vs burned.</span>
+                <span class="tiny muted flex-1 min-w-0">${balPrompt}</span>
                 <button type="button" class="btn btn-soft btn-sm shrink-0" onclick="syncFromAppleHealth()">${svgIcon('heart-pulse')}<span>Sync</span></button>
             </div>`;
 }
@@ -21076,10 +21119,11 @@ rows.push([
 `${r.avgBalance > 0 ? '+' : '−'}${fmt(Math.abs(r.avgBalance))} kcal/day <span class="faint">${r.avgBalance > 0 ? 'surplus' : 'deficit'}</span>`
 ]);
 }
+const healthIcon = typeof isNativeAndroid === 'function' && isNativeAndroid() ? 'heart-pulse' : 'apple';
 containerEl.innerHTML =
 rows.map(([k, v]) => `<div class="row"><span>${k}</span><span>${v}</span></div>`).join('') +
 (appState.lastHealthSync
-? `<p class="small faint pt-3 flex items-center gap-1.5">${svgIcon('apple')}<span>${escapeHTML(healthSyncStatusText())}</span></p>`
+? `<p class="small faint pt-3 flex items-center gap-1.5">${svgIcon(healthIcon)}<span>${escapeHTML(healthSyncStatusText())}</span></p>`
 : '');
 }
 function setStreakText(current, best) {
@@ -22419,7 +22463,7 @@ summaryEl.innerText = loggedDays > 0 ? `${loggedDays} / 28 days` : '0 / 28 days'
 }
 }
 const FFLATE_URL = 'https://cdn.jsdelivr.net/npm/fflate@0.8.3/umd/index.js';
-const HEALTH_FILE_HINT = /(step|calor|energy|weight|body|activity|daily|metrics|summary|export\.xml)/i;
+const HEALTH_FILE_HINT = /(step|calor|energy|weight|body|activity|daily|metrics|summary|export\.xml|samsung|shealth|pedometer|water_intake|hydration)/i;
 const HEALTH_FILE_SKIP = /(heart|sleep|spo2|oxygen|temperature|ecg|hrv|respirat|location|stress|menstr|mindful|exercise-\d|sedentary|altitude|swim|zone|export_cda)/i;
 const MAX_IMPORT_BYTES = 400 * 1024 * 1024;
 const MAX_XML_IMPORT_BYTES = 160 * 1024 * 1024;
@@ -22432,6 +22476,8 @@ const srcWeightUnit = weightUnit === 'kg' ? 'kg' : 'lbs';
 const origin = summary.origin || 'import';
 const activityName = origin === 'health-connect'
 ? 'Activity from Health Connect'
+: origin === 'samsung-health'
+? 'Activity from Samsung Health'
 : origin === 'apple-health'
 ? 'Activity from Apple Health'
 : 'Activity from your tracker';
@@ -22919,13 +22965,208 @@ input.value = '';
 if (typeof input.click === 'function')
 input.click();
 }
+function splitCsvLineSimple(line) {
+const out = [];
+let cur = '';
+let inQuotes = false;
+for (let i = 0; i < line.length; i++) {
+const ch = line[i];
+if (ch === '"') {
+if (inQuotes && line[i + 1] === '"') {
+cur += '"';
+i++;
+}
+else {
+inQuotes = !inQuotes;
+}
+}
+else if (ch === ',' && !inQuotes) {
+out.push(cur.trim());
+cur = '';
+}
+else {
+cur += ch;
+}
+}
+out.push(cur.trim());
+return out;
+}
+function parseSamsungHealthCsv(fileName, text) {
+const cleanText = String(text || '').replace(/^\uFEFF/, '');
+const rawLines = cleanText
+.split(/\r?\n/)
+.map((l) => l.trim())
+.filter(Boolean);
+if (rawLines.length < 2)
+return null;
+const firstLine = rawLines[0];
+const hasSamsungMetaLine = /^com\.samsung\.(?:s?health)\./i.test(firstLine);
+const isSamsungFileName = /com\.samsung\.(?:s?health)/i.test(fileName || '');
+if (!hasSamsungMetaLine && !isSamsungFileName)
+return null;
+const metaTag = (hasSamsungMetaLine ? firstLine.split(',')[0] : fileName || '').toLowerCase();
+const headerIdx = hasSamsungMetaLine ? 1 : 0;
+if (rawLines.length <= headerIdx + 1)
+return null;
+const headers = splitCsvLineSimple(rawLines[headerIdx]).map((h) => h.toLowerCase().replace(/^com\.samsung\.(?:s?health)\.[a-z0-9_]+\./i, '').trim());
+const findCol = (candidates) => {
+for (const c of candidates) {
+const idx = headers.indexOf(c);
+if (idx >= 0)
+return idx;
+}
+return -1;
+};
+const dateCol = findCol(['day_time', 'start_time', 'create_time', 'update_time', 'date', 'time']);
+if (dateCol < 0)
+return null;
+const stepsCol = findCol(['count', 'step_count', 'steps']);
+const activeCalCol = findCol(['active_calorie', 'active_calories']);
+const restCalCol = findCol(['rest_calorie', 'basal_calorie', 'resting_calorie']);
+const calCol = findCol(['calorie', 'calories', 'burned_calorie']);
+const weightCol = findCol(['weight', 'body_weight']);
+const bfCol = findCol(['body_fat', 'body_fat_percentage', 'fat_percentage']);
+const sourceTypeCol = findCol(['source_type']);
+const isWaterFile = /water_intake|hydration/i.test(metaTag);
+const waterCol = isWaterFile ? findCol(['amount', 'water_intake', 'intake']) : -1;
+if (stepsCol < 0 &&
+activeCalCol < 0 &&
+restCalCol < 0 &&
+calCol < 0 &&
+weightCol < 0 &&
+bfCol < 0 &&
+waterCol < 0) {
+return null;
+}
+const days = {};
+const mergedSourceDays = new Set();
+let parsedRows = 0;
+const parseEpochOrDate = (raw) => {
+const s = String(raw || '').trim();
+if (!s)
+return null;
+if (/^\d{10,13}$/.test(s)) {
+const n = Number(s);
+const ms = n < 1e12 ? n * 1000 : n;
+const d = new Date(ms);
+if (Number.isNaN(d.getTime()))
+return null;
+const y = d.getUTCFullYear();
+const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+const day = String(d.getUTCDate()).padStart(2, '0');
+return `${y}-${m}-${day}`;
+}
+return parseHealthDate(s);
+};
+const numVal = (cols, idx) => {
+if (idx < 0 || idx >= cols.length)
+return null;
+const raw = cols[idx];
+if (!raw)
+return null;
+const n = Number(raw.replace(/,/g, ''));
+return Number.isFinite(n) ? n : null;
+};
+for (let i = headerIdx + 1; i < rawLines.length; i++) {
+const cols = splitCsvLineSimple(rawLines[i]);
+const dateKey = parseEpochOrDate(cols[dateCol]);
+if (!dateKey)
+continue;
+const isMergedAllDevices = sourceTypeCol >= 0 && String(cols[sourceTypeCol] || '').trim() === '-2';
+if (sourceTypeCol >= 0 && mergedSourceDays.has(dateKey) && !isMergedAllDevices) {
+continue;
+}
+const day = days[dateKey] || (days[dateKey] = {});
+let touched = false;
+const steps = numVal(cols, stepsCol);
+if (steps !== null && steps > 0) {
+if (isMergedAllDevices) {
+day.steps = Math.round(steps);
+mergedSourceDays.add(dateKey);
+}
+else {
+day.steps = Math.max(day.steps || 0, Math.round(steps));
+}
+touched = true;
+}
+const activeCal = numVal(cols, activeCalCol);
+const restCal = numVal(cols, restCalCol);
+const genCal = numVal(cols, calCol);
+if (activeCal !== null && activeCal > 0) {
+day.active = isMergedAllDevices ? Math.round(activeCal) : Math.max(day.active || 0, Math.round(activeCal));
+touched = true;
+}
+if (restCal !== null && restCal > 0) {
+day.resting = isMergedAllDevices ? Math.round(restCal) : Math.max(day.resting || 0, Math.round(restCal));
+touched = true;
+}
+if (activeCal !== null && activeCal > 0 && restCal !== null && restCal > 0) {
+day.total = Math.round((day.active || activeCal) + (day.resting || restCal));
+}
+else if (genCal !== null && genCal > 0) {
+if (isMergedAllDevices) {
+day.active = Math.round(genCal);
+}
+else {
+day.active = Math.max(day.active || 0, Math.round(genCal));
+}
+touched = true;
+}
+const weight = numVal(cols, weightCol);
+if (weight !== null && weight > 15 && weight < 400) {
+day.weight = Math.round(weight * 100) / 100;
+touched = true;
+}
+const bf = numVal(cols, bfCol);
+if (bf !== null && bf >= 2 && bf <= 70) {
+day.bodyFat = Math.round(bf * 10) / 10;
+touched = true;
+}
+const water = numVal(cols, waterCol);
+if (water !== null && water > 0) {
+const ml = water < 25 ? water * 1000 : water;
+day.waterMl = Math.round((day.waterMl || 0) + ml);
+touched = true;
+}
+if (touched)
+parsedRows++;
+}
+const keys = Object.keys(days);
+if (!keys.length)
+return null;
+const metrics = [];
+if (keys.some((k) => days[k].steps !== undefined))
+metrics.push('steps');
+if (keys.some((k) => days[k].active !== undefined || days[k].total !== undefined)) {
+metrics.push('calories');
+}
+if (keys.some((k) => days[k].weight !== undefined))
+metrics.push('weight');
+if (keys.some((k) => days[k].bodyFat !== undefined))
+metrics.push('bodyFat');
+if (keys.some((k) => days[k].waterMl !== undefined))
+metrics.push('water');
+const hasTotal = keys.some((k) => days[k].total !== undefined);
+return {
+days,
+metrics,
+caloriesKind: hasTotal ? 'total' : 'active',
+weightUnit: 'kg',
+rows: parsedRows,
+file: fileName || 'samsung-health.csv',
+origin: 'samsung-health'
+};
+}
 async function readHealthFiles(fileList) {
 const results = [];
 const skipped = [];
 const files = Array.from(fileList);
+const nativeAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
 for (const file of files) {
 if (file.size > MAX_IMPORT_BYTES) {
-skipped.push(`${file.name} (too large — unzip it and choose the steps/weight/export.xml files)`);
+skipped.push(nativeAndroid
+? `${file.name} (too large — unzip it and choose the Samsung Health, Fitbit, or Google Fit CSV/JSON files)`
+: `${file.name} (too large — unzip it and choose the steps/weight/export.xml files)`);
 continue;
 }
 if (/\.zip$/i.test(file.name)) {
@@ -22956,12 +23197,21 @@ results.push(summaryToHealthFileResult(hae, baseName));
 continue;
 }
 }
+if (/\.csv$/i.test(baseName)) {
+const samsung = parseSamsungHealthCsv(baseName, decoded);
+if (samsung) {
+results.push(samsung);
+continue;
+}
+}
 results.push(parseHealthFile(baseName, decoded));
 }
 }
 else if (/\.xml$/i.test(file.name)) {
 if (file.size > MAX_XML_IMPORT_BYTES) {
-skipped.push(`${file.name} (XML over 160 MB — use the Apple Health Shortcut for recent days)`);
+skipped.push(nativeAndroid
+? `${file.name} (XML over 160 MB — use Google Health Connect sync for recent days)`
+: `${file.name} (XML over 160 MB — use the Apple Health Shortcut for recent days)`);
 continue;
 }
 results.push(parseHealthFile(file.name, await file.text()));
@@ -22977,7 +23227,16 @@ results.push(parseHealthFile(file.name, text));
 }
 }
 else if (/\.(csv|txt)$/i.test(file.name)) {
-results.push(parseHealthFile(file.name, await file.text()));
+const text = await file.text();
+const samsung = /\.csv$/i.test(file.name)
+? parseSamsungHealthCsv(file.name, text)
+: null;
+if (samsung) {
+results.push(samsung);
+}
+else {
+results.push(parseHealthFile(file.name, text));
+}
 }
 else {
 skipped.push(`${file.name} (not a CSV, JSON, XML or ZIP file)`);
@@ -22993,7 +23252,10 @@ try {
 const { results, skipped } = await readHealthFiles(files);
 const summary = mergeHealthResults(results);
 if (!summary.files.length) {
-showToast(`No steps, calories, weight or body fat found${skipped.length ? `. Skipped: ${skipped.join(', ')}` : ''}. Choose Health Auto Export JSON, Apple Health export.xml, or CSV.`, true);
+const nativeAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
+showToast(nativeAndroid
+? `No steps, calories, weight or body fat found${skipped.length ? `. Skipped: ${skipped.join(', ')}` : ''}. Choose a Samsung Health CSV, Fitbit export, Google Fit Takeout, or JSON/CSV file.`
+: `No steps, calories, weight or body fat found${skipped.length ? `. Skipped: ${skipped.join(', ')}` : ''}. Choose Health Auto Export JSON, Apple Health export.xml, or CSV.`, true);
 return;
 }
 pendingHealthImport = summary;
@@ -23300,7 +23562,7 @@ return age >= HEALTH_SYNC_STALE_MS
 ? {
 mode: 'sync',
 sub: nativeAndroid
-? `Last synced ${timeAgo(last.at)}. Tap to sync Health Connect.`
+? `Last synced ${timeAgo(last.at)}. Tap to sync Google Health Connect.`
 : `Last synced ${timeAgo(last.at)}. Tap, then Paste.`
 }
 : null;
@@ -23311,7 +23573,7 @@ return null;
 return {
 mode: 'setup',
 sub: nativeAndroid
-? 'Sync steps, calories burned, weight, body fat & nutrition'
+? 'Google Health Connect · Samsung Health, Fitbit & Wear OS'
 : 'Steps, calories burned, weight and body fat'
 };
 }
@@ -23382,6 +23644,8 @@ return;
 const sourceVal = appState.activity?.[fat.date]?.source;
 const src = sourceVal === 'health-connect'
 ? 'from Health Connect'
+: sourceVal === 'samsung-health'
+? 'from Samsung Health'
 : sourceVal === 'apple-health'
 ? 'from Apple Health'
 : 'imported';
@@ -23402,7 +23666,12 @@ statusEl.innerText = appState.lastHealthSync
 : '';
 }
 }
-const connected = Boolean(appState.lastHealthSync || appState.lastHealthImport);
+const hcConnected = typeof isNativeAndroid === 'function' &&
+isNativeAndroid() &&
+typeof androidHealthConnectStatus !== 'undefined' &&
+Boolean(androidHealthConnectStatus?.available && androidHealthConnectStatus?.hasReadAccess);
+const hasHealthData = Boolean(appState.lastHealthSync || appState.lastHealthImport);
+const connected = hasHealthData || hcConnected;
 const railDot = byId('rail-health-dot');
 if (railDot) {
 railDot.classList.toggle('is-connected', connected);
@@ -23413,6 +23682,10 @@ hubPill.classList.toggle('on', connected);
 hubPill.classList.toggle('off', !connected);
 hubPill.innerText = appState.lastHealthSync
 ? `Synced ${timeAgo(appState.lastHealthSync.at)}`
+: hcConnected
+? androidHealthConnectStatus.hasWriteAccess
+? '2-Way Connected'
+: 'Connected'
 : appState.lastHealthImport
 ? 'File imported'
 : 'Ready to connect';
@@ -23424,7 +23697,7 @@ hubFileStatus.innerText = last
 ? `Last import ${timeAgo(last.at)} (${last.from ? formatDateShort(last.from) : ''} – ${last.to ? formatDateShort(last.to) : ''})`
 : 'No health files imported yet.';
 }
-byId('health-hub-remove-btn')?.classList.toggle('hidden', !connected);
+byId('health-hub-remove-btn')?.classList.toggle('hidden', !hasHealthData);
 renderHealthSyncBanner();
 }
 function snapshotHealthState(dates) {
@@ -23469,14 +23742,17 @@ log.water = water;
 saveStateToLocalStorage();
 }
 function applyShortcutSync(summary) {
-const snapshot = snapshotHealthState(Object.keys(summary.days || {}));
-applyHealthImport(summary);
+const nativeAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
+const resolvedOrigin = summary.origin || (nativeAndroid ? 'health-connect' : 'apple-health');
+const normalizedSummary = { ...summary, origin: resolvedOrigin };
+const snapshot = snapshotHealthState(Object.keys(normalizedSummary.days || {}));
+applyHealthImport(normalizedSummary);
 appState.lastHealthSync = {
 at: new Date().toISOString(),
-from: summary.from,
-to: summary.to,
-counts: summary.counts,
-origin: summary.origin || 'apple-health'
+from: normalizedSummary.from,
+to: normalizedSummary.to,
+counts: normalizedSummary.counts,
+origin: resolvedOrigin
 };
 saveStateToLocalStorage();
 renderAll();
@@ -23490,21 +23766,25 @@ renderDashboardTab();
 }
 const todayKey = localDateKey();
 const today = appState.activity?.[todayKey] || {};
-const details = summary.days?.[todayKey]
+const details = normalizedSummary.days?.[todayKey]
 ? [
 today.caloriesOut
 ? `${today.caloriesOut.toLocaleString('en-US')} kcal burned${today.caloriesOutEstimated ? ' (est.)' : ''}`
 : '',
 today.steps !== undefined ? `${today.steps.toLocaleString('en-US')} steps` : '',
-summary.days[todayKey].waterMl
-? `${Math.round(summary.days[todayKey].waterMl).toLocaleString('en-US')} ml water`
+normalizedSummary.days[todayKey].waterMl
+? `${Math.round(normalizedSummary.days[todayKey].waterMl).toLocaleString('en-US')} ml water`
 : ''
 ].filter(Boolean)
 : [];
-const fromStr = summary.from ? formatDateShort(summary.from) : '';
-const toStr = summary.to ? formatDateShort(summary.to) : '';
-const span = summary.from === summary.to ? fromStr : `${fromStr} – ${toStr}`;
-const providerName = summary.origin === 'health-connect' ? 'Health Connect' : 'Apple Health';
+const fromStr = normalizedSummary.from ? formatDateShort(normalizedSummary.from) : '';
+const toStr = normalizedSummary.to ? formatDateShort(normalizedSummary.to) : '';
+const span = normalizedSummary.from === normalizedSummary.to ? fromStr : `${fromStr} – ${toStr}`;
+const providerName = resolvedOrigin === 'health-connect'
+? 'Health Connect'
+: resolvedOrigin === 'samsung-health'
+? 'Samsung Health'
+: 'Apple Health';
 showToast(`Synced ${providerName} (${span})${details.length ? `\nToday: ${details.join(', ')}` : ''}`, false, {
 label: 'Undo',
 onClick: () => {
@@ -23515,7 +23795,7 @@ renderHealthImportStatus();
 showToast('Sync undone.');
 }
 }, 7000);
-return summary;
+return normalizedSummary;
 }
 async function syncFromAppleHealth() {
 if (typeof isNativeAndroid === 'function' && isNativeAndroid() && typeof syncAndroidHealthConnect === 'function') {
@@ -23660,8 +23940,15 @@ data: [{ date: `${d0} 18:00:00`, qty: 2400 }]
 const parsed = parseHealthAutoExportJson(JSON.stringify(sample));
 if (!parsed)
 return;
+const nativeAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
+if (nativeAndroid) {
+parsed.origin = 'health-connect';
+}
+const sampleFileName = nativeAndroid
+? 'SamsungHealth-Fitbit-Sample.json'
+: 'HealthAutoExport-Sample.json';
 const summary = mergeHealthResults([
-summaryToHealthFileResult(parsed, 'HealthAutoExport-Sample.json')
+summaryToHealthFileResult(parsed, sampleFileName)
 ]);
 pendingHealthImport = summary;
 if (overlayStack.includes('modal-health-sync')) {
@@ -23717,7 +24004,9 @@ jsonEl.innerText = JSON.stringify(payload, null, 2);
 }
 async function copyTodayForAppleHealth() {
 const payload = buildTodayAppleHealthExportPayload();
-await copyTextWithFallback(JSON.stringify(payload, null, 2), `Copied ${formatDateShort(payload.date)} nutrition JSON for Apple Health.`, 'Copy Apple Health Nutrition JSON');
+const nativeAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
+const targetName = nativeAndroid ? 'Health Connect' : 'Apple Health';
+await copyTextWithFallback(JSON.stringify(payload, null, 2), `Copied ${formatDateShort(payload.date)} nutrition JSON for ${targetName}.`, `Copy ${targetName} Nutrition JSON`);
 }
 async function launchAppleHealthWriteShortcut() {
 if (typeof isNativeAndroid === 'function' && isNativeAndroid() && typeof writeTodayToAndroidHealthConnect === 'function') {
@@ -23740,13 +24029,19 @@ await copyTextWithFallback(JSON.stringify(payload, null, 2), 'Nutrition JSON cop
 }
 function openHealthSync(reason = 'guide', prefillText = '') {
 const nativeAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
-const messages = {
+const androidMsg = '2-way Google Health Connect sync for Samsung Health, Fitbit, Google Fit, Pixel Watch & Wear OS — 100% private and on-device.';
+const messages = nativeAndroid
+? {
+'no-data': androidMsg,
+paste: androidMsg,
+diagnose: androidMsg,
+guide: androidMsg
+}
+: {
 'no-data': 'Your clipboard doesn\'t have Apple Health lines yet. Use Zero-Paste Auto-Sync above, paste Shortcut lines below, or tap Load sample to test.',
 paste: 'Run your "MacroFlow Health" Shortcut on iPhone (Auto-Sync URL or Clipboard), or paste lines below.',
 diagnose: 'Found Apple Health text on your clipboard, but some lines need attention:',
-guide: nativeAndroid
-? '2-way Android Health Connect sync for Samsung Health, Fitbit, Pixel Watch, Wear OS & Google Fit — 100% private and on-device.'
-: 'Connect Apple Health in 60 seconds with Zero-Paste Auto-Sync, drag-and-drop file import, or 2-way Nutrition write-back.'
+guide: 'Connect Apple Health in 60 seconds with Zero-Paste Auto-Sync, drag-and-drop file import, or 2-way Nutrition write-back.'
 };
 const msgEl = byId('health-sync-message');
 if (msgEl)
@@ -27569,11 +27864,16 @@ return;
 resBox.innerHTML = '';
 const mealSlot = resolveNlpTargetMeal(omniboxLastParsed);
 if (!query) {
+const isAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
+const healthCmdLabel = isAndroid
+? 'Health Connect Hub (Google, Samsung Health, Fitbit &amp; Wear OS)'
+: 'Apple Health Hub (Auto-Sync URL, file import &amp; write-back)';
+const healthCmdBadge = isAndroid ? 'Health Connect →' : 'Apple Health →';
 const actionsHtml = `
             <div class="omnibox-section-lbl tiny muted" style="padding:6px 12px">Quick actions</div>
             <button type="button" class="omnibox-item" onclick="closeOmniboxModal(); openHealthSync('guide')">
-                <span>Apple Health Hub (Auto-Sync URL, file import &amp; write-back)</span>
-                <span class="tiny muted">Apple Health →</span>
+                <span>${healthCmdLabel}</span>
+                <span class="tiny muted">${healthCmdBadge}</span>
             </button>
             <button type="button" class="omnibox-item" onclick="closeOmniboxModal(); openMealPlannerModal()">
                 <span>Meal Plan &amp; Day Templates (save or apply full-day meals)</span>
@@ -28917,14 +29217,16 @@ snacks: []
 water: 2.75,
 exercise: i % 2 === 0 ? [{ id: `demo_ex_${i}`, name: 'Strength Training', calories: 330, minutes: 55, source: 'manual' }] : []
 };
-appState.activity[d] = { steps: 8900 + (i % 5) * 900, caloriesOut: 2610 + (i % 3) * 75, source: 'apple-health' };
+const demoHealthSrc = typeof isNativeAndroid === 'function' && isNativeAndroid() ? 'health-connect' : 'apple-health';
+appState.activity[d] = { steps: 8900 + (i % 5) * 900, caloriesOut: 2610 + (i % 3) * 75, source: demoHealthSrc };
 if (i % 2 === 0) {
 const wKg = Number((79.9 - (16 - i) * 0.048 + ((i % 3) - 1) * 0.14).toFixed(1));
 appState.weightHistory.push({ date: d, value: wKg, unit: 'kg', source: i % 4 === 0 ? 'import' : 'manual' });
 }
 }
+const todayDemoHealthSrc = typeof isNativeAndroid === 'function' && isNativeAndroid() ? 'health-connect' : 'apple-health';
 appState.weightHistory.push({ date: todayKey, value: 79.0, unit: 'kg', source: 'manual' });
-appState.activity[todayKey] = { steps: 7640, bodyFat: 15.6, source: 'apple-health' };
+appState.activity[todayKey] = { steps: 7640, bodyFat: 15.6, source: todayDemoHealthSrc };
 appState.measurementHistory = [
 { date: localDateKey(localDayOffset(-14)), waist: 82.8, neck: 38.5, chest: 101.0, arm: 35.8, unit: 'cm', bodyFatPct: 16.5, whtr: 0.46 },
 { date: todayKey, waist: 81.4, neck: 38.5, chest: 101.5, arm: 36.1, unit: 'cm', bodyFatPct: 15.6, whtr: 0.45 }
@@ -29658,7 +29960,10 @@ if (!text) {
 showToast('Your unchecked grocery list is empty.', true);
 return;
 }
-await copyTextWithFallback(text, 'Grocery checklist copied! Paste straight into Apple Reminders or Notes.', 'Copy Grocery List');
+const isAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
+await copyTextWithFallback(text, isAndroid
+? 'Grocery checklist copied! Paste straight into Google Keep or Notes.'
+: 'Grocery checklist copied! Paste straight into Apple Reminders or Notes.', 'Copy Grocery List');
 }
 function renderGroceryListModal() {
 const listEl = domEl('grocery-list-container');
@@ -32132,6 +32437,17 @@ hasWriteAccess: false
 renderAndroidHealthConnectUI();
 return androidHealthConnectStatus;
 }
+function toggleHealthConnectEcoGuide() {
+const guide = byId('hc-ecosystem-guide');
+const btn = byId('hc-ecosystem-guide-toggle');
+if (!guide)
+return;
+const nextHidden = !guide.classList.contains('hidden');
+guide.classList.toggle('hidden', nextHidden);
+if (btn && typeof btn.setAttribute === 'function') {
+btn.setAttribute('aria-expanded', String(!nextHidden));
+}
+}
 function renderAndroidHealthConnectUI() {
 const nativeAndroid = isNativeAndroid();
 const hcBox = byId('health-connect-native-box');
@@ -32149,6 +32465,24 @@ if (appleGuideToggle)
 appleGuideToggle.classList.toggle('hidden', nativeAndroid);
 if (appleGuide && nativeAndroid)
 appleGuide.classList.add('hidden');
+const filePillsApple = byId('health-file-pills-apple');
+const filePillsAndroid = byId('health-file-pills-android');
+const fileGuideApple = byId('health-file-guide-apple');
+const fileGuideAndroid = byId('health-file-guide-android');
+const sampleJsonLabel = byId('health-sample-json-label');
+if (filePillsApple)
+filePillsApple.classList.toggle('hidden', nativeAndroid);
+if (filePillsAndroid)
+filePillsAndroid.classList.toggle('hidden', !nativeAndroid);
+if (fileGuideApple)
+fileGuideApple.classList.toggle('hidden', nativeAndroid);
+if (fileGuideAndroid)
+fileGuideAndroid.classList.toggle('hidden', !nativeAndroid);
+if (sampleJsonLabel) {
+sampleJsonLabel.innerText = nativeAndroid
+? 'Try Sample Android Export'
+: 'Try Health Auto Export JSON';
+}
 const titleSpan = byId('health-sync-title-text');
 if (titleSpan) {
 titleSpan.innerText = nativeAndroid ? 'Health Connect Hub' : 'Apple Health Hub';
@@ -32176,17 +32510,23 @@ appleWriteGuide.classList.toggle('hidden', nativeAndroid);
 if (hcWriteGuide)
 hcWriteGuide.classList.toggle('hidden', !nativeAndroid);
 const settingsHeading = byId('settings-health-heading');
+const settingsSub = byId('settings-health-sub');
 const settingsDesc = byId('settings-health-desc');
 const settingsOpenLabel = byId('settings-health-open-label');
 const railHealthLabel = byId('rail-health-label');
 if (settingsHeading) {
 settingsHeading.innerText = nativeAndroid
-? 'Health Connect & Wearables'
+? 'Google Health Connect & Wearables'
 : 'Apple Health & Wearables';
+}
+if (settingsSub) {
+settingsSub.innerText = nativeAndroid
+? 'Google Health Connect, Samsung Health, Fitbit & Wear OS'
+: 'Sync steps, active burn, weight & nutrition on-device';
 }
 if (settingsDesc) {
 settingsDesc.innerHTML = nativeAndroid
-? '<b class="text-strong">Android Health Connect:</b> 2-way sync steps, active calories, weight, body fat, hydration, and daily nutrition across Samsung Health, Fitbit, Pixel Watch, Wear OS &amp; Google Fit.'
+? '<b class="text-strong">Google Health Connect:</b> 2-way on-device sync for steps, active &amp; resting calories, weight, body fat, hydration, and daily nutrition across Samsung Health, Fitbit, Google Fit, Pixel Watch, Wear OS &amp; Garmin.'
 : '<b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.';
 }
 if (settingsOpenLabel) {
@@ -32199,13 +32539,35 @@ const logSheetHealthLabel = byId('log-sheet-health-label');
 if (logSheetHealthLabel) {
 logSheetHealthLabel.innerText = nativeAndroid ? 'Health Connect Hub' : 'Apple Health Hub';
 }
+const logSheetHealthSub = byId('log-sheet-health-sub');
+if (logSheetHealthSub) {
+logSheetHealthSub.innerText = nativeAndroid
+? 'Google, Samsung Health, Fitbit & Wear OS'
+: 'Auto-sync, import & write-back';
+}
 const logSheetHealthIcon = byId('log-sheet-health-icon');
 if (logSheetHealthIcon) {
 logSheetHealthIcon.innerHTML = svgIcon(nativeAndroid ? 'heart-pulse' : 'apple');
 }
+const exerciseHealthSyncIcon = byId('exercise-health-sync-icon');
+if (exerciseHealthSyncIcon) {
+exerciseHealthSyncIcon.innerHTML = svgIcon(nativeAndroid ? 'heart-pulse' : 'apple');
+}
+const exerciseHealthSyncLabel = byId('exercise-health-sync-label');
+if (exerciseHealthSyncLabel) {
+exerciseHealthSyncLabel.innerText = nativeAndroid ? 'Sync Health Connect' : 'Sync Health';
+}
 const exerciseHealthChipLabel = byId('exercise-health-chip-label');
 if (exerciseHealthChipLabel) {
 exerciseHealthChipLabel.innerText = nativeAndroid ? 'Health Connect' : 'Apple Health Hub';
+}
+const healthBanner = byId('health-sync-banner');
+if (healthBanner && typeof healthBanner.setAttribute === 'function') {
+healthBanner.setAttribute('aria-label', nativeAndroid ? 'Google Health Connect' : 'Apple Health');
+}
+const groceryCopyLabel = byId('grocery-copy-reminders-label');
+if (groceryCopyLabel) {
+groceryCopyLabel.innerText = nativeAndroid ? 'Copy for Keep / Notes' : 'Copy for Reminders';
 }
 if (!nativeAndroid)
 return;
@@ -32226,7 +32588,7 @@ badgeEl.className = 'status-pill off';
 }
 if (hintEl) {
 hintEl.innerText =
-'Install or update Health Connect from Google Play to enable 1-tap sync with Samsung Health, Fitbit, Wear OS & Google Fit.';
+'Install or update Google Health Connect from Play Store to enable 1-tap sync with Samsung Health, Fitbit, Google Fit, Pixel Watch & Wear OS.';
 }
 connectBtn?.classList.add('hidden');
 syncBtn?.classList.add('hidden');
@@ -32239,7 +32601,7 @@ badgeEl.className = 'status-pill off';
 }
 if (hintEl) {
 hintEl.innerText =
-'Health Connect is not available on this Android device. You can still import Fitbit, Google Takeout, or CSV files in the Import File tab.';
+'Google Health Connect is not available on this Android device. You can still import Samsung Health CSV, Fitbit, or Google Fit Takeout files in the Import File tab.';
 }
 connectBtn?.classList.add('hidden');
 syncBtn?.classList.add('hidden');
@@ -32250,9 +32612,14 @@ if (badgeEl) {
 badgeEl.innerText = st.hasWriteAccess ? '2-Way Connected' : 'Read Connected';
 badgeEl.className = 'status-pill on';
 }
+const hubPill = byId('health-hub-status-pill');
+if (hubPill && !appState.lastHealthSync) {
+hubPill.innerText = st.hasWriteAccess ? '2-Way Connected' : 'Connected';
+hubPill.className = 'status-pill on';
+}
 if (hintEl) {
 hintEl.innerText =
-'Connected to Android Health Connect. Sync pulls your last 14 days of steps, active & resting calories, weight, body fat %, and water — 100% locally on your device.';
+'Connected to Google Health Connect. Sync pulls your last 14 days of steps, active & resting calories, weight, body fat %, and water — 100% locally on your Android device.';
 }
 connectBtn?.classList.toggle('hidden', st.hasWriteAccess);
 syncBtn?.classList.remove('hidden');
@@ -32265,7 +32632,7 @@ badgeEl.className = 'status-pill off';
 }
 if (hintEl) {
 hintEl.innerText =
-'Tap Connect Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration & Daily Nutrition write-back.';
+'Tap Connect Google Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration & Daily Nutrition write-back.';
 }
 connectBtn?.classList.remove('hidden');
 syncBtn?.classList.add('hidden');
@@ -34274,6 +34641,9 @@ hintEl.innerText = SETTINGS_GOAL_HINTS[goal] || '';
 }
 function openSettingsModal() {
 populateSettingsForm();
+if (typeof renderAndroidHealthConnectUI === 'function') {
+renderAndroidHealthConnectUI();
+}
 syncNavButtons('settings');
 showOverlay('modal-settings');
 setSettingsSection('goals', true);

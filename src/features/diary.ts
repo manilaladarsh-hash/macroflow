@@ -2554,7 +2554,7 @@ function renderExerciseSection(): void {
             <span class="fi ${isImport ? 'fi-meat' : 'fi-quick'}" aria-hidden="true">${svgIcon(isImport ? 'heart-pulse' : 'person-running')}</span>
             <button type="button" class="entry-main" aria-label="Edit ${escapeHTML(e.name)}">
                 <p class="entry-name">${escapeHTML(e.name)}</p>
-                <p class="entry-meta">${[e.minutes ? `${e.minutes} min` : '', isImport ? (/Apple Health/.test(e.name) ? 'Synced' : 'Imported') : ''].filter(Boolean).join(' · ')}</p>
+                <p class="entry-meta">${[e.minutes ? `${e.minutes} min` : '', isImport ? (/Apple Health|Health Connect/.test(e.name) ? 'Synced' : 'Imported') : ''].filter(Boolean).join(' · ')}</p>
             </button>
             <span class="entry-kcal">−${Number(e.calories || 0).toLocaleString('en-US')}</span>`;
         row.onclick = (): void => openExerciseModal(e.id);
@@ -2573,12 +2573,23 @@ function renderExerciseSection(): void {
             parts.push(`${Number(activity.steps).toLocaleString('en-US')} steps`);
         }
         if (activity?.caloriesOut) {
+            const isLiveSync: boolean =
+                appState.currentDate === localDateKey() &&
+                (activity.source === 'apple-health' || activity.source === 'health-connect');
             parts.push(
-                `${Number(activity.caloriesOut).toLocaleString('en-US')} kcal burned${appState.currentDate === localDateKey() && activity.source === 'apple-health' ? ' so far' : ' in total'}${activity.caloriesOutEstimated ? ' (incl. estimated resting)' : ''}`
+                `${Number(activity.caloriesOut).toLocaleString('en-US')} kcal burned${isLiveSync ? ' so far' : ' in total'}${activity.caloriesOutEstimated ? ' (incl. estimated resting)' : ''}`
             );
         }
         if (parts.length && activity) {
-            parts.push(activity.source === 'apple-health' ? 'from Apple Health' : 'imported');
+            parts.push(
+                activity.source === 'health-connect'
+                    ? 'from Health Connect'
+                    : activity.source === 'samsung-health'
+                      ? 'from Samsung Health'
+                      : activity.source === 'apple-health'
+                        ? 'from Apple Health'
+                        : 'imported'
+            );
         }
         stepsLine.innerText = parts.join(' · ');
         stepsLine.classList.toggle('hidden', !parts.length);

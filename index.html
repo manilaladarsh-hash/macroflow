@@ -22,6 +22,15 @@
             const p = s && s.settings && s.settings.theme;
             const d = p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.dataset.theme = d ? 'dark' : 'light';
+            const cap = window.Capacitor;
+            if (cap && typeof cap === 'object') {
+                const plat = typeof cap.getPlatform === 'function' ? cap.getPlatform() : '';
+                const native = typeof cap.isNativePlatform === 'function' ? Boolean(cap.isNativePlatform()) : (plat === 'android' || plat === 'ios');
+                if (native) {
+                    document.documentElement.classList.add('is-native-app');
+                    if (plat === 'android') document.documentElement.classList.add('is-android-native');
+                }
+            }
         } catch (_e) {}
     </script>
     <script src="config.js"></script>
@@ -642,7 +651,7 @@
                                 <div id="exercise-list"></div>
                                 <p id="steps-line" class="tiny faint hidden mt-1"></p>
                                 <div id="health-sync-row" class="sync-row">
-                                    <button type="button" class="chip" onclick="syncFromAppleHealth()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.36 12.74c-.02-2.16 1.76-3.2 1.84-3.25-1-1.47-2.57-1.67-3.12-1.69-1.32-.14-2.59.78-3.26.78-.68 0-1.71-.76-2.82-.74-1.45.02-2.79.84-3.54 2.14-1.52 2.63-.39 6.52 1.09 8.65.72 1.04 1.58 2.21 2.71 2.17 1.09-.04 1.5-.7 2.81-.7 1.31 0 1.68.7 2.83.68 1.17-.02 1.91-1.06 2.63-2.11.83-1.21 1.17-2.38 1.19-2.44-.03-.01-2.34-.9-2.36-3.49ZM14.2 6.32c.6-.73 1-1.74.89-2.75-.86.04-1.91.57-2.52 1.3-.54.63-1.02 1.66-.89 2.64.96.07 1.93-.47 2.52-1.19Z"/></svg><span>Sync Health</span></button>
+                                    <button type="button" class="chip" onclick="syncFromAppleHealth()"><span id="exercise-health-sync-icon" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.36 12.74c-.02-2.16 1.76-3.2 1.84-3.25-1-1.47-2.57-1.67-3.12-1.69-1.32-.14-2.59.78-3.26.78-.68 0-1.71-.76-2.82-.74-1.45.02-2.79.84-3.54 2.14-1.52 2.63-.39 6.52 1.09 8.65.72 1.04 1.58 2.21 2.71 2.17 1.09-.04 1.5-.7 2.81-.7 1.31 0 1.68.7 2.83.68 1.17-.02 1.91-1.06 2.63-2.11.83-1.21 1.17-2.38 1.19-2.44-.03-.01-2.34-.9-2.36-3.49ZM14.2 6.32c.6-.73 1-1.74.89-2.75-.86.04-1.91.57-2.52 1.3-.54.63-1.02 1.66-.89 2.64.96.07 1.93-.47 2.52-1.19Z"/></svg></span><span id="exercise-health-sync-label">Sync Health</span></button>
                                     <button type="button" class="chip" onclick="openHealthSync('guide')"><span id="exercise-health-chip-label">Apple Health Hub</span></button>
                                     <span class="tiny faint" id="health-sync-status"></span>
                                 </div>
@@ -1535,7 +1544,7 @@
                     </button>
                     <button type="button" class="routine-shortcut-row" onclick="logSheetAction('health')">
                         <span class="fi sm" id="log-sheet-health-icon" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.36 12.74c-.02-2.16 1.76-3.2 1.84-3.25-1-1.47-2.57-1.67-3.12-1.69-1.32-.14-2.59.78-3.26.78-.68 0-1.71-.76-2.82-.74-1.45.02-2.79.84-3.54 2.14-1.52 2.63-.39 6.52 1.09 8.65.72 1.04 1.58 2.21 2.71 2.17 1.09-.04 1.5-.7 2.81-.7 1.31 0 1.68.7 2.83.68 1.17-.02 1.91-1.06 2.63-2.11.83-1.21 1.17-2.38 1.19-2.44-.03-.01-2.34-.9-2.36-3.49ZM14.2 6.32c.6-.73 1-1.74.89-2.75-.86.04-1.91.57-2.52 1.3-.54.63-1.02 1.66-.89 2.64.96.07 1.93-.47 2.52-1.19Z"/></svg></span>
-                        <span class="min-w-0 flex-1 text-left"><b id="log-sheet-health-label">Apple Health Hub</b><span class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
+                        <span class="min-w-0 flex-1 text-left"><b id="log-sheet-health-label">Apple Health Hub</b><span id="log-sheet-health-sub" class="tiny muted block">Auto-sync, import &amp; write-back</span></span>
                         <span class="faint"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
                     </button>
                 </div>
@@ -2197,7 +2206,7 @@
                     <span class="prof-icon is-coral" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg></span>
                     <div class="min-w-0">
                         <h3><span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
-                        <p class="tiny muted">Sync steps, active burn, weight &amp; nutrition on-device</p>
+                        <p class="tiny muted" id="settings-health-sub">Sync steps, active burn, weight &amp; nutrition on-device</p>
                     </div>
                 </div>
                 <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
@@ -2531,10 +2540,19 @@
         <div id="health-hub-panel-sync" class="sheet-body health-hub-panel mt-3">
             <div id="health-connect-native-box" class="health-feature-box hc-native-card hidden">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span>ANDROID HEALTH CONNECT · ON-DEVICE</span></span>
+                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span>GOOGLE HEALTH CONNECT · ON-DEVICE</span></span>
                     <span id="hc-sdk-status-badge" class="status-pill off">Ready to connect</span>
                 </div>
-                <p id="hc-status-hint" class="small muted mt-2">Tap Connect Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration &amp; Daily Nutrition write-back.</p>
+                <p id="hc-status-hint" class="small muted mt-2">Tap Connect Google Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration &amp; Daily Nutrition write-back.</p>
+                <div class="hc-eco-strip mt-2" aria-label="Compatible Android health apps and wearables">
+                    <span class="hc-eco-chip is-primary"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span>Google Health Connect</span></span>
+                    <span class="hc-eco-chip">Samsung Health</span>
+                    <span class="hc-eco-chip">Fitbit</span>
+                    <span class="hc-eco-chip">Google Fit</span>
+                    <span class="hc-eco-chip">Pixel Watch / Wear OS</span>
+                    <span class="hc-eco-chip">Garmin</span>
+                    <span class="hc-eco-chip">Oura</span>
+                </div>
                 <div class="hc-metrics-chips mt-2" aria-label="Supported Health Connect data types">
                     <span class="badge">Steps</span>
                     <span class="badge">Active &amp; Basal kcal</span>
@@ -2553,8 +2571,17 @@
                     <span>Auto-sync last 7 days when opening app</span>
                     <input type="checkbox" id="hc-auto-sync-toggle" onchange="toggleHealthConnectAutoSync(this.checked)">
                 </label>
-                <div class="flex items-center justify-between gap-2 flex-wrap mt-2 pt-2" style="border-top:1px solid var(--border)">
-                    <span class="tiny faint">Samsung Health · Fitbit · Pixel Watch · Wear OS · Google Fit</span>
+                <button type="button" class="disclosure mt-2" id="hc-ecosystem-guide-toggle" onclick="toggleHealthConnectEcoGuide()" aria-expanded="false" aria-controls="hc-ecosystem-guide"><span>Link Samsung Health, Fitbit &amp; Google Fit</span><span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+                <div id="hc-ecosystem-guide" class="hc-eco-guide hidden">
+                    <p class="tiny muted mb-2">Google Health Connect is Android’s built-in central hub. Link your tracker app once and MacroFlow reads steps, calories burned, weight, body fat &amp; water automatically:</p>
+                    <ol class="steps-list">
+                        <li><b>Samsung Health (Galaxy Watch &amp; phones):</b> Open <b>Samsung Health</b> → Settings → <b>Health Connect</b> → allow Steps, Activity, Weight &amp; Body Fat.</li>
+                        <li><b>Fitbit &amp; Pixel Watch:</b> Open <b>Fitbit</b> → <b>You</b> → <b>Health Connect</b> → turn on <b>Sync with Health Connect</b>.</li>
+                        <li><b>Google Fit, Garmin &amp; Wear OS:</b> Open <b>Google Fit</b> (or <b>Garmin Connect</b> / <b>Oura</b>) → Settings → <b>Sync with Health Connect</b>, then tap <b>Sync Last 14 Days</b> above.</li>
+                    </ol>
+                </div>
+                <div class="flex items-center justify-between gap-2 flex-wrap mt-2 pt-2 hc-native-foot">
+                    <span class="tiny faint">100% private · stays on your Android device</span>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="openPrivacyPolicy()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>Privacy disclosure</span></button>
                 </div>
             </div>
@@ -2629,28 +2656,41 @@
             </div>
         </div>
 
-        <!-- TAB 2: DIRECT FILE IMPORT (HEALTH AUTO EXPORT JSON / EXPORT.XML / ZIP / CSV) -->
+        <!-- TAB 2: DIRECT FILE IMPORT (SAMSUNG HEALTH / FITBIT / GOOGLE FIT ON ANDROID · FULL SUITE ON WEB) -->
         <div id="health-hub-panel-file" class="sheet-body health-hub-panel hidden mt-3">
             <button type="button" id="health-file-dropzone" class="health-dropzone" onclick="triggerHealthImport()">
                 <span class="health-drop-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg></span>
                 <b class="small">Drop Health files here or tap to browse</b>
                 <p class="tiny muted mt-1">100% private local parsing — nothing leaves your device. Preview before importing.</p>
-                <div class="health-format-pills mt-2">
+                <div id="health-file-pills-apple" class="health-format-pills mt-2">
                     <span class="badge">Health Auto Export .json</span>
                     <span class="badge">Apple Health export.zip / .xml</span>
-                    <span class="badge">Google Takeout / Fitbit CSV</span>
+                    <span class="badge">Samsung Health / Fitbit / Google Fit CSV</span>
                     <span class="badge">Shortcut .txt</span>
+                </div>
+                <div id="health-file-pills-android" class="health-format-pills mt-2 hidden">
+                    <span class="badge">Samsung Health CSV</span>
+                    <span class="badge">Fitbit Export CSV / JSON</span>
+                    <span class="badge">Google Fit Takeout ZIP / CSV</span>
+                    <span class="badge">Health JSON / CSV</span>
                 </div>
             </button>
             <div class="grid-2">
                 <button type="button" class="btn btn-primary" onclick="triggerHealthImport()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg><span>Choose health files</span></button>
-                <button type="button" class="btn btn-soft" id="health-sample-json-btn" onclick="loadSampleHealthAutoExportJson()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg><span>Try Health Auto Export JSON</span></button>
+                <button type="button" class="btn btn-soft" id="health-sample-json-btn" onclick="loadSampleHealthAutoExportJson()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg><span id="health-sample-json-label">Try Health Auto Export JSON</span></button>
             </div>
-            <div class="health-tip-box">
+            <div id="health-file-guide-apple" class="health-tip-box">
                 <b class="tiny uppercase" style="letter-spacing:.05em">How to export health history</b>
                 <ol class="steps-list mt-1">
                     <li><b>iPhone / Apple Health:</b> Open iPhone <b>Health</b> app → tap your profile photo → <b>Export All Health Data</b> → select <span class="mono">export.zip</span> or <span class="mono">export.xml</span>.</li>
-                    <li><b>Google Takeout / Fitbit / Health Auto Export:</b> Drop daily JSON or CSV exports directly above to migrate historical weight, steps, and activity in seconds.</li>
+                    <li><b>Samsung Health / Google Takeout / Fitbit / Health Auto Export:</b> Drop daily JSON or CSV exports directly above to migrate historical weight, steps, and activity in seconds.</li>
+                </ol>
+            </div>
+            <div id="health-file-guide-android" class="health-tip-box hidden">
+                <b class="tiny uppercase" style="letter-spacing:.05em">How to import Android tracker history</b>
+                <ol class="steps-list mt-1">
+                    <li><b>Samsung Health:</b> Open <b>Samsung Health</b> → Settings → <b>Download personal data</b> → choose your <span class="mono">.csv</span> files (<span class="mono">step_daily_trend</span>, <span class="mono">weight</span>, <span class="mono">calories_burned</span>) or <span class="mono">.zip</span> archive above.</li>
+                    <li><b>Google Fit &amp; Fitbit:</b> Download your <b>Google Takeout</b> (Google Fit) or <b>Fitbit</b> CSV/JSON export to import historical steps, calories burned, weight &amp; body fat in seconds.</li>
                 </ol>
             </div>
             <div class="flex items-center justify-between gap-3 pt-1">
@@ -2672,8 +2712,8 @@
             </div>
             <button type="button" class="btn btn-ghost btn-block" onclick="exportNutritionCsv()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></svg><span>Download Full Nutrition History (CSV)</span></button>
             <div id="health-connect-writeback-guide" class="health-tip-box hidden">
-                <b class="tiny uppercase" style="letter-spacing:.05em">Native Android Health Connect Write-Back</b>
-                <p class="small muted mt-1">Tapping <b>Write to Health Connect</b> saves today’s calories, protein, carbs, fat, fiber, sugar, saturated fat, sodium, and water directly into Android Health Connect using a deterministic daily ID (updating cleanly without duplicates).</p>
+                <b class="tiny uppercase" style="letter-spacing:.05em">Native Google Health Connect Write-Back</b>
+                <p class="small muted mt-1">Tapping <b>Write to Health Connect</b> saves today’s calories, protein, carbs, fat, fiber, sugar, saturated fat, sodium, and water directly into <b>Google Health Connect</b> (automatically visible to Samsung Health, Fitbit &amp; Google Fit with zero duplicates).</p>
             </div>
             <div id="health-apple-writeback-guide" class="health-tip-box">
                 <b class="tiny uppercase" style="letter-spacing:.05em">2-Way Write-Back Shortcut (3 actions)</b>
@@ -3031,7 +3071,7 @@
         </div>
         <div class="sheet-actions">
             <button type="button" class="btn btn-ghost" style="flex:0 0 auto" onclick="clearCheckedGroceries()">Clear checked</button>
-            <button type="button" class="btn btn-primary" onclick="copyGroceryListForReminders()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy for Reminders</span></button>
+            <button type="button" class="btn btn-primary" onclick="copyGroceryListForReminders()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span id="grocery-copy-reminders-label">Copy for Reminders</span></button>
         </div>
     </div>
 </div>
