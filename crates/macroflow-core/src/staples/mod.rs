@@ -740,6 +740,7 @@ pub mod usda;
 pub mod world;
 pub mod world_aliases;
 pub mod world_expanded;
+pub mod world_global_v361;
 
 pub use basic_everyday::BASIC_EVERYDAY_STAPLE_FOODS;
 pub use core::{EXTENDED_STAPLE_FOODS, INITIAL_STAPLE_FOODS};
@@ -752,6 +753,7 @@ pub use usda::USDA_STAPLE_FOODS;
 pub use world::WORLD_STAPLE_FOODS;
 pub use world_aliases::resolve_world_alias;
 pub use world_expanded::WORLD_EXPANDED_STAPLE_FOODS;
+pub use world_global_v361::WORLD_GLOBAL_V361_STAPLE_FOODS;
 
 pub fn all_staple_specs() -> impl Iterator<Item = &'static StapleFoodSpec> {
     INITIAL_STAPLE_FOODS
@@ -765,6 +767,7 @@ pub fn all_staple_specs() -> impl Iterator<Item = &'static StapleFoodSpec> {
         .chain(USDA_STAPLE_FOODS.iter())
         .chain(WORLD_EXPANDED_STAPLE_FOODS.iter())
         .chain(BASIC_EVERYDAY_STAPLE_FOODS.iter())
+        .chain(WORLD_GLOBAL_V361_STAPLE_FOODS.iter())
 }
 
 pub fn full_staple_foods_count() -> usize {
@@ -778,6 +781,7 @@ pub fn full_staple_foods_count() -> usize {
         + USDA_STAPLE_FOODS.len()
         + WORLD_EXPANDED_STAPLE_FOODS.len()
         + BASIC_EVERYDAY_STAPLE_FOODS.len()
+        + WORLD_GLOBAL_V361_STAPLE_FOODS.len()
 }
 
 pub fn initial_staple_foods_value() -> Value {

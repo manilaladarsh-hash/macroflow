@@ -44,8 +44,8 @@ test('World Expanded Core Staples: 155 curated global dishes (1,729 total) pass 
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1735);
-    assert.equal(fFull.length, 1735);
+    assert.equal(wFull.length, 2000);
+    assert.equal(fFull.length, 2000);
 
     const worldNew = wFull.slice(1574, 1729);
     assert.equal(worldNew.length, 155);

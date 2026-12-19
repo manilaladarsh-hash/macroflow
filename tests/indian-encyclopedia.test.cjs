@@ -16,8 +16,8 @@ test('Indian Encyclopedia: 866 Indian foods (1,463 total) with 100% WASM === Str
 
     const wFull = plain(a.run('rustWasm.fullStapleFoods()'));
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
-    assert.equal(wFull.length, 1735);
-    assert.equal(fFull.length, 1735);
+    assert.equal(wFull.length, 2000);
+    assert.equal(fFull.length, 2000);
 
     for (let i = 0; i < wFull.length; i++) {
         assert.equal(

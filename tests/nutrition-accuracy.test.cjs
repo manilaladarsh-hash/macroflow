@@ -146,7 +146,7 @@ test('All offline food archives satisfy zero-violation calorie, mass, Atwater & 
     assert.equal(atwHighViolations, 0, 'global-barcodes.json must have 0 non-alcohol Atwater-high violations');
     assert.equal(bogusTspLabels, 0, 'global-barcodes.json must have 0 bogus 1-tsp (>20g) serving labels');
 
-    // Verify all 1,735 built-in staples + built-in packaged catalogs have 0 impossible energy/mass entries
+    // Verify all 2,000 built-in staples + built-in packaged catalogs have 0 impossible energy/mass entries
     const a = app({ strictCsp: false });
     const builtIns = [
         ...plain(a.run('rustWasm.fullStapleFoods()')),

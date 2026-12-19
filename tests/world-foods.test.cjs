@@ -14,14 +14,14 @@ const VALID_CSS_TONES = new Set([
 ]);
 
 const WORLD_REGIONS = [
-    ['East Asian', 76, 40],
-    ['Southeast Asian', 50, 30],
-    ['South Asian', 28, 12],
-    ['Middle Eastern', 48, 22],
-    ['European', 283, 45],
-    ['African', 46, 22],
-    ['Latin American & Caribbean', 59, 35],
-    ['North American & Oceanian', 90, 20]
+    ['East Asian', 112, 40],
+    ['Southeast Asian', 88, 30],
+    ['South Asian', 46, 12],
+    ['Middle Eastern', 76, 22],
+    ['European', 348, 45],
+    ['African', 76, 22],
+    ['Latin American & Caribbean', 97, 35],
+    ['North American & Oceanian', 102, 20]
 ];
 
 const WORLD_ONLY_CUISINES = [
@@ -124,7 +124,7 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
     const fFull = plain(a.run('__fb.fullStapleFoods()'));
     assert.equal(wFull.length, fFull.length);
     assert.ok(wFull.length >= 1000, `expected >= 1000 built-in staples, got ${wFull.length}`);
-    assert.equal(wFull.length, 1735);
+    assert.equal(wFull.length, 2000);
 
     // Zero case-insensitive duplicates across entire built-in catalog
     const lowerNames = wFull.map(f => f.name.toLowerCase());
@@ -145,10 +145,10 @@ test('M3 World catalog inventory, zero duplicates, all 10 canonical regions & su
         assert.ok(c.count > 0, `canonical region '${c.id}' has 0 items`);
     }
 
-    // Verify all 8 world regions via searchStaplesByCuisine('', region, 300)
+    // Verify all 8 world regions via searchStaplesByCuisine('', region, 500)
     for (const [region, exactCount, floor] of WORLD_REGIONS) {
-        const wReg = plain(a.run(`rustWasm.searchStaplesByCuisine('', ${json(region)}, 300)`));
-        const fReg = plain(a.run(`__fb.searchStaplesByCuisine('', ${json(region)}, 300)`));
+        const wReg = plain(a.run(`rustWasm.searchStaplesByCuisine('', ${json(region)}, 500)`));
+        const fReg = plain(a.run(`__fb.searchStaplesByCuisine('', ${json(region)}, 500)`));
         assert.deepEqual(fReg.map(f => f.name), wReg.map(f => f.name), `region '${region}' WASM != fallback`);
         assert.ok(wReg.length >= floor, `region '${region}' below floor ${floor}: got ${wReg.length}`);
         assert.equal(wReg.length, exactCount, `region '${region}' count mismatch`);

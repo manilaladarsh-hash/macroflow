@@ -510,11 +510,11 @@ test('F17: all 11 #search-cuisine-chips render in index.html and dispatch cleanl
     // Raw HTML-encoded &amp; inside runCspSafeHandler MUST also resolve cleanly
     a.run(`runCspSafeHandler("setSearchCuisineFilter('Latin American &amp; Caribbean')", {}, { preventDefault() {}, stopPropagation() {} })`);
     assert.equal(a.run('activeSearchCuisineFilter'), 'Latin American & Caribbean');
-    assert.equal(a.run('lastSearchResults.length'), 59);
+    assert.equal(a.run('lastSearchResults.length'), 97);
 
     a.run(`runCspSafeHandler("setSearchCuisineFilter('North American &amp; Oceanian')", {}, { preventDefault() {}, stopPropagation() {} })`);
     assert.equal(a.run('activeSearchCuisineFilter'), 'North American & Oceanian');
-    assert.equal(a.run('lastSearchResults.length'), 90);
+    assert.equal(a.run('lastSearchResults.length'), 102);
 
     // Invalid / empty / null / null-prototype cuisine normalizes back to 'all' and restores #often-logged-panel
     for (const bad of ["'Martian'", "''", 'null', 'undefined', 'Object.create(null)']) {
@@ -572,7 +572,7 @@ test('F17: composable cuisine + density + query filtering works in every order w
     // (c) Cuisine 'European' + Density 'low_carb'
     a.run('setSearchCuisineFilter("European"); setSearchDensityFilter("low_carb");');
     const euroLowCarb = plain(a.run('lastSearchResults'));
-    assert.equal(euroLowCarb.length, 111, 'Expected 111 low-carb European foods');
+    assert.equal(euroLowCarb.length, 143, 'Expected 143 low-carb European foods');
     assert.ok(euroLowCarb.every(f => f.region === 'European' && Math.max(0, (f.carbs || 0) - (f.fiber || 0)) <= 12));
 
     // Assert zero WASM dedupeFoods calls across all empty-query cuisine & density transitions
@@ -742,33 +742,55 @@ test('F17: empty-query cuisine pagination steps by 30, updates remaining count, 
     a.run('loadMoreSearchResults()');
     assert.equal(container.querySelectorAll('.result').length, 866);
 
-    // Exact +20 boundary: Southeast Asian (50 items)
+    // Multi-step pagination: Southeast Asian (88 items -> 30 -> 60 -> 88)
     a.run('setSearchCuisineFilter("Southeast Asian")');
     assert.equal(a.run('visibleSearchResultLimit'), 30, 'Switching cuisine must reset page limit to 30');
     assert.equal(container.querySelectorAll('.result').length, 30);
-    const seaBtn = container.querySelector('.show-more-btn');
-    assert.ok(seaBtn);
-    assert.match(seaBtn.textContent, /Show more \(20 remaining\)/);
-    seaBtn.onclick();
-    assert.equal(container.querySelectorAll('.result').length, 50);
+    const seaBtn1 = container.querySelector('.show-more-btn');
+    assert.ok(seaBtn1);
+    assert.match(seaBtn1.textContent, /Show more \(58 remaining\)/);
+    seaBtn1.onclick();
+    assert.equal(container.querySelectorAll('.result').length, 60);
+    const seaBtn2 = container.querySelector('.show-more-btn');
+    assert.ok(seaBtn2);
+    assert.match(seaBtn2.textContent, /Show more \(28 remaining\)/);
+    seaBtn2.onclick();
+    assert.equal(container.querySelectorAll('.result').length, 88);
     assert.equal(container.querySelectorAll('.show-more-btn').length, 0);
 
-    // Above 30 boundaries: Middle Eastern (48) & African (46) -> 1 Show more step
-    for (const [reg, total] of [['Middle Eastern', 48], ['African', 46]]) {
+    // Multi-step pagination: Middle Eastern (76) & African (76) -> 2 Show more steps (30 -> 60 -> 76)
+    for (const [reg, total] of [['Middle Eastern', 76], ['African', 76]]) {
         a.run(`setSearchCuisineFilter(${json(reg)})`);
         assert.equal(container.querySelectorAll('.result').length, 30);
-        const btn = container.querySelector('.show-more-btn');
-        assert.ok(btn, `${reg} (${total} items) must show Show more button`);
-        assert.match(btn.textContent, new RegExp(`Show more \\(${total - 30} remaining\\)`));
-        btn.onclick();
+        const btn1 = container.querySelector('.show-more-btn');
+        assert.ok(btn1, `${reg} (${total} items) must show Show more button`);
+        assert.match(btn1.textContent, new RegExp(`Show more \\(${total - 30} remaining\\)`));
+        btn1.onclick();
+        assert.equal(container.querySelectorAll('.result').length, 60);
+        const btn2 = container.querySelector('.show-more-btn');
+        assert.ok(btn2, `${reg} (${total} items) must show second Show more button`);
+        assert.match(btn2.textContent, new RegExp(`Show more \\(${total - 60} remaining\\)`));
+        btn2.onclick();
         assert.equal(container.querySelectorAll('.result').length, total);
         assert.equal(container.querySelectorAll('.show-more-btn').length, 0);
     }
 
-    // Below 30 boundary: South Asian (28) -> NO Show more button
+    // 1-step pagination: South Asian (46 items -> 30 -> 46)
     a.run('setSearchCuisineFilter("South Asian")');
-    assert.equal(container.querySelectorAll('.result').length, 28);
+    assert.equal(container.querySelectorAll('.result').length, 30);
+    const saBtn = container.querySelector('.show-more-btn');
+    assert.ok(saBtn, 'South Asian (46 items) must show Show more button');
+    assert.match(saBtn.textContent, /Show more \(16 remaining\)/);
+    saBtn.onclick();
+    assert.equal(container.querySelectorAll('.result').length, 46);
     assert.equal(container.querySelectorAll('.show-more-btn').length, 0);
+
+    // Below 30 boundary: South Asian + high_fiber -> NO Show more button
+    a.run('setSearchDensityFilter("high_fiber")');
+    const saFiberCount = container.querySelectorAll('.result').length;
+    assert.ok(saFiberCount > 0 && saFiberCount <= 30, `Expected 1..30 South Asian high-fiber items, got ${saFiberCount}`);
+    assert.equal(container.querySelectorAll('.show-more-btn').length, 0);
+    a.run('setSearchDensityFilter("all")');
 
     // Verify StubElement models HTML §8.1.7.2: removeAttribute('onclick') clears .onclick = null
     const specProbe = a.document.createElement('button');
@@ -835,7 +857,7 @@ test('F17: cuisine-scoped text queries bypass global 25-item cap and re-query wh
     assert.equal(indianChicken.length, 83, `Expected 83 Indian chicken dishes, got ${indianChicken.length}`);
     assert.ok(indianChicken.every(f => f.region === 'Indian'));
 
-    // Switching cuisine while query stays non-empty re-queries full 1,729-food index
+    // Switching cuisine while query stays non-empty re-queries full 2,000-food index
     a.run('setSearchCuisineFilter("East Asian")');
     const eaChicken = plain(a.run('lastSearchResults'));
     assert.ok(eaChicken.length >= 3, `Expected >=3 East Asian chicken dishes, got ${eaChicken.length}`);
@@ -846,12 +868,12 @@ test('F17: cuisine-scoped text queries bypass global 25-item cap and re-query wh
     const allChicken = plain(a.run('lastSearchResults'));
     assert.ok(allChicken.length > indianChicken.length, 'Switching back to all must surface global chicken dishes');
 
-    // 'rice' in East Asian -> 16 matches
+    // 'rice' in East Asian -> 20 matches
     a.document.getElementById('food-search-input').value = 'rice';
     a.run('setSearchCuisineFilter("East Asian")');
     await a.run('triggerMainSearch()');
     const eaRice = plain(a.run('lastSearchResults'));
-    assert.equal(eaRice.length, 16, `Expected 16 East Asian rice dishes, got ${eaRice.length}`);
+    assert.equal(eaRice.length, 20, `Expected 20 East Asian rice dishes, got ${eaRice.length}`);
     assert.ok(eaRice.every(f => f.region === 'East Asian'));
 
     // 'curry' in Indian -> 135 matches
@@ -924,7 +946,7 @@ test('F17: <span class="badge cuisine"> renders on regional foods, omits Global 
 test('F17: zero NDB/generic store strings leak across #review-brand, Diary rows, or #label-food-brand while commercial brands stay intact', () => {
     const a = createApp();
     const allFoods = plain(a.run('localFoodDatabase'));
-    assert.equal(allFoods.length, 1735);
+    assert.equal(allFoods.length, 2000);
 
     // Collect 1 representative food for every distinct built-in store
     const byStore = new Map();
@@ -1382,7 +1404,7 @@ test('F17-F19: strict-CSP JS fallback (WebAssembly undefined & CompileError) mai
         const fb = createApp({ wasmMode: mode });
         assert.notEqual(fb.run('typeof rustWasm.raw?.wasm_alloc'), 'function',
             `Expected pure-TS fallback engine in wasmMode=${mode}`);
-        assert.equal(fb.run('localFoodDatabase.length'), 1735);
+        assert.equal(fb.run('localFoodDatabase.length'), 2000);
 
         fb.run('openFoodSearchModal("lunch")');
         const chips = fb.document.getElementById('search-cuisine-chips').querySelectorAll('button[data-cuisine]');

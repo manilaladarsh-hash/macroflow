@@ -1230,62 +1230,67 @@ function isBuiltinPackagedFood(food: FoodItem): boolean {
     return /Verified (?:Indian|Global)/i.test(src);
 }
 
+let emptyBuiltinSliceCacheSource: FoodItem[] | null = null;
+let emptyBuiltinSliceCacheLen: number = -1;
+const emptyBuiltinSliceCache: Map<string, FoodItem[]> = new Map();
+
 function applyDensityFilterAndSort(foods: FoodItem[]): FoodItem[] {
     const mode: SearchDensityFilter = activeSearchDensityFilter;
     if (mode === 'all') return foods;
-    const list: FoodItem[] = foods.slice();
     if (mode === 'usuals') {
-        return list
-            .filter(
-                (f: FoodItem): boolean =>
-                    (typeof isFavoriteFood === 'function' && isFavoriteFood(f)) ||
-                    (typeof getFoodFrequencyCount === 'function' && getFoodFrequencyCount(f) >= 1)
-            )
-            .sort((a: FoodItem, b: FoodItem): number => {
-                const pa: number = typeof isFavoriteFood === 'function' && isFavoriteFood(a) ? 1 : 0;
-                const pb: number = typeof isFavoriteFood === 'function' && isFavoriteFood(b) ? 1 : 0;
-                if (pb !== pa) return pb - pa;
-                const ca: number = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(a) : 0;
-                const cb: number = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(b) : 0;
-                return cb - ca;
-            });
+        const hasFav: boolean = typeof isFavoriteFood === 'function';
+        const hasFreq: boolean = typeof getFoodFrequencyCount === 'function';
+        const tagged: Array<[FoodItem, number, number]> = [];
+        for (let i: number = 0; i < foods.length; i++) {
+            const f: FoodItem = foods[i];
+            const fav: number = hasFav && isFavoriteFood(f) ? 1 : 0;
+            const freq: number = hasFreq ? getFoodFrequencyCount(f) : 0;
+            if (fav || freq >= 1) tagged.push([f, fav, freq]);
+        }
+        tagged.sort((a, b): number => (b[1] !== a[1] ? b[1] - a[1] : b[2] - a[2]));
+        return tagged.map((t): FoodItem => t[0]);
     }
     if (mode === 'packaged') {
-        return list.filter((f: FoodItem): boolean => isBuiltinPackagedFood(f));
+        return foods.filter((f: FoodItem): boolean => isBuiltinPackagedFood(f));
     }
     if (mode === 'custom') {
-        return list.filter((f: FoodItem): boolean => isCustomPackFood(f));
+        return foods.filter((f: FoodItem): boolean => isCustomPackFood(f));
     }
     if (mode === 'high_protein') {
-        return list
-            .filter((f: FoodItem): boolean => (Number(f.protein) || 0) >= 5 && (Number(f.calories) || 0) > 0)
-            .sort((a: FoodItem, b: FoodItem): number => {
-                const da: number = (Number(a.protein) || 0) / Math.max(1, Number(a.calories) || 1);
-                const db: number = (Number(b.protein) || 0) / Math.max(1, Number(b.calories) || 1);
-                return db - da;
-            });
+        const tagged: Array<[FoodItem, number]> = [];
+        for (let i: number = 0; i < foods.length; i++) {
+            const f: FoodItem = foods[i];
+            const p: number = Number(f.protein) || 0;
+            const c: number = Number(f.calories) || 0;
+            if (p >= 5 && c > 0) tagged.push([f, p / (c > 1 ? c : 1)]);
+        }
+        tagged.sort((a, b): number => b[1] - a[1]);
+        return tagged.map((t): FoodItem => t[0]);
     }
     if (mode === 'high_fiber') {
-        return list
-            .filter((f: FoodItem): boolean => (Number(f.fiber) || 0) >= 2.5)
-            .sort((a: FoodItem, b: FoodItem): number => (Number(b.fiber) || 0) - (Number(a.fiber) || 0));
+        const tagged: Array<[FoodItem, number]> = [];
+        for (let i: number = 0; i < foods.length; i++) {
+            const f: FoodItem = foods[i];
+            const fib: number = Number(f.fiber) || 0;
+            if (fib >= 2.5) tagged.push([f, fib]);
+        }
+        tagged.sort((a, b): number => b[1] - a[1]);
+        return tagged.map((t): FoodItem => t[0]);
     }
     if (mode === 'low_carb') {
-        return list
-            .filter((f: FoodItem): boolean => {
-                const carbs: number = Number(f.carbs) || 0;
-                const fib: number = Number(f.fiber) || 0;
-                const net: number = Math.max(0, carbs - fib);
-                return net <= 12 && (Number(f.calories) || 0) >= 20;
-            })
-            .sort((a: FoodItem, b: FoodItem): number => {
-                const netA: number = Math.max(0, (Number(a.carbs) || 0) - (Number(a.fiber) || 0));
-                const netB: number = Math.max(0, (Number(b.carbs) || 0) - (Number(b.fiber) || 0));
-                if (netA !== netB) return netA - netB;
-                return (Number(b.protein) || 0) - (Number(a.protein) || 0);
-            });
+        const tagged: Array<[FoodItem, number, number]> = [];
+        for (let i: number = 0; i < foods.length; i++) {
+            const f: FoodItem = foods[i];
+            const cals: number = Number(f.calories) || 0;
+            if (cals < 20) continue;
+            const rawNet: number = (Number(f.carbs) || 0) - (Number(f.fiber) || 0);
+            const net: number = rawNet > 0 ? rawNet : 0;
+            if (net <= 12) tagged.push([f, net, Number(f.protein) || 0]);
+        }
+        tagged.sort((a, b): number => (a[1] !== b[1] ? a[1] - b[1] : b[2] - a[2]));
+        return tagged.map((t): FoodItem => t[0]);
     }
-    return list;
+    return foods.slice();
 }
 
 function browseAllOfflineFoods(): void {
@@ -1391,6 +1396,33 @@ function refreshEmptyQuerySearchResults(): void {
               .reverse()
               .filter((f: FoodItem): boolean => !hasCuisine || matchesFoodCuisineFilter(f, cuisineLower))
         : [];
+
+    const canMemoBuiltin: boolean =
+        wantStaples &&
+        customList.length === 0 &&
+        localFoodDatabase.length > 44 &&
+        typeof BUILTIN_STAPLE_REF_NAMES !== 'undefined';
+    if (canMemoBuiltin) {
+        if (
+            emptyBuiltinSliceCacheSource !== localFoodDatabase ||
+            emptyBuiltinSliceCacheLen !== localFoodDatabase.length
+        ) {
+            emptyBuiltinSliceCache.clear();
+            emptyBuiltinSliceCacheSource = localFoodDatabase;
+            emptyBuiltinSliceCacheLen = localFoodDatabase.length;
+        }
+        const cacheKey: string = `${activeSearchCuisineFilter}|${activeSearchDensityFilter}`;
+        const cached: FoodItem[] | undefined = emptyBuiltinSliceCache.get(cacheKey);
+        if (
+            cached &&
+            cached.every((f: FoodItem): boolean => BUILTIN_STAPLE_REF_NAMES.get(f) === f.name)
+        ) {
+            lastSearchResults = cached;
+            renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
+            return;
+        }
+    }
+
     let staplesList: FoodItem[] = [];
     if (wantStaples) {
         if (hasCuisine) {
@@ -1414,6 +1446,12 @@ function refreshEmptyQuerySearchResults(): void {
         : fastDedupeFoodList([...customList, ...staplesList]);
     lastSearchResults =
         activeSearchDensityFilter === 'all' ? pool : applyDensityFilterAndSort(pool);
+    if (canMemoBuiltin && allBuiltinStaples) {
+        emptyBuiltinSliceCache.set(
+            `${activeSearchCuisineFilter}|${activeSearchDensityFilter}`,
+            lastSearchResults
+        );
+    }
     renderSearchResults(lastSearchResults, { pending: false, matchedMeals: [] });
 }
 

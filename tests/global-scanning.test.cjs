@@ -177,7 +177,7 @@ test('GS1 global prefix classifier & in-store variable-weight deli/bakery guard 
         const resultHtml = a.document.getElementById('scanner-result').innerHTML;
         assert.match(statusTxt, /Store-weighed|deli|bakery/i, `[${label}] Missing variable-weight title`);
         assert.match(hintTxt, /variable-weight|in-store/i, `[${label}] Missing variable-weight explanation`);
-        assert.match(resultHtml, /Browse 1735 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
+        assert.match(resultHtml, /Browse 2000 verified global foods/i, `[${label}] Missing global browse CTA on variable-weight miss`);
 
         // Direct barcode paste in Food Search shows variable-weight explanation note & banner
         a.run('openFoodSearchModal("lunch")');
@@ -454,7 +454,7 @@ test('Global scanner miss recovery strips international supermarket noise, offer
         const html = a.document.getElementById('scanner-result').innerHTML;
         assert.match(html, /Closest verified matches/i, `[${label}] Missing closest verified matches for Japanese miss`);
         assert.match(html, /Miso Soup/i, `[${label}] Expected Miso Soup suggestion`);
-        assert.match(html, /Browse 76 East Asian foods/i, `[${label}] Expected East Asian regional browse CTA`);
+        assert.match(html, /Browse 112 East Asian foods/i, `[${label}] Expected East Asian regional browse CTA`);
 
         // Clicking regional browse opens Food Search filtered to East Asian
         a.run(`openRegionBrowseFromScanner('East Asian')`);
@@ -469,10 +469,10 @@ test('Global scanner miss recovery strips international supermarket noise, offer
 
         // Verify browse CTAs for other regions (European, Latin American, Middle Eastern, African)
         for (const [code, expectedBtn] of [
-            [UNKNOWN_FR_EAN, /Browse 283 European foods/i],
-            [UNKNOWN_MX_EAN, /Browse 59 Latin &(?:amp;)? Caribbean foods/i],
-            [UNKNOWN_SA_EAN, /Browse 48 Middle Eastern foods/i],
-            [UNKNOWN_ZA_EAN, /Browse 46 African foods/i]
+            [UNKNOWN_FR_EAN, /Browse 348 European foods/i],
+            [UNKNOWN_MX_EAN, /Browse 97 Latin &(?:amp;)? Caribbean foods/i],
+            [UNKNOWN_SA_EAN, /Browse 76 Middle Eastern foods/i],
+            [UNKNOWN_ZA_EAN, /Browse 76 African foods/i]
         ]) {
             a.run(`scanner.lastMiss = { result: { status: 'not_found', code: ${json(code)} }, code: ${json(code)} }; renderMissPanel();`);
             const h = a.document.getElementById('scanner-result').innerHTML;
@@ -522,7 +522,7 @@ test('Food Search supports offline global packaged brands, direct global barcode
 
         // Frozen generic cuisine counts remain 100% unpolluted!
         assert.equal(plain(a.run(`searchLocalUnified('chicken', { cuisine: 'Indian', limit: 500 })`)).foods.length, 83);
-        assert.equal(plain(a.run(`searchLocalUnified('rice', { cuisine: 'East Asian', limit: 500 })`)).foods.length, 16);
+        assert.equal(plain(a.run(`searchLocalUnified('rice', { cuisine: 'East Asian', limit: 500 })`)).foods.length, 20);
         assert.equal(plain(a.run(`searchLocalUnified('curry', { cuisine: 'Indian', limit: 500 })`)).foods.length, 135);
 
         // Regional online OFF search works under non-Indian regional cuisine chips (e.g., East Asian, European)
