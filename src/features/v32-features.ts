@@ -479,6 +479,166 @@ function liftEntry1RMInUnit(entry: LiftEntry, targetUnit: WeightUnit): number {
     return computeEpley1RM(liftEntryWeightInUnit(entry, targetUnit), entry.reps);
 }
 
+interface LiftCategoryGroup {
+    id: string;
+    label: string;
+    shortLabel: string;
+    lifts: readonly string[];
+}
+
+const LIFT_CATALOG: readonly LiftCategoryGroup[] = [
+    {
+        id: 'chest',
+        label: 'Chest',
+        shortLabel: 'Chest',
+        lifts: [
+            'Bench Press',
+            'Incline Bench Press',
+            'Dumbbell Bench Press',
+            'Incline Dumbbell Press',
+            'Decline Bench Press',
+            'Chest Dip',
+            'Cable Chest Fly',
+            'Machine Chest Press'
+        ]
+    },
+    {
+        id: 'legs',
+        label: 'Legs & Glutes',
+        shortLabel: 'Legs',
+        lifts: [
+            'Back Squat',
+            'Front Squat',
+            'Goblet Squat',
+            'Deadlift',
+            'Sumo Deadlift',
+            'Romanian Deadlift',
+            'Leg Press',
+            'Bulgarian Split Squat',
+            'Walking Lunge',
+            'Hip Thrust',
+            'Leg Extension',
+            'Leg Curl',
+            'Calf Raise'
+        ]
+    },
+    {
+        id: 'back',
+        label: 'Back',
+        shortLabel: 'Back',
+        lifts: [
+            'Barbell Row',
+            'Dumbbell Row',
+            'Pendlay Row',
+            'Weighted Pull-Up',
+            'Weighted Chin-Up',
+            'Lat Pulldown',
+            'Seated Cable Row',
+            'T-Bar Row'
+        ]
+    },
+    {
+        id: 'shoulders',
+        label: 'Shoulders',
+        shortLabel: 'Shoulders',
+        lifts: [
+            'Overhead Press',
+            'Dumbbell Shoulder Press',
+            'Arnold Press',
+            'Lateral Raise',
+            'Rear Delt Fly',
+            'Face Pull'
+        ]
+    },
+    {
+        id: 'arms',
+        label: 'Arms',
+        shortLabel: 'Arms',
+        lifts: [
+            'Barbell Curl',
+            'Dumbbell Curl',
+            'Hammer Curl',
+            'Preacher Curl',
+            'Tricep Pushdown',
+            'Overhead Tricep Extension',
+            'Skull Crusher'
+        ]
+    },
+    {
+        id: 'core',
+        label: 'Core & Olympic',
+        shortLabel: 'Core',
+        lifts: [
+            'Power Clean',
+            'Clean & Jerk',
+            'Snatch',
+            'Cable Crunch',
+            'Weighted Plank',
+            "Farmer's Walk"
+        ]
+    }
+];
+
+let activeLiftCategory: string = 'all';
+
+function renderLiftSelectOptions(catId: string = activeLiftCategory, preserveValue?: string): void {
+    const select: any = domEl('lift-name-select');
+    if (!select) return;
+    const targetCat = String(catId || 'all');
+    const prevVal = preserveValue !== undefined ? preserveValue : String(select.value || 'Bench Press');
+    let html = '';
+    let count = 0;
+    let firstOption = 'Bench Press';
+    const visibleValues: string[] = [];
+
+    if (targetCat === 'all') {
+        LIFT_CATALOG.forEach((group: LiftCategoryGroup): void => {
+            html += `<optgroup label="${escapeHTML(group.label)}">`;
+            group.lifts.forEach((lift: string): void => {
+                if (count === 0) firstOption = lift;
+                count++;
+                visibleValues.push(lift);
+                html += `<option value="${escapeHTML(lift)}">${escapeHTML(lift)}</option>`;
+            });
+            html += '</optgroup>';
+        });
+        html += '<optgroup label="Custom"><option value="__custom__">Custom lift…</option></optgroup>';
+    } else {
+        const group = LIFT_CATALOG.find((g: LiftCategoryGroup): boolean => g.id === targetCat);
+        const lifts = group ? group.lifts : [];
+        lifts.forEach((lift: string, idx: number): void => {
+            if (idx === 0) firstOption = lift;
+            count++;
+            visibleValues.push(lift);
+            html += `<option value="${escapeHTML(lift)}">${escapeHTML(lift)}</option>`;
+        });
+        html += '<option value="__custom__">Custom lift…</option>';
+    }
+
+    select.innerHTML = html;
+    const nextVal = prevVal === '__custom__' || visibleValues.includes(prevVal) ? prevVal : firstOption;
+    select.value = nextVal;
+
+    const hintEl: any = domEl('lift-count-hint');
+    if (hintEl) {
+        const group = LIFT_CATALOG.find((g: LiftCategoryGroup): boolean => g.id === targetCat);
+        hintEl.innerText = targetCat === 'all' ? `${count} exercises` : `${count} ${group ? group.shortLabel.toLowerCase() : ''} exercises`;
+    }
+    onLiftSelectChange(nextVal);
+}
+
+function filterLiftCategory(catId: string): void {
+    activeLiftCategory = String(catId || 'all');
+    const wrap: any = domEl('lift-cat-chips');
+    if (wrap && typeof wrap.querySelectorAll === 'function') {
+        Array.from(wrap.querySelectorAll('button[data-cat]')).forEach((b: any): void => {
+            const c = b.getAttribute?.('data-cat') ?? b.dataset?.cat;
+            b.classList?.toggle('is-active', c === activeLiftCategory);
+        });
+    }
+    renderLiftSelectOptions(activeLiftCategory);
+}
+
 function onLiftSelectChange(val: string): void {
     const customInp: any = domEl('lift-custom-name');
     if (customInp) {

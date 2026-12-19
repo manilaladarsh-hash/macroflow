@@ -135,18 +135,101 @@ const RING_RADII: Readonly<Record<'kcal' | 'protein' | 'carbs' | 'fat', number>>
     fat: 21
 };
 
+interface ExerciseCategoryGroup {
+    id: string;
+    label: string;
+    shortLabel: string;
+    items: readonly [string, number][];
+}
+
+const EXERCISE_CATEGORIES: readonly ExerciseCategoryGroup[] = [
+    {
+        id: 'cardio',
+        label: 'Cardio & Machines',
+        shortLabel: 'Cardio',
+        items: [
+            ['Walking', 3.5],
+            ['Brisk walking', 4.3],
+            ['Incline walking', 6.0],
+            ['Jogging', 7.0],
+            ['Running', 9.8],
+            ['Trail running', 10.0],
+            ['Sprinting', 12.5],
+            ['Cycling', 7.5],
+            ['Stationary bike / Spin', 7.0],
+            ['Swimming', 7.0],
+            ['Elliptical', 5.0],
+            ['Stair climber', 8.8],
+            ['Rowing machine', 7.0],
+            ['Jump rope', 11.0],
+            ['Hiking', 6.0]
+        ]
+    },
+    {
+        id: 'strength',
+        label: 'Strength & Conditioning',
+        shortLabel: 'Strength',
+        items: [
+            ['Strength training', 5.0],
+            ['Heavy weightlifting', 6.0],
+            ['HIIT', 8.0],
+            ['Circuit training', 7.5],
+            ['CrossFit', 8.5],
+            ['Kettlebell workout', 7.5],
+            ['Calisthenics / Bodyweight', 5.5],
+            ['Core / Abs workout', 3.8],
+            ['Resistance bands', 3.5]
+        ]
+    },
+    {
+        id: 'sports',
+        label: 'Sports & Martial Arts',
+        shortLabel: 'Sports',
+        items: [
+            ['Sports', 7.0],
+            ['Basketball', 8.0],
+            ['Soccer / Football', 8.0],
+            ['Cricket', 5.0],
+            ['Tennis', 7.3],
+            ['Badminton', 5.5],
+            ['Pickleball', 4.5],
+            ['Volleyball', 4.0],
+            ['Table tennis', 4.0],
+            ['Boxing / Kickboxing', 9.0],
+            ['Martial arts / BJJ', 8.0],
+            ['Rock climbing', 7.5],
+            ['Golf (walking)', 4.3]
+        ]
+    },
+    {
+        id: 'mind',
+        label: 'Mind, Mobility & Dance',
+        shortLabel: 'Mind',
+        items: [
+            ['Yoga', 2.5],
+            ['Power / Vinyasa yoga', 4.0],
+            ['Pilates', 3.0],
+            ['Stretching & mobility', 2.3],
+            ['Dancing', 5.0],
+            ['Zumba / Aerobics', 6.5]
+        ]
+    },
+    {
+        id: 'daily',
+        label: 'Outdoor & Daily',
+        shortLabel: 'Outdoor',
+        items: [
+            ['Skating / Rollerblading', 7.0],
+            ['Skiing / Snowboarding', 6.8],
+            ['Kayaking / Paddleboarding', 5.0],
+            ['Gardening / Yard work', 4.0],
+            ['Housework / Cleaning', 3.3]
+        ]
+    }
+];
+
 const EXERCISE_TYPES: readonly [string, number][] = [
-    ['Walking', 3.5],
-    ['Brisk walking', 4.3],
-    ['Running', 9.8],
-    ['Cycling', 7.5],
-    ['Strength training', 5.0],
-    ['Swimming', 7.0],
-    ['HIIT', 8.0],
-    ['Yoga', 2.5],
-    ['Hiking', 6.0],
-    ['Sports', 7.0],
-    ['Dancing', 5.0],
+    ...EXERCISE_CATEGORIES.flatMap((g: ExerciseCategoryGroup): readonly [string, number][] => g.items),
     ['Other', 5.0]
 ];
 
@@ -2214,18 +2297,95 @@ function copyDayLog(): void {
 
 let exerciseEditing: ExerciseEntry | null = null;
 let exerciseCaloriesTouched: boolean = false;
+let activeExerciseCategory: string = 'all';
 
 function markExerciseCaloriesTouched(): void {
     exerciseCaloriesTouched = true;
 }
 
-function openExerciseModal(editId: string | null = null): void {
-    const select: any = domEl('exercise-type');
-    if (select && (!select.options || !select.options.length)) {
-        select.innerHTML = EXERCISE_TYPES.map(
-            ([name]: [string, number]): string => `<option>${escapeHTML(name)}</option>`
-        ).join('');
+function syncExerciseMinChips(minutes: number): void {
+    const wrap: any = domEl('exercise-min-chips');
+    if (wrap && typeof wrap.querySelectorAll === 'function') {
+        Array.from(wrap.querySelectorAll('button[data-min]')).forEach((b: any): void => {
+            const m = Number(b.getAttribute?.('data-min') ?? b.dataset?.min);
+            b.classList?.toggle('is-active', m === minutes);
+        });
     }
+}
+
+function setQuickExerciseMinutes(minutes: number): void {
+    const clean: number = Math.max(1, Math.round(Number(minutes) || 30));
+    const minInput: any = domEl('exercise-minutes');
+    if (minInput) minInput.value = String(clean);
+    exerciseCaloriesTouched = false;
+    syncExerciseMinChips(clean);
+    estimateExerciseCalories();
+}
+
+function renderExerciseTypeOptions(catId: string = activeExerciseCategory, preserveValue?: string): void {
+    const select: any = domEl('exercise-type');
+    if (!select) return;
+    const targetCat = String(catId || 'all');
+    const prevVal = preserveValue !== undefined ? preserveValue : String(select.value || 'Walking');
+    let html = '';
+    let count = 0;
+    let firstOption = 'Walking';
+    const visibleValues: string[] = [];
+
+    if (targetCat === 'all') {
+        EXERCISE_CATEGORIES.forEach((group: ExerciseCategoryGroup): void => {
+            html += `<optgroup label="${escapeHTML(group.label)}">`;
+            group.items.forEach(([name]: [string, number]): void => {
+                if (count === 0) firstOption = name;
+                count++;
+                visibleValues.push(name);
+                html += `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`;
+            });
+            html += '</optgroup>';
+        });
+        html += '<optgroup label="Custom"><option value="Other">Other</option></optgroup>';
+    } else {
+        const group = EXERCISE_CATEGORIES.find((g: ExerciseCategoryGroup): boolean => g.id === targetCat);
+        const items = group ? group.items : [];
+        items.forEach(([name]: [string, number], idx: number): void => {
+            if (idx === 0) firstOption = name;
+            count++;
+            visibleValues.push(name);
+            html += `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`;
+        });
+        html += '<option value="Other">Other</option>';
+    }
+
+    select.innerHTML = html;
+    const nextVal = prevVal === 'Other' || visibleValues.includes(prevVal) ? prevVal : firstOption;
+    select.value = nextVal;
+
+    const hintEl: any = domEl('exercise-count-hint');
+    if (hintEl) {
+        const group = EXERCISE_CATEGORIES.find((g: ExerciseCategoryGroup): boolean => g.id === targetCat);
+        hintEl.innerText =
+            targetCat === 'all'
+                ? `${count} activities`
+                : `${count} ${group ? group.shortLabel.toLowerCase() : ''} activities`;
+    }
+    domEl('exercise-name-field')?.classList?.toggle('hidden', nextVal !== 'Other');
+}
+
+function filterExerciseCategory(catId: string): void {
+    activeExerciseCategory = String(catId || 'all');
+    const wrap: any = domEl('exercise-cat-chips');
+    if (wrap && typeof wrap.querySelectorAll === 'function') {
+        Array.from(wrap.querySelectorAll('button[data-cat]')).forEach((b: any): void => {
+            const c = b.getAttribute?.('data-cat') ?? b.dataset?.cat;
+            b.classList?.toggle('is-active', c === activeExerciseCategory);
+        });
+    }
+    renderExerciseTypeOptions(activeExerciseCategory);
+    exerciseCaloriesTouched = false;
+    estimateExerciseCalories();
+}
+
+function openExerciseModal(editId: string | null = null): void {
     exerciseEditing = editId
         ? getDayExercise().find((e: ExerciseEntry): boolean => e.id === editId) || null
         : null;
@@ -2238,16 +2398,26 @@ function openExerciseModal(editId: string | null = null): void {
         exerciseEditing &&
             EXERCISE_TYPES.some(([tName]: [string, number]): boolean => tName === exerciseEditing!.name)
     );
-    if (select) {
-        select.value = exerciseEditing ? (known ? exerciseEditing.name : 'Other') : 'Walking';
+    const initialVal = exerciseEditing ? (known ? exerciseEditing.name : 'Other') : 'Walking';
+    activeExerciseCategory = 'all';
+    const catWrap: any = domEl('exercise-cat-chips');
+    if (catWrap && typeof catWrap.querySelectorAll === 'function') {
+        Array.from(catWrap.querySelectorAll('button[data-cat]')).forEach((b: any): void => {
+            const c = b.getAttribute?.('data-cat') ?? b.dataset?.cat;
+            b.classList?.toggle('is-active', c === 'all');
+        });
     }
+    renderExerciseTypeOptions('all', initialVal);
+
     const nameInput: any = domEl('exercise-name');
     if (nameInput) nameInput.value = exerciseEditing && !known ? exerciseEditing.name : '';
-    domEl('exercise-name-field')?.classList?.toggle('hidden', select?.value !== 'Other');
+    domEl('exercise-name-field')?.classList?.toggle('hidden', initialVal !== 'Other');
 
     const minInput: any = domEl('exercise-minutes');
     const calInput: any = domEl('exercise-calories');
-    if (minInput) minInput.value = exerciseEditing?.minutes ?? 30;
+    const initialMin = exerciseEditing?.minutes ?? 30;
+    if (minInput) minInput.value = initialMin;
+    syncExerciseMinChips(Number(initialMin));
     if (calInput) calInput.value = exerciseEditing?.calories ?? '';
     if (!exerciseEditing) estimateExerciseCalories();
     showOverlay('modal-exercise');
@@ -2260,8 +2430,9 @@ function onExerciseTypeChange(): void {
 }
 
 function estimateExerciseCalories(): void {
-    if (exerciseCaloriesTouched) return;
     const minutes: number = Number(domEl('exercise-minutes')?.value);
+    syncExerciseMinChips(minutes);
+    if (exerciseCaloriesTouched) return;
     const type: string = domEl('exercise-type')?.value || 'Walking';
     if (minutes > 0) {
         const calInput: any = domEl('exercise-calories');

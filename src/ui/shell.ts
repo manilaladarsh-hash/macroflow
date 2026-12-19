@@ -1100,16 +1100,83 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <form class="space-y-2 pt-2" style="border-top:1px solid var(--line)" onsubmit="event.preventDefault(); logLiftEntry()">
                             <div class="lift-form-grid">
                                 <div class="field lift-name-field">
-                                    <label for="lift-name-select">Exercise</label>
+                                    <div class="lift-label-row">
+                                        <label for="lift-name-select">Exercise</label>
+                                        <span class="tiny muted" id="lift-count-hint">48 exercises</span>
+                                    </div>
+                                    <div class="lift-cat-chips" id="lift-cat-chips" role="group" aria-label="Filter lifts by muscle group">
+                                        <button type="button" class="chip is-active" data-cat="all" onclick="filterLiftCategory('all')">All</button>
+                                        <button type="button" class="chip" data-cat="chest" onclick="filterLiftCategory('chest')">Chest</button>
+                                        <button type="button" class="chip" data-cat="legs" onclick="filterLiftCategory('legs')">Legs</button>
+                                        <button type="button" class="chip" data-cat="back" onclick="filterLiftCategory('back')">Back</button>
+                                        <button type="button" class="chip" data-cat="shoulders" onclick="filterLiftCategory('shoulders')">Shoulders</button>
+                                        <button type="button" class="chip" data-cat="arms" onclick="filterLiftCategory('arms')">Arms</button>
+                                        <button type="button" class="chip" data-cat="core" onclick="filterLiftCategory('core')">Core</button>
+                                    </div>
                                     <select id="lift-name-select" class="select" onchange="onLiftSelectChange(this.value)">
-                                        <option value="Bench Press">Bench Press</option>
-                                        <option value="Back Squat">Back Squat</option>
-                                        <option value="Deadlift">Deadlift</option>
-                                        <option value="Overhead Press">Overhead Press</option>
-                                        <option value="Barbell Row">Barbell Row</option>
-                                        <option value="Romanian Deadlift">Romanian Deadlift</option>
-                                        <option value="Weighted Pull-Up">Weighted Pull-Up</option>
-                                        <option value="__custom__">Custom lift…</option>
+                                        <optgroup label="Chest">
+                                            <option value="Bench Press">Bench Press</option>
+                                            <option value="Incline Bench Press">Incline Bench Press</option>
+                                            <option value="Dumbbell Bench Press">Dumbbell Bench Press</option>
+                                            <option value="Incline Dumbbell Press">Incline Dumbbell Press</option>
+                                            <option value="Decline Bench Press">Decline Bench Press</option>
+                                            <option value="Chest Dip">Chest Dip</option>
+                                            <option value="Cable Chest Fly">Cable Chest Fly</option>
+                                            <option value="Machine Chest Press">Machine Chest Press</option>
+                                        </optgroup>
+                                        <optgroup label="Legs &amp; Glutes">
+                                            <option value="Back Squat">Back Squat</option>
+                                            <option value="Front Squat">Front Squat</option>
+                                            <option value="Goblet Squat">Goblet Squat</option>
+                                            <option value="Deadlift">Deadlift</option>
+                                            <option value="Sumo Deadlift">Sumo Deadlift</option>
+                                            <option value="Romanian Deadlift">Romanian Deadlift</option>
+                                            <option value="Leg Press">Leg Press</option>
+                                            <option value="Bulgarian Split Squat">Bulgarian Split Squat</option>
+                                            <option value="Walking Lunge">Walking Lunge</option>
+                                            <option value="Hip Thrust">Hip Thrust</option>
+                                            <option value="Leg Extension">Leg Extension</option>
+                                            <option value="Leg Curl">Leg Curl</option>
+                                            <option value="Calf Raise">Calf Raise</option>
+                                        </optgroup>
+                                        <optgroup label="Back">
+                                            <option value="Barbell Row">Barbell Row</option>
+                                            <option value="Dumbbell Row">Dumbbell Row</option>
+                                            <option value="Pendlay Row">Pendlay Row</option>
+                                            <option value="Weighted Pull-Up">Weighted Pull-Up</option>
+                                            <option value="Weighted Chin-Up">Weighted Chin-Up</option>
+                                            <option value="Lat Pulldown">Lat Pulldown</option>
+                                            <option value="Seated Cable Row">Seated Cable Row</option>
+                                            <option value="T-Bar Row">T-Bar Row</option>
+                                        </optgroup>
+                                        <optgroup label="Shoulders">
+                                            <option value="Overhead Press">Overhead Press</option>
+                                            <option value="Dumbbell Shoulder Press">Dumbbell Shoulder Press</option>
+                                            <option value="Arnold Press">Arnold Press</option>
+                                            <option value="Lateral Raise">Lateral Raise</option>
+                                            <option value="Rear Delt Fly">Rear Delt Fly</option>
+                                            <option value="Face Pull">Face Pull</option>
+                                        </optgroup>
+                                        <optgroup label="Arms">
+                                            <option value="Barbell Curl">Barbell Curl</option>
+                                            <option value="Dumbbell Curl">Dumbbell Curl</option>
+                                            <option value="Hammer Curl">Hammer Curl</option>
+                                            <option value="Preacher Curl">Preacher Curl</option>
+                                            <option value="Tricep Pushdown">Tricep Pushdown</option>
+                                            <option value="Overhead Tricep Extension">Overhead Tricep Extension</option>
+                                            <option value="Skull Crusher">Skull Crusher</option>
+                                        </optgroup>
+                                        <optgroup label="Core &amp; Olympic">
+                                            <option value="Power Clean">Power Clean</option>
+                                            <option value="Clean &amp; Jerk">Clean &amp; Jerk</option>
+                                            <option value="Snatch">Snatch</option>
+                                            <option value="Cable Crunch">Cable Crunch</option>
+                                            <option value="Weighted Plank">Weighted Plank</option>
+                                            <option value="Farmer's Walk">Farmer's Walk</option>
+                                        </optgroup>
+                                        <optgroup label="Custom">
+                                            <option value="__custom__">Custom lift…</option>
+                                        </optgroup>
                                     </select>
                                     <input type="text" id="lift-custom-name" class="input hidden mt-1.5" placeholder="Enter lift name" maxlength="40" aria-label="Custom lift name">
                                 </div>
@@ -2108,11 +2175,32 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <button type="button" class="icon-btn" onclick="closeExerciseModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <form class="sheet-body" onsubmit="event.preventDefault(); saveExercise()">
-            <div class="field"><label for="exercise-type">Activity</label><select id="exercise-type" class="select" onchange="onExerciseTypeChange()"></select></div>
+            <div class="field">
+                <div class="exercise-label-row">
+                    <label for="exercise-type">Activity</label>
+                    <span class="tiny muted" id="exercise-count-hint">48 activities</span>
+                </div>
+                <div class="exercise-cat-chips" id="exercise-cat-chips" role="group" aria-label="Filter activities by category">
+                    <button type="button" class="chip is-active" data-cat="all" onclick="filterExerciseCategory('all')">All</button>
+                    <button type="button" class="chip" data-cat="cardio" onclick="filterExerciseCategory('cardio')">Cardio</button>
+                    <button type="button" class="chip" data-cat="strength" onclick="filterExerciseCategory('strength')">Strength</button>
+                    <button type="button" class="chip" data-cat="sports" onclick="filterExerciseCategory('sports')">Sports</button>
+                    <button type="button" class="chip" data-cat="mind" onclick="filterExerciseCategory('mind')">Mind</button>
+                    <button type="button" class="chip" data-cat="daily" onclick="filterExerciseCategory('daily')">Outdoor</button>
+                </div>
+                <select id="exercise-type" class="select" onchange="onExerciseTypeChange()"></select>
+            </div>
             <div class="field hidden" id="exercise-name-field"><label for="exercise-name">Name</label><input id="exercise-name" class="input" placeholder="e.g. Rowing"></div>
             <div class="grid-2">
                 <div class="field"><label for="exercise-minutes">Duration</label><div class="input-unit"><input id="exercise-minutes" type="number" min="1" step="1" inputmode="numeric" class="input" oninput="estimateExerciseCalories()"><span>min</span></div></div>
                 <div class="field"><label for="exercise-calories">Calories burned</label><div class="input-unit"><input id="exercise-calories" type="number" min="0" step="1" inputmode="numeric" class="input" oninput="markExerciseCaloriesTouched()"><span>kcal</span></div></div>
+            </div>
+            <div class="exercise-min-chips" id="exercise-min-chips" role="group" aria-label="Quick duration presets">
+                <span class="tiny muted shrink-0">Quick time:</span>
+                <button type="button" class="chip" data-min="15" onclick="setQuickExerciseMinutes(15)">15m</button>
+                <button type="button" class="chip is-active" data-min="30" onclick="setQuickExerciseMinutes(30)">30m</button>
+                <button type="button" class="chip" data-min="45" onclick="setQuickExerciseMinutes(45)">45m</button>
+                <button type="button" class="chip" data-min="60" onclick="setQuickExerciseMinutes(60)">60m</button>
             </div>
             <div class="sheet-actions">
                 <button type="button" id="exercise-remove-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="removeExercise()" aria-label="Remove exercise">${svgIcon('trash-can')}</button>

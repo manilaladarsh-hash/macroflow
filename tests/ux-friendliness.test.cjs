@@ -552,9 +552,9 @@ test('v3.45.0 Progress tab user-friendliness: plain English, 1-tap weight nudges
     assert.doesNotMatch(html, /Auto Epley 1RM/);
     assert.doesNotMatch(html, />Goal pace simulator</);
 
-    // Sticky toolbar & collapsible cards CSS
+    // Sticky 1-row Progress sub-tab bar & collapsible cards CSS
     assert.match(css, /v3\.45\.0 PROGRESS TAB USER-FRIENDLINESS/);
-    assert.match(css, /#tab-content-progress \.view-toolbar\s*\{[\s\S]*position:\s*sticky/);
+    assert.match(css, /#tab-content-progress > #progress-subtab-bar\s*\{[\s\S]*?position:\s*sticky/);
     assert.match(html, /class="card prog-collapsible-card is-collapsed" id="goal-simulator-card"/);
     assert.match(html, /class="card prog-collapsible-card is-collapsed" id="weight-history-card"/);
     assert.match(html, /class="card prog-collapsible-card is-collapsed" id="weekly-averages-card"/);
@@ -577,4 +577,68 @@ test('v3.45.0 Progress tab user-friendliness: plain English, 1-tap weight nudges
     assert.equal(String(a.document.getElementById('lift-reps-input').value), '10');
 });
 
+test('v3.46.0 expanded exercise catalog: 48 strength lifts, 48 activities + Other, category filters, quick duration chips & exact WASM/Strict-CSP MET parity', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.match(html, /id="lift-cat-chips"/);
+    assert.match(html, /id="exercise-cat-chips"/);
+    assert.match(html, /id="exercise-min-chips"/);
+    assert.match(html, /Incline Bench Press/);
+    assert.match(html, /Lat Pulldown/);
+    assert.match(html, /Hip Thrust/);
+    assert.match(html, /Bulgarian Split Squat/);
+    assert.match(html, /Hammer Curl/);
+
+    const wasmEnv = app();
+    const cspEnv = app('2026-10-05T02:30:00Z', { strictCsp: true });
+
+    // Strength lifts: 48 exercises across 6 groups + category filtering
+    const liftStats = wasmEnv.run(`(() => {
+        const total = LIFT_CATALOG.reduce((s, g) => s + g.lifts.length, 0);
+        filterLiftCategory('legs');
+        const legsVal = document.getElementById('lift-name-select').value;
+        const legsHtml = document.getElementById('lift-name-select').innerHTML;
+        filterLiftCategory('back');
+        const backVal = document.getElementById('lift-name-select').value;
+        filterLiftCategory('all');
+        const allHtml = document.getElementById('lift-name-select').innerHTML;
+        return { total, groups: LIFT_CATALOG.length, legsVal, legsHtml, backVal, allHtml };
+    })()`);
+    assert.equal(liftStats.total, 48);
+    assert.equal(liftStats.groups, 6);
+    assert.equal(liftStats.legsVal, 'Back Squat');
+    assert.match(liftStats.legsHtml, /Hip Thrust/);
+    assert.equal(liftStats.backVal, 'Barbell Row');
+    assert.match(liftStats.allHtml, /<optgroup label="Shoulders">/);
+
+    // Daily activities: 48 named activities + Other, category filtering & quick duration chips
+    const exStats = wasmEnv.run(`(() => {
+        openExerciseModal();
+        const total = EXERCISE_TYPES.length;
+        const allHtml = document.getElementById('exercise-type').innerHTML;
+        filterExerciseCategory('sports');
+        const sportsVal = document.getElementById('exercise-type').value;
+        const sportsHtml = document.getElementById('exercise-type').innerHTML;
+        setQuickExerciseMinutes(45);
+        const mins = Number(document.getElementById('exercise-minutes').value);
+        const kcal = Number(document.getElementById('exercise-calories').value);
+        return { total, allHtml, sportsVal, sportsHtml, mins, kcal };
+    })()`);
+    assert.equal(exStats.total, 49);
+    assert.match(exStats.allHtml, /Stair climber/);
+    assert.match(exStats.allHtml, /Badminton/);
+    assert.match(exStats.allHtml, /Pilates/);
+    assert.equal(exStats.sportsVal, 'Sports');
+    assert.match(exStats.sportsHtml, /Pickleball/);
+    assert.equal(exStats.mins, 45);
+    assert.ok(exStats.kcal > 200, `Expected positive calorie estimate, got ${exStats.kcal}`);
+
+    // Exact WASM === Strict-CSP JS parity across ALL 49 activity types
+    const allNames = wasmEnv.run('EXERCISE_TYPES.map(x => x[0])');
+    for (const name of allNames) {
+        const wKcal = wasmEnv.run(`rustWasm.estimateExerciseKcal(${JSON.stringify(name)}, 45, 75)`);
+        const fKcal = cspEnv.run(`rustWasm.estimateExerciseKcal(${JSON.stringify(name)}, 45, 75)`);
+        assert.equal(wKcal, fKcal, `WASM/Strict-CSP mismatch for ${name}: ${wKcal} vs ${fKcal}`);
+        assert.ok(wKcal > 0, `Expected >0 kcal for ${name}`);
+    }
+});
 

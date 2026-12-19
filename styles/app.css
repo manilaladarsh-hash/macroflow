@@ -17964,3 +17964,66 @@ html:not(.is-native-app) .nav-fab,
 #tab-content-progress #weekly-cal-heatmap > div:active {
     transform: scale(0.92);
 }
+
+/* ==========================================================================
+   v3.46.0 EXPANDED EXERCISE & LIFT PICKERS (48 LIFTS + 48 ACTIVITIES)
+   ========================================================================== */
+.lift-label-row,
+.exercise-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.lift-label-row label,
+.exercise-label-row label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0;
+}
+
+.lift-cat-chips,
+.exercise-cat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 2px 0 6px;
+}
+
+.lift-cat-chips .chip,
+.exercise-cat-chips .chip {
+    min-height: 27px !important;
+    height: 27px !important;
+    padding: 0 9px !important;
+    font-size: 11.5px !important;
+    font-weight: 650 !important;
+    justify-content: center !important;
+}
+
+.lift-cat-chips .chip.is-active,
+.exercise-cat-chips .chip.is-active,
+.exercise-min-chips .chip.is-active {
+    background: var(--lg-btn-mint-bg) !important;
+    border-color: var(--lg-btn-mint-border) !important;
+    color: var(--b-mint-ink) !important;
+}
+
+.exercise-min-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: -2px;
+}
+
+.exercise-min-chips .chip {
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+    justify-content: center !important;
+}
+
