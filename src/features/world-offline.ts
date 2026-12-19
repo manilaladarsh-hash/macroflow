@@ -366,10 +366,18 @@ async function loadOfflineWorldNutrientsArchive(
             let ok = false;
             if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
                 const buf = await res.arrayBuffer();
-                ok = setOfflineWorldNutrientsBytes(new Uint8Array(buf));
+                ok =
+                    typeof runSerializedArchiveParse === 'function'
+                        ? await runSerializedArchiveParse((): boolean =>
+                              setOfflineWorldNutrientsBytes(new Uint8Array(buf))
+                          )
+                        : setOfflineWorldNutrientsBytes(new Uint8Array(buf));
             } else {
                 const data: unknown = await res.json();
-                ok = setOfflineWorldNutrientsArchive(data);
+                ok =
+                    typeof runSerializedArchiveParse === 'function'
+                        ? await runSerializedArchiveParse((): boolean => setOfflineWorldNutrientsArchive(data))
+                        : setOfflineWorldNutrientsArchive(data);
             }
             if (!ok) worldNutrientsFetchFailed = true;
             return ok;
@@ -786,10 +794,18 @@ async function loadOfflineGlobalBarcodesArchive(
             let ok = false;
             if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
                 const buf = await res.arrayBuffer();
-                ok = setOfflineGlobalBarcodesBytes(new Uint8Array(buf));
+                ok =
+                    typeof runSerializedArchiveParse === 'function'
+                        ? await runSerializedArchiveParse((): boolean =>
+                              setOfflineGlobalBarcodesBytes(new Uint8Array(buf))
+                          )
+                        : setOfflineGlobalBarcodesBytes(new Uint8Array(buf));
             } else {
                 const data: unknown = await res.json();
-                ok = setOfflineGlobalBarcodesArchive(data);
+                ok =
+                    typeof runSerializedArchiveParse === 'function'
+                        ? await runSerializedArchiveParse((): boolean => setOfflineGlobalBarcodesArchive(data))
+                        : setOfflineGlobalBarcodesArchive(data);
             }
             if (!ok) globalBarcodesFetchFailed = true;
             return ok;

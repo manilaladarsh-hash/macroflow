@@ -251,6 +251,7 @@ function formatDateShort(dateStr: string | null | undefined): string {
 const MOBILE_NAV_TAB_ORDER: readonly string[] = ['nutrition', 'dashboard', 'progress', 'settings'];
 let navGlassActiveId = '';
 let navGlassLastX = 0;
+let navGlassLastW = 0;
 let navGlassBurstTimer: ReturnType<typeof setTimeout> | null = null;
 let navGlassSettleTimer: ReturnType<typeof setTimeout> | null = null;
 let navGlassBound = false;
@@ -270,6 +271,17 @@ function setNavGlassStyle(pill: any, x: number, w: number, sx = 1, sy = 1): void
     } else {
         pill.style['--glass-x'] = `${x.toFixed(1)}px`;
         pill.style['--glass-w'] = `${w.toFixed(1)}px`;
+        pill.style['--glass-sx'] = sx.toFixed(3);
+        pill.style['--glass-sy'] = sy.toFixed(3);
+    }
+}
+
+function setNavGlassScale(pill: any, sx: number, sy: number): void {
+    if (!pill || !pill.style) return;
+    if (typeof pill.style.setProperty === 'function') {
+        pill.style.setProperty('--glass-sx', sx.toFixed(3));
+        pill.style.setProperty('--glass-sy', sy.toFixed(3));
+    } else {
         pill.style['--glass-sx'] = sx.toFixed(3);
         pill.style['--glass-sy'] = sy.toFixed(3);
     }
@@ -305,6 +317,9 @@ function syncNavGlassPill(activeId: string, animate = true): void {
     const w: number = btnW;
     const wasReady: boolean = Boolean(pill.classList && pill.classList.contains('is-ready'));
     const changed: boolean = wasReady && navGlassActiveId !== '' && navGlassActiveId !== resolvedId;
+    if (wasReady && !changed && navGlassLastX === x && navGlassLastW === w) {
+        return;
+    }
     const prefersReduced: boolean =
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
@@ -329,7 +344,7 @@ function syncNavGlassPill(activeId: string, animate = true): void {
         clearNavLensHover();
         setNavGlassStyle(pill, x, w, 1, 1);
         if (pill.classList) pill.classList.add('is-ready');
-        void pill.offsetWidth;
+        if (!wasReady) void pill.offsetWidth;
         if (pill.classList) pill.classList.remove('is-instant');
     } else if (changed) {
         const dist: number = Math.abs(x - navGlassLastX);
@@ -344,12 +359,12 @@ function syncNavGlassPill(activeId: string, animate = true): void {
         setNavGlassStyle(pill, x, w, stretchX, swellY);
 
         navGlassBurstTimer = setTimeout((): void => {
-            setNavGlassStyle(pill, x, w, 1.01, 1.04);
+            setNavGlassScale(pill, 1.01, 1.04);
             navGlassBurstTimer = null;
         }, 150);
 
         navGlassSettleTimer = setTimeout((): void => {
-            setNavGlassStyle(pill, x, w, 1, 1);
+            setNavGlassScale(pill, 1, 1);
             if (pill.classList) pill.classList.remove('is-gliding');
             clearNavLensHover();
             navGlassSettleTimer = null;
@@ -362,6 +377,7 @@ function syncNavGlassPill(activeId: string, animate = true): void {
 
     navGlassActiveId = resolvedId;
     navGlassLastX = x;
+    navGlassLastW = w;
 }
 
 function initNavGlassBar(): void {
@@ -571,6 +587,8 @@ const lgSegState = new WeakMap<
         activeBtn: HTMLElement | null;
         lastX: number;
         lastY: number;
+        lastW: number;
+        lastH: number;
         burstTimer: ReturnType<typeof setTimeout> | null;
         settleTimer: ReturnType<typeof setTimeout> | null;
         boundScrub: boolean;
@@ -606,6 +624,18 @@ function setLgSegPillStyle(
     }
 }
 
+function setLgSegPillScale(pill: HTMLElement, sx: number, sy: number): void {
+    const st: any = pill.style;
+    if (!st) return;
+    if (typeof st.setProperty === 'function') {
+        st.setProperty('--lgs-sx', sx.toFixed(3));
+        st.setProperty('--lgs-sy', sy.toFixed(3));
+    } else {
+        st['--lgs-sx'] = sx.toFixed(3);
+        st['--lgs-sy'] = sy.toFixed(3);
+    }
+}
+
 function getLgSegButtons(container: Element): HTMLElement[] {
     const out: HTMLElement[] = [];
     const kids = (container as HTMLElement).children;
@@ -635,6 +665,8 @@ function ensureLgSegEntry(container: HTMLElement): ReturnType<typeof lgSegState.
         activeBtn: null,
         lastX: 0,
         lastY: 0,
+        lastW: 0,
+        lastH: 0,
         burstTimer: null,
         settleTimer: null,
         boundScrub: false,
@@ -821,6 +853,17 @@ function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
     const h = activeBtn.offsetHeight;
     const wasReady = entry.pill.classList.contains('is-ready');
     const changed = wasReady && entry.activeBtn !== null && entry.activeBtn !== activeBtn;
+    if (
+        wasReady &&
+        !changed &&
+        entry.activeBtn === activeBtn &&
+        entry.lastX === x &&
+        entry.lastY === y &&
+        entry.lastW === w &&
+        entry.lastH === h
+    ) {
+        return;
+    }
     const prefersReduced =
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
@@ -842,7 +885,7 @@ function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
         entry.pill.classList.remove('is-gliding', 'is-scrubbing');
         setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
         entry.pill.classList.add('is-ready');
-        void entry.pill.offsetWidth;
+        if (!wasReady) void entry.pill.offsetWidth;
         entry.pill.classList.remove('is-instant');
     } else if (changed) {
         const dist = Math.abs(x - entry.lastX);
@@ -852,12 +895,12 @@ function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
         setLgSegPillStyle(entry.pill, x, y, w, h, sx, 1.07);
 
         entry.burstTimer = setTimeout((): void => {
-            setLgSegPillStyle(entry.pill, x, y, w, h, 1.01, 1.04);
+            setLgSegPillScale(entry.pill, 1.01, 1.04);
             entry.burstTimer = null;
         }, 130);
 
         entry.settleTimer = setTimeout((): void => {
-            setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
+            setLgSegPillScale(entry.pill, 1, 1);
             entry.pill.classList.remove('is-gliding');
             entry.settleTimer = null;
         }, 340);
@@ -868,6 +911,19 @@ function syncLiquidGlassSeg(container: HTMLElement, animate = true): void {
     entry.activeBtn = activeBtn;
     entry.lastX = x;
     entry.lastY = y;
+    entry.lastW = w;
+    entry.lastH = h;
+}
+
+function syncSegsInContainer(scope: Element | null, animate = false): void {
+    if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    if (typeof (scope as HTMLElement).matches === 'function' && (scope as HTMLElement).matches(LG_SEG_SELECTOR)) {
+        syncLiquidGlassSeg(scope as HTMLElement, animate);
+    }
+    const nodes = scope.querySelectorAll(LG_SEG_SELECTOR);
+    for (let i = 0; i < nodes.length; i++) {
+        syncLiquidGlassSeg(nodes[i] as HTMLElement, animate);
+    }
 }
 
 function syncAllLiquidGlassSegs(animate = false): void {
@@ -885,9 +941,13 @@ function initLiquidGlassControls(): void {
     lgControlsBound = true;
 
     // 1. Delegated pointer-tracking Liquid Glass specular illumination & elastic bloom on ALL buttons
-    //    Zero forced synchronous layout: caches rect on pointerdown and coalesces pointermove/bloom via rAF.
+    //    Zero forced synchronous layout: caches rect on pointerdown, cancels immediately on touch scroll,
+    //    and coalesces pointermove/bloom via rAF.
     let pressedBtn: HTMLElement | null = null;
     let pressedRect: DOMRect | null = null;
+    let pressStartX = 0;
+    let pressStartY = 0;
+    let pressIsTouch = false;
     let pendingMoveX = 0;
     let pendingMoveY = 0;
     let moveRafPending = false;
@@ -931,6 +991,9 @@ function initLiquidGlassControls(): void {
             if (!btn || (btn as HTMLButtonElement).disabled) return;
             if (pressedBtn && pressedBtn !== btn) pressedBtn.classList.remove('is-lg-pressing');
             pressedBtn = btn;
+            pressStartX = pe.clientX;
+            pressStartY = pe.clientY;
+            pressIsTouch = pe.pointerType === 'touch';
             pressedRect = typeof btn.getBoundingClientRect === 'function' ? btn.getBoundingClientRect() : null;
             applyTouchOrigin(btn, pressedRect, pe.clientX, pe.clientY);
             btn.classList.add('is-lg-pressing');
@@ -946,6 +1009,15 @@ function initLiquidGlassControls(): void {
         (ev: Event): void => {
             if (!pressedBtn || !pressedRect) return;
             const pe = ev as PointerEvent;
+            if (
+                pressIsTouch &&
+                (Math.abs(pe.clientY - pressStartY) > 7 || Math.abs(pe.clientX - pressStartX) > 7)
+            ) {
+                pressedBtn.classList.remove('is-lg-pressing');
+                pressedBtn = null;
+                pressedRect = null;
+                return;
+            }
             pendingMoveX = pe.clientX;
             pendingMoveY = pe.clientY;
             if (moveRafPending) return;
@@ -989,9 +1061,10 @@ function initLiquidGlassControls(): void {
         { passive: true }
     );
 
-    // 2. Auto-sync sliding Liquid Glass pills across every segmented switcher on class/visibility changes
+    // 2. Auto-sync sliding Liquid Glass pills across segmented switchers (tightly scoped to avoid scroll-time DOM churn)
     let rafPending = false;
     const dirtySegs = new Set<HTMLElement>();
+    const dirtyScopes = new Set<Element>();
     let fullResyncNeeded = false;
 
     const flushSegSync = (): void => {
@@ -999,8 +1072,15 @@ function initLiquidGlassControls(): void {
         if (fullResyncNeeded) {
             fullResyncNeeded = false;
             dirtySegs.clear();
+            dirtyScopes.clear();
             syncAllLiquidGlassSegs(false);
             return;
+        }
+        if (dirtyScopes.size > 0) {
+            dirtyScopes.forEach((scope: Element): void => {
+                syncSegsInContainer(scope, false);
+            });
+            dirtyScopes.clear();
         }
         dirtySegs.forEach((seg: HTMLElement): void => {
             syncLiquidGlassSeg(seg, true);
@@ -1008,8 +1088,9 @@ function initLiquidGlassControls(): void {
         dirtySegs.clear();
     };
 
-    const scheduleSegSync = (seg: HTMLElement | null, full = false): void => {
+    const scheduleSegSync = (seg: HTMLElement | null, full = false, scope: Element | null = null): void => {
         if (full) fullResyncNeeded = true;
+        else if (scope) dirtyScopes.add(scope);
         else if (seg) dirtySegs.add(seg);
         if (rafPending) return;
         rafPending = true;
@@ -1027,8 +1108,13 @@ function initLiquidGlassControls(): void {
                 for (let i = 0; i < mutations.length; i++) {
                     const target = mutations[i].target as HTMLElement | null;
                     if (!target || !target.classList) continue;
+                    const cl = target.classList;
+                    // Fast-path skip high-frequency scroll/press/pill class flips
+                    if (cl.contains('topbar') || cl.contains('nav-glass-pill') || cl.contains('lg-seg-pill')) {
+                        continue;
+                    }
                     if (target.id === 'modal-log') {
-                        const isOpen = !target.classList.contains('hidden');
+                        const isOpen = !cl.contains('hidden');
                         const navFab = document.getElementById('mb-log');
                         if (navFab) {
                             navFab.classList.toggle('is-log-open', isOpen);
@@ -1039,18 +1125,24 @@ function initLiquidGlassControls(): void {
                         wasLogOpen = isOpen;
                     }
                     if (
-                        target.classList.contains('overlay') ||
-                        target.classList.contains('tab-panel') ||
-                        target.classList.contains('more-tools-panel')
+                        cl.contains('overlay') ||
+                        cl.contains('screen') ||
+                        cl.contains('tab-panel') ||
+                        cl.contains('more-tools-panel')
                     ) {
-                        if (!target.classList.contains('hidden')) {
-                            scheduleSegSync(null, true);
+                        if (!cl.contains('hidden')) {
+                            scheduleSegSync(null, false, target);
                         }
                         continue;
                     }
-                    const seg = typeof target.closest === 'function' ? (target.closest(LG_SEG_SELECTOR) as HTMLElement | null) : null;
-                    if (seg && target !== seg && target.tagName === 'BUTTON') {
-                        scheduleSegSync(seg, false);
+                    if (target.tagName === 'BUTTON' && cl.contains('is-active')) {
+                        const seg =
+                            typeof target.closest === 'function'
+                                ? (target.closest(LG_SEG_SELECTOR) as HTMLElement | null)
+                                : null;
+                        if (seg && target !== seg) {
+                            scheduleSegSync(seg, false);
+                        }
                     }
                 }
             });
@@ -1757,8 +1849,8 @@ function openSettingsModal(): void {
     setSettingsSection('goals', true);
     if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame((): void => {
-            if (typeof syncAllLiquidGlassSegs === 'function') {
-                syncAllLiquidGlassSegs(false);
+            if (typeof syncSegsInContainer === 'function') {
+                syncSegsInContainer(domEl('modal-settings'), false);
             }
         });
     }

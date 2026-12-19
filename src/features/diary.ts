@@ -1718,7 +1718,7 @@ function repeatMealFrom(fromKey: string, meal: MealSlot): FoodItem[] {
 let logSheetMeal: MealSlot = 'breakfast';
 
 function openLogSheet(): void {
-    setLogSheetMeal(guessMealForNow());
+    setLogSheetMeal(guessMealForNow(), { skipRecent: true });
     const d: string = appState.currentDate;
     const dateEl: any = domEl('log-sheet-date');
     if (dateEl) {
@@ -1774,12 +1774,12 @@ function closeLogSheet(): void {
     hideOverlay('modal-log');
 }
 
-function setLogSheetMeal(meal: MealSlot): void {
+function setLogSheetMeal(meal: MealSlot, opts?: { skipRecent?: boolean }): void {
     logSheetMeal = MEAL_KEYS.includes(meal) ? meal : 'snacks';
     setSegActive('log-meal-seg', logSheetMeal);
     const titleEl: any = domEl('log-title');
     if (titleEl) titleEl.innerText = `Add to ${MEAL_LABELS[logSheetMeal]}`;
-    renderLogSheetRecent();
+    if (!opts?.skipRecent) renderLogSheetRecent();
 }
 
 /** Weight / Exercise tile: reveals the two choices inline so neither action is buried. */

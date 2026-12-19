@@ -3415,8 +3415,32 @@ function ensureOverlayDismissInteractionsInstalled(): void {
         return sheet.scrollTop || 0;
     };
 
+    let touchMoveAttached = false;
+    const detachTouchMove = (): void => {
+        if (!touchMoveAttached) return;
+        touchMoveAttached = false;
+        document.removeEventListener('touchmove', onSheetTouchMove);
+    };
+    const onSheetTouchMove = (event: TouchEvent): void => {
+        if (!drag || event.touches.length !== 1) {
+            detachTouchMove();
+            return;
+        }
+        const t = event.touches[0];
+        moveDrag(t.clientX, t.clientY, (): void => {
+            if (event.cancelable) event.preventDefault();
+        });
+        if (!drag) detachTouchMove();
+    };
+    const attachTouchMove = (): void => {
+        if (touchMoveAttached) return;
+        touchMoveAttached = true;
+        document.addEventListener('touchmove', onSheetTouchMove, { passive: false });
+    };
+
     const startDrag = (target: HTMLElement | null, clientX: number, clientY: number, isTouch: boolean): void => {
         drag = null;
+        detachTouchMove();
         if (!target || overlayStack.length === 0 || typeof target.closest !== 'function') return;
         const topId: string = overlayStack[overlayStack.length - 1];
         const overlayEl: HTMLElement | null = document.getElementById(topId);
@@ -3441,6 +3465,7 @@ function ensureOverlayDismissInteractionsInstalled(): void {
             dragging: false,
             fromHandle: onGrabber || onHeader
         };
+        if (isTouch) attachTouchMove();
     };
 
     const moveDrag = (clientX: number, clientY: number, preventDefault?: () => void): void => {
@@ -3450,6 +3475,7 @@ function ensureOverlayDismissInteractionsInstalled(): void {
         if (!drag.dragging) {
             if (dy < -8) {
                 drag = null;
+                detachTouchMove();
                 return;
             }
             const threshold: number = drag.fromHandle ? 8 : 14;
@@ -3467,6 +3493,7 @@ function ensureOverlayDismissInteractionsInstalled(): void {
     };
 
     const endDrag = (): void => {
+        detachTouchMove();
         if (!drag) return;
         const current: SheetDragState = drag;
         drag = null;
@@ -3494,27 +3521,18 @@ function ensureOverlayDismissInteractionsInstalled(): void {
         'touchstart',
         (event: TouchEvent): void => {
             if (event.touches.length !== 1) return;
+            if (overlayStack.length === 0) return;
             const t = event.touches[0];
             startDrag(event.target as HTMLElement | null, t.clientX, t.clientY, true);
         },
         { passive: true }
-    );
-    document.addEventListener(
-        'touchmove',
-        (event: TouchEvent): void => {
-            if (!drag || event.touches.length !== 1) return;
-            const t = event.touches[0];
-            moveDrag(t.clientX, t.clientY, (): void => {
-                if (event.cancelable) event.preventDefault();
-            });
-        },
-        { passive: false }
     );
     document.addEventListener('touchend', endDrag, { passive: true });
     document.addEventListener('touchcancel', endDrag, { passive: true });
 
     document.addEventListener('pointerdown', (event: PointerEvent): void => {
         if (event.pointerType === 'touch' || event.button !== 0) return;
+        if (overlayStack.length === 0) return;
         startDrag(event.target as HTMLElement | null, event.clientX, event.clientY, false);
     });
     document.addEventListener('pointermove', (event: PointerEvent): void => {
@@ -3529,6 +3547,24 @@ function ensureOverlayDismissInteractionsInstalled(): void {
         if (event.pointerType === 'touch') return;
         endDrag();
     });
+}
+
+function syncFullscreenOverlayClass(): void {
+    if (typeof document === 'undefined' || !document.body || !document.body.classList) return;
+    let hasFullscreen = false;
+    for (let i = 0; i < overlayStack.length; i++) {
+        const ov: HTMLElement | null = document.getElementById(overlayStack[i]);
+        if (
+            ov &&
+            ov.classList &&
+            !ov.classList.contains('hidden') &&
+            (ov.classList.contains('screen') || ov.classList.contains('scanner'))
+        ) {
+            hasFullscreen = true;
+            break;
+        }
+    }
+    document.body.classList.toggle('has-fullscreen-overlay', hasFullscreen);
 }
 
 function showOverlay(id: string, options?: { focus?: boolean }): void {
@@ -3568,6 +3604,7 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
         document.body.classList.add('has-overlay');
         if (document.body.style) document.body.style.overflow = 'hidden';
     }
+    syncFullscreenOverlayClass();
     setBackgroundInert(true);
 
     const shouldFocus: boolean = options?.focus !== false;
@@ -3593,6 +3630,7 @@ function hideOverlay(id: string): void {
     const existing: number = overlayStack.indexOf(id);
     if (existing >= 0) overlayStack.splice(existing, 1);
     syncOverlayZIndices();
+    syncFullscreenOverlayClass();
 
     const returnTarget: HTMLElement | undefined = overlayReturnFocusMap.get(id);
     overlayReturnFocusMap.delete(id);
@@ -4264,29 +4302,38 @@ function installInteractiveChartTooltips(): void {
         positionTip(tip, clientX, clientY);
     };
 
-    document.addEventListener('pointermove', (e: any): void => {
-        const target = e?.target;
-        const hit =
-            target && typeof target.closest === 'function'
-                ? target.closest('.chart .bar-hit, [data-tip]')
-                : null;
-        if (!hit) {
-            if (activeChartTooltipTarget) hideTip();
-            return;
-        }
-        showTipFor(hit, Number(e.clientX) || 0, Number(e.clientY) || 0);
-    });
+    document.addEventListener(
+        'pointermove',
+        (e: any): void => {
+            if (e && e.pointerType === 'touch') return;
+            const target = e?.target;
+            const hit =
+                target && typeof target.closest === 'function'
+                    ? target.closest('.chart .bar-hit, [data-tip]')
+                    : null;
+            if (!hit) {
+                if (activeChartTooltipTarget) hideTip();
+                return;
+            }
+            showTipFor(hit, Number(e.clientX) || 0, Number(e.clientY) || 0);
+        },
+        { passive: true }
+    );
 
-    document.addEventListener('pointerdown', (e: any): void => {
-        const target = e?.target;
-        const hit =
-            target && typeof target.closest === 'function'
-                ? target.closest('.chart .bar-hit, [data-tip]')
-                : null;
-        if (!hit && activeChartTooltipTarget) hideTip();
-    });
+    document.addEventListener(
+        'pointerdown',
+        (e: any): void => {
+            const target = e?.target;
+            const hit =
+                target && typeof target.closest === 'function'
+                    ? target.closest('.chart .bar-hit, [data-tip]')
+                    : null;
+            if (!hit && activeChartTooltipTarget) hideTip();
+        },
+        { passive: true }
+    );
 
-    document.addEventListener('pointerleave', hideTip);
+    document.addEventListener('pointerleave', hideTip, { passive: true });
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         window.addEventListener('scroll', hideTip, { passive: true });
@@ -4382,7 +4429,9 @@ function installCompactTopbarOnScroll(): void {
     const topbar = document.querySelector('.topbar') as HTMLElement | null;
     if (!topbar || !topbar.classList) return;
     let scrolled: boolean = false;
+    let rafPending: boolean = false;
     const sync = (): void => {
+        rafPending = false;
         const y: number = (ws ? ws.scrollTop : 0) || (typeof window !== 'undefined' ? window.scrollY || 0 : 0);
         if (!scrolled && y > 44) {
             scrolled = true;
@@ -4392,11 +4441,20 @@ function installCompactTopbarOnScroll(): void {
             topbar.classList.remove('is-scrolled');
         }
     };
+    const onScroll = (): void => {
+        if (rafPending) return;
+        rafPending = true;
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(sync);
+        } else {
+            sync();
+        }
+    };
     if (ws && typeof ws.addEventListener === 'function') {
-        ws.addEventListener('scroll', sync, { passive: true });
+        ws.addEventListener('scroll', onScroll, { passive: true });
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-        window.addEventListener('scroll', sync, { passive: true });
+        window.addEventListener('scroll', onScroll, { passive: true });
     }
     sync();
 }

@@ -10832,8 +10832,35 @@ return scrollBody.scrollTop || 0;
 }
 return sheet.scrollTop || 0;
 };
+let touchMoveAttached = false;
+const detachTouchMove = () => {
+if (!touchMoveAttached)
+return;
+touchMoveAttached = false;
+document.removeEventListener('touchmove', onSheetTouchMove);
+};
+const onSheetTouchMove = (event) => {
+if (!drag || event.touches.length !== 1) {
+detachTouchMove();
+return;
+}
+const t = event.touches[0];
+moveDrag(t.clientX, t.clientY, () => {
+if (event.cancelable)
+event.preventDefault();
+});
+if (!drag)
+detachTouchMove();
+};
+const attachTouchMove = () => {
+if (touchMoveAttached)
+return;
+touchMoveAttached = true;
+document.addEventListener('touchmove', onSheetTouchMove, { passive: false });
+};
 const startDrag = (target, clientX, clientY, isTouch) => {
 drag = null;
+detachTouchMove();
 if (!target || overlayStack.length === 0 || typeof target.closest !== 'function')
 return;
 const topId = overlayStack[overlayStack.length - 1];
@@ -10862,6 +10889,8 @@ lastY: clientY,
 dragging: false,
 fromHandle: onGrabber || onHeader
 };
+if (isTouch)
+attachTouchMove();
 };
 const moveDrag = (clientX, clientY, preventDefault) => {
 if (!drag)
@@ -10871,6 +10900,7 @@ const dy = clientY - drag.startY;
 if (!drag.dragging) {
 if (dy < -8) {
 drag = null;
+detachTouchMove();
 return;
 }
 const threshold = drag.fromHandle ? 8 : 14;
@@ -10889,6 +10919,7 @@ if (preventDefault)
 preventDefault();
 };
 const endDrag = () => {
+detachTouchMove();
 if (!drag)
 return;
 const current = drag;
@@ -10917,22 +10948,17 @@ current.sheet.style.transform = '';
 document.addEventListener('touchstart', (event) => {
 if (event.touches.length !== 1)
 return;
+if (overlayStack.length === 0)
+return;
 const t = event.touches[0];
 startDrag(event.target, t.clientX, t.clientY, true);
 }, { passive: true });
-document.addEventListener('touchmove', (event) => {
-if (!drag || event.touches.length !== 1)
-return;
-const t = event.touches[0];
-moveDrag(t.clientX, t.clientY, () => {
-if (event.cancelable)
-event.preventDefault();
-});
-}, { passive: false });
 document.addEventListener('touchend', endDrag, { passive: true });
 document.addEventListener('touchcancel', endDrag, { passive: true });
 document.addEventListener('pointerdown', (event) => {
 if (event.pointerType === 'touch' || event.button !== 0)
+return;
+if (overlayStack.length === 0)
 return;
 startDrag(event.target, event.clientX, event.clientY, false);
 });
@@ -10951,6 +10977,22 @@ if (event.pointerType === 'touch')
 return;
 endDrag();
 });
+}
+function syncFullscreenOverlayClass() {
+if (typeof document === 'undefined' || !document.body || !document.body.classList)
+return;
+let hasFullscreen = false;
+for (let i = 0; i < overlayStack.length; i++) {
+const ov = document.getElementById(overlayStack[i]);
+if (ov &&
+ov.classList &&
+!ov.classList.contains('hidden') &&
+(ov.classList.contains('screen') || ov.classList.contains('scanner'))) {
+hasFullscreen = true;
+break;
+}
+}
+document.body.classList.toggle('has-fullscreen-overlay', hasFullscreen);
 }
 function showOverlay(id, options) {
 hideInteractiveChartTooltip();
@@ -10989,6 +11031,7 @@ document.body.classList.add('has-overlay');
 if (document.body.style)
 document.body.style.overflow = 'hidden';
 }
+syncFullscreenOverlayClass();
 setBackgroundInert(true);
 const shouldFocus = options?.focus !== false;
 if (shouldFocus && typeof el.focus === 'function') {
@@ -11015,6 +11058,7 @@ const existing = overlayStack.indexOf(id);
 if (existing >= 0)
 overlayStack.splice(existing, 1);
 syncOverlayZIndices();
+syncFullscreenOverlayClass();
 const returnTarget = overlayReturnFocusMap.get(id);
 overlayReturnFocusMap.delete(id);
 if (overlayStack.length === 0) {
@@ -11684,6 +11728,8 @@ tip.setAttribute('aria-hidden', 'false');
 positionTip(tip, clientX, clientY);
 };
 document.addEventListener('pointermove', (e) => {
+if (e && e.pointerType === 'touch')
+return;
 const target = e?.target;
 const hit = target && typeof target.closest === 'function'
 ? target.closest('.chart .bar-hit, [data-tip]')
@@ -11694,7 +11740,7 @@ hideTip();
 return;
 }
 showTipFor(hit, Number(e.clientX) || 0, Number(e.clientY) || 0);
-});
+}, { passive: true });
 document.addEventListener('pointerdown', (e) => {
 const target = e?.target;
 const hit = target && typeof target.closest === 'function'
@@ -11702,8 +11748,8 @@ const hit = target && typeof target.closest === 'function'
 : null;
 if (!hit && activeChartTooltipTarget)
 hideTip();
-});
-document.addEventListener('pointerleave', hideTip);
+}, { passive: true });
+document.addEventListener('pointerleave', hideTip, { passive: true });
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
 window.addEventListener('scroll', hideTip, { passive: true });
 window.addEventListener('resize', hideTip, { passive: true });
@@ -11804,7 +11850,9 @@ const topbar = document.querySelector('.topbar');
 if (!topbar || !topbar.classList)
 return;
 let scrolled = false;
+let rafPending = false;
 const sync = () => {
+rafPending = false;
 const y = (ws ? ws.scrollTop : 0) || (typeof window !== 'undefined' ? window.scrollY || 0 : 0);
 if (!scrolled && y > 44) {
 scrolled = true;
@@ -11815,11 +11863,22 @@ scrolled = false;
 topbar.classList.remove('is-scrolled');
 }
 };
+const onScroll = () => {
+if (rafPending)
+return;
+rafPending = true;
+if (typeof requestAnimationFrame === 'function') {
+requestAnimationFrame(sync);
+}
+else {
+sync();
+}
+};
 if (ws && typeof ws.addEventListener === 'function') {
-ws.addEventListener('scroll', sync, { passive: true });
+ws.addEventListener('scroll', onScroll, { passive: true });
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-window.addEventListener('scroll', sync, { passive: true });
+window.addEventListener('scroll', onScroll, { passive: true });
 }
 sync();
 }
@@ -15222,7 +15281,7 @@ return entries;
 }
 let logSheetMeal = 'breakfast';
 function openLogSheet() {
-setLogSheetMeal(guessMealForNow());
+setLogSheetMeal(guessMealForNow(), { skipRecent: true });
 const d = appState.currentDate;
 const dateEl = domEl('log-sheet-date');
 if (dateEl) {
@@ -15278,12 +15337,13 @@ scrollBody.scrollTop = 0;
 function closeLogSheet() {
 hideOverlay('modal-log');
 }
-function setLogSheetMeal(meal) {
+function setLogSheetMeal(meal, opts) {
 logSheetMeal = MEAL_KEYS.includes(meal) ? meal : 'snacks';
 setSegActive('log-meal-seg', logSheetMeal);
 const titleEl = domEl('log-title');
 if (titleEl)
 titleEl.innerText = `Add to ${MEAL_LABELS[logSheetMeal]}`;
+if (!opts?.skipRecent)
 renderLogSheetRecent();
 }
 function toggleMealCard(meal, force) {
@@ -17103,6 +17163,33 @@ return usdaOfflineIndex.archive.d.length;
 }
 return 12299;
 }
+let offlineArchiveParseChain = Promise.resolve();
+function yieldBeforeArchiveParse() {
+if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') {
+return Promise.resolve();
+}
+return new Promise((resolve) => {
+let done = false;
+const finish = () => {
+if (done)
+return;
+done = true;
+resolve();
+};
+requestAnimationFrame(() => {
+setTimeout(finish, 0);
+});
+setTimeout(finish, 48);
+});
+}
+function runSerializedArchiveParse(fn) {
+const next = offlineArchiveParseChain.then(async () => {
+await yieldBeforeArchiveParse();
+return fn();
+});
+offlineArchiveParseChain = next.then(() => undefined, () => undefined);
+return next;
+}
 async function loadOfflineUsdaArchive({ forceFetch = false } = {}) {
 if (isOfflineUsdaArchiveReady())
 return true;
@@ -17126,11 +17213,11 @@ return false;
 let ok = false;
 if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
 const buf = await res.arrayBuffer();
-ok = setOfflineUsdaArchiveBytes(new Uint8Array(buf));
+ok = await runSerializedArchiveParse(() => setOfflineUsdaArchiveBytes(new Uint8Array(buf)));
 }
 else {
 const data = await res.json();
-ok = setOfflineUsdaArchive(data);
+ok = await runSerializedArchiveParse(() => setOfflineUsdaArchive(data));
 }
 if (!ok)
 usdaOfflineFetchFailed = true;
@@ -17646,11 +17733,17 @@ return false;
 let ok = false;
 if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
 const buf = await res.arrayBuffer();
-ok = setOfflineWorldNutrientsBytes(new Uint8Array(buf));
+ok =
+typeof runSerializedArchiveParse === 'function'
+? await runSerializedArchiveParse(() => setOfflineWorldNutrientsBytes(new Uint8Array(buf)))
+: setOfflineWorldNutrientsBytes(new Uint8Array(buf));
 }
 else {
 const data = await res.json();
-ok = setOfflineWorldNutrientsArchive(data);
+ok =
+typeof runSerializedArchiveParse === 'function'
+? await runSerializedArchiveParse(() => setOfflineWorldNutrientsArchive(data))
+: setOfflineWorldNutrientsArchive(data);
 }
 if (!ok)
 worldNutrientsFetchFailed = true;
@@ -18052,11 +18145,17 @@ return false;
 let ok = false;
 if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
 const buf = await res.arrayBuffer();
-ok = setOfflineGlobalBarcodesBytes(new Uint8Array(buf));
+ok =
+typeof runSerializedArchiveParse === 'function'
+? await runSerializedArchiveParse(() => setOfflineGlobalBarcodesBytes(new Uint8Array(buf)))
+: setOfflineGlobalBarcodesBytes(new Uint8Array(buf));
 }
 else {
 const data = await res.json();
-ok = setOfflineGlobalBarcodesArchive(data);
+ok =
+typeof runSerializedArchiveParse === 'function'
+? await runSerializedArchiveParse(() => setOfflineGlobalBarcodesArchive(data))
+: setOfflineGlobalBarcodesArchive(data);
 }
 if (!ok)
 globalBarcodesFetchFailed = true;
@@ -18895,12 +18994,81 @@ renderSearchMacroHint();
 updateSearchBudgetPill();
 updateMultiAddBar();
 setSearchMeal(currentSearchMealSlot);
-if (typeof preloadOfflineUsdaArchive === 'function')
-preloadOfflineUsdaArchive();
-if (typeof preloadOfflineWorldArchives === 'function')
-preloadOfflineWorldArchives();
+scheduleFoodSearchArchivePreload();
 if (prefersPointer())
 searchInput?.focus?.();
+}
+let searchArchivePreloadTimers = [];
+let searchBodyScrollTrackerBound = false;
+let lastSearchBodyScrollAt = 0;
+function cancelFoodSearchArchivePreload() {
+if (typeof clearTimeout === 'function') {
+for (let i = 0; i < searchArchivePreloadTimers.length; i++) {
+clearTimeout(searchArchivePreloadTimers[i]);
+}
+}
+searchArchivePreloadTimers = [];
+}
+function scheduleFoodSearchArchivePreload() {
+cancelFoodSearchArchivePreload();
+if (typeof window === 'undefined' || typeof setTimeout !== 'function')
+return;
+if (!searchBodyScrollTrackerBound &&
+typeof document !== 'undefined' &&
+typeof document.querySelector === 'function') {
+const searchBody = document.querySelector('#modal-food-search .screen-body');
+if (searchBody && typeof searchBody.addEventListener === 'function') {
+searchBodyScrollTrackerBound = true;
+searchBody.addEventListener('scroll', () => {
+lastSearchBodyScrollAt = Date.now();
+}, { passive: true });
+}
+}
+const scheduleStep = (delayMs, task) => {
+const run = () => {
+if (!isOverlayOpen('modal-food-search'))
+return;
+const sinceScroll = Date.now() - lastSearchBodyScrollAt;
+if (lastSearchBodyScrollAt > 0 && sinceScroll < 450) {
+searchArchivePreloadTimers.push(setTimeout(run, 500 - sinceScroll + 80));
+return;
+}
+const ric = window.requestIdleCallback;
+if (typeof ric === 'function') {
+ric(() => {
+if (!isOverlayOpen('modal-food-search'))
+return;
+if (lastSearchBodyScrollAt > 0 && Date.now() - lastSearchBodyScrollAt < 350) {
+searchArchivePreloadTimers.push(setTimeout(run, 420));
+return;
+}
+task();
+}, { timeout: 1400 });
+}
+else {
+task();
+}
+};
+searchArchivePreloadTimers.push(setTimeout(run, delayMs));
+};
+scheduleStep(420, () => {
+if (typeof preloadOfflineUsdaArchive === 'function')
+preloadOfflineUsdaArchive();
+});
+scheduleStep(1100, () => {
+if (typeof loadOfflineWorldNutrientsArchive === 'function' &&
+typeof canLoadOfflineWorldNutrients === 'function' &&
+canLoadOfflineWorldNutrients()) {
+void loadOfflineWorldNutrientsArchive();
+}
+});
+scheduleStep(1900, () => {
+if (typeof loadOfflineGlobalBarcodesArchive === 'function' &&
+typeof canLoadOfflineGlobalBarcodes === 'function' &&
+canLoadOfflineGlobalBarcodes()) {
+void loadOfflineGlobalBarcodesArchive();
+}
+});
 }
 function clearFoodSearchInput() {
 const searchInput = domEl('food-search-input');
@@ -18917,6 +19085,7 @@ setSegActive('search-meal-seg', currentSearchMealSlot);
 renderOftenLoggedSection(currentSearchMealSlot, { syncCuisineResults: false });
 }
 function closeFoodSearchModal() {
+cancelFoodSearchArchivePreload();
 hideOverlay('modal-food-search');
 searchRequestId++;
 selectedSearchFoods = [];
@@ -19110,11 +19279,20 @@ return true;
 })
 .slice(0, 12);
 const customs = (appState.customPacks || []).slice().reverse();
+const createBatchTarget = (host) => typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+? document.createDocumentFragment()
+: host;
+const commitBatchTarget = (host, batch) => {
+if (batch && batch !== host && typeof host.appendChild === 'function') {
+host.appendChild(batch);
+}
+};
 if (foods.length === 0 && customs.length === 0) {
 header.innerText = 'Popular basics';
+const batch = createBatchTarget(list);
 localFoodDatabase
 .slice(0, 6)
-.forEach((food) => renderFoodResultRow(food, list));
+.forEach((food) => renderFoodResultRow(food, batch));
 const totalOfflineCount = localFoodDatabase.length > 44
 ? localFoodDatabase.length
 : rustWasm.listCuisines().reduce((acc, c) => acc + (c.count || 0), 0);
@@ -19129,12 +19307,14 @@ browseBtn.innerHTML = escapeHTML(browseLabel);
 browseBtn.onclick = () => {
 browseAllOfflineFoods();
 };
-list.appendChild(browseBtn);
+batch.appendChild(browseBtn);
+commitBatchTarget(list, batch);
 return;
 }
+const batch = createBatchTarget(list);
 if (foods.length > 0) {
 header.innerText = `Your usuals · ${MEAL_LABELS[meal]}`;
-foods.forEach((food) => renderFoodResultRow(food, list));
+foods.forEach((food) => renderFoodResultRow(food, batch));
 }
 else {
 header.innerText = `My foods (${customs.length})`;
@@ -19145,10 +19325,11 @@ const label = document.createElement('p');
 label.className = 'list-label';
 label.style.margin = '16px 0 8px';
 label.innerText = `My foods (${customs.length})`;
-list.appendChild(label);
+batch.appendChild(label);
 }
-customs.forEach((food) => renderFoodResultRow(food.type ? food : { ...food, type: 'Custom Import' }, list));
+customs.forEach((food) => renderFoodResultRow(food.type ? food : { ...food, type: 'Custom Import' }, batch));
 }
+commitBatchTarget(list, batch);
 }
 function renderSearchResults(foods, { pending = false, matchedMeals = [] } = {}) {
 const safeFoods = Array.isArray(foods) ? foods : [];
@@ -19160,12 +19341,15 @@ const container = domEl('search-results-container');
 if (!container)
 return;
 container.innerHTML = '';
+const frag = typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+? document.createDocumentFragment()
+: container;
 if (safeMeals.length > 0) {
 const mealHeader = document.createElement('p');
 mealHeader.className = 'list-label mb-2';
 mealHeader.innerText = `My meals & recipes (${safeMeals.length})`;
-container.appendChild(mealHeader);
-safeMeals.forEach((m) => renderSavedMealRow(m, container));
+frag.appendChild(mealHeader);
+safeMeals.forEach((m) => renderSavedMealRow(m, frag));
 }
 if (safeFoods.length > 0) {
 const label = document.createElement('p');
@@ -19173,9 +19357,9 @@ label.className = 'list-label mb-2';
 if (safeMeals.length > 0)
 label.style.marginTop = '12px';
 label.innerText = `Results (${safeFoods.length})`;
-container.appendChild(label);
+frag.appendChild(label);
 const visible = safeFoods.slice(0, visibleSearchResultLimit);
-visible.forEach((food) => renderFoodResultRow(food, container));
+visible.forEach((food) => renderFoodResultRow(food, frag));
 const remaining = safeFoods.length - visible.length;
 if (remaining > 0) {
 const moreText = `Show more (${remaining} remaining)`;
@@ -19188,7 +19372,7 @@ moreBtn.innerHTML = escapeHTML(moreText);
 moreBtn.onclick = () => {
 loadMoreSearchResults();
 };
-container.appendChild(moreBtn);
+frag.appendChild(moreBtn);
 }
 }
 if (pending) {
@@ -19200,10 +19384,16 @@ wrap.innerHTML = `
             <div class="mf-skel-row"><span class="mf-skel mf-skel-ico"></span><div class="mf-skel-body"><span class="mf-skel mf-skel-title"></span><span class="mf-skel mf-skel-sub"></span></div><span class="mf-skel mf-skel-kcal"></span></div>
             <div class="mf-skel-row"><span class="mf-skel mf-skel-ico"></span><div class="mf-skel-body"><span class="mf-skel mf-skel-title short"></span><span class="mf-skel mf-skel-sub"></span></div><span class="mf-skel mf-skel-kcal"></span></div>
         `;
-container.appendChild(wrap);
+frag.appendChild(wrap);
+if (frag !== container && typeof container.appendChild === 'function') {
+container.appendChild(frag);
+}
 }
 else if (!safeFoods.length && !safeMeals.length) {
 container.innerHTML = `<div class="state-msg">${svgIcon('magnifying-glass')}<span>No matches. Try a simpler name, scan the barcode, or create the food.</span></div>`;
+}
+else if (frag !== container && typeof container.appendChild === 'function') {
+container.appendChild(frag);
 }
 }
 function loadMoreSearchResults() {
@@ -35998,6 +36188,7 @@ return d.toLocaleDateString('en-US', options);
 const MOBILE_NAV_TAB_ORDER = ['nutrition', 'dashboard', 'progress', 'settings'];
 let navGlassActiveId = '';
 let navGlassLastX = 0;
+let navGlassLastW = 0;
 let navGlassBurstTimer = null;
 let navGlassSettleTimer = null;
 let navGlassBound = false;
@@ -36017,6 +36208,18 @@ pill.style.setProperty('--glass-sy', sy.toFixed(3));
 else {
 pill.style['--glass-x'] = `${x.toFixed(1)}px`;
 pill.style['--glass-w'] = `${w.toFixed(1)}px`;
+pill.style['--glass-sx'] = sx.toFixed(3);
+pill.style['--glass-sy'] = sy.toFixed(3);
+}
+}
+function setNavGlassScale(pill, sx, sy) {
+if (!pill || !pill.style)
+return;
+if (typeof pill.style.setProperty === 'function') {
+pill.style.setProperty('--glass-sx', sx.toFixed(3));
+pill.style.setProperty('--glass-sy', sy.toFixed(3));
+}
+else {
 pill.style['--glass-sx'] = sx.toFixed(3);
 pill.style['--glass-sy'] = sy.toFixed(3);
 }
@@ -36050,6 +36253,9 @@ const x = btnX;
 const w = btnW;
 const wasReady = Boolean(pill.classList && pill.classList.contains('is-ready'));
 const changed = wasReady && navGlassActiveId !== '' && navGlassActiveId !== resolvedId;
+if (wasReady && !changed && navGlassLastX === x && navGlassLastW === w) {
+return;
+}
 const prefersReduced = typeof window !== 'undefined' &&
 typeof window.matchMedia === 'function' &&
 window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36072,6 +36278,7 @@ clearNavLensHover();
 setNavGlassStyle(pill, x, w, 1, 1);
 if (pill.classList)
 pill.classList.add('is-ready');
+if (!wasReady)
 void pill.offsetWidth;
 if (pill.classList)
 pill.classList.remove('is-instant');
@@ -36089,11 +36296,11 @@ if (targetBtn.classList)
 targetBtn.classList.add('is-lens-over');
 setNavGlassStyle(pill, x, w, stretchX, swellY);
 navGlassBurstTimer = setTimeout(() => {
-setNavGlassStyle(pill, x, w, 1.01, 1.04);
+setNavGlassScale(pill, 1.01, 1.04);
 navGlassBurstTimer = null;
 }, 150);
 navGlassSettleTimer = setTimeout(() => {
-setNavGlassStyle(pill, x, w, 1, 1);
+setNavGlassScale(pill, 1, 1);
 if (pill.classList)
 pill.classList.remove('is-gliding');
 clearNavLensHover();
@@ -36108,6 +36315,7 @@ clearNavLensHover();
 }
 navGlassActiveId = resolvedId;
 navGlassLastX = x;
+navGlassLastW = w;
 }
 function initNavGlassBar() {
 if (navGlassBound || typeof window === 'undefined')
@@ -36329,6 +36537,19 @@ st['--lgs-sx'] = sx.toFixed(3);
 st['--lgs-sy'] = sy.toFixed(3);
 }
 }
+function setLgSegPillScale(pill, sx, sy) {
+const st = pill.style;
+if (!st)
+return;
+if (typeof st.setProperty === 'function') {
+st.setProperty('--lgs-sx', sx.toFixed(3));
+st.setProperty('--lgs-sy', sy.toFixed(3));
+}
+else {
+st['--lgs-sx'] = sx.toFixed(3);
+st['--lgs-sy'] = sy.toFixed(3);
+}
+}
 function getLgSegButtons(container) {
 const out = [];
 const kids = container.children;
@@ -36360,6 +36581,8 @@ pill,
 activeBtn: null,
 lastX: 0,
 lastY: 0,
+lastW: 0,
+lastH: 0,
 burstTimer: null,
 settleTimer: null,
 boundScrub: false,
@@ -36536,6 +36759,15 @@ const w = activeBtn.offsetWidth;
 const h = activeBtn.offsetHeight;
 const wasReady = entry.pill.classList.contains('is-ready');
 const changed = wasReady && entry.activeBtn !== null && entry.activeBtn !== activeBtn;
+if (wasReady &&
+!changed &&
+entry.activeBtn === activeBtn &&
+entry.lastX === x &&
+entry.lastY === y &&
+entry.lastW === w &&
+entry.lastH === h) {
+return;
+}
 const prefersReduced = typeof window !== 'undefined' &&
 typeof window.matchMedia === 'function' &&
 window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36553,6 +36785,7 @@ entry.pill.classList.add('is-instant');
 entry.pill.classList.remove('is-gliding', 'is-scrubbing');
 setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
 entry.pill.classList.add('is-ready');
+if (!wasReady)
 void entry.pill.offsetWidth;
 entry.pill.classList.remove('is-instant');
 }
@@ -36563,11 +36796,11 @@ entry.pill.classList.remove('is-scrubbing');
 entry.pill.classList.add('is-gliding');
 setLgSegPillStyle(entry.pill, x, y, w, h, sx, 1.07);
 entry.burstTimer = setTimeout(() => {
-setLgSegPillStyle(entry.pill, x, y, w, h, 1.01, 1.04);
+setLgSegPillScale(entry.pill, 1.01, 1.04);
 entry.burstTimer = null;
 }, 130);
 entry.settleTimer = setTimeout(() => {
-setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
+setLgSegPillScale(entry.pill, 1, 1);
 entry.pill.classList.remove('is-gliding');
 entry.settleTimer = null;
 }, 340);
@@ -36578,6 +36811,19 @@ setLgSegPillStyle(entry.pill, x, y, w, h, 1, 1);
 entry.activeBtn = activeBtn;
 entry.lastX = x;
 entry.lastY = y;
+entry.lastW = w;
+entry.lastH = h;
+}
+function syncSegsInContainer(scope, animate = false) {
+if (!scope || typeof scope.querySelectorAll !== 'function')
+return;
+if (typeof scope.matches === 'function' && scope.matches(LG_SEG_SELECTOR)) {
+syncLiquidGlassSeg(scope, animate);
+}
+const nodes = scope.querySelectorAll(LG_SEG_SELECTOR);
+for (let i = 0; i < nodes.length; i++) {
+syncLiquidGlassSeg(nodes[i], animate);
+}
 }
 function syncAllLiquidGlassSegs(animate = false) {
 if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function')
@@ -36596,6 +36842,9 @@ return;
 lgControlsBound = true;
 let pressedBtn = null;
 let pressedRect = null;
+let pressStartX = 0;
+let pressStartY = 0;
+let pressIsTouch = false;
 let pendingMoveX = 0;
 let pendingMoveY = 0;
 let moveRafPending = false;
@@ -36641,6 +36890,9 @@ return;
 if (pressedBtn && pressedBtn !== btn)
 pressedBtn.classList.remove('is-lg-pressing');
 pressedBtn = btn;
+pressStartX = pe.clientX;
+pressStartY = pe.clientY;
+pressIsTouch = pe.pointerType === 'touch';
 pressedRect = typeof btn.getBoundingClientRect === 'function' ? btn.getBoundingClientRect() : null;
 applyTouchOrigin(btn, pressedRect, pe.clientX, pe.clientY);
 btn.classList.add('is-lg-pressing');
@@ -36652,6 +36904,13 @@ root.addEventListener('pointermove', (ev) => {
 if (!pressedBtn || !pressedRect)
 return;
 const pe = ev;
+if (pressIsTouch &&
+(Math.abs(pe.clientY - pressStartY) > 7 || Math.abs(pe.clientX - pressStartX) > 7)) {
+pressedBtn.classList.remove('is-lg-pressing');
+pressedBtn = null;
+pressedRect = null;
+return;
+}
 pendingMoveX = pe.clientX;
 pendingMoveY = pe.clientY;
 if (moveRafPending)
@@ -36691,23 +36950,33 @@ triggerLiquidBloom(bloomBtn);
 }, { passive: true });
 let rafPending = false;
 const dirtySegs = new Set();
+const dirtyScopes = new Set();
 let fullResyncNeeded = false;
 const flushSegSync = () => {
 rafPending = false;
 if (fullResyncNeeded) {
 fullResyncNeeded = false;
 dirtySegs.clear();
+dirtyScopes.clear();
 syncAllLiquidGlassSegs(false);
 return;
+}
+if (dirtyScopes.size > 0) {
+dirtyScopes.forEach((scope) => {
+syncSegsInContainer(scope, false);
+});
+dirtyScopes.clear();
 }
 dirtySegs.forEach((seg) => {
 syncLiquidGlassSeg(seg, true);
 });
 dirtySegs.clear();
 };
-const scheduleSegSync = (seg, full = false) => {
+const scheduleSegSync = (seg, full = false, scope = null) => {
 if (full)
 fullResyncNeeded = true;
+else if (scope)
+dirtyScopes.add(scope);
 else if (seg)
 dirtySegs.add(seg);
 if (rafPending)
@@ -36728,8 +36997,12 @@ for (let i = 0; i < mutations.length; i++) {
 const target = mutations[i].target;
 if (!target || !target.classList)
 continue;
+const cl = target.classList;
+if (cl.contains('topbar') || cl.contains('nav-glass-pill') || cl.contains('lg-seg-pill')) {
+continue;
+}
 if (target.id === 'modal-log') {
-const isOpen = !target.classList.contains('hidden');
+const isOpen = !cl.contains('hidden');
 const navFab = document.getElementById('mb-log');
 if (navFab) {
 navFab.classList.toggle('is-log-open', isOpen);
@@ -36739,17 +37012,22 @@ triggerLiquidBloom(navFab);
 }
 wasLogOpen = isOpen;
 }
-if (target.classList.contains('overlay') ||
-target.classList.contains('tab-panel') ||
-target.classList.contains('more-tools-panel')) {
-if (!target.classList.contains('hidden')) {
-scheduleSegSync(null, true);
+if (cl.contains('overlay') ||
+cl.contains('screen') ||
+cl.contains('tab-panel') ||
+cl.contains('more-tools-panel')) {
+if (!cl.contains('hidden')) {
+scheduleSegSync(null, false, target);
 }
 continue;
 }
-const seg = typeof target.closest === 'function' ? target.closest(LG_SEG_SELECTOR) : null;
-if (seg && target !== seg && target.tagName === 'BUTTON') {
+if (target.tagName === 'BUTTON' && cl.contains('is-active')) {
+const seg = typeof target.closest === 'function'
+? target.closest(LG_SEG_SELECTOR)
+: null;
+if (seg && target !== seg) {
 scheduleSegSync(seg, false);
+}
 }
 }
 });
@@ -37409,8 +37687,8 @@ showOverlay('modal-settings');
 setSettingsSection('goals', true);
 if (typeof requestAnimationFrame === 'function') {
 requestAnimationFrame(() => {
-if (typeof syncAllLiquidGlassSegs === 'function') {
-syncAllLiquidGlassSegs(false);
+if (typeof syncSegsInContainer === 'function') {
+syncSegsInContainer(domEl('modal-settings'), false);
 }
 });
 }

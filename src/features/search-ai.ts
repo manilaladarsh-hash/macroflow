@@ -721,9 +721,94 @@ function openFoodSearchModal(meal?: MealSlot): void {
     updateSearchBudgetPill();
     updateMultiAddBar();
     setSearchMeal(currentSearchMealSlot);
-    if (typeof preloadOfflineUsdaArchive === 'function') preloadOfflineUsdaArchive();
-    if (typeof preloadOfflineWorldArchives === 'function') preloadOfflineWorldArchives();
+    scheduleFoodSearchArchivePreload();
     if (prefersPointer()) searchInput?.focus?.();
+}
+
+let searchArchivePreloadTimers: Array<ReturnType<typeof setTimeout>> = [];
+let searchBodyScrollTrackerBound = false;
+let lastSearchBodyScrollAt = 0;
+
+function cancelFoodSearchArchivePreload(): void {
+    if (typeof clearTimeout === 'function') {
+        for (let i = 0; i < searchArchivePreloadTimers.length; i++) {
+            clearTimeout(searchArchivePreloadTimers[i]);
+        }
+    }
+    searchArchivePreloadTimers = [];
+}
+
+function scheduleFoodSearchArchivePreload(): void {
+    cancelFoodSearchArchivePreload();
+    if (typeof window === 'undefined' || typeof setTimeout !== 'function') return;
+
+    if (
+        !searchBodyScrollTrackerBound &&
+        typeof document !== 'undefined' &&
+        typeof document.querySelector === 'function'
+    ) {
+        const searchBody = document.querySelector('#modal-food-search .screen-body') as HTMLElement | null;
+        if (searchBody && typeof searchBody.addEventListener === 'function') {
+            searchBodyScrollTrackerBound = true;
+            searchBody.addEventListener(
+                'scroll',
+                (): void => {
+                    lastSearchBodyScrollAt = Date.now();
+                },
+                { passive: true }
+            );
+        }
+    }
+
+    const scheduleStep = (delayMs: number, task: () => void): void => {
+        const run = (): void => {
+            if (!isOverlayOpen('modal-food-search')) return;
+            const sinceScroll = Date.now() - lastSearchBodyScrollAt;
+            if (lastSearchBodyScrollAt > 0 && sinceScroll < 450) {
+                searchArchivePreloadTimers.push(setTimeout(run, 500 - sinceScroll + 80));
+                return;
+            }
+            const ric = (window as any).requestIdleCallback;
+            if (typeof ric === 'function') {
+                ric(
+                    (): void => {
+                        if (!isOverlayOpen('modal-food-search')) return;
+                        if (lastSearchBodyScrollAt > 0 && Date.now() - lastSearchBodyScrollAt < 350) {
+                            searchArchivePreloadTimers.push(setTimeout(run, 420));
+                            return;
+                        }
+                        task();
+                    },
+                    { timeout: 1400 }
+                );
+            } else {
+                task();
+            }
+        };
+        searchArchivePreloadTimers.push(setTimeout(run, delayMs));
+    };
+
+    scheduleStep(420, (): void => {
+        if (typeof preloadOfflineUsdaArchive === 'function') preloadOfflineUsdaArchive();
+    });
+    scheduleStep(1100, (): void => {
+        if (
+            typeof loadOfflineWorldNutrientsArchive === 'function' &&
+            typeof canLoadOfflineWorldNutrients === 'function' &&
+            canLoadOfflineWorldNutrients()
+        ) {
+            void loadOfflineWorldNutrientsArchive();
+        }
+    });
+    scheduleStep(1900, (): void => {
+        if (
+            typeof loadOfflineGlobalBarcodesArchive === 'function' &&
+            typeof canLoadOfflineGlobalBarcodes === 'function' &&
+            canLoadOfflineGlobalBarcodes()
+        ) {
+            void loadOfflineGlobalBarcodesArchive();
+        }
+    });
 }
 
 function clearFoodSearchInput(): void {
@@ -743,6 +828,7 @@ function setSearchMeal(meal: MealSlot): void {
 }
 
 function closeFoodSearchModal(): void {
+    cancelFoodSearchArchivePreload();
     hideOverlay('modal-food-search');
     searchRequestId++;
     selectedSearchFoods = [];
@@ -981,11 +1067,22 @@ function renderOftenLoggedSection(
     // Always surface ALL custom foods under "My foods" so users can edit/delete them anytime
     const customs: FoodItem[] = (appState.customPacks || []).slice().reverse();
 
+    const createBatchTarget = (host: any): any =>
+        typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+            ? document.createDocumentFragment()
+            : host;
+    const commitBatchTarget = (host: any, batch: any): void => {
+        if (batch && batch !== host && typeof host.appendChild === 'function') {
+            host.appendChild(batch);
+        }
+    };
+
     if (foods.length === 0 && customs.length === 0) {
         header.innerText = 'Popular basics';
+        const batch: any = createBatchTarget(list);
         localFoodDatabase
             .slice(0, 6)
-            .forEach((food: FoodItem): void => renderFoodResultRow(food, list));
+            .forEach((food: FoodItem): void => renderFoodResultRow(food, batch));
         const totalOfflineCount: number =
             localFoodDatabase.length > 44
                 ? localFoodDatabase.length
@@ -1001,13 +1098,15 @@ function renderOftenLoggedSection(
         browseBtn.onclick = (): void => {
             browseAllOfflineFoods();
         };
-        list.appendChild(browseBtn);
+        batch.appendChild(browseBtn);
+        commitBatchTarget(list, batch);
         return;
     }
 
+    const batch: any = createBatchTarget(list);
     if (foods.length > 0) {
         header.innerText = `Your usuals · ${MEAL_LABELS[meal]}`;
-        foods.forEach((food: FoodItem): void => renderFoodResultRow(food, list));
+        foods.forEach((food: FoodItem): void => renderFoodResultRow(food, batch));
     } else {
         header.innerText = `My foods (${customs.length})`;
     }
@@ -1018,12 +1117,13 @@ function renderOftenLoggedSection(
             label.className = 'list-label';
             label.style.margin = '16px 0 8px';
             label.innerText = `My foods (${customs.length})`;
-            list.appendChild(label);
+            batch.appendChild(label);
         }
         customs.forEach((food: FoodItem): void =>
-            renderFoodResultRow(food.type ? food : { ...food, type: 'Custom Import' }, list)
+            renderFoodResultRow(food.type ? food : { ...food, type: 'Custom Import' }, batch)
         );
     }
+    commitBatchTarget(list, batch);
 }
 
 function renderSearchResults(
@@ -1043,12 +1143,17 @@ function renderSearchResults(
     if (!container) return;
     container.innerHTML = '';
 
+    const frag: any =
+        typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+            ? document.createDocumentFragment()
+            : container;
+
     if (safeMeals.length > 0) {
         const mealHeader: any = document.createElement('p');
         mealHeader.className = 'list-label mb-2';
         mealHeader.innerText = `My meals & recipes (${safeMeals.length})`;
-        container.appendChild(mealHeader);
-        safeMeals.forEach((m: SavedMeal): void => renderSavedMealRow(m, container));
+        frag.appendChild(mealHeader);
+        safeMeals.forEach((m: SavedMeal): void => renderSavedMealRow(m, frag));
     }
 
     if (safeFoods.length > 0) {
@@ -1056,10 +1161,10 @@ function renderSearchResults(
         label.className = 'list-label mb-2';
         if (safeMeals.length > 0) label.style.marginTop = '12px';
         label.innerText = `Results (${safeFoods.length})`;
-        container.appendChild(label);
+        frag.appendChild(label);
 
         const visible: FoodItem[] = safeFoods.slice(0, visibleSearchResultLimit);
-        visible.forEach((food: FoodItem): void => renderFoodResultRow(food, container));
+        visible.forEach((food: FoodItem): void => renderFoodResultRow(food, frag));
 
         const remaining: number = safeFoods.length - visible.length;
         if (remaining > 0) {
@@ -1073,7 +1178,7 @@ function renderSearchResults(
             moreBtn.onclick = (): void => {
                 loadMoreSearchResults();
             };
-            container.appendChild(moreBtn);
+            frag.appendChild(moreBtn);
         }
     }
 
@@ -1086,9 +1191,14 @@ function renderSearchResults(
             <div class="mf-skel-row"><span class="mf-skel mf-skel-ico"></span><div class="mf-skel-body"><span class="mf-skel mf-skel-title"></span><span class="mf-skel mf-skel-sub"></span></div><span class="mf-skel mf-skel-kcal"></span></div>
             <div class="mf-skel-row"><span class="mf-skel mf-skel-ico"></span><div class="mf-skel-body"><span class="mf-skel mf-skel-title short"></span><span class="mf-skel mf-skel-sub"></span></div><span class="mf-skel mf-skel-kcal"></span></div>
         `;
-        container.appendChild(wrap);
+        frag.appendChild(wrap);
+        if (frag !== container && typeof container.appendChild === 'function') {
+            container.appendChild(frag);
+        }
     } else if (!safeFoods.length && !safeMeals.length) {
         container.innerHTML = `<div class="state-msg">${svgIcon('magnifying-glass')}<span>No matches. Try a simpler name, scan the barcode, or create the food.</span></div>`;
+    } else if (frag !== container && typeof container.appendChild === 'function') {
+        container.appendChild(frag);
     }
 }
 

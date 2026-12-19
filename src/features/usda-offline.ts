@@ -303,6 +303,38 @@ function getOfflineUsdaArchiveCount(): number {
     return 12299;
 }
 
+let offlineArchiveParseChain: Promise<void> = Promise.resolve();
+
+function yieldBeforeArchiveParse(): Promise<void> {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') {
+        return Promise.resolve();
+    }
+    return new Promise<void>((resolve: () => void): void => {
+        let done = false;
+        const finish = (): void => {
+            if (done) return;
+            done = true;
+            resolve();
+        };
+        requestAnimationFrame((): void => {
+            setTimeout(finish, 0);
+        });
+        setTimeout(finish, 48);
+    });
+}
+
+function runSerializedArchiveParse<T>(fn: () => T): Promise<T> {
+    const next = offlineArchiveParseChain.then(async (): Promise<T> => {
+        await yieldBeforeArchiveParse();
+        return fn();
+    });
+    offlineArchiveParseChain = next.then(
+        (): void => undefined,
+        (): void => undefined
+    );
+    return next;
+}
+
 async function loadOfflineUsdaArchive(
     { forceFetch = false }: { forceFetch?: boolean } = {}
 ): Promise<boolean> {
@@ -327,10 +359,12 @@ async function loadOfflineUsdaArchive(
             let ok = false;
             if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
                 const buf = await res.arrayBuffer();
-                ok = setOfflineUsdaArchiveBytes(new Uint8Array(buf));
+                ok = await runSerializedArchiveParse((): boolean =>
+                    setOfflineUsdaArchiveBytes(new Uint8Array(buf))
+                );
             } else {
                 const data: unknown = await res.json();
-                ok = setOfflineUsdaArchive(data);
+                ok = await runSerializedArchiveParse((): boolean => setOfflineUsdaArchive(data));
             }
             if (!ok) usdaOfflineFetchFailed = true;
             return ok;
