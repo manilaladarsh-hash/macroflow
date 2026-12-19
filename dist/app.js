@@ -7126,30 +7126,63 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 </div>
 
                 <div class="insights-grid">
-                    <div class="card" id="ins-calories-card">
-                        <div class="card-head"><h3 class="card-title"><span>Daily Calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
-                        <div class="chart-kpis" id="ins-cal-kpis"></div>
-                        <div class="chart" id="ins-cal-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
+                    <div class="card nut-graph-card" id="ins-calories-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-emerald" aria-hidden="true">${svgIcon('fire')}</span>
+                                <h3 class="card-title"><span>Daily Calories</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-cal-range">last 7 days</span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-3" id="ins-cal-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-cal-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-cal-chart"></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i class="is-dash"></i>Goal</span></div>
                     </div>
 
-                    <div class="card" id="ins-macro-split-card">
-                        <div class="card-head"><h3 class="card-title"><span>Macro Balance</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
-                        <div class="flex items-center gap-4">
-                            <div class="shrink-0" id="ins-split-donut" style="width:86px;height:86px"></div>
-                            <div class="legend flex-1">
-                                <div class="legend-row"><span class="sw" style="background:var(--protein)"></span>Protein<b><span id="pie-protein-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--carbs)"></span>Carbs<b><span id="pie-carbs-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--fat)"></span>Fat<b><span id="pie-fats-pct">0</span>%</b></div>
+                    <div class="card nut-graph-card" id="ins-macro-split-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-sky" aria-hidden="true">${svgIcon('chart-pie')}</span>
+                                <h3 class="card-title"><span>Macro Balance</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-split-range">average, last 7 days</span>
+                        </div>
+                        <div class="macro-split-hero">
+                            <div class="shrink-0 macro-donut-wrap" id="ins-split-donut" style="width:118px;height:118px"></div>
+                            <div class="legend macro-split-legend flex-1 min-w-0">
+                                <div class="legend-row">
+                                    <span class="sw is-pro" style="background:var(--protein)"></span>
+                                    <span class="macro-leg-name"><b>Protein</b><small id="pie-protein-grams" class="num muted">0g / 150g</small></span>
+                                    <span class="macro-leg-vals"><b class="num"><span id="pie-protein-pct">0</span>%</b><em id="pie-protein-delta" class="macro-delta-pill"></em></span>
+                                </div>
+                                <div class="legend-row">
+                                    <span class="sw is-carb" style="background:var(--carbs)"></span>
+                                    <span class="macro-leg-name"><b>Carbs</b><small id="pie-carbs-grams" class="num muted">0g / 200g</small></span>
+                                    <span class="macro-leg-vals"><b class="num"><span id="pie-carbs-pct">0</span>%</b><em id="pie-carbs-delta" class="macro-delta-pill"></em></span>
+                                </div>
+                                <div class="legend-row">
+                                    <span class="sw is-fat" style="background:var(--fat)"></span>
+                                    <span class="macro-leg-name"><b>Fat</b><small id="pie-fats-grams" class="num muted">0g / 65g</small></span>
+                                    <span class="macro-leg-vals"><b class="num"><span id="pie-fats-pct">0</span>%</b><em id="pie-fats-delta" class="macro-delta-pill"></em></span>
+                                </div>
                             </div>
                         </div>
                         <div class="mt-3" id="ins-split-bars"></div>
                     </div>
 
-                    <div class="card" id="ins-protein-card">
-                        <div class="card-head"><h3 class="card-title"><span>Daily Protein</span></h3><span class="small muted" id="ins-protein-target">goal 150 g</span></div>
-                        <div class="chart-kpis" id="ins-protein-kpis"></div>
-                        <div class="chart" id="ins-protein-chart"></div>
+                    <div class="card nut-graph-card" id="ins-protein-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-coral" aria-hidden="true">${svgIcon('drumstick-bite')}</span>
+                                <h3 class="card-title"><span>Daily Protein</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-protein-target">goal 150 g</span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-2" id="ins-protein-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-protein-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-protein-chart"></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Goal hit (90%+)</span><span><i class="is-soft-pro"></i>Below target</span><span><i class="is-dash"></i>Target</span></div>
                     </div>
 
                     <div class="card span-full insights-card" id="nutrition-insights-card">
@@ -7167,13 +7200,18 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         </button>
                     </div>
 
-                    <div class="card span-full" id="ins-tdee-card">
-                        <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('activity')}<span>Daily Calorie Burn</span></h3>
-                                <p class="tiny muted mt-0.5">Learns how many calories your body burns each day</p>
+                    <div class="card span-full nut-graph-card" id="ins-tdee-card">
+                        <div class="card-head nut-tdee-head">
+                            <div class="nut-head-left min-w-0 flex-1">
+                                <span class="nut-head-ico is-amber" aria-hidden="true">${svgIcon('activity')}</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="nut-head-title-row">
+                                        <h3 class="card-title"><span>Daily Calorie Burn</span></h3>
+                                        <span class="badge shrink-0" id="ins-tdee-confidence">Learning</span>
+                                    </div>
+                                    <p class="tiny muted mt-0.5">Learns how many calories your body burns each day</p>
+                                </div>
                             </div>
-                            <span class="badge" id="ins-tdee-confidence">Learning</span>
                         </div>
                         <div id="ins-checkin-banner" class="coaching-banner hidden">
                             <div class="min-w-0 flex-1">
@@ -7185,20 +7223,31 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                 <button type="button" class="btn btn-soft btn-sm" onclick="dismissCoachingCheckIn()">Dismiss</button>
                             </div>
                         </div>
-                        <div class="chart-kpis" id="ins-tdee-kpis"></div>
-                        <div class="chart" id="ins-tdee-chart"></div>
+                        <div class="chart-kpis nut-kpi-2x2" id="ins-tdee-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-tdee-chart"></div>
+                        <div class="chart-legend nut-legend" id="ins-tdee-legend"><span><i class="is-line-amber"></i>Daily Burn</span><span><i class="is-ring-emerald"></i>Daily Eaten</span><span><i class="is-dash"></i>Profile Est.</span></div>
                         <p class="small muted mt-2" id="ins-tdee-note">Learned from your logged meals and weight trend.</p>
                     </div>
 
-                    <div class="card span-full micro-advisor-card" id="ins-micro-advisor-card">
-                        <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('shield-check')}<span id="ins-micro-advisor-title">Vitamins &amp; Minerals (7D)</span></h3>
-                                <p class="small muted mt-0.5" id="micro-score-sub">How well your meals cover 25 essential nutrients</p>
+                    <div class="card span-full micro-advisor-card nut-graph-card" id="ins-micro-advisor-card">
+                        <div class="card-head micro-advisor-head">
+                            <div class="nut-head-left min-w-0 flex-1">
+                                <span class="nut-head-ico is-mint" aria-hidden="true">${svgIcon('shield-check')}</span>
+                                <div class="min-w-0">
+                                    <h3 class="card-title"><span id="ins-micro-advisor-title">Vitamins &amp; Minerals (7D)</span></h3>
+                                    <p class="tiny muted mt-0.5" id="micro-score-sub">How well your meals cover 25 essential nutrients</p>
+                                </div>
                             </div>
-                            <div class="micro-score-pill">
-                                <b class="num" id="micro-score-value">0%</b>
-                                <span>Score</span>
+                            <div class="micro-score-pill micro-score-gauge shrink-0" aria-label="Micronutrient completeness score">
+                                <svg class="micro-score-svg" viewBox="0 0 56 56" aria-hidden="true">
+                                    <circle class="micro-score-track" cx="28" cy="28" r="23" fill="none" stroke-width="5"></circle>
+                                    <circle id="micro-score-ring-arc" class="micro-score-arc is-ok" cx="28" cy="28" r="23" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="144.51" stroke-dashoffset="144.51" transform="rotate(-90 28 28)"></circle>
+                                </svg>
+                                <div class="micro-score-center">
+                                    <b class="num" id="micro-score-value">0%</b>
+                                    <span>Score</span>
+                                </div>
                             </div>
                         </div>
                         <div class="micro-status-strip" id="micro-status-strip" role="group" aria-label="Filter vitamins and minerals by status">
@@ -7250,16 +7299,32 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         </div>
                     </div>
 
-                    <div class="card" id="ins-bal-card">
-                        <div class="card-head"><h3 class="card-title"><span>Eaten vs Burned</span></h3><span class="small muted" id="ins-bal-sub">completed days</span></div>
-                        <div class="chart-kpis" id="ins-bal-kpis"></div>
-                        <div class="chart" id="ins-bal-chart"></div>
-                        <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
+                    <div class="card nut-graph-card" id="ins-bal-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-burn" aria-hidden="true">${svgIcon('scale-balanced')}</span>
+                                <h3 class="card-title"><span>Eaten vs Burned</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-bal-sub">completed days</span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-3" id="ins-bal-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-bal-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-bal-chart"></div>
+                        <div class="chart-legend nut-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span><span><i class="is-ghost-pill"></i>In progress</span></div>
                     </div>
 
-                    <div class="card hidden" id="ins-steps-card">
-                        <div class="card-head"><h3 class="card-title"><span>Steps</span></h3><span class="small muted" id="ins-steps-avg"></span></div>
-                        <div class="chart" id="ins-steps-chart"></div>
+                    <div class="card nut-graph-card hidden" id="ins-steps-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-cyan" aria-hidden="true">${svgIcon('shoe-prints')}</span>
+                                <h3 class="card-title"><span>Steps</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-steps-avg"></span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-3" id="ins-steps-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-steps-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-steps-chart"></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--water)"></i>10k+ goal hit</span><span><i class="is-soft-steps"></i>Under 10k</span><span><i class="is-dash"></i>10k goal</span></div>
                     </div>
 
                     <div class="card nut-collapsible-card is-collapsed" id="ins-summary-card">
@@ -20075,6 +20140,646 @@ steps: act.steps ?? null
 }
 return out;
 }
+function nutFmtCompact(n) {
+const v = Math.round(Number(n) || 0);
+if (Math.abs(v) >= 10000)
+return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+if (Math.abs(v) >= 1000)
+return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+return String(v);
+}
+function nutNiceScale(maxData, goalVal) {
+const rawMax = Math.max(1, Number(maxData) || 0, Number(goalVal) || 0);
+const padded = rawMax * 1.16;
+const exp = Math.pow(10, Math.floor(Math.log10(padded)));
+const frac = padded / exp;
+const niceFrac = frac <= 1.2 ? 1.2 : frac <= 1.5 ? 1.5 : frac <= 2 ? 2 : frac <= 2.5 ? 2.5 : frac <= 3 ? 3 : frac <= 4 ? 4 : frac <= 5 ? 5 : frac <= 6 ? 6 : frac <= 8 ? 8 : 10;
+const yMax = Math.max(2, Math.round(niceFrac * exp));
+return { yMax, mid: Math.round(yMax / 2) };
+}
+function nutPickLabelIndices(count, selectedIdx = -1) {
+const out = new Set();
+if (count <= 0)
+return out;
+if (count <= 9) {
+for (let i = 0; i < count; i++)
+out.add(i);
+return out;
+}
+const step = count <= 16 ? 3 : count <= 31 ? 6 : Math.ceil(count / 5);
+const minGap = count <= 16 ? 2 : Math.max(6, Math.ceil(count / 5));
+for (let i = 0; i < count; i += step) {
+if (count - 1 - i < Math.floor(step * 0.75))
+continue;
+out.add(i);
+}
+out.add(count - 1);
+if (selectedIdx >= 0 && selectedIdx < count) {
+for (const idx of [...out]) {
+if (idx !== selectedIdx && Math.abs(idx - selectedIdx) < minGap) {
+out.delete(idx);
+}
+}
+out.add(selectedIdx);
+}
+return out;
+}
+function nutDayLabelSvg(cx, baseY, label, selected, padL, w, padR) {
+const safeLabel = escapeHTML(label);
+const halfW = Math.max(10, label.length * 3.7 + 5.5);
+const pillW = halfW * 2;
+const minX = Math.max(2, padL - 6);
+const maxX = w - Math.max(2, padR - 2);
+if (selected) {
+const pillX = Math.max(minX, Math.min(maxX - pillW, cx - halfW));
+const textX = pillX + halfW;
+return (`<rect class="nc-day-pill" x="${pillX.toFixed(1)}" y="${(baseY + 6).toFixed(1)}" width="${pillW.toFixed(1)}" height="16" rx="8"/>` +
+`<text class="nc-day-txt is-sel" x="${textX.toFixed(1)}" y="${(baseY + 17.5).toFixed(1)}" text-anchor="middle">${safeLabel}</text>`);
+}
+const textHalf = Math.max(5, label.length * 3.1);
+const clampedX = Math.max(minX + textHalf, Math.min(maxX - textHalf, cx));
+return `<text class="nc-day-txt" x="${clampedX.toFixed(1)}" y="${(baseY + 17.5).toFixed(1)}" text-anchor="middle">${safeLabel}</text>`;
+}
+function nutPickGoalPillX(barTopYs, goalY, padL, plotW, pillW) {
+const candidates = [
+padL + plotW - pillW,
+padL + 2,
+padL + Math.round((plotW - pillW) / 2)
+];
+let bestX = candidates[0];
+let bestScore = -1e9;
+for (const cx of candidates) {
+const left = cx - 4;
+const right = cx + pillW + 4;
+let minClearance = 999;
+for (const b of barTopYs) {
+if (b.xCenter >= left && b.xCenter <= right) {
+const clearance = b.topY - goalY;
+if (clearance < minClearance)
+minClearance = clearance;
+}
+}
+const tieBonus = cx === candidates[0] ? 1.5 : 0;
+const score = minClearance + tieBonus;
+if (score > bestScore) {
+bestScore = score;
+bestX = cx;
+}
+}
+return bestX;
+}
+function nutRoundedBarPath(x, y, w, h, rTop, rBot) {
+const cw = Math.max(0.5, w);
+const ch = Math.max(0.5, h);
+const rt = Math.min(rTop, cw / 2, ch / 2);
+const rb = Math.min(rBot, cw / 2, ch / 2);
+const x2 = x + cw;
+const y2 = y + ch;
+return [
+`M${(x + rt).toFixed(2)},${y.toFixed(2)}`,
+`H${(x2 - rt).toFixed(2)}`,
+rt > 0 ? `A${rt.toFixed(2)},${rt.toFixed(2)} 0 0 1 ${x2.toFixed(2)},${(y + rt).toFixed(2)}` : '',
+`V${(y2 - rb).toFixed(2)}`,
+rb > 0 ? `A${rb.toFixed(2)},${rb.toFixed(2)} 0 0 1 ${(x2 - rb).toFixed(2)},${y2.toFixed(2)}` : '',
+`H${(x + rb).toFixed(2)}`,
+rb > 0 ? `A${rb.toFixed(2)},${rb.toFixed(2)} 0 0 1 ${x.toFixed(2)},${(y2 - rb).toFixed(2)}` : '',
+`V${(y + rt).toFixed(2)}`,
+rt > 0 ? `A${rt.toFixed(2)},${rt.toFixed(2)} 0 0 1 ${(x + rt).toFixed(2)},${y.toFixed(2)}` : '',
+'Z'
+]
+.filter(Boolean)
+.join(' ');
+}
+function nutMonotoneSplinePath(pts) {
+if (!pts.length)
+return '';
+if (pts.length === 1)
+return `M${pts[0].x.toFixed(2)},${pts[0].y.toFixed(2)}`;
+if (pts.length === 2) {
+return `M${pts[0].x.toFixed(2)},${pts[0].y.toFixed(2)} L${pts[1].x.toFixed(2)},${pts[1].y.toFixed(2)}`;
+}
+const n = pts.length;
+const dx = [];
+const dy = [];
+const slope = [];
+for (let i = 0; i < n - 1; i++) {
+const ddx = Math.max(0.001, pts[i + 1].x - pts[i].x);
+const ddy = pts[i + 1].y - pts[i].y;
+dx.push(ddx);
+dy.push(ddy);
+slope.push(ddy / ddx);
+}
+const tangents = new Array(n).fill(0);
+tangents[0] = slope[0];
+tangents[n - 1] = slope[n - 2];
+for (let i = 1; i < n - 1; i++) {
+if (slope[i - 1] * slope[i] <= 0) {
+tangents[i] = 0;
+}
+else {
+const w1 = 2 * dx[i] + dx[i - 1];
+const w2 = dx[i] + 2 * dx[i - 1];
+tangents[i] = (w1 + w2) / (w1 / slope[i - 1] + w2 / slope[i]);
+}
+}
+const cmds = [`M${pts[0].x.toFixed(2)},${pts[0].y.toFixed(2)}`];
+for (let i = 0; i < n - 1; i++) {
+const h = dx[i] / 3;
+const c1x = pts[i].x + h;
+const c1y = pts[i].y + tangents[i] * h;
+const c2x = pts[i + 1].x - h;
+const c2y = pts[i + 1].y - tangents[i + 1] * h;
+cmds.push(`C${c1x.toFixed(2)},${c1y.toFixed(2)} ${c2x.toFixed(2)},${c2y.toFixed(2)} ${pts[i + 1].x.toFixed(2)},${pts[i + 1].y.toFixed(2)}`);
+}
+return cmds.join(' ');
+}
+function nutStackedCaloriesSvg(width, height, series, goal) {
+const w = Math.max(250, Math.round(width || 320));
+const h = Math.max(148, Math.round(height || 176));
+const padL = 34;
+const padR = 8;
+const padT = 22;
+const padB = 26;
+const plotW = Math.max(120, w - padL - padR);
+const plotH = Math.max(70, h - padT - padB);
+const baseY = padT + plotH;
+const maxKcal = series.reduce((m, d) => Math.max(m, Number(d.kcal) || 0), 0);
+const { yMax, mid } = nutNiceScale(maxKcal, goal);
+const yOf = (val) => baseY - (Math.max(0, val) / yMax) * plotH;
+const n = Math.max(1, series.length);
+const slotW = plotW / n;
+const barW = Math.max(5, Math.min(28, slotW * (n <= 7 ? 0.54 : n <= 14 ? 0.62 : 0.72)));
+const selIdx = series.findIndex((d) => Boolean(d.selected));
+const labelIdx = nutPickLabelIndices(n, selIdx);
+const segGap = n <= 14 ? 1.5 : 0.8;
+const barR = Math.min(6, barW / 2.2);
+const defs = `<defs>
+        <linearGradient id="nc-cal-pro" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></linearGradient>
+        <linearGradient id="nc-cal-carb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
+        <linearGradient id="nc-cal-fat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+        <linearGradient id="nc-cal-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(52,211,153,0.16)"/><stop offset="100%" stop-color="rgba(52,211,153,0.02)"/></linearGradient>
+    </defs>`;
+const gridParts = [];
+for (const tick of [0, mid, yMax]) {
+const y = yOf(tick);
+gridParts.push(`<line class="${tick === 0 ? 'nc-baseline' : 'nc-grid-line'}" x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}"/>`, `<text class="nc-axis-txt" x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end">${tick === 0 ? '0' : nutFmtCompact(tick)}</text>`);
+}
+const barTops = [];
+const barParts = [];
+let selectedTopInfo = null;
+series.forEach((d, i) => {
+const cx = padL + slotW * (i + 0.5);
+const bx = cx - barW / 2;
+const safeKey = escapeHTML(d.key);
+const title = d.kcal > 0
+? `${d.title} · ${Math.round(d.kcal).toLocaleString('en-US')} / ${Math.round(d.goal).toLocaleString('en-US')} kcal · ${Math.round(d.protein)}g P · ${Math.round(d.carbs)}g C · ${Math.round(d.fats)}g F`
+: `${d.title} · No meals logged`;
+const spotlight = d.selected
+? `<rect x="${(cx - Math.min(slotW * 0.44, barW * 0.85)).toFixed(1)}" y="${padT}" width="${(Math.min(slotW * 0.44, barW * 0.85) * 2).toFixed(1)}" height="${plotH.toFixed(1)}" rx="9" fill="url(#nc-cal-spot)"/>`
+: '';
+const rawP = Math.max(0, d.protein * 4);
+const rawC = Math.max(0, d.carbs * 4);
+const rawF = Math.max(0, d.fats * 9);
+const rawSum = rawP + rawC + rawF;
+const totalKcal = Math.max(0, Number(d.kcal) || 0);
+const segVals = totalKcal > 0
+? rawSum > 0
+? [
+{ val: (rawP / rawSum) * totalKcal, fill: 'url(#nc-cal-pro)' },
+{ val: (rawC / rawSum) * totalKcal, fill: 'url(#nc-cal-carb)' },
+{ val: (rawF / rawSum) * totalKcal, fill: 'url(#nc-cal-fat)' }
+].filter((s) => s.val > 0.5)
+: [{ val: totalKcal, fill: 'url(#nc-cal-carb)' }]
+: [];
+const segPaths = [];
+let topY = baseY;
+if (segVals.length > 0) {
+const totalH = Math.max(4, baseY - yOf(totalKcal));
+const usableH = Math.max(3, totalH - segGap * Math.max(0, segVals.length - 1));
+let curBottom = baseY;
+segVals.forEach((seg, sIdx) => {
+const segH = Math.max(2, (seg.val / totalKcal) * usableH);
+const segTop = curBottom - segH;
+const isBot = sIdx === 0;
+const isTop = sIdx === segVals.length - 1;
+const pathD = nutRoundedBarPath(bx, segTop, barW, segH, isTop ? barR : 1.5, isBot ? Math.min(3, barR) : 1.5);
+segPaths.push(`<path d="${pathD}" fill="${seg.fill}"/>`);
+if (isTop) {
+segPaths.push(`<line x1="${(bx + 2).toFixed(1)}" y1="${(segTop + 1.1).toFixed(1)}" x2="${(bx + barW - 2).toFixed(1)}" y2="${(segTop + 1.1).toFixed(1)}" stroke="rgba(255,255,255,0.42)" stroke-width="1" stroke-linecap="round"/>`);
+topY = segTop;
+}
+curBottom = segTop - segGap;
+});
+barTops.push({ xCenter: cx, topY });
+if (d.selected && n <= 14) {
+selectedTopInfo = { x: cx, y: topY, text: nutFmtCompact(totalKcal) };
+}
+}
+else {
+segPaths.push(`<rect x="${bx.toFixed(1)}" y="${(baseY - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1.5" class="nc-ghost-bar"/>`);
+}
+const showLbl = d.selected || labelIdx.has(i);
+const dayLblSvg = showLbl
+? nutDayLabelSvg(cx, baseY, d.label, Boolean(d.selected), padL, w, padR)
+: '';
+barParts.push(`<g class="nc-hit" role="button" tabindex="0" aria-label="${escapeHTML(title)}" onclick="selectInsightsDay('${safeKey}')">` +
+`<title>${escapeHTML(title)}</title>` +
+spotlight +
+segPaths.join('') +
+dayLblSvg +
+`<rect x="${(padL + slotW * i).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${(plotH + padB).toFixed(1)}" fill="transparent"/>` +
+`</g>`);
+});
+let goalSvg = '';
+let goalPillBox = null;
+if (goal > 0) {
+const gy = yOf(goal);
+const pillText = `Goal ${nutFmtCompact(goal)}`;
+const pillW = Math.max(54, pillText.length * 5.8 + 14);
+const pillH = 16;
+const pillX = nutPickGoalPillX(barTops, gy, padL, plotW, pillW);
+const pillY = Math.max(2, gy - pillH - 3);
+goalPillBox = { x1: pillX - 3, x2: pillX + pillW + 3, y1: pillY - 2, y2: pillY + pillH + 2 };
+goalSvg =
+`<line class="nc-goal-line" x1="${padL}" y1="${gy.toFixed(1)}" x2="${w - padR}" y2="${gy.toFixed(1)}"/>` +
+`<rect class="nc-goal-pill-bg" x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="8"/>` +
+`<text class="nc-goal-pill-txt" x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 11.2).toFixed(1)}" text-anchor="middle">${escapeHTML(pillText)}</text>`;
+}
+let selValSvg = '';
+if (selectedTopInfo) {
+const info = selectedTopInfo;
+const ty = Math.max(12, info.y - 6);
+const collidesGoal = goalPillBox !== null &&
+info.x >= goalPillBox.x1 - 14 &&
+info.x <= goalPillBox.x2 + 14 &&
+ty >= goalPillBox.y1 - 4 &&
+ty <= goalPillBox.y2 + 10;
+if (!collidesGoal) {
+selValSvg = `<text class="nc-val-txt" x="${info.x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle">${escapeHTML(info.text)}</text>`;
+}
+}
+return `<svg class="nut-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Daily calories stacked bar chart">${defs}${gridParts.join('')}${barParts.join('')}${goalSvg}${selValSvg}</svg>`;
+}
+function nutSingleMetricBarSvg(opts) {
+const w = Math.max(250, Math.round(opts.width || 320));
+const h = Math.max(142, Math.round(opts.height || 168));
+const padL = 34;
+const padR = 8;
+const padT = 22;
+const padB = 26;
+const plotW = Math.max(120, w - padL - padR);
+const plotH = Math.max(68, h - padT - padB);
+const baseY = padT + plotH;
+const maxVal = opts.items.reduce((m, d) => Math.max(m, Number(d.value) || 0), 0);
+const { yMax, mid } = nutNiceScale(maxVal, opts.goal);
+const yOf = (val) => baseY - (Math.max(0, val) / yMax) * plotH;
+const n = Math.max(1, opts.items.length);
+const slotW = plotW / n;
+const barW = Math.max(5, Math.min(28, slotW * (n <= 7 ? 0.54 : n <= 14 ? 0.62 : 0.72)));
+const barR = Math.min(7, barW / 2.1);
+const selIdx = opts.items.findIndex((d) => Boolean(d.selected));
+const labelIdx = nutPickLabelIndices(n, selIdx);
+const px = opts.idPrefix;
+const isPro = opts.theme === 'protein';
+const defs = isPro
+? `<defs>
+            <linearGradient id="${px}-hit" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></linearGradient>
+            <linearGradient id="${px}-low" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(251,113,133,0.44)"/><stop offset="100%" stop-color="rgba(225,29,72,0.18)"/></linearGradient>
+            <linearGradient id="${px}-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(251,113,133,0.16)"/><stop offset="100%" stop-color="rgba(251,113,133,0.02)"/></linearGradient>
+          </defs>`
+: `<defs>
+            <linearGradient id="${px}-hit" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>
+            <linearGradient id="${px}-low" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(56,189,248,0.52)"/><stop offset="100%" stop-color="rgba(2,132,199,0.22)"/></linearGradient>
+            <linearGradient id="${px}-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(56,189,248,0.16)"/><stop offset="100%" stop-color="rgba(56,189,248,0.02)"/></linearGradient>
+          </defs>`;
+const gridParts = [];
+for (const tick of [0, mid, yMax]) {
+const y = yOf(tick);
+gridParts.push(`<line class="${tick === 0 ? 'nc-baseline' : 'nc-grid-line'}" x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}"/>`, `<text class="nc-axis-txt" x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end">${tick === 0 ? '0' : nutFmtCompact(tick)}</text>`);
+}
+const barTops = [];
+const barParts = [];
+let selectedTopInfo = null;
+const dotColor = isPro ? '#fda4af' : '#6ee7b7';
+const lowRim = isPro ? 'rgba(251,113,133,0.58)' : 'rgba(56,189,248,0.58)';
+opts.items.forEach((item, i) => {
+const cx = padL + slotW * (i + 0.5);
+const bx = cx - barW / 2;
+const safeKey = escapeHTML(item.key);
+const spotlight = item.selected
+? `<rect x="${(cx - Math.min(slotW * 0.44, barW * 0.85)).toFixed(1)}" y="${padT}" width="${(Math.min(slotW * 0.44, barW * 0.85) * 2).toFixed(1)}" height="${plotH.toFixed(1)}" rx="9" fill="url(#${px}-spot)"/>`
+: '';
+let barEl = '';
+if (item.value > 0) {
+const topY = yOf(item.value);
+const bh = Math.max(4, baseY - topY);
+const pathD = nutRoundedBarPath(bx, topY, barW, bh, barR, Math.min(3, barR));
+const fillRef = item.hitGoal ? `url(#${px}-hit)` : `url(#${px}-low)`;
+const rimStroke = item.hitGoal ? 'rgba(255,255,255,0.42)' : lowRim;
+const hitDot = item.hitGoal && n <= 14 && !item.selected
+? `<circle cx="${cx.toFixed(1)}" cy="${Math.max(padT - 5, topY - 6).toFixed(1)}" r="2.2" fill="${dotColor}"/>`
+: '';
+barEl =
+`<path d="${pathD}" fill="${fillRef}"${item.hitGoal ? '' : ` stroke="${lowRim}" stroke-width="0.9"`}/>` +
+`<line x1="${(bx + 2.2).toFixed(1)}" y1="${(topY + 1.2).toFixed(1)}" x2="${(bx + barW - 2.2).toFixed(1)}" y2="${(topY + 1.2).toFixed(1)}" stroke="${rimStroke}" stroke-width="1" stroke-linecap="round"/>` +
+hitDot;
+barTops.push({ xCenter: cx, topY });
+if (item.selected && n <= 14) {
+const vText = opts.theme === 'steps'
+? nutFmtCompact(item.value)
+: `${Math.round(item.value)}${opts.unitSuffix || ''}`;
+selectedTopInfo = { x: cx, y: topY, text: vText };
+}
+}
+else {
+barEl = `<rect x="${bx.toFixed(1)}" y="${(baseY - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1.5" class="nc-ghost-bar"/>`;
+}
+const showLbl = item.selected || labelIdx.has(i);
+const dayLblSvg = showLbl
+? nutDayLabelSvg(cx, baseY, item.label, Boolean(item.selected), padL, w, padR)
+: '';
+barParts.push(`<g class="nc-hit" role="button" tabindex="0" aria-label="${escapeHTML(item.title)}" onclick="selectInsightsDay('${safeKey}')">` +
+`<title>${escapeHTML(item.title)}</title>` +
+spotlight +
+barEl +
+dayLblSvg +
+`<rect x="${(padL + slotW * i).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${(plotH + padB).toFixed(1)}" fill="transparent"/>` +
+`</g>`);
+});
+let goalSvg = '';
+let goalPillBox = null;
+if (opts.goal > 0) {
+const gy = yOf(opts.goal);
+const pillW = Math.max(54, opts.goalText.length * 5.8 + 14);
+const pillH = 16;
+const pillX = nutPickGoalPillX(barTops, gy, padL, plotW, pillW);
+const pillY = Math.max(2, gy - pillH - 3);
+goalPillBox = { x1: pillX - 3, x2: pillX + pillW + 3, y1: pillY - 2, y2: pillY + pillH + 2 };
+goalSvg =
+`<line class="nc-goal-line" x1="${padL}" y1="${gy.toFixed(1)}" x2="${w - padR}" y2="${gy.toFixed(1)}"/>` +
+`<rect class="nc-goal-pill-bg" x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="8"/>` +
+`<text class="nc-goal-pill-txt" x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 11.2).toFixed(1)}" text-anchor="middle">${escapeHTML(opts.goalText)}</text>`;
+}
+let selValSvg = '';
+if (selectedTopInfo) {
+const info = selectedTopInfo;
+const ty = Math.max(12, info.y - 6);
+const collidesGoal = goalPillBox !== null &&
+info.x >= goalPillBox.x1 - 14 &&
+info.x <= goalPillBox.x2 + 14 &&
+ty >= goalPillBox.y1 - 4 &&
+ty <= goalPillBox.y2 + 10;
+if (!collidesGoal) {
+selValSvg = `<text class="nc-val-txt" x="${info.x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle">${escapeHTML(info.text)}</text>`;
+}
+}
+return `<svg class="nut-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHTML(opts.theme)} daily bar chart">${defs}${gridParts.join('')}${barParts.join('')}${goalSvg}${selValSvg}</svg>`;
+}
+function nutAdaptiveBurnSplineSvg(width, height, points, baselineTdee) {
+const w = Math.max(250, Math.round(width || 320));
+const h = Math.max(150, Math.round(height || 172));
+const padL = 36;
+const padR = 12;
+const padT = 22;
+const padB = 26;
+const plotW = Math.max(120, w - padL - padR);
+const plotH = Math.max(70, h - padT - padB);
+const baseY = padT + plotH;
+const allVals = [];
+points.forEach((p) => {
+if (p.burn > 0)
+allVals.push(p.burn);
+if (p.intake !== null && p.intake > 0)
+allVals.push(p.intake);
+});
+if (baselineTdee > 0)
+allVals.push(baselineTdee);
+const rawMin = allVals.length ? Math.min(...allVals) : 1500;
+const rawMax = allVals.length ? Math.max(...allVals) : 2800;
+const span = Math.max(300, rawMax - rawMin);
+const yMin = Math.max(0, Math.floor((rawMin - span * 0.18) / 100) * 100);
+const yMax = Math.ceil((rawMax + span * 0.22) / 100) * 100;
+const yMid = Math.round((yMin + yMax) / 2);
+const yOf = (val) => baseY - ((Math.max(yMin, Math.min(yMax, val)) - yMin) / Math.max(1, yMax - yMin)) * plotH;
+const n = Math.max(1, points.length);
+const xOf = (i) => n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+const selIdx = points.findIndex((p) => Boolean(p.selected));
+const labelIdx = nutPickLabelIndices(n, selIdx);
+const defs = `<defs>
+        <linearGradient id="nc-tdee-stroke" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fcd34d"/><stop offset="55%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#fb923c"/></linearGradient>
+        <linearGradient id="nc-tdee-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(251,191,36,0.28)"/><stop offset="65%" stop-color="rgba(245,158,11,0.07)"/><stop offset="100%" stop-color="rgba(245,158,11,0)"/></linearGradient>
+        <linearGradient id="nc-tdee-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(251,191,36,0.18)"/><stop offset="100%" stop-color="rgba(251,191,36,0.01)"/></linearGradient>
+    </defs>`;
+const gridParts = [];
+for (const tick of [yMin, yMid, yMax]) {
+const y = yOf(tick);
+gridParts.push(`<line class="${tick === yMin ? 'nc-baseline' : 'nc-grid-line'}" x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}"/>`, `<text class="nc-axis-txt" x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end">${nutFmtCompact(tick)}</text>`);
+}
+const burnCoords = points.map((p, i) => ({ x: xOf(i), y: yOf(p.burn) }));
+const intakeCoords = points
+.map((p, i) => (p.intake !== null ? { x: xOf(i), y: yOf(p.intake), i } : null))
+.filter((v) => v !== null);
+const burnCurveD = nutMonotoneSplinePath(burnCoords);
+const areaD = burnCoords.length >= 2
+? `${burnCurveD} L${burnCoords[burnCoords.length - 1].x.toFixed(2)},${baseY.toFixed(2)} L${burnCoords[0].x.toFixed(2)},${baseY.toFixed(2)} Z`
+: '';
+const intakeCurveD = intakeCoords.length >= 2 ? nutMonotoneSplinePath(intakeCoords) : '';
+const stemParts = [];
+const dotParts = [];
+const hitParts = [];
+const slotW = plotW / n;
+points.forEach((p, i) => {
+const cx = xOf(i);
+const by = yOf(p.burn);
+const iy = p.intake !== null ? yOf(p.intake) : null;
+const safeKey = escapeHTML(p.key);
+const title = `${p.fullDate} · Burn ${p.burn.toLocaleString('en-US')} kcal${p.intake !== null ? ` · Eaten ${p.intake.toLocaleString('en-US')} kcal` : ''}`;
+if (p.selected) {
+stemParts.push(`<rect x="${(cx - 10).toFixed(1)}" y="${padT}" width="20" height="${plotH.toFixed(1)}" rx="10" fill="url(#nc-tdee-spot)"/>`, `<line x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="rgba(251,191,36,0.34)" stroke-width="1" stroke-dasharray="2 3"/>`);
+}
+if (iy !== null) {
+const isDef = (p.intake || 0) <= p.burn;
+stemParts.push(`<line x1="${cx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${iy.toFixed(1)}" stroke="${isDef ? 'rgba(52,211,153,0.34)' : 'rgba(251,113,133,0.38)'}" stroke-width="${p.selected ? '2' : '1.25'}" stroke-linecap="round"/>`);
+dotParts.push(`<circle cx="${cx.toFixed(1)}" cy="${iy.toFixed(1)}" r="${p.selected ? '4.8' : '3.6'}" class="nc-dot-core" stroke="#34d399" stroke-width="${p.selected ? '2.4' : '1.9'}"/>`);
+}
+if (p.selected || n <= 10) {
+dotParts.push(`<circle cx="${cx.toFixed(1)}" cy="${by.toFixed(1)}" r="${p.selected ? '4.5' : '2.6'}" fill="#fbbf24" stroke="${p.selected ? '#ffffff' : 'rgba(15,23,42,0.7)'}" stroke-width="${p.selected ? '1.8' : '1'}"/>`);
+}
+const showLbl = p.selected || labelIdx.has(i);
+const dayLblSvg = showLbl
+? nutDayLabelSvg(cx, baseY, p.label, Boolean(p.selected), padL, w, padR)
+: '';
+const hitX = n === 1 ? padL : Math.max(padL, cx - slotW / 2);
+const hitW = n === 1 ? plotW : Math.min(w - padR - hitX, slotW);
+hitParts.push(`<g class="nc-hit" role="button" tabindex="0" aria-label="${escapeHTML(title)}" onclick="selectInsightsDay('${safeKey}')">` +
+`<title>${escapeHTML(title)}</title>` +
+dayLblSvg +
+`<rect x="${hitX.toFixed(1)}" y="${padT}" width="${Math.max(12, hitW).toFixed(1)}" height="${(plotH + padB).toFixed(1)}" fill="transparent"/>` +
+`</g>`);
+});
+let refSvg = '';
+if (baselineTdee > 0) {
+const gy = yOf(baselineTdee);
+const pillText = `Profile ${nutFmtCompact(baselineTdee)}`;
+const pillW = Math.max(66, pillText.length * 5.6 + 14);
+const pillH = 16;
+const curveBarTops = burnCoords.map((pt) => ({ xCenter: pt.x, topY: pt.y }));
+const pillX = nutPickGoalPillX(curveBarTops, gy, padL, plotW, pillW);
+const pillY = Math.max(2, gy - pillH - 3);
+refSvg =
+`<line class="nc-goal-line" x1="${padL}" y1="${gy.toFixed(1)}" x2="${w - padR}" y2="${gy.toFixed(1)}"/>` +
+`<rect class="nc-goal-pill-bg" x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="8"/>` +
+`<text class="nc-goal-pill-txt" x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 11.2).toFixed(1)}" text-anchor="middle">${escapeHTML(pillText)}</text>`;
+}
+return (`<svg class="nut-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Daily calorie burn trend chart">` +
+defs +
+gridParts.join('') +
+(areaD ? `<path d="${areaD}" fill="url(#nc-tdee-area)"/>` : '') +
+refSvg +
+stemParts.join('') +
+(intakeCurveD
+? `<path d="${intakeCurveD}" fill="none" stroke="rgba(52,211,153,0.52)" stroke-width="1.6" stroke-dasharray="3 3" stroke-linecap="round"/>`
+: '') +
+`<path d="${burnCurveD}" fill="none" stroke="url(#nc-tdee-stroke)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+dotParts.join('') +
+hitParts.join('') +
+`</svg>`);
+}
+function nutPairedBalanceSvg(width, height, series, todayKey) {
+const w = Math.max(250, Math.round(width || 320));
+const h = Math.max(150, Math.round(height || 174));
+const padL = 34;
+const padR = 8;
+const padT = 22;
+const padB = 26;
+const plotW = Math.max(120, w - padL - padR);
+const plotH = Math.max(70, h - padT - padB);
+const baseY = padT + plotH;
+let maxVal = 0;
+const rows = series.map((d) => {
+const isTodayPending = d.key >= todayKey;
+const eaten = !isTodayPending && d.burned ? Math.round(d.kcal) : 0;
+const burned = !isTodayPending && d.burned ? Math.round(d.burned) : 0;
+maxVal = Math.max(maxVal, eaten, burned);
+return { d, eaten, burned, isTodayPending };
+});
+const { yMax, mid } = nutNiceScale(maxVal, null);
+const yOf = (val) => baseY - (Math.max(0, val) / yMax) * plotH;
+const n = Math.max(1, rows.length);
+const slotW = plotW / n;
+const pairGap = n <= 10 ? 2.5 : 1.2;
+const singleW = Math.max(3, Math.min(14, (slotW * (n <= 7 ? 0.68 : 0.74) - pairGap) / 2));
+const barR = Math.min(5, singleW / 2);
+const selIdx = rows.findIndex((r) => Boolean(r.d.selected));
+const labelIdx = nutPickLabelIndices(n, selIdx);
+const defs = `<defs>
+        <linearGradient id="nc-bal-eat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient>
+        <linearGradient id="nc-bal-burn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#ea580c"/></linearGradient>
+        <linearGradient id="nc-bal-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,0.11)"/><stop offset="100%" stop-color="rgba(255,255,255,0.01)"/></linearGradient>
+    </defs>`;
+const gridParts = [];
+for (const tick of [0, mid, yMax]) {
+const y = yOf(tick);
+gridParts.push(`<line class="${tick === 0 ? 'nc-baseline' : 'nc-grid-line'}" x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}"/>`, `<text class="nc-axis-txt" x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end">${tick === 0 ? '0' : nutFmtCompact(tick)}</text>`);
+}
+const barParts = [];
+rows.forEach(({ d, eaten, burned, isTodayPending }, i) => {
+const cx = padL + slotW * (i + 0.5);
+const totalPairW = singleW * 2 + pairGap;
+const x1 = cx - totalPairW / 2;
+const x2 = x1 + singleW + pairGap;
+const safeKey = escapeHTML(d.key);
+const diff = eaten - burned;
+const title = eaten > 0 && burned > 0
+? `${d.title} · Eaten ${eaten.toLocaleString('en-US')} kcal · Burned ${burned.toLocaleString('en-US')} kcal · Net ${diff >= 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('en-US')} kcal`
+: isTodayPending
+? `${d.title} · Today in progress`
+: `${d.title} · No burn data`;
+const spotlight = d.selected
+? `<rect x="${(cx - Math.min(slotW * 0.46, totalPairW * 0.66)).toFixed(1)}" y="${padT}" width="${(Math.min(slotW * 0.46, totalPairW * 0.66) * 2).toFixed(1)}" height="${plotH.toFixed(1)}" rx="9" fill="url(#nc-bal-spot)"/>`
+: '';
+let innerBars = '';
+if (eaten > 0 && burned > 0) {
+const y1 = yOf(eaten);
+const y2 = yOf(burned);
+const h1 = Math.max(4, baseY - y1);
+const h2 = Math.max(4, baseY - y2);
+innerBars =
+`<path d="${nutRoundedBarPath(x1, y1, singleW, h1, barR, 2)}" fill="url(#nc-bal-eat)"/>` +
+`<line x1="${(x1 + 1.5).toFixed(1)}" y1="${(y1 + 1).toFixed(1)}" x2="${(x1 + singleW - 1.5).toFixed(1)}" y2="${(y1 + 1).toFixed(1)}" stroke="rgba(255,255,255,0.4)" stroke-width="0.9" stroke-linecap="round"/>` +
+`<path d="${nutRoundedBarPath(x2, y2, singleW, h2, barR, 2)}" fill="url(#nc-bal-burn)"/>` +
+`<line x1="${(x2 + 1.5).toFixed(1)}" y1="${(y2 + 1).toFixed(1)}" x2="${(x2 + singleW - 1.5).toFixed(1)}" y2="${(y2 + 1).toFixed(1)}" stroke="rgba(255,255,255,0.4)" stroke-width="0.9" stroke-linecap="round"/>`;
+if (n <= 8) {
+const topY = Math.min(y1, y2);
+const deltaStr = `${diff > 0 ? '+' : '−'}${Math.abs(diff) >= 1000 ? nutFmtCompact(Math.abs(diff)) : Math.abs(diff)}`;
+innerBars += `<text class="nc-delta-txt ${diff <= 0 ? 'is-def' : 'is-sur'}" x="${cx.toFixed(1)}" y="${Math.max(12, topY - 6).toFixed(1)}" text-anchor="middle">${deltaStr}</text>`;
+}
+}
+else if (isTodayPending) {
+const ghostH = Math.round(plotH * 0.42);
+const gy = baseY - ghostH;
+innerBars =
+`<rect x="${x1.toFixed(1)}" y="${gy.toFixed(1)}" width="${totalPairW.toFixed(1)}" height="${ghostH}" rx="5" class="nc-ghost-bar"/>` +
+(n <= 8
+? `<text class="nc-axis-txt" x="${cx.toFixed(1)}" y="${(gy - 5).toFixed(1)}" text-anchor="middle">live</text>`
+: '');
+}
+else {
+innerBars = `<rect x="${x1.toFixed(1)}" y="${(baseY - 3).toFixed(1)}" width="${totalPairW.toFixed(1)}" height="3" rx="1.5" class="nc-ghost-bar"/>`;
+}
+const showLbl = d.selected || labelIdx.has(i);
+const dayLblSvg = showLbl
+? nutDayLabelSvg(cx, baseY, d.label, Boolean(d.selected), padL, w, padR)
+: '';
+barParts.push(`<g class="nc-hit" role="button" tabindex="0" aria-label="${escapeHTML(title)}" onclick="selectInsightsDay('${safeKey}')">` +
+`<title>${escapeHTML(title)}</title>` +
+spotlight +
+innerBars +
+dayLblSvg +
+`<rect x="${(padL + slotW * i).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${(plotH + padB).toFixed(1)}" fill="transparent"/>` +
+`</g>`);
+});
+return `<svg class="nut-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Calories eaten versus burned chart">${defs}${gridParts.join('')}${barParts.join('')}</svg>`;
+}
+function nutMacroDonutSvg(kcalP, kcalC, kcalF, avgDailyKcal) {
+const size = 118;
+const cx = size / 2;
+const cy = size / 2;
+const r = 45;
+const sw = 12.5;
+const circ = 2 * Math.PI * r;
+const total = Math.max(0, kcalP + kcalC + kcalF);
+const defs = `<defs>
+        <linearGradient id="nc-dn-pro" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></linearGradient>
+        <linearGradient id="nc-dn-carb" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
+        <linearGradient id="nc-dn-fat" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+    </defs>`;
+const arcs = [];
+if (total > 0) {
+const parts = [
+{ val: kcalP, stroke: 'url(#nc-dn-pro)' },
+{ val: kcalC, stroke: 'url(#nc-dn-carb)' },
+{ val: kcalF, stroke: 'url(#nc-dn-fat)' }
+].filter((p) => p.val > 0);
+const gapPx = parts.length > 1 ? 15 : 0;
+let offsetPx = 0;
+parts.forEach((part) => {
+const frac = part.val / total;
+const segLen = Math.max(3, frac * circ - gapPx);
+arcs.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${part.stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${(circ - segLen).toFixed(2)}" stroke-dashoffset="${(-offsetPx).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`);
+offsetPx += frac * circ;
+});
+}
+const kcalDisplay = avgDailyKcal > 0 ? Math.round(avgDailyKcal).toLocaleString('en-US') : '—';
+return (`<svg class="nut-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Macro split donut chart">` +
+defs +
+`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="${sw}"/>` +
+`<circle cx="${cx}" cy="${cy}" r="${r - sw / 2 - 4}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>` +
+arcs.join('') +
+`<text x="${cx}" y="${cy - 1}" text-anchor="middle" style="font-size:17px;font-weight:800;fill:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-0.03em">${escapeHTML(kcalDisplay)}</text>` +
+`<text x="${cx}" y="${cy + 13}" text-anchor="middle" style="font-size:9px;font-weight:700;fill:var(--muted);text-transform:uppercase;letter-spacing:0.06em">kcal / day</text>` +
+`</svg>`);
+}
 function coachingConfidenceLabel(conf) {
 switch (conf) {
 case 'high':
@@ -20281,7 +20986,7 @@ kpisEl.innerHTML = kpisHtml([
 value: fmt(report.estimatedTdee),
 unit: 'kcal',
 label: 'daily burn',
-tone: 'var(--ai)'
+tone: 'var(--nut-burn-ink)'
 },
 {
 value: fmt(report.baselineTdee),
@@ -20302,42 +21007,44 @@ tone: 'var(--ink-kcal)'
 ]);
 }
 const chartEl = byId('ins-tdee-chart');
+const calloutEl = byId('ins-tdee-callout');
+const legendEl = byId('ins-tdee-legend');
 if (chartEl) {
 if (report.loggedDays < 4 || report.weighInCount < 2 || report.series.length < 2) {
 const msg = `Still learning (${Math.min(report.loggedDays, 4)}/4 food days, ${Math.min(report.weighInCount, 2)}/2 weigh-ins). Keep logging meals and weight to unlock your personal burn chart.`;
 chartEl.innerHTML = chartEmpty('activity', msg);
+calloutEl?.classList.add('hidden');
+legendEl?.classList.add('hidden');
 }
 else {
 const windowDays = Math.max(7, appState.insightsRange || 7);
 const visible = report.series.slice(-windowDays);
+const selectedKey = appState.currentDate || localDateKey();
 const points = visible.map((pt) => {
 const d = parseLocalDate(pt.date);
 const hasIntake = typeof pt.intake === 'number' && Number.isFinite(pt.intake) && pt.intake > 0;
 return {
 key: pt.date,
-date: pt.date,
-label: `${d.getMonth() + 1}/${d.getDate()}`,
-title: `${formatDateShort(pt.date)} · Daily burn ${fmt(pt.tdee)} kcal${hasIntake ? ` · Eaten ${fmt(pt.intake)} kcal` : ''}`,
-raw: hasIntake ? pt.intake : null,
-value: hasIntake ? pt.intake : NaN,
-trend: pt.tdee
+label: visible.length <= 7
+? d.toLocaleDateString('en-US', { weekday: 'narrow' })
+: `${d.getMonth() + 1}/${d.getDate()}`,
+fullDate: formatDateShort(pt.date),
+burn: Math.round(pt.tdee),
+intake: hasIntake ? Math.round(pt.intake) : null,
+selected: pt.date === selectedKey
 };
 });
-const cfg = {
-width: chartWidthOf(chartEl),
-height: 132,
-points,
-rawColor: 'var(--ink-kcal)',
-dotColor: 'var(--ink-kcal)',
-trendColor: 'var(--ai)',
-color: 'var(--ai)',
-areaOpacity: 0.11,
-fill: true,
-goal: report.baselineTdee,
-goalLabel: 'Estimate',
-onTap: 'selectInsightsDay'
-};
-chartEl.innerHTML = lineChartSvg(cfg);
+const activePt = points.find((p) => p.selected) || points[points.length - 1];
+if (calloutEl && activePt) {
+const netVal = activePt.intake !== null ? activePt.intake - activePt.burn : null;
+const netPill = netVal !== null
+? `<span class="nut-callout-badge ${netVal <= 0 ? 'is-deficit' : 'is-surplus'}">${netVal > 0 ? '+' : '−'}${fmt(Math.abs(netVal))} net</span>`
+: '<span class="nut-callout-badge">Burn only</span>';
+calloutEl.innerHTML = `<span class="nut-callout-date">${escapeHTML(activePt.fullDate)}</span><span class="nut-callout-metrics num"><b style="color:var(--nut-burn-ink)">${fmt(activePt.burn)}</b> burn${activePt.intake !== null ? ` · <b style="color:var(--ink-kcal)">${fmt(activePt.intake)}</b> eaten` : ''}</span>${netPill}`;
+calloutEl.classList.remove('hidden');
+}
+legendEl?.classList.remove('hidden');
+chartEl.innerHTML = nutAdaptiveBurnSplineSvg(chartWidthOf(chartEl), 172, points, report.baselineTdee);
 }
 }
 const noteEl = byId('ins-tdee-note');
@@ -20812,9 +21519,15 @@ const calRangeEl = byId('ins-cal-range');
 if (calRangeEl)
 calRangeEl.innerText = rangeText;
 const splitRangeEl = byId('ins-split-range');
-if (splitRangeEl)
-splitRangeEl.innerText = `average, ${rangeText}`;
+if (splitRangeEl) {
+const endShort = endKey === today
+? `${days}D avg`
+: `${days}d avg · ${parseLocalDate(endKey).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+splitRangeEl.innerText = endShort;
+}
+const selectedDay = series.find((d) => Boolean(d.selected)) || series[series.length - 1];
 const calEl = byId('ins-cal-chart');
+const calCalloutEl = byId('ins-cal-callout');
 const onTarget = logged.filter((d) => Math.abs(d.kcal - d.goal) <= d.goal * 0.1).length;
 const calKpisEl = byId('ins-cal-kpis');
 if (calKpisEl) {
@@ -20828,7 +21541,7 @@ tone: 'var(--ink-kcal)'
 {
 value: onTarget,
 unit: `/ ${logged.length}`,
-label: 'days on target'
+label: 'on target'
 },
 {
 value: logged.length,
@@ -20837,29 +21550,32 @@ label: 'days logged'
 }
 ]);
 }
+if (calCalloutEl) {
+if (logged.length && selectedDay) {
+const pctGoal = Math.round((selectedDay.kcal / Math.max(1, selectedDay.goal)) * 100);
+const isHit = selectedDay.kcal > 0 && Math.abs(selectedDay.kcal - selectedDay.goal) <= selectedDay.goal * 0.1;
+calCalloutEl.innerHTML =
+selectedDay.kcal > 0
+? `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span>` +
+`<span class="nut-callout-metrics num"><b>${fmt(selectedDay.kcal)}</b> kcal · ${Math.round(selectedDay.protein)}P ${Math.round(selectedDay.carbs)}C ${Math.round(selectedDay.fats)}F</span>` +
+`<span class="nut-callout-badge${isHit ? ' is-hit' : ''}">${isHit ? 'On target' : `${pctGoal}%`}</span>`
+: `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span><span class="nut-callout-metrics">No meals · tap any bar</span>`;
+calCalloutEl.classList.remove('hidden');
+}
+else {
+calCalloutEl.classList.add('hidden');
+}
+}
 if (calEl) {
 calEl.innerHTML = logged.length
-? barChartSvg({
-width: chartWidthOf(calEl),
-height: 136,
-bars: series.map((d) => ({
-key: d.key,
-label: d.label,
-title: d.kcal > 0
-? `${d.title} | ${fmt(d.kcal)} / ${fmt(d.goal)} kcal (${Math.round((d.kcal / Math.max(1, d.goal)) * 100)}%) | ${Math.round(d.protein)}g P · ${Math.round(d.carbs)}g C · ${Math.round(d.fats)}g F`
-: `${d.title} | No meals logged`,
-selected: d.selected,
-segments: macroSegments(d)
-})),
-goal: appState.targets.calories || 2000,
-onTap: 'selectInsightsDay'
-})
+? nutStackedCaloriesSvg(chartWidthOf(calEl), 174, series, appState.targets.calories || 2000)
 : chartEmpty('chart-column', 'Log food to see your daily calories here.');
 }
 const balance = series.filter((d) => Boolean(d.burned && d.kcal > 0 && d.key < today));
 const balCardEl = byId('ins-bal-card');
 const balEl = byId('ins-bal-chart');
 const balKpisEl = byId('ins-bal-kpis');
+const balCalloutEl = byId('ins-bal-callout');
 byId('ins-bal-legend')?.classList.toggle('hidden', !balance.length);
 if (balCardEl)
 balCardEl.classList.toggle('is-bal-empty', !balance.length);
@@ -20886,33 +21602,30 @@ tone: net > 0 ? 'var(--fat)' : 'var(--carbs)'
 }
 ]);
 }
+if (balCalloutEl) {
+const activeBal = selectedDay && selectedDay.key < today && selectedDay.burned && selectedDay.kcal > 0
+? selectedDay
+: balance[balance.length - 1];
+if (activeBal && activeBal.burned) {
+const diff = Math.round(activeBal.kcal - activeBal.burned);
+balCalloutEl.innerHTML =
+`<span class="nut-callout-date">${escapeHTML(activeBal.title)}</span>` +
+`<span class="nut-callout-metrics num"><b style="color:var(--ink-kcal)">${fmt(activeBal.kcal)}</b> in · <b style="color:var(--burn)">${fmt(activeBal.burned)}</b> out</span>` +
+`<span class="nut-callout-badge ${diff <= 0 ? 'is-deficit' : 'is-surplus'}">${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} ${diff <= 0 ? 'deficit' : 'surplus'}</span>`;
+balCalloutEl.classList.remove('hidden');
+}
+else {
+balCalloutEl.classList.add('hidden');
+}
+}
 if (balEl) {
-balEl.innerHTML = pairBarChartSvg({
-width: chartWidthOf(balEl),
-height: 132,
-items: series.map((d) => {
-const eatenVal = d.key < today && d.burned ? d.kcal : 0;
-const burnedVal = d.key < today ? d.burned || 0 : 0;
-const diffVal = eatenVal - burnedVal;
-return {
-key: d.key,
-label: d.label,
-title: burnedVal > 0 && eatenVal > 0
-? `${d.title} | Eaten ${fmt(eatenVal)} kcal · Burned ${fmt(burnedVal)} kcal | Net ${diffVal >= 0 ? '+' : '−'}${fmt(Math.abs(diffVal))} kcal`
-: `${d.title} | No burn data`,
-selected: d.selected,
-a: eatenVal,
-b: burnedVal
-};
-}),
-colors: ['var(--ink-kcal)', 'var(--burn)'],
-onTap: 'selectInsightsDay'
-});
+balEl.innerHTML = nutPairedBalanceSvg(chartWidthOf(balEl), 174, series, today);
 }
 }
 else {
 if (balKpisEl)
 balKpisEl.innerHTML = '';
+balCalloutEl?.classList.add('hidden');
 if (balEl) {
 const isAndroid = typeof isNativeAndroid === 'function' && isNativeAndroid();
 const balPrompt = isAndroid
@@ -20929,6 +21642,7 @@ const proteinTargetEl = byId('ins-protein-target');
 if (proteinTargetEl)
 proteinTargetEl.innerText = `goal ${proteinTarget} g`;
 const proteinEl = byId('ins-protein-chart');
+const proteinCalloutEl = byId('ins-protein-callout');
 const hit = logged.filter((d) => d.protein >= proteinTarget * 0.9).length;
 const proteinKpisEl = byId('ins-protein-kpis');
 if (proteinKpisEl) {
@@ -20946,49 +21660,65 @@ label: 'days hit goal'
 }
 ]);
 }
+if (proteinCalloutEl) {
+if (logged.length && selectedDay) {
+const proPct = Math.round((selectedDay.protein / Math.max(1, proteinTarget)) * 100);
+const proHit = selectedDay.protein >= proteinTarget * 0.9;
+proteinCalloutEl.innerHTML =
+selectedDay.protein > 0
+? `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span>` +
+`<span class="nut-callout-metrics num"><b style="color:var(--protein)">${Math.round(selectedDay.protein)}g</b> / ${proteinTarget}g protein</span>` +
+`<span class="nut-callout-badge${proHit ? ' is-hit' : ''}">${proHit ? 'Goal hit' : `${proPct}%`}</span>`
+: `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span><span class="nut-callout-metrics">0g protein logged · tap any bar</span>`;
+proteinCalloutEl.classList.remove('hidden');
+}
+else {
+proteinCalloutEl.classList.add('hidden');
+}
+}
 if (proteinEl) {
 proteinEl.innerHTML = logged.length
-? barChartSvg({
+? nutSingleMetricBarSvg({
+idPrefix: 'nc-pro',
 width: chartWidthOf(proteinEl),
-height: 126,
-bars: series.map((d) => ({
+height: 164,
+items: series.map((d) => ({
 key: d.key,
 label: d.label,
 title: d.protein > 0
-? `${d.title} | ${Math.round(d.protein)} / ${proteinTarget} g protein (${Math.round((d.protein / Math.max(1, proteinTarget)) * 100)}%)`
-: `${d.title} | 0 g protein logged`,
-selected: d.selected,
-segments: [
-{
+? `${d.title} · ${Math.round(d.protein)} / ${proteinTarget} g protein (${Math.round((d.protein / Math.max(1, proteinTarget)) * 100)}%)`
+: `${d.title} · 0 g protein logged`,
 value: d.protein,
-color: d.protein >= proteinTarget * 0.9
-? 'var(--protein)'
-: 'rgba(217, 78, 59, 0.36)'
-}
-]
+hitGoal: d.protein >= proteinTarget * 0.9,
+selected: Boolean(d.selected)
 })),
 goal: proteinTarget,
-goalLabel: 'Target',
-fmt: (n) => `${Math.round(n)}`,
-onTap: 'selectInsightsDay'
+goalText: `Target ${proteinTarget}g`,
+theme: 'protein',
+unitSuffix: 'g'
 })
 : chartEmpty('dumbbell', 'Log food to see protein by day.');
 }
 const avgP = avg(logged, 'protein');
 const avgC = avg(logged, 'carbs');
 const avgF = avg(logged, 'fats');
-renderMacroPieChart(avgP, avgC, avgF);
+const avgDailyKcal = logged.length ? avg(logged, 'kcal') : 0;
+renderMacroPieChart(avgP, avgC, avgF, avgDailyKcal);
 const t = appState.targets;
 const targetKcal = (t.protein || 0) * 4 + (t.carbs || 0) * 4 + (t.fats || 0) * 9;
 const pct = (p, c, f) => {
 const total = p * 4 + c * 4 + f * 9;
-return total
-? [(p * 4) / total, (c * 4) / total, (f * 9) / total].map((x) => Math.round(x * 100))
-: [0, 0, 0];
+if (!total)
+return [0, 0, 0];
+const pPct = Math.round(((p * 4) / total) * 100);
+const cPct = Math.round(((c * 4) / total) * 100);
+const fPct = Math.max(0, 100 - pPct - cPct);
+return [pPct, cPct, fPct];
 };
+const barClasses = ['is-seg-pro', 'is-seg-carb', 'is-seg-fat'];
 const bar = (vals) => `<div class="split-bar">${vals
 .map((v, i) => v
-? `<div style="width:${v}%;background:${['var(--protein)', 'var(--carbs)', 'var(--fat)'][i]}">${v >= 12 ? `${v}%` : ''}</div>`
+? `<div class="${barClasses[i]}" style="width:${v}%">${v >= 12 ? `${v}%` : ''}</div>`
 : '')
 .join('')}</div>`;
 const splitBarsEl = byId('ins-split-bars');
@@ -21001,29 +21731,72 @@ logged.length && targetKcal
 const withSteps = series.filter((d) => d.steps !== null && d.steps !== undefined);
 byId('ins-steps-card')?.classList.toggle('hidden', !withSteps.length);
 if (withSteps.length) {
+const avgStepsVal = avg(withSteps, 'steps');
+const hit10k = withSteps.filter((d) => (d.steps || 0) >= 10000).length;
+const bestSteps = withSteps.reduce((m, d) => Math.max(m, d.steps || 0), 0);
 const stepsAvgEl = byId('ins-steps-avg');
 if (stepsAvgEl)
-stepsAvgEl.innerText = `avg ${fmt(avg(withSteps, 'steps'))} / day`;
+stepsAvgEl.innerText = `avg ${fmt(avgStepsVal)} / day`;
+const stepsKpisEl = byId('ins-steps-kpis');
+if (stepsKpisEl) {
+stepsKpisEl.innerHTML = kpisHtml([
+{
+value: fmt(avgStepsVal),
+label: 'daily avg',
+tone: 'var(--water)'
+},
+{
+value: hit10k,
+unit: `/ ${withSteps.length}`,
+label: '10k+ days'
+},
+{
+value: fmt(bestSteps),
+label: 'best day'
+}
+]);
+}
+const stepsCalloutEl = byId('ins-steps-callout');
+if (stepsCalloutEl) {
+const activeStepDay = selectedDay && selectedDay.steps !== null && selectedDay.steps !== undefined
+? selectedDay
+: withSteps[withSteps.length - 1];
+if (activeStepDay && activeStepDay.steps !== null && activeStepDay.steps !== undefined) {
+const stVal = Math.round(activeStepDay.steps);
+const stPct = Math.round((stVal / 10000) * 100);
+const stHit = stVal >= 10000;
+stepsCalloutEl.innerHTML =
+`<span class="nut-callout-date">${escapeHTML(activeStepDay.title)}</span>` +
+`<span class="nut-callout-metrics num"><b style="color:var(--water)">${fmt(stVal)}</b> steps</span>` +
+`<span class="nut-callout-badge${stHit ? ' is-hit' : ''}">${stHit ? '10k+ hit' : `${stPct}% of 10k`}</span>`;
+stepsCalloutEl.classList.remove('hidden');
+}
+else {
+stepsCalloutEl.classList.add('hidden');
+}
+}
 const stepsEl = byId('ins-steps-chart');
 if (stepsEl) {
-stepsEl.innerHTML = barChartSvg({
+stepsEl.innerHTML = nutSingleMetricBarSvg({
+idPrefix: 'nc-stp',
 width: chartWidthOf(stepsEl),
-height: 120,
-bars: series.map((d) => ({
+height: 162,
+items: series.map((d) => ({
 key: d.key,
 label: d.label,
-title: `${d.title} | ${fmt(d.steps || 0)} steps`,
-selected: d.selected,
-segments: [{ value: d.steps || 0, color: 'var(--water)' }]
+title: `${d.title} · ${fmt(d.steps || 0)} steps`,
+value: d.steps || 0,
+hitGoal: (d.steps || 0) >= 10000,
+selected: Boolean(d.selected)
 })),
 goal: 10000,
-goalLabel: '',
-onTap: 'selectInsightsDay'
+goalText: '10k goal',
+theme: 'steps'
 });
 }
 }
 }
-function renderMacroPieChart(pGrams, cGrams, fGrams) {
+function renderMacroPieChart(pGrams, cGrams, fGrams, avgDailyKcal) {
 const kcalP = pGrams * 4;
 const kcalC = cGrams * 4;
 const kcalF = fGrams * 9;
@@ -21040,13 +21813,40 @@ cEl.innerText = pctC;
 const fEl = domEl('pie-fats-pct');
 if (fEl)
 fEl.innerText = pctF;
+const t = appState.targets || { protein: 150, carbs: 200, fats: 65 };
+const tTotal = (t.protein || 0) * 4 + (t.carbs || 0) * 4 + (t.fats || 0) * 9;
+const tPctP = tTotal > 0 ? Math.round(((t.protein * 4) / tTotal) * 100) : 0;
+const tPctC = tTotal > 0 ? Math.round(((t.carbs * 4) / tTotal) * 100) : 0;
+const tPctF = tTotal > 0 ? Math.max(0, 100 - tPctP - tPctC) : 0;
+const setGrams = (id, cur, tgt) => {
+const el = byId(id);
+if (el)
+el.innerText = `${Math.round(cur)}g / ${Math.round(tgt || 0)}g`;
+};
+setGrams('pie-protein-grams', pGrams, t.protein || 150);
+setGrams('pie-carbs-grams', cGrams, t.carbs || 200);
+setGrams('pie-fats-grams', fGrams, t.fats || 65);
+const setDelta = (id, curPct, tgtPct) => {
+const el = byId(id);
+if (!el)
+return;
+if (total <= 0 || tTotal <= 0) {
+el.innerText = '';
+el.classList.remove('is-close');
+return;
+}
+const d = curPct - tgtPct;
+const close = Math.abs(d) <= 2;
+el.innerText = d === 0 ? 'Exact' : `${d > 0 ? '+' : '−'}${Math.abs(d)}%`;
+el.classList.toggle('is-close', close);
+};
+setDelta('pie-protein-delta', pctP, tPctP);
+setDelta('pie-carbs-delta', pctC, tPctC);
+setDelta('pie-fats-delta', pctF, tPctF);
 const donutEl = byId('ins-split-donut');
 if (donutEl) {
-donutEl.innerHTML = donutSvg([
-{ value: kcalP, color: 'var(--protein)' },
-{ value: kcalC, color: 'var(--carbs)' },
-{ value: kcalF, color: 'var(--fat)' }
-], 86, 13);
+const displayKcal = typeof avgDailyKcal === 'number' && avgDailyKcal > 0 ? avgDailyKcal : total;
+donutEl.innerHTML = nutMacroDonutSvg(kcalP, kcalC, kcalF, displayKcal);
 }
 }
 function weeklyReport(endKey = localDateKey(), days = 7) {
@@ -28653,8 +29453,26 @@ micronutrients.forEach((m) => {
 sums[m.id] += Number(dayMicros[m.id]) || 0;
 });
 }
+const updateMicroScoreRing = (pct) => {
+const arc = domEl('micro-score-ring-arc');
+if (!arc)
+return;
+const circ = 144.51;
+const clamped = pct === null ? 0 : Math.max(0, Math.min(100, pct));
+const offset = Math.round(circ * (1 - clamped / 100) * 100) / 100;
+if (arc.style)
+arc.style.strokeDashoffset = String(offset);
+if (typeof arc.setAttribute === 'function')
+arc.setAttribute('stroke-dashoffset', String(offset));
+if (arc.classList) {
+arc.classList.toggle('is-ok', pct !== null && clamped >= 75);
+arc.classList.toggle('is-mid', pct !== null && clamped >= 50 && clamped < 75);
+arc.classList.toggle('is-low', pct === null || clamped < 50);
+}
+};
 if (loggedDaysCount === 0) {
 scoreEl.innerText = '—';
+updateMicroScoreRing(null);
 if (metEl)
 metEl.innerText = '0';
 if (lowEl)
@@ -28737,6 +29555,7 @@ targets: targetMap,
 daysCount: loggedDaysCount
 });
 scoreEl.innerText = `${advice.completenessScore}%`;
+updateMicroScoreRing(advice.completenessScore);
 if (subEl) {
 subEl.innerText = `Based on ${loggedDaysCount} logged day${loggedDaysCount === 1 ? '' : 's'} · 25 essential nutrients`;
 }
@@ -28813,6 +29632,8 @@ const statusTag = r.status === 'ul'
 ? '<span class="mbar-tag is-ul">High</span>'
 : r.status === 'low'
 ? `<span class="mbar-tag is-low">${r.pct}%</span>`
+: r.status === 'mid'
+? `<span class="mbar-tag is-mid">${r.pct}%</span>`
 : `<span class="mbar-tag is-ok">${r.pct}%</span>`;
 return `<div class="micro-bar-cell is-${r.status}" data-tip="${escapeHTML(tip)}">
                 <div class="micro-bar-top">

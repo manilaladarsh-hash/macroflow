@@ -1370,8 +1370,24 @@ function renderMicronutrientAdvisor(): void {
         });
     }
 
+    const updateMicroScoreRing = (pct: number | null): void => {
+        const arc: any = domEl('micro-score-ring-arc');
+        if (!arc) return;
+        const circ = 144.51;
+        const clamped = pct === null ? 0 : Math.max(0, Math.min(100, pct));
+        const offset = Math.round(circ * (1 - clamped / 100) * 100) / 100;
+        if (arc.style) arc.style.strokeDashoffset = String(offset);
+        if (typeof arc.setAttribute === 'function') arc.setAttribute('stroke-dashoffset', String(offset));
+        if (arc.classList) {
+            arc.classList.toggle('is-ok', pct !== null && clamped >= 75);
+            arc.classList.toggle('is-mid', pct !== null && clamped >= 50 && clamped < 75);
+            arc.classList.toggle('is-low', pct === null || clamped < 50);
+        }
+    };
+
     if (loggedDaysCount === 0) {
         scoreEl.innerText = '—';
+        updateMicroScoreRing(null);
         if (metEl) metEl.innerText = '0';
         if (lowEl) lowEl.innerText = '0';
         if (ulEl) ulEl.innerText = '0';
@@ -1451,6 +1467,7 @@ function renderMicronutrientAdvisor(): void {
     });
 
     scoreEl.innerText = `${advice.completenessScore}%`;
+    updateMicroScoreRing(advice.completenessScore);
     if (subEl) {
         subEl.innerText = `Based on ${loggedDaysCount} logged day${loggedDaysCount === 1 ? '' : 's'} · 25 essential nutrients`;
     }
@@ -1552,7 +1569,9 @@ function renderMicroBarsSection(): void {
                     ? '<span class="mbar-tag is-ul">High</span>'
                     : r.status === 'low'
                       ? `<span class="mbar-tag is-low">${r.pct}%</span>`
-                      : `<span class="mbar-tag is-ok">${r.pct}%</span>`;
+                      : r.status === 'mid'
+                        ? `<span class="mbar-tag is-mid">${r.pct}%</span>`
+                        : `<span class="mbar-tag is-ok">${r.pct}%</span>`;
             return `<div class="micro-bar-cell is-${r.status}" data-tip="${escapeHTML(tip)}">
                 <div class="micro-bar-top">
                     <span class="micro-bar-name">${escapeHTML(r.name)}</span>

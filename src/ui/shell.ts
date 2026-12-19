@@ -680,30 +680,63 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
 
                 <div class="insights-grid">
-                    <div class="card" id="ins-calories-card">
-                        <div class="card-head"><h3 class="card-title"><span>Daily Calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
-                        <div class="chart-kpis" id="ins-cal-kpis"></div>
-                        <div class="chart" id="ins-cal-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
+                    <div class="card nut-graph-card" id="ins-calories-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-emerald" aria-hidden="true">${svgIcon('fire')}</span>
+                                <h3 class="card-title"><span>Daily Calories</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-cal-range">last 7 days</span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-3" id="ins-cal-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-cal-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-cal-chart"></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i class="is-dash"></i>Goal</span></div>
                     </div>
 
-                    <div class="card" id="ins-macro-split-card">
-                        <div class="card-head"><h3 class="card-title"><span>Macro Balance</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
-                        <div class="flex items-center gap-4">
-                            <div class="shrink-0" id="ins-split-donut" style="width:86px;height:86px"></div>
-                            <div class="legend flex-1">
-                                <div class="legend-row"><span class="sw" style="background:var(--protein)"></span>Protein<b><span id="pie-protein-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--carbs)"></span>Carbs<b><span id="pie-carbs-pct">0</span>%</b></div>
-                                <div class="legend-row"><span class="sw" style="background:var(--fat)"></span>Fat<b><span id="pie-fats-pct">0</span>%</b></div>
+                    <div class="card nut-graph-card" id="ins-macro-split-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-sky" aria-hidden="true">${svgIcon('chart-pie')}</span>
+                                <h3 class="card-title"><span>Macro Balance</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-split-range">average, last 7 days</span>
+                        </div>
+                        <div class="macro-split-hero">
+                            <div class="shrink-0 macro-donut-wrap" id="ins-split-donut" style="width:118px;height:118px"></div>
+                            <div class="legend macro-split-legend flex-1 min-w-0">
+                                <div class="legend-row">
+                                    <span class="sw is-pro" style="background:var(--protein)"></span>
+                                    <span class="macro-leg-name"><b>Protein</b><small id="pie-protein-grams" class="num muted">0g / 150g</small></span>
+                                    <span class="macro-leg-vals"><b class="num"><span id="pie-protein-pct">0</span>%</b><em id="pie-protein-delta" class="macro-delta-pill"></em></span>
+                                </div>
+                                <div class="legend-row">
+                                    <span class="sw is-carb" style="background:var(--carbs)"></span>
+                                    <span class="macro-leg-name"><b>Carbs</b><small id="pie-carbs-grams" class="num muted">0g / 200g</small></span>
+                                    <span class="macro-leg-vals"><b class="num"><span id="pie-carbs-pct">0</span>%</b><em id="pie-carbs-delta" class="macro-delta-pill"></em></span>
+                                </div>
+                                <div class="legend-row">
+                                    <span class="sw is-fat" style="background:var(--fat)"></span>
+                                    <span class="macro-leg-name"><b>Fat</b><small id="pie-fats-grams" class="num muted">0g / 65g</small></span>
+                                    <span class="macro-leg-vals"><b class="num"><span id="pie-fats-pct">0</span>%</b><em id="pie-fats-delta" class="macro-delta-pill"></em></span>
+                                </div>
                             </div>
                         </div>
                         <div class="mt-3" id="ins-split-bars"></div>
                     </div>
 
-                    <div class="card" id="ins-protein-card">
-                        <div class="card-head"><h3 class="card-title"><span>Daily Protein</span></h3><span class="small muted" id="ins-protein-target">goal 150 g</span></div>
-                        <div class="chart-kpis" id="ins-protein-kpis"></div>
-                        <div class="chart" id="ins-protein-chart"></div>
+                    <div class="card nut-graph-card" id="ins-protein-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-coral" aria-hidden="true">${svgIcon('drumstick-bite')}</span>
+                                <h3 class="card-title"><span>Daily Protein</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-protein-target">goal 150 g</span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-2" id="ins-protein-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-protein-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-protein-chart"></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Goal hit (90%+)</span><span><i class="is-soft-pro"></i>Below target</span><span><i class="is-dash"></i>Target</span></div>
                     </div>
 
                     <div class="card span-full insights-card" id="nutrition-insights-card">
@@ -721,13 +754,18 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </button>
                     </div>
 
-                    <div class="card span-full" id="ins-tdee-card">
-                        <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('activity')}<span>Daily Calorie Burn</span></h3>
-                                <p class="tiny muted mt-0.5">Learns how many calories your body burns each day</p>
+                    <div class="card span-full nut-graph-card" id="ins-tdee-card">
+                        <div class="card-head nut-tdee-head">
+                            <div class="nut-head-left min-w-0 flex-1">
+                                <span class="nut-head-ico is-amber" aria-hidden="true">${svgIcon('activity')}</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="nut-head-title-row">
+                                        <h3 class="card-title"><span>Daily Calorie Burn</span></h3>
+                                        <span class="badge shrink-0" id="ins-tdee-confidence">Learning</span>
+                                    </div>
+                                    <p class="tiny muted mt-0.5">Learns how many calories your body burns each day</p>
+                                </div>
                             </div>
-                            <span class="badge" id="ins-tdee-confidence">Learning</span>
                         </div>
                         <div id="ins-checkin-banner" class="coaching-banner hidden">
                             <div class="min-w-0 flex-1">
@@ -739,20 +777,31 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <button type="button" class="btn btn-soft btn-sm" onclick="dismissCoachingCheckIn()">Dismiss</button>
                             </div>
                         </div>
-                        <div class="chart-kpis" id="ins-tdee-kpis"></div>
-                        <div class="chart" id="ins-tdee-chart"></div>
+                        <div class="chart-kpis nut-kpi-2x2" id="ins-tdee-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-tdee-chart"></div>
+                        <div class="chart-legend nut-legend" id="ins-tdee-legend"><span><i class="is-line-amber"></i>Daily Burn</span><span><i class="is-ring-emerald"></i>Daily Eaten</span><span><i class="is-dash"></i>Profile Est.</span></div>
                         <p class="small muted mt-2" id="ins-tdee-note">Learned from your logged meals and weight trend.</p>
                     </div>
 
-                    <div class="card span-full micro-advisor-card" id="ins-micro-advisor-card">
-                        <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('shield-check')}<span id="ins-micro-advisor-title">Vitamins &amp; Minerals (7D)</span></h3>
-                                <p class="small muted mt-0.5" id="micro-score-sub">How well your meals cover 25 essential nutrients</p>
+                    <div class="card span-full micro-advisor-card nut-graph-card" id="ins-micro-advisor-card">
+                        <div class="card-head micro-advisor-head">
+                            <div class="nut-head-left min-w-0 flex-1">
+                                <span class="nut-head-ico is-mint" aria-hidden="true">${svgIcon('shield-check')}</span>
+                                <div class="min-w-0">
+                                    <h3 class="card-title"><span id="ins-micro-advisor-title">Vitamins &amp; Minerals (7D)</span></h3>
+                                    <p class="tiny muted mt-0.5" id="micro-score-sub">How well your meals cover 25 essential nutrients</p>
+                                </div>
                             </div>
-                            <div class="micro-score-pill">
-                                <b class="num" id="micro-score-value">0%</b>
-                                <span>Score</span>
+                            <div class="micro-score-pill micro-score-gauge shrink-0" aria-label="Micronutrient completeness score">
+                                <svg class="micro-score-svg" viewBox="0 0 56 56" aria-hidden="true">
+                                    <circle class="micro-score-track" cx="28" cy="28" r="23" fill="none" stroke-width="5"></circle>
+                                    <circle id="micro-score-ring-arc" class="micro-score-arc is-ok" cx="28" cy="28" r="23" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="144.51" stroke-dashoffset="144.51" transform="rotate(-90 28 28)"></circle>
+                                </svg>
+                                <div class="micro-score-center">
+                                    <b class="num" id="micro-score-value">0%</b>
+                                    <span>Score</span>
+                                </div>
                             </div>
                         </div>
                         <div class="micro-status-strip" id="micro-status-strip" role="group" aria-label="Filter vitamins and minerals by status">
@@ -804,16 +853,32 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </div>
                     </div>
 
-                    <div class="card" id="ins-bal-card">
-                        <div class="card-head"><h3 class="card-title"><span>Eaten vs Burned</span></h3><span class="small muted" id="ins-bal-sub">completed days</span></div>
-                        <div class="chart-kpis" id="ins-bal-kpis"></div>
-                        <div class="chart" id="ins-bal-chart"></div>
-                        <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
+                    <div class="card nut-graph-card" id="ins-bal-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-burn" aria-hidden="true">${svgIcon('scale-balanced')}</span>
+                                <h3 class="card-title"><span>Eaten vs Burned</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-bal-sub">completed days</span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-3" id="ins-bal-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-bal-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-bal-chart"></div>
+                        <div class="chart-legend nut-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span><span><i class="is-ghost-pill"></i>In progress</span></div>
                     </div>
 
-                    <div class="card hidden" id="ins-steps-card">
-                        <div class="card-head"><h3 class="card-title"><span>Steps</span></h3><span class="small muted" id="ins-steps-avg"></span></div>
-                        <div class="chart" id="ins-steps-chart"></div>
+                    <div class="card nut-graph-card hidden" id="ins-steps-card">
+                        <div class="card-head">
+                            <div class="nut-head-left">
+                                <span class="nut-head-ico is-cyan" aria-hidden="true">${svgIcon('shoe-prints')}</span>
+                                <h3 class="card-title"><span>Steps</span></h3>
+                            </div>
+                            <span class="nut-range-pill" id="ins-steps-avg"></span>
+                        </div>
+                        <div class="chart-kpis nut-kpi-3" id="ins-steps-kpis"></div>
+                        <div class="nut-chart-callout hidden" id="ins-steps-callout" aria-live="polite"></div>
+                        <div class="chart nut-chart-stage" id="ins-steps-chart"></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--water)"></i>10k+ goal hit</span><span><i class="is-soft-steps"></i>Under 10k</span><span><i class="is-dash"></i>10k goal</span></div>
                     </div>
 
                     <div class="card nut-collapsible-card is-collapsed" id="ins-summary-card">

@@ -842,6 +842,108 @@ test('v3.52.0 complete #modal-log Liquid Glass Studio overhaul: sticky meal seg,
     assert.equal(a.document.getElementById('log-move-btn').classList.contains('is-expanded'), false);
 });
 
+test('v3.54.0 Nutrition graphs Liquid Glass overhaul: bespoke SVG charts, anti-collision goal pills, live day callouts, Macro Balance deltas, Steps KPIs & radial Vitamins score gauge', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    assert.match(css, /v3\.54\.0:\s*Full Liquid Glass Nutrition Graphs Overhaul/);
+    assert.match(css, /\.nut-graph-card/);
+    assert.match(css, /\.nut-head-ico/);
+    assert.match(css, /\.nut-range-pill/);
+    assert.match(css, /\.nut-kpi-2x2/);
+    assert.match(css, /\.nut-chart-callout/);
+    assert.match(css, /\.nut-chart-stage/);
+    assert.match(css, /\.nut-svg/);
+    assert.match(css, /\.micro-score-gauge/);
+
+    assert.match(html, /id="ins-cal-callout"/);
+    assert.match(html, /id="ins-protein-callout"/);
+    assert.match(html, /id="ins-tdee-callout"/);
+    assert.match(html, /id="ins-tdee-legend"/);
+    assert.match(html, /id="ins-bal-callout"/);
+    assert.match(html, /id="ins-steps-kpis"/);
+    assert.match(html, /id="ins-steps-callout"/);
+    assert.match(html, /id="pie-protein-grams"/);
+    assert.match(html, /id="pie-protein-delta"/);
+    assert.match(html, /id="micro-score-ring-arc"/);
+
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("dashboard");');
+
+    const chartIds = [
+        'ins-cal-chart',
+        'ins-split-donut',
+        'ins-protein-chart',
+        'ins-tdee-chart',
+        'ins-bal-chart',
+        'ins-steps-chart'
+    ];
+    for (const id of chartIds) {
+        const svg = a.document.getElementById(id).innerHTML;
+        assert.match(svg, /<svg[^>]*class="nut-svg"/, `${id} renders bespoke .nut-svg`);
+        assert.match(svg, /<linearGradient/, `${id} uses luminous gradients`);
+        assert.doesNotMatch(svg, /\bNaN\b/, `${id} has zero NaN coordinates`);
+    }
+
+    // All 5 interactive day charts have clickable selectInsightsDay handlers & populated callouts
+    for (const id of ['ins-cal-chart', 'ins-protein-chart', 'ins-tdee-chart', 'ins-bal-chart', 'ins-steps-chart']) {
+        assert.match(
+            a.document.getElementById(id).innerHTML,
+            /onclick="selectInsightsDay\('/,
+            `${id} binds selectInsightsDay tap targets`
+        );
+    }
+    for (const id of ['ins-cal-callout', 'ins-protein-callout', 'ins-tdee-callout', 'ins-bal-callout', 'ins-steps-callout']) {
+        const htmlOut = a.document.getElementById(id).innerHTML;
+        assert.ok(htmlOut.length > 20, `${id} populates selected-day inspector`);
+        assert.match(htmlOut, /nut-callout-date/, `${id} renders date chip`);
+    }
+
+    // Adaptive TDEE spline uses monotone cubic Bezier C curves & 3-series legend
+    assert.match(a.document.getElementById('ins-tdee-chart').innerHTML, /<path[^>]*d="M[^"]*C/);
+    assert.match(html, /id="ins-tdee-legend">[^<]*(?:<[^>]+>[^<]*)*Daily Burn[\s\S]*?Daily Eaten[\s\S]*?Profile Est\./);
+
+    // Selecting an earlier day dynamically updates the live callouts
+    const calSvgBefore = a.document.getElementById('ins-cal-chart').innerHTML;
+    const keys = [...calSvgBefore.matchAll(/selectInsightsDay\('([^']+)'\)/g)].map((m) => m[1]);
+    assert.ok(keys.length >= 2, 'Daily calories exposes multiple selectable day keys');
+    const beforeCallout = a.document.getElementById('ins-cal-callout').innerHTML;
+    a.run(`selectInsightsDay('${keys[0]}');`);
+    const afterCallout = a.document.getElementById('ins-cal-callout').innerHTML;
+    assert.notEqual(afterCallout, beforeCallout, 'Tapping an earlier day bar updates #ins-cal-callout');
+
+    // Macro Balance grams, deltas, kcal/day center readout & Liquid Glass pill bars
+    assert.match(a.document.getElementById('ins-split-donut').innerHTML, /kcal \/ day/);
+    assert.match(a.document.getElementById('pie-protein-grams').innerText, /\d+g\s*\/\s*\d+g/);
+    assert.match(a.document.getElementById('pie-carbs-grams').innerText, /\d+g\s*\/\s*\d+g/);
+    assert.match(a.document.getElementById('pie-fats-grams').innerText, /\d+g\s*\/\s*\d+g/);
+    assert.ok(a.document.getElementById('pie-protein-delta').innerText.length > 0);
+    const splitBars = a.document.getElementById('ins-split-bars').innerHTML;
+    assert.match(splitBars, /is-seg-pro/);
+    assert.match(splitBars, /is-seg-carb/);
+    assert.match(splitBars, /is-seg-fat/);
+
+    // Steps 3-KPI strip
+    const stepsKpis = a.document.getElementById('ins-steps-kpis').innerHTML;
+    assert.match(stepsKpis, /daily avg/i);
+    assert.match(stepsKpis, /10k\+ days/i);
+    assert.match(stepsKpis, /best day/i);
+
+    // Vitamins radial score ring updates strokeDashoffset
+    const arc = a.document.getElementById('micro-score-ring-arc');
+    assert.ok(arc && arc.style && arc.style.strokeDashoffset !== '', 'Vitamins score ring updates strokeDashoffset');
+    assert.ok(Number.isFinite(Number(arc.style.strokeDashoffset)), 'Vitamins strokeDashoffset is finite');
+
+    // Unit-level helper verification: anti-collision goal pill & monotone cubic spline
+    const pillX = a.run(
+        `nutPickGoalPillX([{xCenter: 260, topY: 42}, {xCenter: 280, topY: 40}], 50, 34, 278, 60);`
+    );
+    assert.ok(pillX < 150, `Goal pill dodges colliding right-side tall bars (got x=${pillX})`);
+    const spline = a.run(`nutMonotoneSplinePath([{x:0,y:100},{x:50,y:60},{x:100,y:80},{x:150,y:40}]);`);
+    assert.match(spline, /^M0\.00,100\.00 C/, 'Monotone spline produces smooth cubic Bezier segments');
+});
+
+
 
 
 

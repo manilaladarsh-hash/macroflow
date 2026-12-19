@@ -21976,3 +21976,869 @@ html[data-theme="light"] #modal-health-sync .health-wb-cell {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* ============================================================================
+ * v3.54.0: Full Liquid Glass Nutrition Graphs Overhaul
+ * Unified iOS 26 Liquid Glass data-viz system for Daily Calories, Macro Balance,
+ * Daily Protein, Daily Calorie Burn (TDEE), Eaten vs Burned, Steps & Vitamins.
+ * ============================================================================ */
+
+#tab-content-dashboard .nut-graph-card .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
+    margin-bottom: 10px !important;
+}
+
+#tab-content-dashboard .nut-head-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+#tab-content-dashboard .nut-head-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        0 4px 12px rgba(2, 8, 23, 0.18);
+}
+
+#tab-content-dashboard .nut-head-ico svg {
+    width: 15px;
+    height: 15px;
+}
+
+#tab-content-dashboard .nut-head-ico.is-emerald {
+    background: linear-gradient(145deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.12));
+    color: #34d399;
+    border-color: rgba(52, 211, 153, 0.34);
+}
+#tab-content-dashboard .nut-head-ico.is-sky {
+    background: linear-gradient(145deg, rgba(59, 130, 246, 0.28), rgba(37, 99, 235, 0.12));
+    color: #60a5fa;
+    border-color: rgba(96, 165, 250, 0.34);
+}
+#tab-content-dashboard .nut-head-ico.is-coral {
+    background: linear-gradient(145deg, rgba(244, 63, 94, 0.28), rgba(225, 29, 72, 0.12));
+    color: #fb7185;
+    border-color: rgba(251, 113, 133, 0.34);
+}
+#tab-content-dashboard .nut-head-ico.is-amber {
+    background: linear-gradient(145deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.12));
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.34);
+}
+#tab-content-dashboard .nut-head-ico.is-burn {
+    background: linear-gradient(145deg, rgba(249, 115, 22, 0.28), rgba(234, 88, 12, 0.12));
+    color: #fb923c;
+    border-color: rgba(251, 146, 60, 0.34);
+}
+#tab-content-dashboard .nut-head-ico.is-cyan {
+    background: linear-gradient(145deg, rgba(14, 165, 233, 0.28), rgba(2, 132, 199, 0.12));
+    color: #38bdf8;
+    border-color: rgba(56, 189, 248, 0.34);
+}
+#tab-content-dashboard .nut-head-ico.is-mint {
+    background: linear-gradient(145deg, rgba(20, 184, 166, 0.28), rgba(13, 148, 136, 0.12));
+    color: #2dd4bf;
+    border-color: rgba(45, 212, 191, 0.34);
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        0 3px 10px rgba(15, 23, 42, 0.06);
+}
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico.is-emerald { color: #059669; }
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico.is-sky { color: #2563eb; }
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico.is-coral { color: #e11d48; }
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico.is-amber { color: #d97706; }
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico.is-burn { color: #ea580c; }
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico.is-cyan { color: #0284c7; }
+html[data-theme="light"] #tab-content-dashboard .nut-head-ico.is-mint { color: #0d9488; }
+
+#tab-content-dashboard .nut-range-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-range-pill {
+    background: rgba(15, 23, 42, 0.04);
+    border-color: rgba(15, 23, 42, 0.08);
+}
+
+/* Recessed Liquid Glass KPI Tile Strips (3-col, 2-col, and 2x2 zero-orphan TDEE) */
+#tab-content-dashboard .nut-graph-card .chart-kpis {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    margin-bottom: 8px !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis.nut-kpi-2,
+#tab-content-dashboard .nut-graph-card .chart-kpis.nut-kpi-2x2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis:empty {
+    display: none !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis > div {
+    padding: 8px 10px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-graph-card .chart-kpis > div {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(15, 23, 42, 0.08);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis b {
+    font-size: 15.5px !important;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis b small {
+    font-size: 10.5px;
+    font-weight: 600;
+    opacity: 0.78;
+    margin-left: 2px;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis span {
+    font-size: 10px !important;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Interactive Selected-Day Inspector Pill */
+#tab-content-dashboard .nut-chart-callout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 8px;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    font-size: 11.5px;
+    line-height: 1.3;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025));
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-chart-callout {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(241, 245, 249, 0.72));
+    border-color: rgba(15, 23, 42, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+#tab-content-dashboard .nut-callout-date {
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+#tab-content-dashboard .nut-callout-metrics {
+    color: var(--muted);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#tab-content-dashboard .nut-callout-metrics b {
+    color: var(--text);
+    font-weight: 700;
+}
+
+#tab-content-dashboard .nut-callout-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--muted);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#tab-content-dashboard .nut-callout-badge.is-hit,
+#tab-content-dashboard .nut-callout-badge.is-deficit {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    border-color: rgba(52, 211, 153, 0.34);
+}
+
+#tab-content-dashboard .nut-callout-badge.is-surplus {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+    border-color: rgba(251, 191, 36, 0.34);
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-callout-badge {
+    background: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.09);
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-callout-badge.is-hit,
+html[data-theme="light"] #tab-content-dashboard .nut-callout-badge.is-deficit {
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+    border-color: rgba(16, 185, 129, 0.28);
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-callout-badge.is-surplus {
+    background: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+    border-color: rgba(217, 119, 6, 0.28);
+}
+
+/* Recessed Liquid Glass SVG Chart Stage */
+#tab-content-dashboard .nut-chart-stage {
+    padding: 8px 6px 4px;
+    border-radius: 16px;
+    background:
+        radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.045), transparent 62%),
+        rgba(8, 13, 24, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-chart-stage {
+    background:
+        radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.9), transparent 62%),
+        rgba(241, 245, 249, 0.62);
+    border-color: rgba(15, 23, 42, 0.07);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+}
+
+#tab-content-dashboard .nut-chart-stage svg.nut-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#tab-content-dashboard .nut-svg .nc-hit {
+    cursor: pointer;
+}
+
+#tab-content-dashboard .nut-svg .nc-grid-line {
+    stroke: rgba(255, 255, 255, 0.07);
+    stroke-width: 1;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-grid-line {
+    stroke: rgba(15, 23, 42, 0.08);
+}
+
+#tab-content-dashboard .nut-svg .nc-baseline {
+    stroke: rgba(255, 255, 255, 0.13);
+    stroke-width: 1;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-baseline {
+    stroke: rgba(15, 23, 42, 0.14);
+}
+
+#tab-content-dashboard .nut-svg .nc-axis-txt {
+    font-size: 9.5px;
+    font-weight: 600;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#tab-content-dashboard .nut-svg .nc-day-txt {
+    font-size: 10.5px;
+    font-weight: 600;
+    fill: var(--muted);
+}
+
+#tab-content-dashboard .nut-svg .nc-day-txt.is-sel {
+    fill: #ffffff;
+    font-weight: 800;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-day-txt.is-sel {
+    fill: #ffffff;
+}
+
+#tab-content-dashboard .nut-svg .nc-day-pill {
+    fill: rgba(16, 185, 129, 0.88);
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-day-pill {
+    fill: #059669;
+}
+
+#tab-content-dashboard .nut-svg .nc-goal-line {
+    stroke: rgba(148, 163, 184, 0.52);
+    stroke-width: 1.25;
+    stroke-dasharray: 4 4;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-goal-line {
+    stroke: rgba(71, 85, 105, 0.42);
+}
+
+#tab-content-dashboard .nut-svg .nc-goal-pill-bg {
+    fill: rgba(15, 23, 42, 0.88);
+    stroke: rgba(148, 163, 184, 0.34);
+    stroke-width: 0.9;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-goal-pill-bg {
+    fill: rgba(255, 255, 255, 0.94);
+    stroke: rgba(15, 23, 42, 0.14);
+}
+
+#tab-content-dashboard .nut-svg .nc-goal-pill-txt {
+    font-size: 9.5px;
+    font-weight: 700;
+    fill: #e2e8f0;
+    font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-goal-pill-txt {
+    fill: #1e293b;
+}
+
+#tab-content-dashboard .nut-svg .nc-val-txt {
+    font-size: 10px;
+    font-weight: 800;
+    fill: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+#tab-content-dashboard .nut-svg .nc-delta-txt {
+    font-size: 9px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+#tab-content-dashboard .nut-svg .nc-delta-txt.is-def {
+    fill: #6ee7b7;
+}
+
+#tab-content-dashboard .nut-svg .nc-delta-txt.is-sur {
+    fill: #fcd34d;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-delta-txt.is-def {
+    fill: #047857;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-delta-txt.is-sur {
+    fill: #b45309;
+}
+
+#tab-content-dashboard .nut-svg .nc-ghost-bar {
+    fill: rgba(255, 255, 255, 0.03);
+    stroke: rgba(148, 163, 184, 0.34);
+    stroke-width: 1.1;
+    stroke-dasharray: 3 3;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-ghost-bar {
+    fill: rgba(15, 23, 42, 0.025);
+    stroke: rgba(100, 116, 139, 0.34);
+}
+
+#tab-content-dashboard .nut-svg .nc-dot-core {
+    fill: #0b1120;
+}
+
+html[data-theme="light"] #tab-content-dashboard .nut-svg .nc-dot-core {
+    fill: #ffffff;
+}
+
+/* Sleek Unified Legends */
+#tab-content-dashboard .nut-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px !important;
+    margin-top: 8px !important;
+    font-size: 11px !important;
+    color: var(--muted);
+}
+
+#tab-content-dashboard .nut-legend i.is-dash {
+    width: 12px;
+    height: 0;
+    border-top: 1.5px dashed var(--muted);
+    background: transparent;
+    border-radius: 0;
+}
+
+#tab-content-dashboard .nut-legend i.is-soft-pro {
+    background: rgba(251, 113, 133, 0.36);
+    border: 1px solid rgba(251, 113, 133, 0.55);
+}
+
+#tab-content-dashboard .nut-legend i.is-soft-steps {
+    background: rgba(56, 189, 248, 0.32);
+    border: 1px solid rgba(56, 189, 248, 0.52);
+}
+
+#tab-content-dashboard .nut-legend i.is-line-amber {
+    width: 13px;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #fcd34d, #f59e0b);
+}
+
+#tab-content-dashboard .nut-legend i.is-ring-emerald {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: transparent;
+    border: 2px solid #34d399;
+}
+
+#tab-content-dashboard .nut-legend i.is-ghost-pill {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: transparent;
+    border: 1.25px dashed var(--muted);
+}
+
+/* Graph 2: Macro Balance 118px Sculpted Ring + Grams & Delta Breakdown */
+#ins-macro-split-card .macro-split-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+#ins-macro-split-card .macro-donut-wrap {
+    width: 118px;
+    height: 118px;
+    position: relative;
+}
+
+#ins-macro-split-card .macro-split-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#ins-macro-split-card .macro-split-legend .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 9px !important;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] #ins-macro-split-card .macro-split-legend .legend-row {
+    background: rgba(255, 255, 255, 0.76);
+    border-color: rgba(15, 23, 42, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+#ins-macro-split-card .macro-split-legend .sw {
+    width: 10px;
+    height: 10px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.16);
+}
+
+#ins-macro-split-card .macro-leg-name {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    min-width: 0;
+    flex: 1 1 auto;
+    line-height: 1.22;
+}
+
+#ins-macro-split-card .macro-leg-name b {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    margin-left: 0 !important;
+}
+
+#ins-macro-split-card .macro-leg-name small {
+    font-size: 10.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+#ins-macro-split-card .macro-leg-vals {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+#ins-macro-split-card .macro-leg-vals > b {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+}
+
+#ins-macro-split-card .macro-delta-pill {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1.5px 5.5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+#ins-macro-split-card .macro-delta-pill:empty {
+    display: none;
+}
+
+#ins-macro-split-card .macro-delta-pill.is-close {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+}
+
+html[data-theme="light"] #ins-macro-split-card .macro-delta-pill {
+    background: rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="light"] #ins-macro-split-card .macro-delta-pill.is-close {
+    background: rgba(16, 185, 129, 0.13);
+    color: #047857;
+}
+
+#ins-macro-split-card .split-row {
+    gap: 9px;
+    align-items: center;
+}
+
+#ins-macro-split-card .split-row > span {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    width: 44px;
+    flex-shrink: 0;
+}
+
+#ins-macro-split-card .split-bar {
+    height: 24px;
+    padding: 2px;
+    gap: 3px;
+    border-radius: 999px;
+    background: rgba(8, 13, 24, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme="light"] #ins-macro-split-card .split-bar {
+    background: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.08);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+#ins-macro-split-card .split-bar > div {
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+#ins-macro-split-card .split-bar > div.is-seg-pro {
+    background: linear-gradient(180deg, #fb7185, #e11d48) !important;
+}
+
+#ins-macro-split-card .split-bar > div.is-seg-carb {
+    background: linear-gradient(180deg, #60a5fa, #2563eb) !important;
+}
+
+#ins-macro-split-card .split-bar > div.is-seg-fat {
+    background: linear-gradient(180deg, #fbbf24, #d97706) !important;
+}
+
+/* Graph 7: Vitamins & Minerals Radial Liquid Glass Score Gauge + Glass Meter Cards */
+#ins-micro-advisor-card .micro-advisor-head {
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+}
+
+#ins-micro-advisor-card .micro-score-gauge {
+    position: relative;
+    width: 56px !important;
+    height: 56px !important;
+    min-width: 56px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: grid !important;
+    place-items: center !important;
+    background: rgba(15, 23, 42, 0.5) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 6px 16px rgba(2, 8, 23, 0.24) !important;
+}
+
+html[data-theme="light"] #ins-micro-advisor-card .micro-score-gauge {
+    background: rgba(255, 255, 255, 0.88) !important;
+    box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+        0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+#ins-micro-advisor-card .micro-score-svg {
+    position: absolute;
+    inset: 0;
+    width: 56px;
+    height: 56px;
+}
+
+#ins-micro-advisor-card .micro-score-track {
+    stroke: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="light"] #ins-micro-advisor-card .micro-score-track {
+    stroke: rgba(15, 23, 42, 0.1);
+}
+
+#ins-micro-advisor-card .micro-score-arc {
+    transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#ins-micro-advisor-card .micro-score-arc.is-ok { stroke: #34d399; }
+#ins-micro-advisor-card .micro-score-arc.is-mid { stroke: #fbbf24; }
+#ins-micro-advisor-card .micro-score-arc.is-low { stroke: #fb7185; }
+
+html[data-theme="light"] #ins-micro-advisor-card .micro-score-arc.is-ok { stroke: #059669; }
+html[data-theme="light"] #ins-micro-advisor-card .micro-score-arc.is-mid { stroke: #d97706; }
+html[data-theme="light"] #ins-micro-advisor-card .micro-score-arc.is-low { stroke: #e11d48; }
+
+#ins-micro-advisor-card .micro-score-center {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+}
+
+#ins-micro-advisor-card .micro-score-center b {
+    font-size: 13.5px !important;
+    font-weight: 800;
+    color: var(--text) !important;
+}
+
+#ins-micro-advisor-card .micro-score-center span {
+    font-size: 7.5px !important;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted) !important;
+    margin-top: 1px;
+}
+
+#ins-micro-advisor-card .micro-bars-grid {
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+}
+
+#ins-micro-advisor-card .micro-bar-cell {
+    padding: 9px 10px !important;
+    border-radius: 14px !important;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+html[data-theme="light"] #ins-micro-advisor-card .micro-bar-cell {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92), rgba(241, 245, 249, 0.72)) !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+}
+
+#ins-micro-advisor-card .mbar-tag.is-mid {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+}
+
+html[data-theme="light"] #ins-micro-advisor-card .mbar-tag.is-mid {
+    background: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+}
+
+#ins-micro-advisor-card .micro-bar-track {
+    height: 6.5px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.09) !important;
+    overflow: hidden;
+    margin: 6px 0 5px !important;
+}
+
+html[data-theme="light"] #ins-micro-advisor-card .micro-bar-track {
+    background: rgba(15, 23, 42, 0.09) !important;
+}
+
+#ins-micro-advisor-card .micro-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+#ins-micro-advisor-card .micro-bar-cell.is-ok .micro-bar-fill {
+    background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+#ins-micro-advisor-card .micro-bar-cell.is-low .micro-bar-fill,
+#ins-micro-advisor-card .micro-bar-cell.is-mid .micro-bar-fill {
+    background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+#ins-micro-advisor-card .micro-bar-cell.is-ul .micro-bar-fill {
+    background: linear-gradient(90deg, #e11d48, #fb7185);
+}
+
+/* Synchronized warm amber burn ink across Dark & Light + inline TDEE title row */
+:root {
+    --nut-burn-ink: #f59e0b;
+}
+
+html[data-theme="light"] {
+    --nut-burn-ink: #d97706;
+}
+
+#tab-content-dashboard .nut-head-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+#tab-content-dashboard .nut-tdee-head .nut-head-left {
+    align-items: flex-start;
+}
+
+#tab-content-dashboard .nut-tdee-head #ins-tdee-confidence {
+    font-size: 10px !important;
+    padding: 3px 8px !important;
+    letter-spacing: 0.04em;
+}
+
+#tab-content-dashboard .nut-chart-callout {
+    flex-wrap: nowrap;
+    gap: 7px;
+}
+
+#tab-content-dashboard .nut-callout-metrics {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#tab-content-dashboard .nut-callout-badge {
+    flex-shrink: 0;
+}
+
+/* Narrow-phone (<=360px) responsive polish for Nutrition graphs */
+@media (max-width: 360px) {
+    #tab-content-dashboard .nut-graph-card .chart-kpis {
+        gap: 5px !important;
+    }
+    #tab-content-dashboard .nut-graph-card .chart-kpis > div {
+        padding: 6px 6px !important;
+        border-radius: 12px;
+    }
+    #tab-content-dashboard .nut-graph-card .chart-kpis b {
+        font-size: 13px !important;
+    }
+    #tab-content-dashboard .nut-graph-card .chart-kpis b small {
+        font-size: 9.5px !important;
+    }
+    #tab-content-dashboard .nut-graph-card .chart-kpis span {
+        font-size: 8.5px !important;
+        letter-spacing: 0.02em !important;
+    }
+    #tab-content-dashboard .nut-chart-callout {
+        flex-wrap: wrap;
+        row-gap: 4px;
+        padding: 6px 8px;
+    }
+    #tab-content-dashboard .nut-callout-date {
+        order: 1;
+    }
+    #tab-content-dashboard .nut-callout-badge {
+        order: 2;
+        margin-left: auto;
+    }
+    #tab-content-dashboard .nut-callout-metrics {
+        order: 3;
+        flex: 1 0 100%;
+        font-size: 11px;
+    }
+    #ins-macro-split-card .macro-split-hero {
+        gap: 10px;
+    }
+    #ins-macro-split-card .macro-donut-wrap {
+        width: 102px !important;
+        height: 102px !important;
+    }
+    #ins-macro-split-card .macro-split-legend .legend-row {
+        padding: 5px 7px !important;
+        gap: 6px;
+    }
+    #ins-macro-split-card .macro-delta-pill {
+        display: none;
+    }
+}
+
+
