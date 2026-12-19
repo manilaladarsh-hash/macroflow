@@ -943,6 +943,54 @@ test('v3.54.0 Nutrition graphs Liquid Glass overhaul: bespoke SVG charts, anti-c
     assert.match(spline, /^M0\.00,100\.00 C/, 'Monotone spline produces smooth cubic Bezier segments');
 });
 
+test('Minimized Daily Targets card in Profile: collapsed by default with live summary/chips, 1-tap Edit expands core-4 macros & nested More targets disclosure', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    assert.match(html, /id="settings-daily-targets-card"/);
+    assert.match(html, /id="settings-targets-toggle"/);
+    assert.match(html, /id="settings-targets-chips"/);
+    assert.match(html, /id="settings-targets-editor"/);
+    assert.match(html, /id="settings-targets-more-toggle"/);
+    assert.match(html, /id="settings-targets-more-body"/);
+    assert.match(css, /\.prof-targets-card/);
+    assert.match(css, /\.prof-targets-edit-pill/);
+
+    const a = app();
+    a.run('loadSampleWeekDemo(); openSettingsModal();');
+
+    // Collapsed by default on open with live summary & chips visible
+    assert.equal(a.document.getElementById('settings-targets-editor').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('settings-targets-chips').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('settings-targets-btn-label').innerText, 'Edit');
+    assert.match(a.document.getElementById('settings-targets-summary').innerText, /kcal · \d+P · \d+C · \d+F/);
+    assert.match(a.document.getElementById('settings-chip-water').innerText, /ml/);
+    assert.match(a.document.getElementById('settings-chip-fiber').innerText, /g fiber/);
+
+    // 1-tap Edit expands core-4 while keeping More targets & units collapsed
+    a.run('toggleSettingsDailyTargets();');
+    assert.equal(a.document.getElementById('settings-targets-editor').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('settings-targets-chips').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('settings-targets-btn-label').innerText, 'Done');
+    assert.equal(a.document.getElementById('settings-targets-more-body').classList.contains('hidden'), true);
+
+    // Expanding More targets & units reveals secondary fields
+    a.run('toggleSettingsMoreTargets();');
+    assert.equal(a.document.getElementById('settings-targets-more-body').classList.contains('hidden'), false);
+
+    // Live editing updates summary & chips immediately
+    a.run(`document.getElementById('settings-target-cal').value = '2450'; document.getElementById('settings-target-water').value = '3200'; refreshDailyTargetsPreview();`);
+    assert.match(a.document.getElementById('settings-targets-summary').innerText, /2,450 kcal/);
+    assert.equal(a.document.getElementById('settings-chip-water').innerText, '3,200 ml');
+
+    // Collapsing again hides both editor and nested More targets cleanly
+    a.run('toggleSettingsDailyTargets(false);');
+    assert.equal(a.document.getElementById('settings-targets-editor').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('settings-targets-more-body').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('settings-targets-chips').classList.contains('hidden'), false);
+});
+
+
 
 
 

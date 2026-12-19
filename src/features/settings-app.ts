@@ -1576,6 +1576,91 @@ function updateSettingsProfileSummary(): void {
             `<div class="prof-macro-pill is-fat"><b class="num">${Math.round(Number(t.fats) || 0)}g</b><span>Fat</span></div>` +
             `<div class="prof-macro-pill is-fib"><b class="num">${Math.round(Number(t.fiber ?? 28))}g</b><span>Fiber</span></div>`;
     }
+    refreshDailyTargetsPreview(true);
+}
+
+function refreshDailyTargetsPreview(fromState: boolean = false): void {
+    const t: MacroTargets = appState.targets;
+    const p: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
+    const readVal = (id: string, fallback: number): number => {
+        if (fromState) return fallback;
+        const raw = Number(domEl(id)?.value);
+        return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : fallback;
+    };
+    const defaultWaterMl: number =
+        typeof waterTargetMl === 'function' ? waterTargetMl() : Math.round((t.water || 2.5) * 1000);
+    const cal = readVal('settings-target-cal', Math.round(Number(t.calories) || 2000));
+    const pro = readVal('settings-target-protein', Math.round(Number(t.protein) || 150));
+    const carb = readVal('settings-target-carbs', Math.round(Number(t.carbs) || 200));
+    const fat = readVal('settings-target-fats', Math.round(Number(t.fats) || 65));
+    const fib = readVal('settings-target-fiber', Math.round(Number(t.fiber ?? 28)));
+    const water = readVal('settings-target-water', defaultWaterMl);
+    const unitRaw = !fromState && domEl('settings-weight-unit')?.value
+        ? String(domEl('settings-weight-unit').value)
+        : p.unit === 'kg'
+          ? 'kg'
+          : 'lbs';
+    const unit: WeightUnit = unitRaw === 'kg' ? 'kg' : 'lbs';
+    const dietRaw = !fromState && domEl('settings-diet-style')?.value
+        ? String(domEl('settings-diet-style').value)
+        : p.dietStyle || 'balanced';
+    const dietLabel: string = SETTINGS_DIET_LABELS[dietRaw] || 'Balanced';
+
+    const sumEl = domEl('settings-targets-summary');
+    if (sumEl) {
+        sumEl.innerText = `${cal.toLocaleString('en-US')} kcal · ${pro}P · ${carb}C · ${fat}F`;
+    }
+    const waterChip = domEl('settings-chip-water');
+    if (waterChip) waterChip.innerText = `${water.toLocaleString('en-US')} ml`;
+    const fibChip = domEl('settings-chip-fiber');
+    if (fibChip) fibChip.innerText = `${fib}g fiber`;
+    const dietChip = domEl('settings-chip-diet');
+    if (dietChip) dietChip.innerText = dietLabel;
+    const unitChip = domEl('settings-chip-unit');
+    if (unitChip) unitChip.innerText = unit;
+}
+
+function setSettingsDailyTargetsExpanded(expanded: boolean): void {
+    const card = domEl('settings-daily-targets-card');
+    const editor = domEl('settings-targets-editor');
+    const chips = domEl('settings-targets-chips');
+    const toggle = domEl('settings-targets-toggle');
+    const label = domEl('settings-targets-btn-label');
+    if (card && card.classList) card.classList.toggle('is-expanded', expanded);
+    if (editor && editor.classList) editor.classList.toggle('hidden', !expanded);
+    if (chips && chips.classList) chips.classList.toggle('hidden', expanded);
+    if (toggle && typeof toggle.setAttribute === 'function') {
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
+    if (label) label.innerText = expanded ? 'Done' : 'Edit';
+    if (!expanded) {
+        setSettingsMoreTargetsExpanded(false);
+        refreshDailyTargetsPreview(false);
+    }
+}
+
+function toggleSettingsDailyTargets(forceState?: boolean): void {
+    const editor = domEl('settings-targets-editor');
+    const currentlyExpanded = Boolean(editor && !editor.classList.contains('hidden'));
+    const next = typeof forceState === 'boolean' ? forceState : !currentlyExpanded;
+    setSettingsDailyTargetsExpanded(next);
+}
+
+function setSettingsMoreTargetsExpanded(expanded: boolean): void {
+    const body = domEl('settings-targets-more-body');
+    const toggle = domEl('settings-targets-more-toggle');
+    if (body && body.classList) body.classList.toggle('hidden', !expanded);
+    if (toggle && toggle.classList) toggle.classList.toggle('is-open', expanded);
+    if (toggle && typeof toggle.setAttribute === 'function') {
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
+}
+
+function toggleSettingsMoreTargets(forceState?: boolean): void {
+    const body = domEl('settings-targets-more-body');
+    const currentlyExpanded = Boolean(body && !body.classList.contains('hidden'));
+    const next = typeof forceState === 'boolean' ? forceState : !currentlyExpanded;
+    setSettingsMoreTargetsExpanded(next);
 }
 
 function updateSettingsGoalHint(explicitGoal?: string): void {
@@ -1589,6 +1674,7 @@ function updateSettingsGoalHint(explicitGoal?: string): void {
 
 function openSettingsModal(): void {
     populateSettingsForm();
+    setSettingsDailyTargetsExpanded(false);
     if (typeof renderAndroidHealthConnectUI === 'function') {
         renderAndroidHealthConnectUI();
     }

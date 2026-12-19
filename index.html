@@ -2090,40 +2090,63 @@
             </nav>
 
             <!-- ===== SECTION 1: GOALS ===== -->
-            <section class="settings-section" data-settings-section="goals">
-                <div class="prof-sec-head">
+            <section class="settings-section prof-targets-card" id="settings-daily-targets-card" data-settings-section="goals">
+                <button type="button" class="prof-targets-toggle" id="settings-targets-toggle" onclick="toggleSettingsDailyTargets()" aria-expanded="false" aria-controls="settings-targets-editor">
                     <span class="prof-icon is-mint" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1 text-left">
                         <h3><span>Daily Targets</span></h3>
-                        <p class="tiny muted">Edit your daily calorie, macro, fiber &amp; hydration goals</p>
+                        <p class="tiny muted num prof-targets-summary" id="settings-targets-summary">2,000 kcal · 150P · 200C · 65F</p>
+                    </div>
+                    <span class="prof-targets-edit-pill" id="settings-targets-edit-pill">
+                        <span id="settings-targets-btn-label">Edit</span>
+                        <span class="prof-targets-chev" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                    </span>
+                </button>
+                <div class="prof-targets-chips" id="settings-targets-chips" onclick="toggleSettingsDailyTargets(true)" aria-label="Hydration, fiber, diet style, and units summary">
+                    <span class="prof-target-chip"><i class="macro-dot is-water"></i><span id="settings-chip-water">2,500 ml</span></span>
+                    <span class="prof-target-chip"><i class="macro-dot is-fib"></i><span id="settings-chip-fiber">28g fiber</span></span>
+                    <span class="prof-target-chip" id="settings-chip-diet">Balanced</span>
+                    <span class="prof-target-chip" id="settings-chip-unit">lbs</span>
+                </div>
+                <div id="settings-targets-editor" class="prof-targets-editor hidden">
+                    <div class="grid-2 prof-targets-core-grid">
+                        <div class="field"><label for="settings-target-cal"><i class="macro-dot is-kcal"></i>Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>kcal</span></div></div>
+                        <div class="field"><label for="settings-target-protein"><i class="macro-dot is-pro"></i>Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                        <div class="field"><label for="settings-target-carbs"><i class="macro-dot is-carb"></i>Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                        <div class="field"><label for="settings-target-fats"><i class="macro-dot is-fat"></i>Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                    </div>
+                    <button type="button" class="prof-targets-more-btn" id="settings-targets-more-toggle" onclick="toggleSettingsMoreTargets()" aria-expanded="false" aria-controls="settings-targets-more-body">
+                        <span class="min-w-0 text-left">
+                            <b>More targets &amp; units</b>
+                            <small class="tiny muted block">Water, fiber, sugar, sat fat, unit &amp; diet style</small>
+                        </span>
+                        <span class="prof-targets-chev" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                    </button>
+                    <div id="settings-targets-more-body" class="prof-targets-more-body hidden">
+                        <div class="grid-2">
+                            <div class="field"><label for="settings-target-water"><i class="macro-dot is-water"></i>Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500" oninput="refreshDailyTargetsPreview()"><span>ml</span></div></div>
+                            <div class="field"><label for="settings-target-fiber"><i class="macro-dot is-fib"></i>Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                            <div class="field"><label for="settings-target-sugar">Sugar limit</label><div class="input-unit"><input type="number" id="settings-target-sugar" min="0" max="300" inputmode="numeric" class="input" placeholder="50"><span>g</span></div></div>
+                            <div class="field"><label for="settings-target-satfat">Sat fat limit</label><div class="input-unit"><input type="number" id="settings-target-satfat" min="0" max="150" inputmode="numeric" class="input" placeholder="22"><span>g</span></div></div>
+                            <div class="field"><label for="settings-weight-unit">Weight unit</label>
+                                <select id="settings-weight-unit" class="select" onchange="onSettingsWeightUnitChange(); refreshDailyTargetsPreview();"><option value="lbs">Pounds (lbs)</option><option value="kg">Kilograms (kg)</option></select>
+                            </div>
+                            <div class="field"><label for="settings-diet-style">Diet style</label>
+                                <select id="settings-diet-style" class="select" onchange="refreshDailyTargetsPreview()">
+                                    <option value="balanced" selected>Balanced (standard)</option>
+                                    <option value="high_protein">High protein</option>
+                                    <option value="low_carb">Low carb</option>
+                                    <option value="keto">Keto</option>
+                                    <option value="plant_forward">Plant-forward</option>
+                                </select>
+                            </div>
+                        </div>
+                        <label class="settings-switch-row mt-2">
+                            <span>Show water tracker on Today</span>
+                            <input type="checkbox" id="settings-show-water" checked>
+                        </label>
                     </div>
                 </div>
-                <div class="grid-2">
-                    <div class="field"><label for="settings-target-cal"><i class="macro-dot is-kcal"></i>Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input"><span>kcal</span></div></div>
-                    <div class="field"><label for="settings-target-water"><i class="macro-dot is-water"></i>Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500"><span>ml</span></div></div>
-                    <div class="field"><label for="settings-target-protein"><i class="macro-dot is-pro"></i>Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-carbs"><i class="macro-dot is-carb"></i>Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-fats"><i class="macro-dot is-fat"></i>Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-fiber"><i class="macro-dot is-fib"></i>Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-sugar">Sugar limit</label><div class="input-unit"><input type="number" id="settings-target-sugar" min="0" max="300" inputmode="numeric" class="input" placeholder="50"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-satfat">Sat fat limit</label><div class="input-unit"><input type="number" id="settings-target-satfat" min="0" max="150" inputmode="numeric" class="input" placeholder="22"><span>g</span></div></div>
-                    <div class="field"><label for="settings-weight-unit">Weight unit</label>
-                        <select id="settings-weight-unit" class="select" onchange="onSettingsWeightUnitChange()"><option value="lbs">Pounds (lbs)</option><option value="kg">Kilograms (kg)</option></select>
-                    </div>
-                    <div class="field"><label for="settings-diet-style">Diet style</label>
-                        <select id="settings-diet-style" class="select">
-                            <option value="balanced" selected>Balanced (standard)</option>
-                            <option value="high_protein">High protein</option>
-                            <option value="low_carb">Low carb</option>
-                            <option value="keto">Keto</option>
-                            <option value="plant_forward">Plant-forward</option>
-                        </select>
-                    </div>
-                </div>
-                <label class="settings-switch-row mt-2">
-                    <span>Show water tracker on Today</span>
-                    <input type="checkbox" id="settings-show-water" checked>
-                </label>
             </section>
 
             <section class="settings-section" data-settings-section="goals">
