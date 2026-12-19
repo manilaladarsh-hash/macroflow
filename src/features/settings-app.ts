@@ -2156,6 +2156,25 @@ function readWelcome(): WelcomeProfileAnswers | null {
     };
 }
 
+function fillWelcomeDefaults(): void {
+    const ageEl: any = domEl('welcome-age');
+    if (ageEl && !String(ageEl.value || '').trim()) ageEl.value = '30';
+    if (welcomeUnits === 'us') {
+        const ftEl: any = domEl('welcome-height-ft');
+        const inEl: any = domEl('welcome-height-in');
+        const lbEl: any = domEl('welcome-weight-lb');
+        if (ftEl && !String(ftEl.value || '').trim()) ftEl.value = '5';
+        if (inEl && !String(inEl.value || '').trim()) inEl.value = '9';
+        if (lbEl && !String(lbEl.value || '').trim()) lbEl.value = '165';
+    } else {
+        const cmEl: any = domEl('welcome-height-cm');
+        const kgEl: any = domEl('welcome-weight-kg');
+        if (cmEl && !String(cmEl.value || '').trim()) cmEl.value = '175';
+        if (kgEl && !String(kgEl.value || '').trim()) kgEl.value = '75';
+    }
+    renderWelcomePreview();
+}
+
 function renderWelcomePreview(): TargetCalculationOutput | null {
     const box = domEl('welcome-result');
     const applyBtn = domEl('welcome-apply');
@@ -2163,8 +2182,12 @@ function renderWelcomePreview(): TargetCalculationOutput | null {
     if (applyBtn) applyBtn.disabled = !answers;
     if (!answers) {
         if (box) {
-            box.innerHTML =
-                '<p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>';
+            const sampleLabel: string =
+                welcomeUnits === 'us' ? "30y · 5'9\" · 165 lb" : '30y · 175 cm · 75 kg';
+            box.innerHTML = `<div class="welcome-empty-row">
+                <p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>
+                <button type="button" id="welcome-starter-btn" class="chip welcome-starter-btn" onclick="fillWelcomeDefaults()">${svgIcon('bolt')}<span>Fill starter (${sampleLabel})</span></button>
+            </div>`;
         }
         return null;
     }

@@ -369,7 +369,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             </div>
 
                             <div class="macro-meters">
-                                <div class="hm protein" id="hm-protein" data-fill-state="empty">
+                                <div class="hm protein" id="hm-protein" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('protein')" onkeydown="handleMacroVesselKey(event, 'protein')" aria-label="Protein progress — tap to browse high-protein foods">
                                     <div class="hm-liquid" id="hero-pro-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
@@ -382,14 +382,14 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                     <div class="bar"><div id="hero-pro-bar" style="width:0%;background:var(--protein)"></div></div>
                                 </div>
-                                <div class="hm carbs" id="hm-carbs" data-fill-state="empty">
+                                <div class="hm carbs" id="hm-carbs" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('carbs')" onkeydown="handleMacroVesselKey(event, 'carbs')" aria-label="Carbs progress — tap to log carb foods">
                                     <div class="hm-liquid" id="hero-carb-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
                                         </div>
                                     </div>
                                     <div class="hm-top">
-                                        <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
+                                        <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="event.stopPropagation(); toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
                                             <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('wheat-awn')}</span><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
                                         </button>
                                         <span class="v"><span id="carbs-logged">0</span><small>/<span id="carbs-target-display">200</span>g</small></span>
@@ -397,7 +397,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                     <div class="bar"><div id="hero-carb-bar" style="width:0%;background:var(--carbs)"></div></div>
                                 </div>
-                                <div class="hm fat" id="hm-fats" data-fill-state="empty">
+                                <div class="hm fat" id="hm-fats" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fats')" onkeydown="handleMacroVesselKey(event, 'fats')" aria-label="Fat progress — tap to log fat foods">
                                     <div class="hm-liquid" id="hero-fat-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
@@ -410,7 +410,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                     <div class="bar"><div id="hero-fat-bar" style="width:0%;background:var(--fat)"></div></div>
                                 </div>
-                                <div class="hm fiber" id="hm-fiber" data-fill-state="empty">
+                                <div class="hm fiber" id="hm-fiber" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fiber')" onkeydown="handleMacroVesselKey(event, 'fiber')" aria-label="Fiber progress — tap to browse high-fiber foods">
                                     <div class="hm-liquid" id="hero-fiber-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
@@ -1438,34 +1438,31 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div class="field"><label for="welcome-height-in">&nbsp;</label><div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div></div>
                 <div class="field"><label for="welcome-weight-lb">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div></div>
             </div>
+            <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
+                <optgroup label="Fat Loss">
+                    <option value="aggressive">Aggressive cut (−25%)</option>
+                    <option value="moderate_loss">Moderate cut (−20%)</option>
+                    <option value="recomp">Body recomp (−15%)</option>
+                    <option value="mild_cut">Gentle cut (−10%)</option>
+                </optgroup>
+                <optgroup label="Maintain &amp; Rebuild">
+                    <option value="maintenance">Maintain weight (0%)</option>
+                    <option value="reverse_diet">Reverse diet (+3%)</option>
+                </optgroup>
+                <optgroup label="Muscle Gain &amp; Bulking">
+                    <option value="slow_bulk">Slow lean bulk (+5%)</option>
+                    <option value="lean_bulk">Lean bulk (+10%)</option>
+                    <option value="bulk">Bulking (+15%)</option>
+                    <option value="aggressive_bulk">Aggressive bulk (+20%)</option>
+                </optgroup>
+            </select></div>
             <div class="grid-2">
-                <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><span id="welcome-goal-weight-unit">kg</span></div></div>
                 <div class="field"><label for="welcome-activity">Activity level</label><select id="welcome-activity" class="select">
                     <option value="sedentary">Sedentary</option>
                     <option value="light">Light (1–3 d)</option>
                     <option value="moderate">Moderate (3–5 d)</option>
                     <option value="very">Very active</option>
                     <option value="extreme">Athlete</option>
-                </select></div>
-            </div>
-            <div class="grid-2">
-                <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
-                    <optgroup label="Fat Loss">
-                        <option value="aggressive">Aggressive cut (−25%)</option>
-                        <option value="moderate_loss">Moderate cut (−20%)</option>
-                        <option value="recomp">Body recomp (−15%)</option>
-                        <option value="mild_cut">Gentle cut (−10%)</option>
-                    </optgroup>
-                    <optgroup label="Maintain &amp; Rebuild">
-                        <option value="maintenance">Maintain weight (0%)</option>
-                        <option value="reverse_diet">Reverse diet (+3%)</option>
-                    </optgroup>
-                    <optgroup label="Muscle Gain &amp; Bulking">
-                        <option value="slow_bulk">Slow lean bulk (+5%)</option>
-                        <option value="lean_bulk">Lean bulk (+10%)</option>
-                        <option value="bulk">Bulking (+15%)</option>
-                        <option value="aggressive_bulk">Aggressive bulk (+20%)</option>
-                    </optgroup>
                 </select></div>
                 <div class="field"><label for="welcome-diet-style">Diet preference</label><select id="welcome-diet-style" class="select">
                     <option value="balanced" selected>Balanced</option>
@@ -1475,6 +1472,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <option value="plant_forward">Plant-forward</option>
                 </select></div>
             </div>
+            <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><span id="welcome-goal-weight-unit">kg</span></div></div>
             <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
         </div>
         <div class="sheet-actions">
@@ -1593,6 +1591,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
     <div class="screen-head">
         <button type="button" class="icon-btn" onclick="closeFoodSearchModal()" aria-label="Close">${svgIcon('arrow-left')}</button>
         <h2 id="food-search-title">Add food</h2>
+        <span id="search-budget-pill" class="log-budget-pill search-budget-pill hidden"></span>
     </div>
     <div class="screen-body">
         <div class="screen-inner">
@@ -1602,10 +1601,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" data-meal="dinner" onclick="setSearchMeal('dinner')">Dinner</button>
                 <button type="button" data-meal="snacks" onclick="setSearchMeal('snacks')">Snacks</button>
             </div>
+            <div id="search-macro-hint" class="search-macro-hint hidden" aria-live="polite"></div>
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 1,700+ Indian &amp; world foods (rice, tea, eggs…)" aria-label="Search foods">
+                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 63,000+ Indian &amp; world foods (rice, dal, eggs…)" aria-label="Search foods">
                 <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search">${svgIcon('xmark')}</button>
                 <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search">${svgIcon('arrow-right')}</button>
             </form>
@@ -1716,6 +1716,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <span>Sat fat <b id="review-satfat">0</b>g</span>
                 </div>
             </div>
+            <div id="review-day-impact" class="review-day-impact hidden" aria-live="polite"></div>
             <div id="review-note" class="note hidden"></div>
             <div class="seg" id="review-meal-seg" role="group" aria-label="Meal">
                 <button type="button" data-meal="breakfast" onclick="setReviewMeal('breakfast')">Breakfast</button>
@@ -1799,7 +1800,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         </div>
         <div class="sheet-actions">
             <button type="button" class="btn btn-soft ai-key-only" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
-            <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span>Log parsed meal</span></button>
+            <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span id="describe-offline-label">Log parsed meal</span></button>
         </div>
     </div>
 </div>
@@ -1834,14 +1835,27 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <button type="button" class="icon-btn" onclick="closeQuickLogModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <form class="sheet-body" onsubmit="event.preventDefault(); saveQuickLog()">
+            <div class="seg" id="quick-log-meal-seg" role="group" aria-label="Meal">
+                <button type="button" data-meal="breakfast" onclick="setQuickAddMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setQuickAddMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setQuickAddMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setQuickAddMeal('snacks')">Snacks</button>
+            </div>
             <div class="field"><label for="quick-log-name">Name</label><input type="text" id="quick-log-name" value="Quick add" class="input"></div>
+            <div class="quick-log-presets" id="quick-log-presets" role="group" aria-label="Quick calorie presets">
+                <button type="button" class="chip" onclick="addQuickLogCalories(100)">+100 kcal</button>
+                <button type="button" class="chip" onclick="addQuickLogCalories(200)">+200 kcal</button>
+                <button type="button" class="chip" onclick="addQuickLogCalories(300)">+300 kcal</button>
+                <button type="button" class="chip" onclick="addQuickLogCalories(500)">+500 kcal</button>
+            </div>
             <div class="grid-2">
-                <div class="field"><label for="quick-log-calories">Calories</label><div class="input-unit"><input type="number" id="quick-log-calories" inputmode="decimal" placeholder="350" class="input" required min="0"><span>kcal</span></div></div>
-                <div class="field"><label for="quick-log-protein">Protein</label><div class="input-unit"><input type="number" id="quick-log-protein" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="quick-log-carbs">Carbs</label><div class="input-unit"><input type="number" id="quick-log-carbs" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="quick-log-fats">Fat</label><div class="input-unit"><input type="number" id="quick-log-fats" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-calories">Calories</label><div class="input-unit"><input type="number" id="quick-log-calories" inputmode="decimal" placeholder="350" class="input" required min="0" oninput="onQuickLogMacroInput()"><span>kcal</span></div></div>
+                <div class="field"><label for="quick-log-protein">Protein</label><div class="input-unit"><input type="number" id="quick-log-protein" inputmode="decimal" step="any" placeholder="0" class="input" oninput="onQuickLogMacroInput()"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-carbs">Carbs</label><div class="input-unit"><input type="number" id="quick-log-carbs" inputmode="decimal" step="any" placeholder="0" class="input" oninput="onQuickLogMacroInput()"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-fats">Fat</label><div class="input-unit"><input type="number" id="quick-log-fats" inputmode="decimal" step="any" placeholder="0" class="input" oninput="onQuickLogMacroInput()"><span>g</span></div></div>
                 <div class="field"><label for="quick-log-fiber">Fiber (optional)</label><div class="input-unit"><input type="number" id="quick-log-fiber" inputmode="decimal" step="any" min="0" placeholder="0" class="input"><span>g</span></div></div>
             </div>
+            <div id="quick-log-auto-hint" class="quick-log-auto-hint hidden" aria-live="polite"></div>
             <button class="btn btn-primary btn-block" type="submit">${svgIcon('plus')}<span id="quick-log-btn-label">Log</span></button>
         </form>
     </div>

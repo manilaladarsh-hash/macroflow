@@ -7262,7 +7262,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                             </div>
 
                             <div class="macro-meters">
-                                <div class="hm protein" id="hm-protein" data-fill-state="empty">
+                                <div class="hm protein" id="hm-protein" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('protein')" onkeydown="handleMacroVesselKey(event, 'protein')" aria-label="Protein progress — tap to browse high-protein foods">
                                     <div class="hm-liquid" id="hero-pro-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
@@ -7275,14 +7275,14 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                     <div class="bar"><div id="hero-pro-bar" style="width:0%;background:var(--protein)"></div></div>
                                 </div>
-                                <div class="hm carbs" id="hm-carbs" data-fill-state="empty">
+                                <div class="hm carbs" id="hm-carbs" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('carbs')" onkeydown="handleMacroVesselKey(event, 'carbs')" aria-label="Carbs progress — tap to log carb foods">
                                     <div class="hm-liquid" id="hero-carb-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
                                         </div>
                                     </div>
                                     <div class="hm-top">
-                                        <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
+                                        <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="event.stopPropagation(); toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
                                             <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('wheat-awn')}</span><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
                                         </button>
                                         <span class="v"><span id="carbs-logged">0</span><small>/<span id="carbs-target-display">200</span>g</small></span>
@@ -7290,7 +7290,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                     <div class="bar"><div id="hero-carb-bar" style="width:0%;background:var(--carbs)"></div></div>
                                 </div>
-                                <div class="hm fat" id="hm-fats" data-fill-state="empty">
+                                <div class="hm fat" id="hm-fats" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fats')" onkeydown="handleMacroVesselKey(event, 'fats')" aria-label="Fat progress — tap to log fat foods">
                                     <div class="hm-liquid" id="hero-fat-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
@@ -7303,7 +7303,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                                     </div>
                                     <div class="bar"><div id="hero-fat-bar" style="width:0%;background:var(--fat)"></div></div>
                                 </div>
-                                <div class="hm fiber" id="hm-fiber" data-fill-state="empty">
+                                <div class="hm fiber" id="hm-fiber" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fiber')" onkeydown="handleMacroVesselKey(event, 'fiber')" aria-label="Fiber progress — tap to browse high-fiber foods">
                                     <div class="hm-liquid" id="hero-fiber-liquid" aria-hidden="true">
                                         <div class="hm-liquid-level">
                                             <div class="hm-liquid-body"></div>
@@ -8331,34 +8331,31 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 <div class="field"><label for="welcome-height-in">&nbsp;</label><div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div></div>
                 <div class="field"><label for="welcome-weight-lb">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div></div>
             </div>
+            <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
+                <optgroup label="Fat Loss">
+                    <option value="aggressive">Aggressive cut (−25%)</option>
+                    <option value="moderate_loss">Moderate cut (−20%)</option>
+                    <option value="recomp">Body recomp (−15%)</option>
+                    <option value="mild_cut">Gentle cut (−10%)</option>
+                </optgroup>
+                <optgroup label="Maintain &amp; Rebuild">
+                    <option value="maintenance">Maintain weight (0%)</option>
+                    <option value="reverse_diet">Reverse diet (+3%)</option>
+                </optgroup>
+                <optgroup label="Muscle Gain &amp; Bulking">
+                    <option value="slow_bulk">Slow lean bulk (+5%)</option>
+                    <option value="lean_bulk">Lean bulk (+10%)</option>
+                    <option value="bulk">Bulking (+15%)</option>
+                    <option value="aggressive_bulk">Aggressive bulk (+20%)</option>
+                </optgroup>
+            </select></div>
             <div class="grid-2">
-                <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><span id="welcome-goal-weight-unit">kg</span></div></div>
                 <div class="field"><label for="welcome-activity">Activity level</label><select id="welcome-activity" class="select">
                     <option value="sedentary">Sedentary</option>
                     <option value="light">Light (1–3 d)</option>
                     <option value="moderate">Moderate (3–5 d)</option>
                     <option value="very">Very active</option>
                     <option value="extreme">Athlete</option>
-                </select></div>
-            </div>
-            <div class="grid-2">
-                <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
-                    <optgroup label="Fat Loss">
-                        <option value="aggressive">Aggressive cut (−25%)</option>
-                        <option value="moderate_loss">Moderate cut (−20%)</option>
-                        <option value="recomp">Body recomp (−15%)</option>
-                        <option value="mild_cut">Gentle cut (−10%)</option>
-                    </optgroup>
-                    <optgroup label="Maintain &amp; Rebuild">
-                        <option value="maintenance">Maintain weight (0%)</option>
-                        <option value="reverse_diet">Reverse diet (+3%)</option>
-                    </optgroup>
-                    <optgroup label="Muscle Gain &amp; Bulking">
-                        <option value="slow_bulk">Slow lean bulk (+5%)</option>
-                        <option value="lean_bulk">Lean bulk (+10%)</option>
-                        <option value="bulk">Bulking (+15%)</option>
-                        <option value="aggressive_bulk">Aggressive bulk (+20%)</option>
-                    </optgroup>
                 </select></div>
                 <div class="field"><label for="welcome-diet-style">Diet preference</label><select id="welcome-diet-style" class="select">
                     <option value="balanced" selected>Balanced</option>
@@ -8368,6 +8365,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <option value="plant_forward">Plant-forward</option>
                 </select></div>
             </div>
+            <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><span id="welcome-goal-weight-unit">kg</span></div></div>
             <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
         </div>
         <div class="sheet-actions">
@@ -8486,6 +8484,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
     <div class="screen-head">
         <button type="button" class="icon-btn" onclick="closeFoodSearchModal()" aria-label="Close">${svgIcon('arrow-left')}</button>
         <h2 id="food-search-title">Add food</h2>
+        <span id="search-budget-pill" class="log-budget-pill search-budget-pill hidden"></span>
     </div>
     <div class="screen-body">
         <div class="screen-inner">
@@ -8495,10 +8494,11 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 <button type="button" data-meal="dinner" onclick="setSearchMeal('dinner')">Dinner</button>
                 <button type="button" data-meal="snacks" onclick="setSearchMeal('snacks')">Snacks</button>
             </div>
+            <div id="search-macro-hint" class="search-macro-hint hidden" aria-live="polite"></div>
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 1,700+ Indian &amp; world foods (rice, tea, eggs…)" aria-label="Search foods">
+                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 63,000+ Indian &amp; world foods (rice, dal, eggs…)" aria-label="Search foods">
                 <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search">${svgIcon('xmark')}</button>
                 <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search">${svgIcon('arrow-right')}</button>
             </form>
@@ -8609,6 +8609,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <span>Sat fat <b id="review-satfat">0</b>g</span>
                 </div>
             </div>
+            <div id="review-day-impact" class="review-day-impact hidden" aria-live="polite"></div>
             <div id="review-note" class="note hidden"></div>
             <div class="seg" id="review-meal-seg" role="group" aria-label="Meal">
                 <button type="button" data-meal="breakfast" onclick="setReviewMeal('breakfast')">Breakfast</button>
@@ -8692,7 +8693,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
         </div>
         <div class="sheet-actions">
             <button type="button" class="btn btn-soft ai-key-only" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
-            <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span>Log parsed meal</span></button>
+            <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span id="describe-offline-label">Log parsed meal</span></button>
         </div>
     </div>
 </div>
@@ -8727,14 +8728,27 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             <button type="button" class="icon-btn" onclick="closeQuickLogModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <form class="sheet-body" onsubmit="event.preventDefault(); saveQuickLog()">
+            <div class="seg" id="quick-log-meal-seg" role="group" aria-label="Meal">
+                <button type="button" data-meal="breakfast" onclick="setQuickAddMeal('breakfast')">Breakfast</button>
+                <button type="button" data-meal="lunch" onclick="setQuickAddMeal('lunch')">Lunch</button>
+                <button type="button" data-meal="dinner" onclick="setQuickAddMeal('dinner')">Dinner</button>
+                <button type="button" data-meal="snacks" onclick="setQuickAddMeal('snacks')">Snacks</button>
+            </div>
             <div class="field"><label for="quick-log-name">Name</label><input type="text" id="quick-log-name" value="Quick add" class="input"></div>
+            <div class="quick-log-presets" id="quick-log-presets" role="group" aria-label="Quick calorie presets">
+                <button type="button" class="chip" onclick="addQuickLogCalories(100)">+100 kcal</button>
+                <button type="button" class="chip" onclick="addQuickLogCalories(200)">+200 kcal</button>
+                <button type="button" class="chip" onclick="addQuickLogCalories(300)">+300 kcal</button>
+                <button type="button" class="chip" onclick="addQuickLogCalories(500)">+500 kcal</button>
+            </div>
             <div class="grid-2">
-                <div class="field"><label for="quick-log-calories">Calories</label><div class="input-unit"><input type="number" id="quick-log-calories" inputmode="decimal" placeholder="350" class="input" required min="0"><span>kcal</span></div></div>
-                <div class="field"><label for="quick-log-protein">Protein</label><div class="input-unit"><input type="number" id="quick-log-protein" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="quick-log-carbs">Carbs</label><div class="input-unit"><input type="number" id="quick-log-carbs" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
-                <div class="field"><label for="quick-log-fats">Fat</label><div class="input-unit"><input type="number" id="quick-log-fats" inputmode="decimal" step="any" placeholder="0" class="input"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-calories">Calories</label><div class="input-unit"><input type="number" id="quick-log-calories" inputmode="decimal" placeholder="350" class="input" required min="0" oninput="onQuickLogMacroInput()"><span>kcal</span></div></div>
+                <div class="field"><label for="quick-log-protein">Protein</label><div class="input-unit"><input type="number" id="quick-log-protein" inputmode="decimal" step="any" placeholder="0" class="input" oninput="onQuickLogMacroInput()"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-carbs">Carbs</label><div class="input-unit"><input type="number" id="quick-log-carbs" inputmode="decimal" step="any" placeholder="0" class="input" oninput="onQuickLogMacroInput()"><span>g</span></div></div>
+                <div class="field"><label for="quick-log-fats">Fat</label><div class="input-unit"><input type="number" id="quick-log-fats" inputmode="decimal" step="any" placeholder="0" class="input" oninput="onQuickLogMacroInput()"><span>g</span></div></div>
                 <div class="field"><label for="quick-log-fiber">Fiber (optional)</label><div class="input-unit"><input type="number" id="quick-log-fiber" inputmode="decimal" step="any" min="0" placeholder="0" class="input"><span>g</span></div></div>
             </div>
+            <div id="quick-log-auto-hint" class="quick-log-auto-hint hidden" aria-live="polite"></div>
             <button class="btn btn-primary btn-block" type="submit">${svgIcon('plus')}<span id="quick-log-btn-label">Log</span></button>
         </form>
     </div>
@@ -13853,11 +13867,10 @@ copyMealBtn.classList.toggle('hidden', isViewingToday || foods.length === 0);
 const kcalEl = domEl(`badge-${meal}-cal`);
 if (kcalEl) {
 if (foods.length > 0) {
-const fibSnippet = mealFib >= 0.5 ? ` · ${Math.round(mealFib)}Fib` : '';
-const macroPrefix = `${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F${fibSnippet} · `;
 const calLabel = `${Math.round(mealCal).toLocaleString('en-US')} kcal`;
-kcalEl.innerText = `${macroPrefix}${calLabel}`;
-kcalEl.innerHTML = `<span class="meal-kcal-macros">${macroPrefix}</span><span class="meal-kcal-total">${calLabel}</span>`;
+const macroSuffix = `${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F`;
+kcalEl.innerText = `${calLabel} · ${macroSuffix}`;
+kcalEl.innerHTML = `<span class="meal-kcal-total">${calLabel}</span><span class="meal-kcal-macros"> · ${macroSuffix}</span>`;
 }
 else {
 kcalEl.innerText = '';
@@ -14049,11 +14062,17 @@ const copyBtn = domEl('copy-prev-day');
 if (copyBtn) {
 const prev = parseLocalDate(dateKey);
 prev.setDate(prev.getDate() - 1);
-copyBtn.classList.toggle('hidden', !(totals.itemCount === 0 && dayTotals(localDateKey(prev)).calories > 0));
+const showCopyPrev = totals.itemCount === 0 && dayTotals(localDateKey(prev)).calories > 0;
+copyBtn.classList.toggle('hidden', !showCopyPrev);
+copyBtn.classList.toggle('is-primary-hint', showCopyPrev);
 }
 const copyNextBtn = domEl('copy-next-day');
 if (copyNextBtn) {
 copyNextBtn.classList.toggle('hidden', totals.itemCount === 0);
+}
+const copySummaryBtn = domEl('copy-day-summary');
+if (copySummaryBtn && copySummaryBtn.classList) {
+copySummaryBtn.classList.toggle('is-empty-day', totals.itemCount === 0);
 }
 const ribbonKcal = domEl('diary-ribbon-kcal');
 const ribbonPro = domEl('diary-ribbon-pro');
@@ -14091,6 +14110,12 @@ renderSetupCard();
 }
 if (typeof renderTodayCoachingCard === 'function') {
 renderTodayCoachingCard();
+}
+if (typeof isOverlayOpen === 'function' && isOverlayOpen('modal-food-search')) {
+if (typeof updateSearchBudgetPill === 'function')
+updateSearchBudgetPill();
+if (typeof renderSearchMacroHint === 'function')
+renderSearchMacroHint();
 }
 if (typeof renderFastingUI === 'function') {
 renderFastingUI();
@@ -18178,6 +18203,120 @@ matchedMeals: lastRenderedMatchedMeals
 });
 }
 }
+let activeSearchMacroHint = null;
+function updateSearchBudgetPill() {
+const pill = domEl('search-budget-pill');
+if (!pill)
+return;
+const d = appState.currentDate;
+const goalKcal = Math.max(0, Number(dayGoal(d)) || 0);
+const eatenKcal = Math.max(0, Number(dayTotals(d).calories) || 0);
+const rem = goalKcal - eatenKcal;
+if (goalKcal > 0) {
+pill.innerText =
+rem >= 0
+? `${Math.round(rem).toLocaleString('en-US')} left`
+: `${Math.round(Math.abs(rem)).toLocaleString('en-US')} over`;
+if (pill.classList) {
+pill.classList.remove('hidden');
+pill.classList.toggle('is-over', rem < 0);
+}
+}
+else if (pill.classList) {
+pill.classList.add('hidden');
+}
+}
+function renderSearchMacroHint() {
+const box = domEl('search-macro-hint');
+if (!box)
+return;
+if (!activeSearchMacroHint) {
+box.innerHTML = '';
+box.classList.add('hidden');
+return;
+}
+const d = appState.currentDate;
+const totals = dayTotals(d);
+const targets = appState.targets || {};
+const isNetCarb = appState.settings?.carbMode === 'net';
+let label = 'Protein';
+let logged = Math.round(Number(totals.protein) || 0);
+let target = Math.max(1, Math.round(Number(targets.protein) || 150));
+let tip = 'High-protein';
+let tone = 'protein';
+if (activeSearchMacroHint === 'fiber') {
+label = 'Fiber';
+logged = Math.round(Number(totals.fiber) || 0);
+target = Math.max(1, Math.round(Number(targets.fiber) || 28));
+tip = 'High-fiber';
+tone = 'fiber';
+}
+else if (activeSearchMacroHint === 'carbs') {
+label = isNetCarb ? 'Net carbs' : 'Carbs';
+logged = Math.round(Number(isNetCarb ? totals.netCarbs : totals.carbs) || 0);
+target = Math.max(1, Math.round(isNetCarb
+? Math.max(10, (Number(targets.carbs) || 200) - (Number(targets.fiber) || 28))
+: Number(targets.carbs) || 200));
+tip = target - logged <= 15 ? 'Low-carb' : 'Search & log';
+tone = 'carbs';
+}
+else if (activeSearchMacroHint === 'fats') {
+label = 'Fat';
+logged = Math.round(Number(totals.fats) || 0);
+target = Math.max(1, Math.round(Number(targets.fats) || 65));
+tip = 'Search & log';
+tone = 'fat';
+}
+const rem = target - logged;
+const remTxt = rem > 0 ? `${rem}g left` : rem === 0 ? 'Goal hit' : `${Math.abs(rem)}g over`;
+if (box.classList) {
+box.classList.remove('hidden', 'is-protein', 'is-carbs', 'is-fat', 'is-fiber');
+box.classList.add(`is-${tone}`);
+}
+else {
+box.className = `search-macro-hint is-${tone}`;
+}
+box.innerHTML = `
+        <span class="smh-dot" aria-hidden="true"></span>
+        <span class="smh-text"><b>${escapeHTML(label)}</b> · ${logged}/${target}g · <strong>${escapeHTML(remTxt)}</strong> <small>· ${escapeHTML(tip)}</small></span>
+        <button type="button" class="smh-clear" onclick="clearSearchMacroHint()" aria-label="Clear macro hint">${svgIcon('xmark')}</button>
+    `;
+}
+function clearSearchMacroHint() {
+activeSearchMacroHint = null;
+renderSearchMacroHint();
+if (activeSearchDensityFilter !== 'all') {
+setSearchDensityFilter('all');
+}
+}
+function handleMacroVesselKey(event, macro) {
+if (!event)
+return;
+if (event.key === 'Enter' || event.key === ' ') {
+if (typeof event.preventDefault === 'function')
+event.preventDefault();
+openMacroHelperSearch(macro);
+}
+}
+function openMacroHelperSearch(macro) {
+openFoodSearchModal(guessMealForNow());
+activeSearchMacroHint = macro;
+renderSearchMacroHint();
+if (macro === 'protein') {
+setSearchDensityFilter('high_protein');
+}
+else if (macro === 'fiber') {
+setSearchDensityFilter('high_fiber');
+}
+else if (macro === 'carbs') {
+const d = appState.currentDate;
+const totals = dayTotals(d);
+const targetCarbs = Math.max(1, Number(appState.targets?.carbs) || 200);
+if (targetCarbs - (Number(totals.carbs) || 0) <= 15) {
+setSearchDensityFilter('low_carb');
+}
+}
+}
 function openFoodSearchModal(meal) {
 searchRequestId++;
 currentSearchMealSlot = meal && MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
@@ -18205,9 +18344,12 @@ lastRenderedPending = false;
 lastRenderedMatchedMeals = [];
 activeSearchDensityFilter = 'all';
 activeSearchCuisineFilter = 'all';
+activeSearchMacroHint = null;
 visibleSearchResultLimit = SEARCH_PAGE_SIZE;
 syncDensityChipsUI();
 syncCuisineChipsUI();
+renderSearchMacroHint();
+updateSearchBudgetPill();
 updateMultiAddBar();
 setSearchMeal(currentSearchMealSlot);
 if (typeof preloadOfflineUsdaArchive === 'function')
@@ -18235,6 +18377,8 @@ function closeFoodSearchModal() {
 hideOverlay('modal-food-search');
 searchRequestId++;
 selectedSearchFoods = [];
+activeSearchMacroHint = null;
+renderSearchMacroHint();
 updateMultiAddBar();
 }
 function handleSearchKeyUp(event) {
@@ -19564,6 +19708,57 @@ const option = currentReviewOption();
 const amount = Number(domEl('review-amount')?.value);
 return scaleFoodPortion(reviewState.food, amount * option.size);
 }
+function renderReviewDayImpact(portion) {
+const box = domEl('review-day-impact');
+if (!box)
+return;
+if (!portion) {
+box.innerHTML = '';
+box.classList.add('hidden');
+return;
+}
+const d = appState.currentDate;
+const goalKcal = Math.max(0, Number(dayGoal(d)) || 0);
+if (!(goalKcal > 0)) {
+box.innerHTML = '';
+box.classList.add('hidden');
+return;
+}
+const totals = dayTotals(d);
+const curKcal = Math.max(0, Number(totals.calories) || 0);
+const addKcal = Math.max(0, Number(portion.calories) || 0);
+const afterKcal = Math.round(curKcal + addKcal);
+const remAfter = Math.round(goalKcal - afterKcal);
+const proTarget = Math.max(0, Math.round(Number(appState.targets?.protein) || 0));
+const afterPro = Math.round((Number(totals.protein) || 0) + (Number(portion.protein) || 0));
+const curPct = Math.min(100, Math.max(0, (curKcal / goalKcal) * 100));
+const addPct = Math.min(100 - curPct, Math.max(0, (addKcal / goalKcal) * 100));
+const remBadge = remAfter >= 0
+? `<span class="rdi-pill">${remAfter.toLocaleString('en-US')} left</span>`
+: `<span class="rdi-pill is-over">${Math.abs(remAfter).toLocaleString('en-US')} over</span>`;
+const proNote = proTarget > 0 ? `<span class="rdi-pro">P ${afterPro}/${proTarget}g</span>` : '';
+if (box.classList) {
+box.classList.remove('hidden');
+box.classList.toggle('is-over', remAfter < 0);
+}
+else {
+box.className = `review-day-impact${remAfter < 0 ? ' is-over' : ''}`;
+}
+box.innerHTML = `
+        <div class="rdi-top">
+            <span class="rdi-lbl">After adding</span>
+            ${remBadge}
+        </div>
+        <div class="rdi-sub">
+            <span class="rdi-vals num"><b>${afterKcal.toLocaleString('en-US')}</b> / ${Math.round(goalKcal).toLocaleString('en-US')} kcal</span>
+            ${proNote}
+        </div>
+        <div class="rdi-bar" aria-hidden="true">
+            <div class="rdi-bar-cur" style="width:${curPct.toFixed(1)}%"></div>
+            <div class="rdi-bar-add" style="left:${curPct.toFixed(1)}%;width:${addPct.toFixed(1)}%"></div>
+        </div>
+    `;
+}
 function renderFoodReview() {
 if (!reviewState)
 return;
@@ -19600,6 +19795,7 @@ option.id === 'serving'
 ? `= ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
 : '';
 }
+renderReviewDayImpact(portion);
 if (btn)
 btn.disabled = false;
 }
@@ -19619,6 +19815,7 @@ elNode.innerText = '–';
 });
 if (hint)
 hint.innerText = 'Enter an amount greater than zero.';
+renderReviewDayImpact(null);
 if (btn)
 btn.disabled = true;
 }
@@ -19823,12 +20020,29 @@ showOverlay('modal-describe-meal');
 if (prefersPointer())
 textarea?.focus?.();
 }
+function syncDescribeOfflineCta() {
+const lbl = domEl('describe-offline-label');
+if (!lbl)
+return;
+const targetMeal = !describeMealManuallySet && describeParsedMealOverride
+? describeParsedMealOverride
+: currentSearchMealSlot;
+const count = describeParsedOfflineItems.length;
+if (count > 0) {
+const totalKcal = Math.round(describeParsedOfflineItems.reduce((s, f) => s + (Number(f.calories) || 0), 0));
+lbl.innerText = `Log ${count} ${count === 1 ? 'item' : 'items'} (${totalKcal.toLocaleString('en-US')} kcal) to ${MEAL_LABELS[targetMeal]}`;
+}
+else {
+lbl.innerText = `Log parsed meal`;
+}
+}
 function setDescribeMeal(meal) {
 if (!MEAL_KEYS.includes(meal))
 return;
 describeMealManuallySet = true;
 currentSearchMealSlot = meal;
 setSegActive('describe-meal-seg', meal);
+syncDescribeOfflineCta();
 }
 function closeDescribeModal() {
 if (typeof stopVoiceMealLogging === 'function') {
@@ -19860,13 +20074,16 @@ const logBtn = domEl('describe-offline-btn');
 const txt = String(rawText || '').trim();
 describeParsedOfflineItems = [];
 describeParsedMealOverride = null;
-if (!previewEl)
+if (!previewEl) {
+syncDescribeOfflineCta();
 return;
+}
 if (!txt) {
 previewEl.innerHTML = '';
 previewEl.classList.add('hidden');
 if (logBtn)
 logBtn.disabled = false;
+syncDescribeOfflineCta();
 return;
 }
 const parsed = parseNaturalMeal(txt);
@@ -19889,6 +20106,7 @@ if (matched.length === 0) {
 previewEl.innerHTML = hasAiKey
 ? `<p class="tiny muted">No built-in staple match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or tap <b>Gemini AI</b> for complex dishes.</p>`
 : `<p class="tiny muted">No built-in match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or search foods directly.</p>`;
+syncDescribeOfflineCta();
 return;
 }
 const totalKcal = Math.round(matched.reduce((s, f) => s + (Number(f.calories) || 0), 0));
@@ -19907,12 +20125,13 @@ const missHtml = unmatched.length > 0
 : '';
 previewEl.innerHTML = `
         <div class="describe-preview-head">
-            <span class="mono-kicker">OFFLINE MATCH (${matched.length})</span>
-            <span class="tiny num"><b>${totalKcal} kcal</b> · ${totalP}P · ${totalC}C · ${totalF}F</span>
+            <span class="mono-kicker">INSTANT MATCH (${matched.length})</span>
+            <span class="tiny num describe-preview-totals"><b>${totalKcal.toLocaleString('en-US')} kcal</b><span class="dp-m dp-p">${totalP}P</span><span class="dp-m dp-c">${totalC}C</span><span class="dp-m dp-f">${totalF}F</span></span>
         </div>
         <div class="describe-preview-list">${rowsHtml}</div>
         ${missHtml}
     `;
+syncDescribeOfflineCta();
 }
 function logDescribeOfflineMeal() {
 const textarea = domEl('describe-meal-textarea');
@@ -19984,12 +20203,76 @@ btn.innerHTML = original;
 }
 }
 }
-function openQuickLogModal(meal) {
-if (meal && MEAL_KEYS.includes(meal))
-currentSearchMealSlot = meal;
+function setQuickAddMeal(meal) {
+currentSearchMealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+setSegActive('quick-log-meal-seg', currentSearchMealSlot);
 const lbl = domEl('quick-log-btn-label');
 if (lbl)
 lbl.innerText = `Log to ${MEAL_LABELS[currentSearchMealSlot]}`;
+}
+function readQuickLogNumber(id) {
+const v = parseFloat(String(domEl(id)?.value ?? ''));
+return Number.isFinite(v) && v >= 0 ? v : 0;
+}
+function computeQuickLogMacroCalories() {
+const p = readQuickLogNumber('quick-log-protein');
+const c = readQuickLogNumber('quick-log-carbs');
+const f = readQuickLogNumber('quick-log-fats');
+return Math.round(p * 4 + c * 4 + f * 9);
+}
+function addQuickLogCalories(delta) {
+const calEl = domEl('quick-log-calories');
+if (!calEl || !(delta > 0))
+return;
+const cur = readQuickLogNumber('quick-log-calories');
+calEl.value = String(Math.round(cur + delta));
+onQuickLogMacroInput();
+}
+function applyQuickLogAutoKcal() {
+const macroKcal = computeQuickLogMacroCalories();
+const calEl = domEl('quick-log-calories');
+if (calEl && macroKcal > 0) {
+calEl.value = String(macroKcal);
+onQuickLogMacroInput();
+}
+}
+function onQuickLogMacroInput() {
+const box = domEl('quick-log-auto-hint');
+if (!box)
+return;
+const macroKcal = computeQuickLogMacroCalories();
+const curCalRaw = String(domEl('quick-log-calories')?.value ?? '').trim();
+const curCal = curCalRaw === '' ? -1 : Math.round(readQuickLogNumber('quick-log-calories'));
+const goalKcal = Math.max(0, Number(dayGoal(appState.currentDate)) || 0);
+const curDayKcal = Math.max(0, Number(dayTotals(appState.currentDate).calories) || 0);
+const showCalcBtn = macroKcal > 0 && curCal !== macroKcal;
+const effectiveAdd = curCal >= 0 ? curCal : macroKcal > 0 ? macroKcal : 0;
+const showImpact = goalKcal > 0 && effectiveAdd > 0;
+if (!showCalcBtn && !showImpact) {
+box.innerHTML = '';
+box.classList.add('hidden');
+return;
+}
+const parts = [];
+if (showCalcBtn) {
+parts.push(`<div class="qla-calc-row"><span class="tiny muted">From macros (4P+4C+9F): <b>${macroKcal.toLocaleString('en-US')} kcal</b></span><button type="button" id="quick-log-use-macro-kcal" class="chip qla-use-btn" onclick="applyQuickLogAutoKcal()">Use ${macroKcal} kcal</button></div>`);
+}
+if (showImpact) {
+const after = Math.round(curDayKcal + effectiveAdd);
+const rem = Math.round(goalKcal - after);
+const remLabel = rem >= 0
+? `${rem.toLocaleString('en-US')} left`
+: `${Math.abs(rem).toLocaleString('en-US')} over`;
+parts.push(`<div class="qla-impact-row tiny muted"><span>After logging: <b class="num">${after.toLocaleString('en-US')} / ${Math.round(goalKcal).toLocaleString('en-US')} kcal</b></span><span class="rdi-pill${rem < 0 ? ' is-over' : ''}">${remLabel}</span></div>`);
+}
+box.classList.remove('hidden');
+box.innerHTML = parts.join('');
+}
+function openQuickLogModal(meal) {
+if (meal && MEAL_KEYS.includes(meal))
+currentSearchMealSlot = meal;
+setQuickAddMeal(currentSearchMealSlot);
+onQuickLogMacroInput();
 showOverlay('modal-quick-log');
 if (prefersPointer())
 domEl('quick-log-calories')?.focus?.();
@@ -20004,6 +20287,11 @@ const input = domEl(`quick-log-${k}`);
 if (input)
 input.value = '';
 });
+const box = domEl('quick-log-auto-hint');
+if (box) {
+box.innerHTML = '';
+box.classList.add('hidden');
+}
 }
 function saveQuickLog() {
 const name = String(domEl('quick-log-name')?.value || '').trim() || 'Quick add';
@@ -36937,6 +37225,31 @@ unit: welcomeUnits === 'metric' ? 'kg' : 'lbs',
 goalWeight
 };
 }
+function fillWelcomeDefaults() {
+const ageEl = domEl('welcome-age');
+if (ageEl && !String(ageEl.value || '').trim())
+ageEl.value = '30';
+if (welcomeUnits === 'us') {
+const ftEl = domEl('welcome-height-ft');
+const inEl = domEl('welcome-height-in');
+const lbEl = domEl('welcome-weight-lb');
+if (ftEl && !String(ftEl.value || '').trim())
+ftEl.value = '5';
+if (inEl && !String(inEl.value || '').trim())
+inEl.value = '9';
+if (lbEl && !String(lbEl.value || '').trim())
+lbEl.value = '165';
+}
+else {
+const cmEl = domEl('welcome-height-cm');
+const kgEl = domEl('welcome-weight-kg');
+if (cmEl && !String(cmEl.value || '').trim())
+cmEl.value = '175';
+if (kgEl && !String(kgEl.value || '').trim())
+kgEl.value = '75';
+}
+renderWelcomePreview();
+}
 function renderWelcomePreview() {
 const box = domEl('welcome-result');
 const applyBtn = domEl('welcome-apply');
@@ -36945,8 +37258,11 @@ if (applyBtn)
 applyBtn.disabled = !answers;
 if (!answers) {
 if (box) {
-box.innerHTML =
-'<p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>';
+const sampleLabel = welcomeUnits === 'us' ? "30y · 5'9\" · 165 lb" : '30y · 175 cm · 75 kg';
+box.innerHTML = `<div class="welcome-empty-row">
+                <p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>
+                <button type="button" id="welcome-starter-btn" class="chip welcome-starter-btn" onclick="fillWelcomeDefaults()">${svgIcon('bolt')}<span>Fill starter (${sampleLabel})</span></button>
+            </div>`;
 }
 return null;
 }

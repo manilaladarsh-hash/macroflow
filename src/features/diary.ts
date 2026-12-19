@@ -800,12 +800,10 @@ function renderAll(): void {
         const kcalEl: any = domEl(`badge-${meal}-cal`);
         if (kcalEl) {
             if (foods.length > 0) {
-                const fibSnippet: string =
-                    mealFib >= 0.5 ? ` · ${Math.round(mealFib)}Fib` : '';
-                const macroPrefix: string = `${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F${fibSnippet} · `;
                 const calLabel: string = `${Math.round(mealCal).toLocaleString('en-US')} kcal`;
-                kcalEl.innerText = `${macroPrefix}${calLabel}`;
-                kcalEl.innerHTML = `<span class="meal-kcal-macros">${macroPrefix}</span><span class="meal-kcal-total">${calLabel}</span>`;
+                const macroSuffix: string = `${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F`;
+                kcalEl.innerText = `${calLabel} · ${macroSuffix}`;
+                kcalEl.innerHTML = `<span class="meal-kcal-total">${calLabel}</span><span class="meal-kcal-macros"> · ${macroSuffix}</span>`;
             } else {
                 kcalEl.innerText = '';
                 kcalEl.innerHTML = '';
@@ -1012,15 +1010,19 @@ function renderAll(): void {
     if (copyBtn) {
         const prev: Date = parseLocalDate(dateKey);
         prev.setDate(prev.getDate() - 1);
-        copyBtn.classList.toggle(
-            'hidden',
-            !(totals.itemCount === 0 && dayTotals(localDateKey(prev)).calories > 0)
-        );
+        const showCopyPrev: boolean = totals.itemCount === 0 && dayTotals(localDateKey(prev)).calories > 0;
+        copyBtn.classList.toggle('hidden', !showCopyPrev);
+        copyBtn.classList.toggle('is-primary-hint', showCopyPrev);
     }
 
     const copyNextBtn: any = domEl('copy-next-day');
     if (copyNextBtn) {
         copyNextBtn.classList.toggle('hidden', totals.itemCount === 0);
+    }
+
+    const copySummaryBtn: any = domEl('copy-day-summary');
+    if (copySummaryBtn && copySummaryBtn.classList) {
+        copySummaryBtn.classList.toggle('is-empty-day', totals.itemCount === 0);
     }
 
     // Update sticky Food Diary macro ribbon
@@ -1058,6 +1060,10 @@ function renderAll(): void {
     }
     if (typeof renderTodayCoachingCard === 'function') {
         renderTodayCoachingCard();
+    }
+    if (typeof isOverlayOpen === 'function' && isOverlayOpen('modal-food-search')) {
+        if (typeof updateSearchBudgetPill === 'function') updateSearchBudgetPill();
+        if (typeof renderSearchMacroHint === 'function') renderSearchMacroHint();
     }
     if (typeof renderFastingUI === 'function') {
         renderFastingUI();

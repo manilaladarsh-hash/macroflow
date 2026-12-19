@@ -570,6 +570,125 @@ function refreshEmptyQueryCuisineResultsAfterFavoriteToggle(): void {
     }
 }
 
+type MacroHelperKind = 'protein' | 'carbs' | 'fats' | 'fiber';
+let activeSearchMacroHint: MacroHelperKind | null = null;
+
+function updateSearchBudgetPill(): void {
+    const pill: any = domEl('search-budget-pill');
+    if (!pill) return;
+    const d: string = appState.currentDate;
+    const goalKcal: number = Math.max(0, Number(dayGoal(d)) || 0);
+    const eatenKcal: number = Math.max(0, Number(dayTotals(d).calories) || 0);
+    const rem: number = goalKcal - eatenKcal;
+    if (goalKcal > 0) {
+        pill.innerText =
+            rem >= 0
+                ? `${Math.round(rem).toLocaleString('en-US')} left`
+                : `${Math.round(Math.abs(rem)).toLocaleString('en-US')} over`;
+        if (pill.classList) {
+            pill.classList.remove('hidden');
+            pill.classList.toggle('is-over', rem < 0);
+        }
+    } else if (pill.classList) {
+        pill.classList.add('hidden');
+    }
+}
+
+function renderSearchMacroHint(): void {
+    const box: any = domEl('search-macro-hint');
+    if (!box) return;
+    if (!activeSearchMacroHint) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+    }
+    const d: string = appState.currentDate;
+    const totals = dayTotals(d);
+    const targets = appState.targets || ({} as any);
+    const isNetCarb: boolean = appState.settings?.carbMode === 'net';
+    let label = 'Protein';
+    let logged = Math.round(Number(totals.protein) || 0);
+    let target = Math.max(1, Math.round(Number(targets.protein) || 150));
+    let tip = 'High-protein';
+    let tone = 'protein';
+
+    if (activeSearchMacroHint === 'fiber') {
+        label = 'Fiber';
+        logged = Math.round(Number(totals.fiber) || 0);
+        target = Math.max(1, Math.round(Number(targets.fiber) || 28));
+        tip = 'High-fiber';
+        tone = 'fiber';
+    } else if (activeSearchMacroHint === 'carbs') {
+        label = isNetCarb ? 'Net carbs' : 'Carbs';
+        logged = Math.round(Number(isNetCarb ? totals.netCarbs : totals.carbs) || 0);
+        target = Math.max(
+            1,
+            Math.round(
+                isNetCarb
+                    ? Math.max(10, (Number(targets.carbs) || 200) - (Number(targets.fiber) || 28))
+                    : Number(targets.carbs) || 200
+            )
+        );
+        tip = target - logged <= 15 ? 'Low-carb' : 'Search & log';
+        tone = 'carbs';
+    } else if (activeSearchMacroHint === 'fats') {
+        label = 'Fat';
+        logged = Math.round(Number(totals.fats) || 0);
+        target = Math.max(1, Math.round(Number(targets.fats) || 65));
+        tip = 'Search & log';
+        tone = 'fat';
+    }
+
+    const rem: number = target - logged;
+    const remTxt: string =
+        rem > 0 ? `${rem}g left` : rem === 0 ? 'Goal hit' : `${Math.abs(rem)}g over`;
+    if (box.classList) {
+        box.classList.remove('hidden', 'is-protein', 'is-carbs', 'is-fat', 'is-fiber');
+        box.classList.add(`is-${tone}`);
+    } else {
+        box.className = `search-macro-hint is-${tone}`;
+    }
+    box.innerHTML = `
+        <span class="smh-dot" aria-hidden="true"></span>
+        <span class="smh-text"><b>${escapeHTML(label)}</b> · ${logged}/${target}g · <strong>${escapeHTML(remTxt)}</strong> <small>· ${escapeHTML(tip)}</small></span>
+        <button type="button" class="smh-clear" onclick="clearSearchMacroHint()" aria-label="Clear macro hint">${svgIcon('xmark')}</button>
+    `;
+}
+
+function clearSearchMacroHint(): void {
+    activeSearchMacroHint = null;
+    renderSearchMacroHint();
+    if (activeSearchDensityFilter !== 'all') {
+        setSearchDensityFilter('all');
+    }
+}
+
+function handleMacroVesselKey(event: KeyboardEvent, macro: MacroHelperKind): void {
+    if (!event) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        openMacroHelperSearch(macro);
+    }
+}
+
+function openMacroHelperSearch(macro: MacroHelperKind): void {
+    openFoodSearchModal(guessMealForNow());
+    activeSearchMacroHint = macro;
+    renderSearchMacroHint();
+    if (macro === 'protein') {
+        setSearchDensityFilter('high_protein');
+    } else if (macro === 'fiber') {
+        setSearchDensityFilter('high_fiber');
+    } else if (macro === 'carbs') {
+        const d: string = appState.currentDate;
+        const totals = dayTotals(d);
+        const targetCarbs: number = Math.max(1, Number(appState.targets?.carbs) || 200);
+        if (targetCarbs - (Number(totals.carbs) || 0) <= 15) {
+            setSearchDensityFilter('low_carb');
+        }
+    }
+}
+
 function openFoodSearchModal(meal?: MealSlot): void {
     searchRequestId++;
     currentSearchMealSlot = meal && MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
@@ -594,9 +713,12 @@ function openFoodSearchModal(meal?: MealSlot): void {
     lastRenderedMatchedMeals = [];
     activeSearchDensityFilter = 'all';
     activeSearchCuisineFilter = 'all';
+    activeSearchMacroHint = null;
     visibleSearchResultLimit = SEARCH_PAGE_SIZE;
     syncDensityChipsUI();
     syncCuisineChipsUI();
+    renderSearchMacroHint();
+    updateSearchBudgetPill();
     updateMultiAddBar();
     setSearchMeal(currentSearchMealSlot);
     if (typeof preloadOfflineUsdaArchive === 'function') preloadOfflineUsdaArchive();
@@ -624,6 +746,8 @@ function closeFoodSearchModal(): void {
     hideOverlay('modal-food-search');
     searchRequestId++;
     selectedSearchFoods = [];
+    activeSearchMacroHint = null;
+    renderSearchMacroHint();
     updateMultiAddBar();
 }
 
@@ -2180,6 +2304,61 @@ function getReviewPortion(): FoodItem {
     return scaleFoodPortion(reviewState.food, amount * option.size);
 }
 
+function renderReviewDayImpact(portion: FoodItem | null): void {
+    const box: any = domEl('review-day-impact');
+    if (!box) return;
+    if (!portion) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+    }
+    const d: string = appState.currentDate;
+    const goalKcal: number = Math.max(0, Number(dayGoal(d)) || 0);
+    if (!(goalKcal > 0)) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+    }
+    const totals = dayTotals(d);
+    const curKcal: number = Math.max(0, Number(totals.calories) || 0);
+    const addKcal: number = Math.max(0, Number(portion.calories) || 0);
+    const afterKcal: number = Math.round(curKcal + addKcal);
+    const remAfter: number = Math.round(goalKcal - afterKcal);
+
+    const proTarget: number = Math.max(0, Math.round(Number(appState.targets?.protein) || 0));
+    const afterPro: number = Math.round((Number(totals.protein) || 0) + (Number(portion.protein) || 0));
+    const curPct: number = Math.min(100, Math.max(0, (curKcal / goalKcal) * 100));
+    const addPct: number = Math.min(100 - curPct, Math.max(0, (addKcal / goalKcal) * 100));
+
+    const remBadge: string =
+        remAfter >= 0
+            ? `<span class="rdi-pill">${remAfter.toLocaleString('en-US')} left</span>`
+            : `<span class="rdi-pill is-over">${Math.abs(remAfter).toLocaleString('en-US')} over</span>`;
+    const proNote: string =
+        proTarget > 0 ? `<span class="rdi-pro">P ${afterPro}/${proTarget}g</span>` : '';
+
+    if (box.classList) {
+        box.classList.remove('hidden');
+        box.classList.toggle('is-over', remAfter < 0);
+    } else {
+        box.className = `review-day-impact${remAfter < 0 ? ' is-over' : ''}`;
+    }
+    box.innerHTML = `
+        <div class="rdi-top">
+            <span class="rdi-lbl">After adding</span>
+            ${remBadge}
+        </div>
+        <div class="rdi-sub">
+            <span class="rdi-vals num"><b>${afterKcal.toLocaleString('en-US')}</b> / ${Math.round(goalKcal).toLocaleString('en-US')} kcal</span>
+            ${proNote}
+        </div>
+        <div class="rdi-bar" aria-hidden="true">
+            <div class="rdi-bar-cur" style="width:${curPct.toFixed(1)}%"></div>
+            <div class="rdi-bar-add" style="left:${curPct.toFixed(1)}%;width:${addPct.toFixed(1)}%"></div>
+        </div>
+    `;
+}
+
 function renderFoodReview(): void {
     if (!reviewState) return;
     const option: PortionOption = currentReviewOption();
@@ -2212,6 +2391,7 @@ function renderFoodReview(): void {
                     ? `= ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
                     : '';
         }
+        renderReviewDayImpact(portion);
         if (btn) btn.disabled = false;
     } catch (_e: unknown) {
         [
@@ -2227,6 +2407,7 @@ function renderFoodReview(): void {
             if (elNode) elNode.innerText = '–';
         });
         if (hint) hint.innerText = 'Enter an amount greater than zero.';
+        renderReviewDayImpact(null);
         if (btn) btn.disabled = true;
     }
 }
@@ -2443,11 +2624,33 @@ function openDescribeModal(meal?: MealSlot): void {
     if (prefersPointer()) textarea?.focus?.();
 }
 
+function syncDescribeOfflineCta(): void {
+    const lbl: any = domEl('describe-offline-label');
+    if (!lbl) return;
+    const targetMeal: MealSlot =
+        !describeMealManuallySet && describeParsedMealOverride
+            ? describeParsedMealOverride
+            : currentSearchMealSlot;
+    const count: number = describeParsedOfflineItems.length;
+    if (count > 0) {
+        const totalKcal: number = Math.round(
+            describeParsedOfflineItems.reduce(
+                (s: number, f: FoodItem): number => s + (Number(f.calories) || 0),
+                0
+            )
+        );
+        lbl.innerText = `Log ${count} ${count === 1 ? 'item' : 'items'} (${totalKcal.toLocaleString('en-US')} kcal) to ${MEAL_LABELS[targetMeal]}`;
+    } else {
+        lbl.innerText = `Log parsed meal`;
+    }
+}
+
 function setDescribeMeal(meal: MealSlot): void {
     if (!MEAL_KEYS.includes(meal)) return;
     describeMealManuallySet = true;
     currentSearchMealSlot = meal;
     setSegActive('describe-meal-seg', meal);
+    syncDescribeOfflineCta();
 }
 
 function closeDescribeModal(): void {
@@ -2484,11 +2687,15 @@ function renderDescribeOfflinePreview(rawText: string): void {
     describeParsedOfflineItems = [];
     describeParsedMealOverride = null;
 
-    if (!previewEl) return;
+    if (!previewEl) {
+        syncDescribeOfflineCta();
+        return;
+    }
     if (!txt) {
         previewEl.innerHTML = '';
         previewEl.classList.add('hidden');
         if (logBtn) logBtn.disabled = false;
+        syncDescribeOfflineCta();
         return;
     }
 
@@ -2515,6 +2722,7 @@ function renderDescribeOfflinePreview(rawText: string): void {
         previewEl.innerHTML = hasAiKey
             ? `<p class="tiny muted">No built-in staple match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or tap <b>Gemini AI</b> for complex dishes.</p>`
             : `<p class="tiny muted">No built-in match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or search foods directly.</p>`;
+        syncDescribeOfflineCta();
         return;
     }
 
@@ -2548,12 +2756,13 @@ function renderDescribeOfflinePreview(rawText: string): void {
 
     previewEl.innerHTML = `
         <div class="describe-preview-head">
-            <span class="mono-kicker">OFFLINE MATCH (${matched.length})</span>
-            <span class="tiny num"><b>${totalKcal} kcal</b> · ${totalP}P · ${totalC}C · ${totalF}F</span>
+            <span class="mono-kicker">INSTANT MATCH (${matched.length})</span>
+            <span class="tiny num describe-preview-totals"><b>${totalKcal.toLocaleString('en-US')} kcal</b><span class="dp-m dp-p">${totalP}P</span><span class="dp-m dp-c">${totalC}C</span><span class="dp-m dp-f">${totalF}F</span></span>
         </div>
         <div class="describe-preview-list">${rowsHtml}</div>
         ${missHtml}
     `;
+    syncDescribeOfflineCta();
 }
 
 function logDescribeOfflineMeal(): void {
@@ -2632,10 +2841,86 @@ async function processDescribeMealAI(): Promise<void> {
     }
 }
 
-function openQuickLogModal(meal?: MealSlot): void {
-    if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
+function setQuickAddMeal(meal: MealSlot): void {
+    currentSearchMealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    setSegActive('quick-log-meal-seg', currentSearchMealSlot);
     const lbl: any = domEl('quick-log-btn-label');
     if (lbl) lbl.innerText = `Log to ${MEAL_LABELS[currentSearchMealSlot]}`;
+}
+
+function readQuickLogNumber(id: string): number {
+    const v: number = parseFloat(String(domEl(id)?.value ?? ''));
+    return Number.isFinite(v) && v >= 0 ? v : 0;
+}
+
+function computeQuickLogMacroCalories(): number {
+    const p: number = readQuickLogNumber('quick-log-protein');
+    const c: number = readQuickLogNumber('quick-log-carbs');
+    const f: number = readQuickLogNumber('quick-log-fats');
+    return Math.round(p * 4 + c * 4 + f * 9);
+}
+
+function addQuickLogCalories(delta: number): void {
+    const calEl: any = domEl('quick-log-calories');
+    if (!calEl || !(delta > 0)) return;
+    const cur: number = readQuickLogNumber('quick-log-calories');
+    calEl.value = String(Math.round(cur + delta));
+    onQuickLogMacroInput();
+}
+
+function applyQuickLogAutoKcal(): void {
+    const macroKcal: number = computeQuickLogMacroCalories();
+    const calEl: any = domEl('quick-log-calories');
+    if (calEl && macroKcal > 0) {
+        calEl.value = String(macroKcal);
+        onQuickLogMacroInput();
+    }
+}
+
+function onQuickLogMacroInput(): void {
+    const box: any = domEl('quick-log-auto-hint');
+    if (!box) return;
+    const macroKcal: number = computeQuickLogMacroCalories();
+    const curCalRaw: string = String(domEl('quick-log-calories')?.value ?? '').trim();
+    const curCal: number = curCalRaw === '' ? -1 : Math.round(readQuickLogNumber('quick-log-calories'));
+    const goalKcal: number = Math.max(0, Number(dayGoal(appState.currentDate)) || 0);
+    const curDayKcal: number = Math.max(0, Number(dayTotals(appState.currentDate).calories) || 0);
+
+    const showCalcBtn: boolean = macroKcal > 0 && curCal !== macroKcal;
+    const effectiveAdd: number = curCal >= 0 ? curCal : macroKcal > 0 ? macroKcal : 0;
+    const showImpact: boolean = goalKcal > 0 && effectiveAdd > 0;
+
+    if (!showCalcBtn && !showImpact) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+    }
+
+    const parts: string[] = [];
+    if (showCalcBtn) {
+        parts.push(
+            `<div class="qla-calc-row"><span class="tiny muted">From macros (4P+4C+9F): <b>${macroKcal.toLocaleString('en-US')} kcal</b></span><button type="button" id="quick-log-use-macro-kcal" class="chip qla-use-btn" onclick="applyQuickLogAutoKcal()">Use ${macroKcal} kcal</button></div>`
+        );
+    }
+    if (showImpact) {
+        const after: number = Math.round(curDayKcal + effectiveAdd);
+        const rem: number = Math.round(goalKcal - after);
+        const remLabel: string =
+            rem >= 0
+                ? `${rem.toLocaleString('en-US')} left`
+                : `${Math.abs(rem).toLocaleString('en-US')} over`;
+        parts.push(
+            `<div class="qla-impact-row tiny muted"><span>After logging: <b class="num">${after.toLocaleString('en-US')} / ${Math.round(goalKcal).toLocaleString('en-US')} kcal</b></span><span class="rdi-pill${rem < 0 ? ' is-over' : ''}">${remLabel}</span></div>`
+        );
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = parts.join('');
+}
+
+function openQuickLogModal(meal?: MealSlot): void {
+    if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
+    setQuickAddMeal(currentSearchMealSlot);
+    onQuickLogMacroInput();
     showOverlay('modal-quick-log');
     if (prefersPointer()) domEl('quick-log-calories')?.focus?.();
 }
@@ -2648,6 +2933,11 @@ function closeQuickLogModal(): void {
         const input: any = domEl(`quick-log-${k}`);
         if (input) input.value = '';
     });
+    const box: any = domEl('quick-log-auto-hint');
+    if (box) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+    }
 }
 
 function saveQuickLog(): void {
