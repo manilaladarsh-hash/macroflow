@@ -203,8 +203,17 @@ function renderFoodIconBadge(iconTuple: [string, string] | string[], size?: stri
 
 function macroflowBrandMarkSvg(): string {
     return `<svg class="mf-brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <rect width="28" height="28" rx="8" fill="var(--brand-mark-bg, var(--text))"/>
-        <path d="M7.5 19V9.5L14 15.5L20.5 9.5V19" stroke="var(--brand-mark-fg, var(--bg))" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="14" cy="8.5" r="2" fill="var(--brand)"/>
+        <defs>
+            <linearGradient id="mf-bm-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0B1426"/><stop offset="55%" stop-color="#132542"/><stop offset="100%" stop-color="#0C182B"/></linearGradient>
+            <radialGradient id="mf-bm-glow" cx="50%" cy="28%" r="48%"><stop offset="0%" stop-color="#34D399" stop-opacity="0.48"/><stop offset="100%" stop-color="#10B981" stop-opacity="0"/></radialGradient>
+            <linearGradient id="mf-bm-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/><stop offset="35%" stop-color="#93C5FD" stop-opacity="0.52"/><stop offset="68%" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="100%" stop-color="#6EE7B7" stop-opacity="0.72"/></linearGradient>
+            <radialGradient id="mf-bm-orb" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#C7FDE0"/><stop offset="45%" stop-color="#34D399"/><stop offset="100%" stop-color="#059669"/></radialGradient>
+        </defs>
+        <rect width="28" height="28" rx="8" fill="url(#mf-bm-bg)"/>
+        <rect width="28" height="28" rx="8" fill="url(#mf-bm-glow)"/>
+        <path d="M0 8C0 3.58 3.58 0 8 0H20C24.42 0 28 3.58 28 8V12.5C20 15.2 8 15.2 0 12.5V8Z" fill="#FFFFFF" fill-opacity="0.14"/>
+        <rect x="0.65" y="0.65" width="26.7" height="26.7" rx="7.35" stroke="url(#mf-bm-rim)" stroke-width="1.1"/>
+        <path d="M7.5 19V9.5L14 15.5L20.5 9.5V19" stroke="#FFFFFF" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="14" cy="8.4" r="2.2" fill="url(#mf-bm-orb)"/>
     </svg>`;
 }

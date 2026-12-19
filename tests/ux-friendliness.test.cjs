@@ -742,5 +742,42 @@ test('v3.49.0 Liquid Glass Hero pane & 4 translucent flat-fill Macro Vessels: op
     assert.doesNotMatch(html, /id="hero-ring-key"/);
 });
 
+test('v3.50.0 complete iOS 26 Liquid Glass UI & icon system: sculpted glass launcher & in-app icons, prismatic cards, floating glass sheets & crystal switches', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const iconSvg = fs.readFileSync(path.join(__dirname, '..', 'icons', 'icon.svg'), 'utf8');
+    const fgVec = fs.readFileSync(
+        path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'res', 'drawable', 'ic_launcher_foreground_vec.xml'),
+        'utf8'
+    );
+    const bgVec = fs.readFileSync(
+        path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'res', 'drawable', 'ic_launcher_background.xml'),
+        'utf8'
+    );
+
+    assert.match(css, /v3\.50\.0 COMPLETE iOS 26 LIQUID GLASS EXPERIENCE/);
+    assert.match(css, /--lg-card-pane:/);
+    assert.match(css, /--lg-card-rim:/);
+    assert.match(css, /--lg-sheet-bg:/);
+    assert.match(css, /--lg-ico-dome:/);
+    assert.match(css, /--lg-ico-mint-bg:/);
+    assert.match(css, /--lg-ico-sky-bg:/);
+    assert.match(css, /--lg-ico-amber-bg:/);
+    assert.match(css, /--lg-ico-coral-bg:/);
+    assert.match(css, /\.sheet::before[\s\S]*mask-composite:\s*exclude/);
+    assert.match(css, /#tab-content-dashboard \.card::before/);
+    assert.match(css, /#tab-content-progress \.prog-icon::before/);
+    assert.match(css, /#modal-settings \.prof-icon::before/);
+    assert.match(css, /#toast-container \.toast::before/);
+    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*#tab-content-progress \.prog-hero-tiles \.tile/);
+
+    // Launcher icon retains MacroFlow M monogram + emerald crystal orb with Liquid Glass optics
+    assert.match(iconSvg, /lg-rim/);
+    assert.match(iconSvg, /lg-orb/);
+    assert.match(iconSvg, /M136 390 V184 L256 296 L376 184 V390/);
+    assert.match(fgVec, /M34,70 L34,40 L54,59 L74,40 L74,70/);
+    assert.match(fgVec, /#FFC7FDE0/);
+    assert.match(bgVec, /#6634D399/);
+});
+
 
 

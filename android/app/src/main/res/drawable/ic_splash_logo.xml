@@ -1,13 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Rounded dark brand badge centered inside Android 12+ splash icon circle -->
+    <!-- Liquid Glass dark crystal squircle emblem for Android 12+ splash screen -->
+    <path android:pathData="M34,26 L74,26 C78.4,26 82,29.6 82,34 L82,74 C82,78.4 78.4,82 74,82 L34,82 C29.6,82 26,78.4 26,74 L26,34 C26,29.6 29.6,26 34,26 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="26"
+                android:startY="26"
+                android:endX="82"
+                android:endY="82"
+                android:type="linear">
+                <item android:color="#FF0B1426" android:offset="0.0" />
+                <item android:color="#FF12233E" android:offset="0.52" />
+                <item android:color="#FF0D1A2E" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Overhead glass sheen inside squircle -->
+    <path android:pathData="M34,26 L74,26 C78.4,26 82,29.6 82,34 L82,50 C64,56 44,56 26,50 L26,34 C26,29.6 29.6,26 34,26 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="42"
+                android:startY="26"
+                android:endX="54"
+                android:endY="55"
+                android:type="linear">
+                <item android:color="#38FFFFFF" android:offset="0.0" />
+                <item android:color="#00FFFFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Prismatic Liquid Glass edge bevel -->
     <path
-        android:fillColor="#0F172A"
-        android:pathData="M34,26 L74,26 C78.4,26 82,29.6 82,34 L82,74 C82,78.4 78.4,82 74,82 L34,82 C29.6,82 26,78.4 26,74 L26,34 C26,29.6 29.6,26 34,26 Z" />
+        android:fillColor="#00000000"
+        android:pathData="M34,26.6 L74,26.6 C78.1,26.6 81.4,29.9 81.4,34 L81.4,74 C81.4,78.1 78.1,81.4 74,81.4 L34,81.4 C29.9,81.4 26.6,78.1 26.6,74 L26.6,34 C26.6,29.9 29.9,26.6 34,26.6 Z"
+        android:strokeWidth="1.2">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="26"
+                android:startY="26"
+                android:endX="82"
+                android:endY="82"
+                android:type="linear">
+                <item android:color="#E0FFFFFF" android:offset="0.0" />
+                <item android:color="#7893C5FD" android:offset="0.35" />
+                <item android:color="#28FFFFFF" android:offset="0.62" />
+                <item android:color="#996EE7B7" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
         android:fillColor="#00000000"
         android:pathData="M39,67 L39,43 L54,58 L69,43 L69,67"
@@ -15,7 +60,17 @@
         android:strokeColor="#FFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
-    <path
-        android:fillColor="#34C759"
-        android:pathData="M54,36.5 A4.2,4.2 0 1,0 54,44.9 A4.2,4.2 0 1,0 54,36.5 Z" />
+    <path android:pathData="M54,36.2 A4.5,4.5 0 1,0 54,45.2 A4.5,4.5 0 1,0 54,36.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="52.6"
+                android:centerY="39"
+                android:gradientRadius="6"
+                android:type="radial">
+                <item android:color="#FFC7FDE0" android:offset="0.0" />
+                <item android:color="#FF34D399" android:offset="0.45" />
+                <item android:color="#FF059669" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

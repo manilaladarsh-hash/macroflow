@@ -18994,7 +18994,7 @@ html:not(.is-native-app) .nav-fab,
         radial-gradient(48% 24% at 62% 40%, rgba(251, 191, 36, 0.19) 0%, transparent 72%),
         radial-gradient(74% 34% at 50% 94%, rgba(52, 211, 153, 0.14) 0%, transparent 70%),
         #EBF0F7;
-    --lg-topbar-bg: rgba(235, 240, 247, 0.70);
+    --lg-topbar-bg: rgba(235, 240, 247, 0.82);
 
     /* Flagship Today Hero Liquid Glass Pane (Light — crystal translucency) */
     --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.42) 48%, rgba(242, 248, 255, 0.56) 100%);
@@ -19097,7 +19097,7 @@ html:not(.is-native-app) .nav-fab,
         radial-gradient(46% 24% at 64% 39%, rgba(245, 158, 11, 0.11) 0%, transparent 72%),
         radial-gradient(76% 36% at 50% 94%, rgba(16, 185, 129, 0.09) 0%, transparent 70%),
         #080A0E;
-    --lg-topbar-bg: rgba(8, 10, 14, 0.68);
+    --lg-topbar-bg: rgba(9, 12, 18, 0.80);
 
     /* Flagship Today Hero Liquid Glass Pane (Dark — optical sapphire crystal) */
     --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.038) 38%, rgba(14, 18, 26, 0.56) 70%, rgba(255, 255, 255, 0.065) 100%);
@@ -19203,7 +19203,7 @@ html:not(.is-native-app) .nav-fab,
             radial-gradient(46% 24% at 64% 39%, rgba(245, 158, 11, 0.11) 0%, transparent 72%),
             radial-gradient(76% 36% at 50% 94%, rgba(16, 185, 129, 0.09) 0%, transparent 70%),
             #080A0E;
-        --lg-topbar-bg: rgba(8, 10, 14, 0.68);
+        --lg-topbar-bg: rgba(9, 12, 18, 0.80);
         --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.038) 38%, rgba(14, 18, 26, 0.56) 70%, rgba(255, 255, 255, 0.065) 100%);
         --lg-hero-shadow:
             inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
@@ -19562,6 +19562,756 @@ html:not(.is-native-app) .app-workspace {
         transition: none !important;
     }
     #tab-content-nutrition .macro-meters .hm:active {
+        transform: none !important;
+    }
+}
+
+/* ==========================================================================
+   v3.50.0 COMPLETE iOS 26 LIQUID GLASS EXPERIENCE (ALL TABS, ICONS & SHEETS)
+   Elevates every remaining surface, modal sheet, in-app icon medallion, food
+   icon badge, toggle switch, input well, progress bar, pill, and toast into
+   a unified Apple iOS 26 Liquid Glass design language in Light & Dark modes.
+   ========================================================================== */
+:root,
+:root[data-theme="light"] {
+    /* Tier 1: Prismatic Frosted Glass Cards (Light) */
+    --lg-card-pane:
+        radial-gradient(115% 56% at 18% -14%, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.24) 44%, transparent 72%),
+        linear-gradient(160deg, rgba(255, 255, 255, 0.78) 0%, rgba(246, 250, 255, 0.56) 54%, rgba(255, 255, 255, 0.68) 100%);
+    --lg-card-rim: linear-gradient(135deg,
+        rgba(255, 255, 255, 1) 0%,
+        rgba(186, 230, 253, 0.72) 26%,
+        rgba(255, 255, 255, 0.42) 54%,
+        rgba(167, 243, 208, 0.62) 82%,
+        rgba(255, 255, 255, 0.94) 100%);
+    --lg-card-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 1),
+        inset 0 -1px 2px rgba(15, 23, 42, 0.05),
+        0 14px 32px -18px rgba(15, 23, 42, 0.20),
+        0 2px 8px -2px rgba(15, 23, 42, 0.07);
+
+    /* Tier 2: Floating Liquid Glass Sheets & Modals (Light) */
+    --lg-scrim-bg: rgba(15, 23, 42, 0.34);
+    --lg-sheet-bg:
+        radial-gradient(110% 42% at 22% -10%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.26) 44%, transparent 72%),
+        linear-gradient(168deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 247, 253, 0.78) 56%, rgba(248, 252, 255, 0.86) 100%);
+    --lg-sheet-head-bg: rgba(248, 251, 255, 0.72);
+    --lg-sheet-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 1),
+        0 -16px 48px -12px rgba(15, 23, 42, 0.26),
+        0 20px 56px -14px rgba(15, 23, 42, 0.28);
+    --lg-grabber-bg: rgba(15, 23, 42, 0.20);
+
+    /* Tier 3: Sculpted Liquid Glass Jewel Icons (Light) */
+    --lg-ico-dome: radial-gradient(132% 62% at 24% -16%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.28) 44%, transparent 74%);
+    --lg-ico-shadow:
+        inset 0 1.5px 0.75px rgba(255, 255, 255, 0.98),
+        inset 0 -1.25px 2px rgba(15, 23, 42, 0.07),
+        0 6px 14px -6px rgba(15, 23, 42, 0.20);
+    --lg-ico-mint-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(187, 247, 208, 0.74) 55%, rgba(134, 239, 172, 0.68) 100%);
+    --lg-ico-mint-rim: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(110, 231, 183, 0.86) 44%, rgba(255, 255, 255, 0.78) 100%);
+    --lg-ico-sky-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(191, 219, 254, 0.76) 55%, rgba(147, 197, 253, 0.70) 100%);
+    --lg-ico-sky-rim: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(147, 197, 253, 0.88) 44%, rgba(255, 255, 255, 0.78) 100%);
+    --lg-ico-amber-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(254, 235, 188, 0.78) 55%, rgba(253, 212, 120, 0.72) 100%);
+    --lg-ico-amber-rim: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(252, 211, 77, 0.88) 44%, rgba(255, 255, 255, 0.78) 100%);
+    --lg-ico-coral-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(254, 205, 216, 0.76) 55%, rgba(253, 164, 185, 0.70) 100%);
+    --lg-ico-coral-rim: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(253, 164, 185, 0.88) 44%, rgba(255, 255, 255, 0.78) 100%);
+    --lg-ico-frost-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(224, 236, 252, 0.74) 55%, rgba(206, 224, 250, 0.68) 100%);
+    --lg-ico-frost-rim: linear-gradient(138deg, rgba(255, 255, 255, 1) 0%, rgba(165, 212, 252, 0.82) 44%, rgba(255, 255, 255, 0.80) 100%);
+
+    /* Recessed Liquid Glass Input Wells & Sub-Tiles (Light) */
+    --lg-input-bg: rgba(255, 255, 255, 0.72);
+    --lg-input-border: rgba(15, 23, 42, 0.10);
+    --lg-input-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 -1px 0 rgba(255, 255, 255, 0.94);
+    --lg-subtile-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.76) 0%, rgba(241, 246, 252, 0.56) 100%);
+    --lg-subtile-border: rgba(255, 255, 255, 0.86);
+    --lg-subtile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 6px 16px -10px rgba(15, 23, 42, 0.14);
+    --lg-dock-fade: linear-gradient(to top, rgba(235, 240, 247, 0.72) 0%, rgba(235, 240, 247, 0.24) 52%, transparent 100%);
+
+    /* Floating Glass Toast (Light) */
+    --lg-toast-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(242, 248, 255, 0.80) 100%);
+    --lg-toast-ink: #0F172A;
+    --lg-toast-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 1), 0 16px 36px -12px rgba(15, 23, 42, 0.24);
+}
+
+:root[data-theme="dark"] {
+    /* Tier 1: Prismatic Frosted Glass Cards (Dark) */
+    --lg-card-pane:
+        radial-gradient(112% 52% at 18% -16%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 44%, transparent 70%),
+        linear-gradient(160deg, rgba(255, 255, 255, 0.105) 0%, rgba(20, 25, 35, 0.62) 56%, rgba(255, 255, 255, 0.055) 100%);
+    --lg-card-rim: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.62) 0%,
+        rgba(125, 211, 252, 0.30) 26%,
+        rgba(255, 255, 255, 0.08) 54%,
+        rgba(110, 231, 183, 0.24) 82%,
+        rgba(255, 255, 255, 0.38) 100%);
+    --lg-card-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.26),
+        inset 0 -1.25px 2px rgba(255, 255, 255, 0.07),
+        0 18px 40px -18px rgba(0, 0, 0, 0.84),
+        0 3px 10px -3px rgba(0, 0, 0, 0.44);
+
+    /* Tier 2: Floating Liquid Glass Sheets & Modals (Dark) */
+    --lg-scrim-bg: rgba(3, 6, 12, 0.56);
+    --lg-sheet-bg:
+        radial-gradient(110% 38% at 20% -12%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 72%),
+        linear-gradient(168deg, rgba(24, 30, 42, 0.84) 0%, rgba(13, 17, 25, 0.88) 54%, rgba(16, 22, 32, 0.90) 100%);
+    --lg-sheet-head-bg: rgba(18, 23, 33, 0.74);
+    --lg-sheet-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+        0 -18px 50px -10px rgba(0, 0, 0, 0.78),
+        0 24px 60px -12px rgba(0, 0, 0, 0.84);
+    --lg-grabber-bg: rgba(255, 255, 255, 0.30);
+
+    /* Tier 3: Sculpted Liquid Glass Jewel Icons (Dark) */
+    --lg-ico-dome: radial-gradient(132% 62% at 24% -16%, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.10) 44%, transparent 74%);
+    --lg-ico-shadow:
+        inset 0 1.25px 0.75px rgba(255, 255, 255, 0.42),
+        inset 0 -1.25px 2px rgba(0, 0, 0, 0.34),
+        0 8px 18px -6px rgba(0, 0, 0, 0.68);
+    --lg-ico-mint-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(34, 197, 94, 0.28) 50%, rgba(6, 95, 70, 0.46) 100%);
+    --lg-ico-mint-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(110, 231, 183, 0.48) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(52, 211, 153, 0.46) 100%);
+    --lg-ico-sky-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(56, 152, 255, 0.30) 50%, rgba(29, 78, 216, 0.46) 100%);
+    --lg-ico-sky-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(147, 197, 253, 0.50) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(96, 165, 250, 0.46) 100%);
+    --lg-ico-amber-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(245, 158, 11, 0.30) 50%, rgba(146, 64, 14, 0.48) 100%);
+    --lg-ico-amber-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(253, 224, 118, 0.50) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(251, 191, 36, 0.46) 100%);
+    --lg-ico-coral-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(244, 63, 94, 0.30) 50%, rgba(136, 19, 55, 0.48) 100%);
+    --lg-ico-coral-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(253, 164, 185, 0.50) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(251, 113, 133, 0.46) 100%);
+    --lg-ico-frost-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, rgba(125, 211, 252, 0.24) 50%, rgba(30, 58, 138, 0.42) 100%);
+    --lg-ico-frost-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(186, 230, 253, 0.48) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(125, 211, 252, 0.44) 100%);
+
+    /* Recessed Liquid Glass Input Wells & Sub-Tiles (Dark) */
+    --lg-input-bg: rgba(255, 255, 255, 0.055);
+    --lg-input-border: rgba(255, 255, 255, 0.13);
+    --lg-input-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.38), inset 0 -1px 0 rgba(255, 255, 255, 0.10);
+    --lg-subtile-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, rgba(16, 20, 28, 0.52) 100%);
+    --lg-subtile-border: rgba(255, 255, 255, 0.12);
+    --lg-subtile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -12px rgba(0, 0, 0, 0.65);
+    --lg-dock-fade: linear-gradient(to top, rgba(8, 10, 14, 0.72) 0%, rgba(8, 10, 14, 0.22) 52%, transparent 100%);
+
+    /* Floating Glass Toast (Dark) */
+    --lg-toast-bg: linear-gradient(160deg, rgba(30, 38, 52, 0.86) 0%, rgba(16, 21, 31, 0.84) 100%);
+    --lg-toast-ink: #F8FAFC;
+    --lg-toast-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.30), 0 18px 40px -12px rgba(0, 0, 0, 0.84);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --lg-card-pane:
+            radial-gradient(112% 52% at 18% -16%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 44%, transparent 70%),
+            linear-gradient(160deg, rgba(255, 255, 255, 0.105) 0%, rgba(20, 25, 35, 0.62) 56%, rgba(255, 255, 255, 0.055) 100%);
+        --lg-card-rim: linear-gradient(135deg,
+            rgba(255, 255, 255, 0.62) 0%,
+            rgba(125, 211, 252, 0.30) 26%,
+            rgba(255, 255, 255, 0.08) 54%,
+            rgba(110, 231, 183, 0.24) 82%,
+            rgba(255, 255, 255, 0.38) 100%);
+        --lg-card-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.26),
+            inset 0 -1.25px 2px rgba(255, 255, 255, 0.07),
+            0 18px 40px -18px rgba(0, 0, 0, 0.84),
+            0 3px 10px -3px rgba(0, 0, 0, 0.44);
+        --lg-scrim-bg: rgba(3, 6, 12, 0.56);
+        --lg-sheet-bg:
+            radial-gradient(110% 38% at 20% -12%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 72%),
+            linear-gradient(168deg, rgba(24, 30, 42, 0.84) 0%, rgba(13, 17, 25, 0.88) 54%, rgba(16, 22, 32, 0.90) 100%);
+        --lg-sheet-head-bg: rgba(18, 23, 33, 0.74);
+        --lg-sheet-shadow:
+            inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+            0 -18px 50px -10px rgba(0, 0, 0, 0.78),
+            0 24px 60px -12px rgba(0, 0, 0, 0.84);
+        --lg-grabber-bg: rgba(255, 255, 255, 0.30);
+        --lg-ico-dome: radial-gradient(132% 62% at 24% -16%, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.10) 44%, transparent 74%);
+        --lg-ico-shadow:
+            inset 0 1.25px 0.75px rgba(255, 255, 255, 0.42),
+            inset 0 -1.25px 2px rgba(0, 0, 0, 0.34),
+            0 8px 18px -6px rgba(0, 0, 0, 0.68);
+        --lg-ico-mint-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(34, 197, 94, 0.28) 50%, rgba(6, 95, 70, 0.46) 100%);
+        --lg-ico-mint-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(110, 231, 183, 0.48) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(52, 211, 153, 0.46) 100%);
+        --lg-ico-sky-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(56, 152, 255, 0.30) 50%, rgba(29, 78, 216, 0.46) 100%);
+        --lg-ico-sky-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(147, 197, 253, 0.50) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(96, 165, 250, 0.46) 100%);
+        --lg-ico-amber-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(245, 158, 11, 0.30) 50%, rgba(146, 64, 14, 0.48) 100%);
+        --lg-ico-amber-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(253, 224, 118, 0.50) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(251, 191, 36, 0.46) 100%);
+        --lg-ico-coral-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(244, 63, 94, 0.30) 50%, rgba(136, 19, 55, 0.48) 100%);
+        --lg-ico-coral-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(253, 164, 185, 0.50) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(251, 113, 133, 0.46) 100%);
+        --lg-ico-frost-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, rgba(125, 211, 252, 0.24) 50%, rgba(30, 58, 138, 0.42) 100%);
+        --lg-ico-frost-rim: linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(186, 230, 253, 0.48) 38%, rgba(255, 255, 255, 0.12) 64%, rgba(125, 211, 252, 0.44) 100%);
+        --lg-input-bg: rgba(255, 255, 255, 0.055);
+        --lg-input-border: rgba(255, 255, 255, 0.13);
+        --lg-input-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.38), inset 0 -1px 0 rgba(255, 255, 255, 0.10);
+        --lg-subtile-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, rgba(16, 20, 28, 0.52) 100%);
+        --lg-subtile-border: rgba(255, 255, 255, 0.12);
+        --lg-subtile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -12px rgba(0, 0, 0, 0.65);
+        --lg-dock-fade: linear-gradient(to top, rgba(8, 10, 14, 0.72) 0%, rgba(8, 10, 14, 0.22) 52%, transparent 100%);
+        --lg-toast-bg: linear-gradient(160deg, rgba(30, 38, 52, 0.86) 0%, rgba(16, 21, 31, 0.84) 100%);
+        --lg-toast-ink: #F8FAFC;
+        --lg-toast-shadow: inset 0 1.25px 0 rgba(255, 255, 255, 0.30), 0 18px 40px -12px rgba(0, 0, 0, 0.84);
+    }
+}
+
+/* --- 1. Ambient Refractive Canvas on Profile/Settings Screen & Soft Dock Fade --- */
+#modal-settings {
+    background: var(--lg-ambient-canvas) !important;
+}
+
+.bottom-nav {
+    background: var(--lg-dock-fade) !important;
+}
+
+/* Center + FAB upgraded to radiant iOS 26 Liquid Glass Emerald Crystal Orb */
+.nav-fab,
+html.is-native-app .nav-fab,
+html:not(.is-native-app) .nav-fab {
+    background:
+        radial-gradient(120% 58% at 28% -12%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.12) 44%, transparent 72%),
+        linear-gradient(160deg, #38D986 0%, #1CA35E 54%, #117A45 100%) !important;
+    box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.68),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.24),
+        0 10px 24px -6px rgba(22, 163, 74, 0.62),
+        0 0 0 0.75px rgba(255, 255, 255, 0.28) !important;
+}
+
+.nav-fab svg {
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+}
+
+/* --- 2. Sculpted iOS 26 Liquid Glass In-App Icons Everywhere --- */
+#meal-cards .meal:has(.entry) .meal-head > .meal-ico,
+#tab-content-nutrition .water-ico,
+.caffeine-band .caf-ico,
+#tab-content-nutrition .more-tools-ico,
+#tab-content-progress .prog-icon,
+#tab-content-progress .prog-tile-ico,
+#tab-content-progress .feel-ico,
+#modal-settings .profile-avatar,
+#modal-settings .prof-icon,
+#modal-log .log-grid-c .act-art,
+#modal-log #log-sheet-recent .entry .fi,
+#modal-log .routine-shortcut-row .fi,
+.entry > .fi,
+.result-row .fi,
+.health-drop-ico,
+.recipe-empty-ico {
+    position: relative !important;
+    overflow: hidden !important;
+    isolation: isolate !important;
+    border: 0 !important;
+    box-shadow: var(--lg-ico-shadow) !important;
+}
+
+/* Sculpted iOS 26 squircle geometry on Today meal icons */
+#meal-cards .meal-head > .meal-ico {
+    border-radius: 14px !important;
+}
+
+#meal-cards .meal:not(:has(.entry)) .meal-head > .meal-ico {
+    background: var(--lg-subtile-bg) !important;
+    border: 1px dashed var(--lg-input-border) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Precision 1.1px diagonal prismatic crystal bevel rim around EVERY Liquid Glass icon */
+#meal-cards .meal:has(.entry) .meal-head > .meal-ico::before,
+#tab-content-nutrition .water-ico::before,
+.caffeine-band .caf-ico::before,
+#tab-content-nutrition .more-tools-ico::before,
+#tab-content-progress .prog-icon::before,
+#tab-content-progress .prog-tile-ico::before,
+#tab-content-progress .feel-ico::before,
+#modal-settings .profile-avatar::before,
+#modal-settings .prof-icon::before,
+#modal-log .log-grid-c .act-art::before,
+#modal-log #log-sheet-recent .entry .fi::before,
+#modal-log .routine-shortcut-row .fi::before,
+.entry > .fi::before,
+.result-row .fi::before,
+.health-drop-ico::before,
+.recipe-empty-ico::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.1px;
+    background: var(--lg-ico-rim, var(--lg-ico-frost-rim));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Crisp SVG optical clarity inside Liquid Glass icon medallions */
+#meal-cards .meal:has(.entry) .meal-head > .meal-ico svg,
+#tab-content-nutrition .water-ico svg,
+.caffeine-band .caf-ico svg,
+#tab-content-progress .prog-icon svg,
+#tab-content-progress .prog-tile-ico svg,
+#modal-settings .profile-avatar svg,
+#modal-settings .prof-icon svg,
+#modal-log .log-grid-c .act-art svg,
+#modal-log #log-sheet-recent .entry .fi svg,
+.entry > .fi svg,
+.result-row .fi svg {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
+}
+
+/* Mint / Emerald Crystal Icons */
+#meal-cards .meal:has(.entry) .meal-head > .mi-lunch,
+#tab-content-progress .prog-icon.is-mint,
+#tab-content-progress .prog-tile-ico.is-mint,
+#tab-content-progress .feel-ico.is-mint,
+#modal-settings .profile-avatar,
+#modal-settings .prof-icon.is-mint,
+#modal-log #log-sheet-recent .entry .fi,
+#modal-log .routine-shortcut-row:nth-of-type(2) .fi,
+.fi.fi-veg,
+.fi.fi-fruit,
+.fi.fi-herb,
+.fi.fi-legume {
+    background: var(--lg-ico-dome), var(--lg-ico-mint-bg) !important;
+    --lg-ico-rim: var(--lg-ico-mint-rim);
+}
+
+/* Sky / Cobalt Crystal Icons */
+#meal-cards .meal:has(.entry) .meal-head > .mi-dinner,
+#tab-content-nutrition .water-ico,
+#tab-content-progress .prog-icon.is-sky,
+#modal-settings .prof-icon.is-sky,
+#modal-log .log-grid-c .act-scan .act-art,
+#modal-log #log-sheet-recent .entry:nth-of-type(4n+3) .fi,
+.health-drop-ico,
+.fi.fi-dairy,
+.fi.fi-drink,
+.fi.fi-seafood {
+    background: var(--lg-ico-dome), var(--lg-ico-sky-bg) !important;
+    --lg-ico-rim: var(--lg-ico-sky-rim);
+}
+
+/* Amber / Honey Crystal Icons */
+#meal-cards .meal:has(.entry) .meal-head > .mi-breakfast,
+.caffeine-band .caf-ico,
+#tab-content-progress .prog-icon.is-amber,
+#tab-content-progress .prog-tile-ico.is-amber,
+#tab-content-progress .feel-ico.is-amber,
+#modal-settings .prof-icon.is-amber,
+#modal-log .log-grid-c .act-photo .act-art,
+#modal-log #log-sheet-recent .entry:nth-of-type(4n+2) .fi,
+#modal-log #log-sheet-recent .entry:nth-of-type(4n) .fi,
+#modal-log .routine-shortcut-row:nth-of-type(1) .fi,
+.fi.fi-grain,
+.fi.fi-fat,
+.fi.fi-nut,
+.fi.fi-egg,
+.fi.fi-sweet {
+    background: var(--lg-ico-dome), var(--lg-ico-amber-bg) !important;
+    --lg-ico-rim: var(--lg-ico-amber-rim);
+}
+
+/* Coral / Ruby Crystal Icons */
+#meal-cards .meal:has(.entry) .meal-head > .mi-snacks,
+#tab-content-progress .prog-icon.is-coral,
+#tab-content-progress .feel-ico.is-coral,
+#modal-settings .prof-icon.is-coral,
+#modal-log .routine-shortcut-row:nth-of-type(4) .fi,
+.fi.fi-meat,
+.fi.fi-poultry,
+.fi.fi-spice,
+.fi.fi-meal {
+    background: var(--lg-ico-dome), var(--lg-ico-coral-bg) !important;
+    --lg-ico-rim: var(--lg-ico-coral-rim);
+}
+
+/* Cool Frost Crystal Icons */
+#tab-content-nutrition .more-tools-ico,
+#modal-log .routine-shortcut-row:nth-of-type(3) .fi,
+.recipe-empty-ico,
+.fi.fi-pack,
+.fi.fi-supp {
+    background: var(--lg-ico-dome), var(--lg-ico-frost-bg) !important;
+    --lg-ico-rim: var(--lg-ico-frost-rim);
+}
+
+/* Upgrade Scan Barcode & Snap Photo art badges from dashed boxes to sleek Liquid Glass crystal tiles */
+#modal-log .log-grid-c .act-art {
+    border-style: solid !important;
+    border-radius: 16px !important;
+}
+#modal-log .log-grid-c .act-photo .act-art {
+    border-radius: 999px !important;
+}
+
+/* Small Liquid Glass icon orbs (Quick Add +, Streak flame, Scan barcode button) */
+#tab-content-nutrition .ql-item .ql-add {
+    background: var(--lg-ico-dome), var(--lg-ico-mint-bg) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56), 0 3px 8px -3px rgba(16, 185, 129, 0.36) !important;
+}
+
+/* --- 3. All Primary Cards & Metric Tiles Upgraded to Prismatic Liquid Glass Panes --- */
+/* Cards rest over smooth radial ambient light; multi-layer translucent glass dome + 1.2px prismatic bevel yields identical iOS 26 optics at 60fps without redundant GPU readback passes */
+#tab-content-nutrition .meal:has(.entry),
+#tab-content-nutrition .inspector-band:not(.hero),
+#tab-content-dashboard .card,
+#tab-content-dashboard .stat-tiles .tile,
+#tab-content-progress .card,
+#tab-content-progress .prog-hero-tiles .tile,
+#modal-settings .settings-section:not(.prof-danger-card),
+#modal-settings .prof-hero-card,
+#tab-content-nutrition .more-tools-btn,
+#modal-custom-food .cf-live-card,
+#modal-custom-food .cf-card,
+#modal-recipe-builder .recipe-card,
+#modal-recipe-builder .recipe-saved-card {
+    position: relative !important;
+    isolation: isolate;
+    background: var(--lg-card-pane) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-card-shadow) !important;
+}
+
+/* Precision 1.2px diagonal prismatic refractive edge bevel on every primary glass card */
+#tab-content-nutrition .meal:has(.entry)::before,
+#tab-content-nutrition .inspector-band:not(.hero)::before,
+#tab-content-dashboard .card::before,
+#tab-content-dashboard .stat-tiles .tile::before,
+#tab-content-progress .card::before,
+#tab-content-progress .prog-hero-tiles .tile::before,
+#modal-settings .settings-section:not(.prof-danger-card)::before,
+#modal-settings .prof-hero-card::before,
+#modal-custom-food .cf-live-card::before,
+#modal-custom-food .cf-card::before,
+#modal-recipe-builder .recipe-card::before,
+#modal-recipe-builder .recipe-saved-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.2px;
+    background: var(--lg-card-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Preserve Danger Zone subtle coral crystal aura + prismatic coral rim */
+#modal-settings .prof-danger-card {
+    position: relative !important;
+    isolation: isolate;
+    border: 0 !important;
+    box-shadow: var(--lg-card-shadow) !important;
+}
+
+#modal-settings .prof-danger-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.2px;
+    background: var(--lg-ico-coral-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Profile Hero & Progress Hero Tiles get subtle tinted crystal glow */
+#modal-settings .prof-hero-card {
+    background:
+        radial-gradient(115% 68% at 0% 0%, rgba(52, 211, 153, 0.16) 0%, transparent 62%),
+        var(--lg-card-pane) !important;
+}
+
+#tab-content-progress .prog-hero-tiles .tile:first-child {
+    background:
+        radial-gradient(120% 70% at 10% 0%, rgba(52, 211, 153, 0.14) 0%, transparent 64%),
+        var(--lg-card-pane) !important;
+}
+
+#tab-content-progress .prog-hero-tiles .tile:last-child {
+    background:
+        radial-gradient(120% 70% at 10% 0%, rgba(251, 191, 36, 0.14) 0%, transparent 64%),
+        var(--lg-card-pane) !important;
+}
+
+/* Frosted Liquid Glass Quick Add Pills & Sub-Tiles */
+#tab-content-nutrition .ql-item,
+#tab-content-nutrition .ql-item.is-pinned,
+#tab-content-progress #weight-kpis.prog-kpi-strip > div,
+#tab-content-progress .prog-goal-progress,
+#tab-content-progress .lift-pr-tile,
+#modal-settings .prof-db-stats > div,
+#modal-log .routine-shortcut-row,
+#modal-recipe-builder .recipe-weigh-bar,
+#modal-recipe-builder .recipe-weigh-row {
+    background: var(--lg-subtile-bg) !important;
+    border: 1px solid var(--lg-subtile-border) !important;
+    box-shadow: var(--lg-subtile-shadow) !important;
+}
+
+/* --- 4. Floating iOS 26 Liquid Glass Sheets, Modals & Log Action Tiles --- */
+/* Single frosted blur pass on .overlay-backdrop refracts softly through translucent .sheet without double-blurring */
+.overlay-backdrop {
+    background: var(--lg-scrim-bg) !important;
+    backdrop-filter: blur(12px) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(165%) !important;
+}
+
+@keyframes mfSheetGlassIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.sheet {
+    position: relative;
+    isolation: isolate;
+    background: var(--lg-sheet-bg) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-sheet-shadow) !important;
+    animation: mfSheetGlassIn 0.14s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.sheet::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.25px;
+    background: var(--lg-hero-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 6;
+}
+
+.sheet-sticky-top,
+.sheet-foot,
+#modal-log .sheet-sticky-top,
+#modal-log .log-sheet-foot,
+#modal-recipe-builder .sheet-sticky-top,
+#modal-custom-food .sheet-sticky-top {
+    background: var(--lg-sheet-head-bg) !important;
+}
+
+.grabber {
+    background: var(--lg-grabber-bg) !important;
+    box-shadow: inset 0 0.75px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* + Add to Breakfast (Log Sheet): 6 Radiant Tinted iOS 26 Liquid Glass Action Tiles */
+html #modal-log .log-grid-c .action {
+    border: 0 !important;
+    border-radius: 20px !important;
+    box-shadow: var(--lg-ico-shadow) !important;
+}
+
+html #modal-log .log-grid-c .act-scan {
+    background: var(--lg-ico-dome), var(--lg-ico-sky-bg) !important;
+    --lg-rim-rest: var(--lg-ico-sky-rim);
+}
+html #modal-log .log-grid-c .act-photo {
+    background: var(--lg-ico-dome), var(--lg-ico-amber-bg) !important;
+    --lg-rim-rest: var(--lg-ico-amber-rim);
+}
+html #modal-log .log-grid-c .act-describe {
+    background: var(--lg-ico-dome), var(--lg-ico-mint-bg) !important;
+    --lg-rim-rest: var(--lg-ico-mint-rim);
+}
+html #modal-log .log-grid-c .act-quick {
+    background: var(--lg-ico-dome), var(--lg-ico-amber-bg) !important;
+    --lg-rim-rest: var(--lg-ico-amber-rim);
+}
+html #modal-log .log-grid-c .act-custom {
+    background: var(--lg-ico-dome), var(--lg-ico-frost-bg) !important;
+    --lg-rim-rest: var(--lg-ico-frost-rim);
+}
+html #modal-log .log-grid-c .act-move {
+    background: var(--lg-ico-dome), var(--lg-ico-coral-bg) !important;
+    --lg-rim-rest: var(--lg-ico-coral-rim);
+}
+
+/* Log Sheet Quick Water Liquid Glass Pill Card (clean sapphire crystal instead of purple) */
+html #modal-log .log-water-quick {
+    background: var(--lg-ico-dome), var(--lg-ico-sky-bg) !important;
+    border: 1px solid var(--lg-surface-border) !important;
+    box-shadow: var(--lg-subtile-shadow) !important;
+}
+#modal-log .log-water-lbl svg {
+    color: var(--b-sky-ink) !important;
+}
+
+/* More Tools Drawer: iOS 26 Control-Center Liquid Glass Tray & Color-Coded Crystal Tiles */
+#more-tools-panel {
+    background: var(--lg-card-pane) !important;
+    border: 1px solid var(--lg-surface-border) !important;
+    box-shadow: var(--lg-card-shadow) !important;
+    backdrop-filter: saturate(200%) blur(22px) !important;
+    -webkit-backdrop-filter: saturate(200%) blur(22px) !important;
+}
+
+.more-tools-grid button {
+    background: var(--lg-ico-dome), var(--lg-subtile-bg) !important;
+    box-shadow: var(--lg-ico-shadow) !important;
+    border-radius: 18px !important;
+}
+#more-voice-btn { background: var(--lg-ico-dome), var(--lg-ico-sky-bg) !important; --lg-rim-rest: var(--lg-ico-sky-rim); }
+#more-voice-btn svg { color: var(--b-blue-ink) !important; }
+#more-recipes-btn { background: var(--lg-ico-dome), var(--lg-ico-amber-bg) !important; --lg-rim-rest: var(--lg-ico-amber-rim); }
+#more-recipes-btn svg { color: var(--b-yellow-ink) !important; }
+#more-routine-btn { background: var(--lg-ico-dome), var(--lg-ico-mint-bg) !important; --lg-rim-rest: var(--lg-ico-mint-rim); }
+#more-routine-btn svg { color: var(--b-mint-ink) !important; }
+#more-plan-btn { background: var(--lg-ico-dome), var(--lg-ico-frost-bg) !important; --lg-rim-rest: var(--lg-ico-frost-rim); }
+#more-plan-btn svg { color: var(--b-sky-ink) !important; }
+#more-groceries-btn { background: var(--lg-ico-dome), var(--lg-ico-mint-bg) !important; --lg-rim-rest: var(--lg-ico-mint-rim); }
+#more-groceries-btn svg { color: var(--b-mint-ink) !important; }
+#more-health-btn { background: var(--lg-ico-dome), var(--lg-ico-coral-bg) !important; --lg-rim-rest: var(--lg-ico-coral-rim); }
+#more-health-btn svg { color: var(--b-pink-ink) !important; }
+
+/* --- 5. iOS 26 Liquid Glass Switches, Recessed Crystal Inputs, Bars, Pills & Toasts --- */
+#modal-settings .settings-switch-row input[type="checkbox"] {
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.24), 0 0 0 0.75px rgba(255, 255, 255, 0.16);
+}
+
+#modal-settings .settings-switch-row input[type="checkbox"]::after {
+    background: linear-gradient(180deg, #ffffff 0%, #eaf2fb 100%) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        0 2px 6px rgba(0, 0, 0, 0.28) !important;
+}
+
+#modal-settings .settings-switch-row input[type="checkbox"]:checked,
+:root[data-theme="dark"] #modal-settings .settings-switch-row input[type="checkbox"]:checked {
+    background: linear-gradient(180deg, #34d399 0%, #10b981 58%, #059669 100%) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.48),
+        0 4px 14px -3px rgba(16, 185, 129, 0.56) !important;
+}
+
+/* Recessed Crystal Input Wells */
+input.input,
+select.input,
+textarea.input,
+#modal-log .log-search-bar {
+    background: var(--lg-input-bg) !important;
+    border: 1px solid var(--lg-input-border) !important;
+    box-shadow: var(--lg-input-shadow) !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+input.input:focus,
+select.input:focus,
+textarea.input:focus,
+#tab-content-nutrition .nlp-quick-input:focus {
+    border-color: rgba(52, 211, 153, 0.58) !important;
+    box-shadow:
+        var(--lg-input-shadow),
+        0 0 0 3px rgba(52, 211, 153, 0.18) !important;
+}
+
+/* Luminous Crystal Glass Progress Bars (Water, Caffeine, Goal Journey, Vitamins) */
+.water-track,
+.caf-track,
+#tab-content-progress .prog-goal-track {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22), 0 0.75px 0 rgba(255, 255, 255, 0.14);
+}
+
+.water-fill {
+    background: linear-gradient(90deg, #38bdf8 0%, #3b82f6 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56), 0 0 10px rgba(56, 189, 248, 0.36);
+}
+
+.caf-fill {
+    background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 0 10px rgba(245, 158, 11, 0.34);
+}
+
+#tab-content-progress .prog-goal-fill {
+    background: linear-gradient(90deg, #10b981 0%, #34d399 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56), 0 0 10px rgba(52, 211, 153, 0.42);
+}
+
+/* Translucent Crystal Pills & Badges App-Wide */
+#modal-settings .prof-macro-pill,
+.mf-macro-pill,
+#tab-content-progress .prog-rate-pill,
+#tab-content-progress .prog-meta-pill,
+.caf-sleep-pill,
+.micro-stat-pill,
+.micro-score-pill,
+.pace-zone-badge {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 2px 8px -4px rgba(0, 0, 0, 0.24) !important;
+}
+
+/* Floating Liquid Glass Toast Notifications */
+#toast-container .toast {
+    position: relative;
+    overflow: hidden;
+    background: var(--lg-toast-bg) !important;
+    color: var(--lg-toast-ink) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-toast-shadow) !important;
+    backdrop-filter: saturate(215%) blur(26px) !important;
+    -webkit-backdrop-filter: saturate(215%) blur(26px) !important;
+}
+
+#toast-container .toast::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.15px;
+    background: var(--lg-hero-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+}
+
+/* Tactile glass hover/press response on interactive cards */
+#tab-content-progress .prog-hero-tiles .tile,
+#modal-log .routine-shortcut-row,
+#tab-content-nutrition .ql-item {
+    transition: transform 0.22s cubic-bezier(0.34, 1.48, 0.64, 1), filter 0.18s ease, box-shadow 0.22s ease;
+}
+
+#tab-content-progress .prog-hero-tiles .tile:active,
+#modal-log .routine-shortcut-row:active,
+#tab-content-nutrition .ql-item:active {
+    transform: scale(0.975);
+    filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet {
+        animation: none !important;
+    }
+    #tab-content-progress .prog-hero-tiles .tile,
+    #modal-log .routine-shortcut-row,
+    #tab-content-nutrition .ql-item,
+    input.input,
+    select.input,
+    textarea.input {
+        transition: none !important;
+    }
+    #tab-content-progress .prog-hero-tiles .tile:active,
+    #modal-log .routine-shortcut-row:active,
+    #tab-content-nutrition .ql-item:active {
         transform: none !important;
     }
 }

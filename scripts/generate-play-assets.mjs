@@ -14,7 +14,7 @@ fs.mkdirSync(shotsDir, { recursive: true });
 
 const pyScript = `
 import os, math, threading, http.server, socketserver
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = ${JSON.stringify(rootDir)}
 OUT = ${JSON.stringify(outDir)}
@@ -30,50 +30,217 @@ def load_font(size, bold=False):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
+def _draw_radial_glow(canvas, cx, cy, r, rgba, blur_r=None):
+    S = canvas.size[0]
+    layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    ld.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rgba)
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=blur_r if blur_r is not None else max(2, r * 0.45)))
+    return Image.alpha_composite(canvas, layer)
+
+def _draw_rounded_polyline(draw, pts, width, fill):
+    for i in range(len(pts) - 1):
+        draw.line([pts[i], pts[i + 1]], fill=fill, width=width)
+    rj = width / 2.0
+    for (x, y) in pts:
+        draw.ellipse([x - rj, y - rj, x + rj, y + rj], fill=fill)
+
 def render_brand_icon(size, rounded=True, circle=False, transparent_bg=False):
-    scale = 4
-    S = size * scale
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0) if (transparent_bg or rounded or circle) else (15, 23, 42, 255))
-    d = ImageDraw.Draw(img)
+    # Supersample at 4x (min 512px internal canvas) for ultra-clean optical glass anti-aliasing
+    S = max(512, size * 4)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+
+    # 1. Shape mask (full square for Play Store 512x512, squircle for mipmap/PWA, circle for round)
+    mask = Image.new("L", (S, S), 0)
+    md = ImageDraw.Draw(mask)
+    if circle:
+        md.ellipse([0, 0, S - 1, S - 1], fill=255)
+    elif rounded:
+        md.rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.225), fill=255)
+    else:
+        md.rectangle([0, 0, S, S], fill=255)
 
     if not transparent_bg:
-        if circle:
-            d.ellipse([0, 0, S - 1, S - 1], fill=(15, 23, 42, 255))
-        elif rounded:
-            d.rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.22), fill=(15, 23, 42, 255))
-        else:
-            d.rectangle([0, 0, S, S], fill=(15, 23, 42, 255))
+        # Deep sapphire-obsidian base gradient
+        base = Image.new("RGBA", (S, S), (9, 15, 28, 255))
+        bd = ImageDraw.Draw(base)
+        for y in range(S):
+            t = y / max(1, S - 1)
+            r = int(8 + 8 * t)
+            g = int(14 + 14 * (1 - abs(t - 0.35)))
+            b = int(26 + 22 * t)
+            bd.line([(0, y), (S, y)], fill=(r, g, b, 255))
 
-    # Draw crisp MacroFlow M monogram + emerald dot
-    pad = 0.26 if not transparent_bg else 0.31
+        # Internal ambient emerald + sky-cyan + teal optical light pools refracting through glass
+        base = _draw_radial_glow(base, int(S * 0.50), int(S * 0.26), int(S * 0.34), (42, 212, 128, 118), blur_r=S * 0.16)
+        base = _draw_radial_glow(base, int(S * 0.84), int(S * 0.18), int(S * 0.30), (56, 189, 248, 86), blur_r=S * 0.15)
+        base = _draw_radial_glow(base, int(S * 0.16), int(S * 0.84), int(S * 0.32), (20, 184, 166, 72), blur_r=S * 0.16)
+        base = _draw_radial_glow(base, int(S * 0.86), int(S * 0.86), int(S * 0.28), (52, 211, 153, 62), blur_r=S * 0.14)
+
+        # Curved overhead crystal glass dome reflection sweeping across top half
+        dome = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(dome)
+        dd.ellipse([-int(S * 0.22), -int(S * 0.44), int(S * 1.12), int(S * 0.48)], fill=(255, 255, 255, 42))
+        dome = dome.filter(ImageFilter.GaussianBlur(radius=S * 0.045))
+        base = Image.alpha_composite(base, dome)
+
+        # Crisp top specular arc reflection
+        arc_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        ad = ImageDraw.Draw(arc_layer)
+        ad.ellipse([int(S * 0.04), -int(S * 0.32), int(S * 0.78), int(S * 0.22)], fill=(255, 255, 255, 48))
+        arc_layer = arc_layer.filter(ImageFilter.GaussianBlur(radius=S * 0.055))
+        base = Image.alpha_composite(base, arc_layer)
+
+        # Sculpted translucent inner glass glaze & seamless continuous prismatic bevel rim
+        rim_mask = Image.new("L", (S, S), 0)
+        rmd = ImageDraw.Draw(rim_mask)
+        if circle:
+            inset = int(S * 0.014)
+            rim_w = max(3, int(S * 0.018))
+            rmd.ellipse([inset, inset, S - 1 - inset, S - 1 - inset], outline=255, width=rim_w)
+        elif rounded:
+            inset = int(S * 0.010)
+            rim_w = max(3, int(S * 0.018))
+            rmd.rounded_rectangle([inset, inset, S - 1 - inset, S - 1 - inset], radius=int(S * 0.218), outline=255, width=rim_w)
+        else:
+            # Play Store full-bleed 512x512: subtle recessed crystal glass frame inside Play's 20% corner mask
+            inset = int(S * 0.042)
+            plate_r = int(S * 0.195)
+            plate = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+            pd = ImageDraw.Draw(plate)
+            pd.rounded_rectangle([inset, inset, S - inset, S - inset], radius=plate_r, fill=(255, 255, 255, 14))
+            base = Image.alpha_composite(base, plate)
+            rim_w = max(3, int(S * 0.012))
+            rmd.rounded_rectangle([inset, inset, S - inset, S - inset], radius=plate_r, outline=255, width=rim_w)
+
+        # Smooth continuous prismatic color stops (zero seam!)
+        stops = [
+            (0.00, (255, 255, 255, 235)),
+            (0.24, (192, 234, 255, 165)),
+            (0.48, (255, 255, 255, 42)),
+            (0.74, (124, 238, 194, 130)),
+            (1.00, (236, 252, 246, 205)),
+        ]
+        def _sample_rim(u):
+            u = max(0.0, min(1.0, u))
+            for i in range(len(stops) - 1):
+                u0, c0 = stops[i]
+                u1, c1 = stops[i + 1]
+                if u <= u1:
+                    t = (u - u0) / max(1e-6, u1 - u0)
+                    # Smoothstep easing for buttery optical transitions
+                    t = t * t * (3.0 - 2.0 * t)
+                    return tuple(int(c0[k] + (c1[k] - c0[k]) * t) for k in range(4))
+            return stops[-1][1]
+
+        rim_grad = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        rgpx = rim_grad.load()
+        rmpx = rim_mask.load()
+        inv2s = 1.0 / max(1.0, 2.0 * (S - 1))
+        for y in range(S):
+            for x in range(S):
+                mval = rmpx[x, y]
+                if mval > 0:
+                    cr, cg, cb, ca = _sample_rim((x + y) * inv2s)
+                    rgpx[x, y] = (cr, cg, cb, int(ca * mval / 255))
+        base = Image.alpha_composite(base, rim_grad)
+
+        img.paste(base, (0, 0), mask)
+
+    # 2. Beloved MacroFlow M monogram + glowing emerald Liquid Glass crystal sphere
+    pad = 0.265 if not transparent_bg else 0.315
     left = int(S * pad)
     right = int(S * (1.0 - pad))
-    top = int(S * (pad + 0.08))
-    bottom = int(S * (1.0 - pad + 0.02))
+    top = int(S * (pad + 0.085))
+    bottom = int(S * (1.0 - pad + 0.025))
     mid_x = S // 2
-    mid_y = int(S * 0.56)
-    stroke = max(4, int(S * (0.072 if not transparent_bg else 0.062)))
-
+    mid_y = int(S * 0.565)
+    stroke = max(6, int(S * (0.072 if not transparent_bg else 0.062)))
     pts = [(left, bottom), (left, top), (mid_x, mid_y), (right, top), (right, bottom)]
-    for i in range(len(pts) - 1):
-        d.line([pts[i], pts[i + 1]], fill=(255, 255, 255, 255), width=stroke)
-    r_joint = stroke // 2
-    for (x, y) in pts:
-        d.ellipse([x - r_joint, y - r_joint, x + r_joint, y + r_joint], fill=(255, 255, 255, 255))
 
-    # Emerald telemetry dot above V vertex
-    dot_r = int(S * (0.058 if not transparent_bg else 0.048))
-    dot_y = int(S * (0.31 if not transparent_bg else 0.34))
-    d.ellipse([mid_x - dot_r, dot_y - dot_r, mid_x + dot_r, dot_y + dot_r], fill=(52, 199, 89, 255))
+    # Soft depth drop-shadow beneath the floating crystal M
+    sh = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    sh_d = ImageDraw.Draw(sh)
+    sh_off = max(3, int(S * 0.022))
+    _draw_rounded_polyline(sh_d, [(x, y + sh_off) for (x, y) in pts], stroke + int(S * 0.008), (0, 6, 16, 138))
+    sh = sh.filter(ImageFilter.GaussianBlur(radius=S * 0.028))
+    img = Image.alpha_composite(img, sh)
+
+    # Frosted crystal-white M body (bright pure white at top -> cool crystalline silver-white at base)
+    m_mask = Image.new("L", (S, S), 0)
+    m_md = ImageDraw.Draw(m_mask)
+    _draw_rounded_polyline(m_md, pts, stroke, 255)
+    m_fill = Image.new("RGBA", (S, S), (255, 255, 255, 255))
+    m_fd = ImageDraw.Draw(m_fill)
+    for y in range(top - stroke, bottom + stroke):
+        if 0 <= y < S:
+            t = max(0.0, min(1.0, (y - top) / max(1, bottom - top)))
+            c = int(255 - 24 * t)
+            b = int(255 - 10 * t)
+            m_fd.line([(0, y), (S, y)], fill=(c, min(255, c + 3), b, 248))
+    m_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    m_layer.paste(m_fill, (0, 0), m_mask)
+    img = Image.alpha_composite(img, m_layer)
+
+    # Subtle specular inner-top highlight along the M stroke
+    m_hi = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    m_hd = ImageDraw.Draw(m_hi)
+    _draw_rounded_polyline(m_hd, [(x, y - max(2, int(S * 0.007))) for (x, y) in pts], max(3, int(stroke * 0.42)), (255, 255, 255, 115))
+    m_hi = m_hi.filter(ImageFilter.GaussianBlur(radius=max(1, S * 0.006)))
+    m_hi_clipped = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    m_hi_clipped.paste(m_hi, (0, 0), m_mask)
+    img = Image.alpha_composite(img, m_hi_clipped)
+
+    # Glowing Emerald Liquid Glass Orb above the M vertex
+    dot_r = int(S * (0.064 if not transparent_bg else 0.052))
+    dot_y = int(S * (0.305 if not transparent_bg else 0.335))
+
+    # Outer luminous emerald crystal aura
+    img = _draw_radial_glow(img, mid_x, dot_y, int(dot_r * 2.1), (52, 211, 153, 120), blur_r=dot_r * 0.95)
+
+    # Spherical translucent emerald jewel body
+    orb = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    opx = orb.load()
+    x0, x1 = max(0, mid_x - dot_r - 2), min(S, mid_x + dot_r + 2)
+    y0, y1 = max(0, dot_y - dot_r - 2), min(S, dot_y + dot_r + 2)
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            dx = (x - mid_x) / float(dot_r)
+            dy = (y - dot_y) / float(dot_r)
+            dist = math.hypot(dx, dy)
+            if dist <= 1.0:
+                # 3D sphere shading + caustic bottom glow + bright top-left specular crystal glint
+                hl = max(0.0, 1.0 - math.hypot(dx + 0.34, dy + 0.38) * 1.45)
+                caustic = max(0.0, 1.0 - math.hypot(dx - 0.28, dy - 0.44) * 1.65)
+                rim = max(0.0, (dist - 0.78) / 0.22)
+                rr = int(min(255, 22 + 195 * (hl ** 1.8) + 60 * caustic + 80 * rim))
+                gg = int(min(255, 198 + 57 * (hl ** 1.3) + 45 * caustic - 45 * max(0.0, dy)))
+                bb = int(min(255, 108 + 140 * (hl ** 1.7) + 40 * caustic + 40 * rim))
+                aa = 255 if dist < 0.94 else int(255 * (1.0 - (dist - 0.94) / 0.06))
+                opx[x, y] = (rr, gg, bb, aa)
+    img = Image.alpha_composite(img, orb)
+
+    # Clip final composition cleanly to shape mask if opaque
+    if not transparent_bg:
+        out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        out.paste(img, (0, 0), mask)
+        img = out
 
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
-# 1. Play Store 512x512 hi-res app icon (opaque full-bleed as Google Play applies rounded mask automatically)
+# 1. Play Store 512x512 hi-res Liquid Glass app icon (opaque full-bleed as Google Play applies rounded mask)
 icon_512 = render_brand_icon(512, rounded=False, circle=False, transparent_bg=False).convert("RGB")
 icon_512.save(os.path.join(OUT, "app-icon-512.png"), "PNG", optimize=True)
-print("[play:assets] Wrote play-store-assets/app-icon-512.png (512x512)")
+print("[play:assets] Wrote play-store-assets/app-icon-512.png (512x512 Liquid Glass)")
 
-# 2. Replace legacy Android mipmap launcher PNGs so older launchers & splash match MacroFlow brand
+# 1b. Update PWA icons (icons/icon-192.png & icons/icon-512.png) with matching Liquid Glass squircle icon
+icons_dir = os.path.join(ROOT, "icons")
+if os.path.isdir(icons_dir):
+    render_brand_icon(192, rounded=True, circle=False, transparent_bg=False).save(os.path.join(icons_dir, "icon-192.png"), "PNG", optimize=True)
+    render_brand_icon(512, rounded=True, circle=False, transparent_bg=False).save(os.path.join(icons_dir, "icon-512.png"), "PNG", optimize=True)
+    print("[play:assets] Updated icons/icon-192.png & icons/icon-512.png (Liquid Glass)")
+
+# 2. Replace legacy Android mipmap launcher PNGs so older launchers & splash match MacroFlow Liquid Glass brand
 res_dir = os.path.join(ROOT, "android", "app", "src", "main", "res")
 if os.path.isdir(res_dir):
     densities = [
@@ -89,12 +256,12 @@ if os.path.isdir(res_dir):
         render_brand_icon(px, rounded=True).save(os.path.join(dpath, "ic_launcher.png"), "PNG", optimize=True)
         render_brand_icon(px, rounded=False, circle=True).save(os.path.join(dpath, "ic_launcher_round.png"), "PNG", optimize=True)
         render_brand_icon(fg_px, rounded=False, transparent_bg=True).save(os.path.join(dpath, "ic_launcher_foreground.png"), "PNG", optimize=True)
-    # Clean splash fallback PNG
-    splash_bg = Image.new("RGB", (480, 320), (243, 245, 248))
-    badge = render_brand_icon(112, rounded=True)
-    splash_bg.paste(badge, ((480 - 112) // 2, (320 - 112) // 2), badge)
+    # Liquid Glass splash fallback PNG
+    splash_bg = Image.new("RGB", (480, 320), (10, 14, 22))
+    badge = render_brand_icon(120, rounded=True)
+    splash_bg.paste(badge, ((480 - 120) // 2, (320 - 120) // 2), badge)
     splash_bg.save(os.path.join(res_dir, "drawable", "splash.png"), "PNG", optimize=True)
-    print("[play:assets] Updated Android mipmap-* launcher icons & splash.png")
+    print("[play:assets] Updated Android mipmap-* Liquid Glass launcher icons & splash.png")
 
 # 3. Play Store 1024x500 Feature Graphic
 fg = Image.new("RGB", (1024, 500), (11, 14, 19))
