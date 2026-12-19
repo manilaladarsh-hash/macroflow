@@ -353,7 +353,12 @@ function drawWeightChart(): void {
     if (pts.length < 2) {
         if (kpisEl) kpisEl.innerHTML = '';
         const rateEl: HTMLElement | null = byId('weight-trend-rate');
-        if (rateEl) rateEl.innerText = '';
+        if (rateEl) {
+            rateEl.innerText = '';
+            rateEl.classList.add('hidden');
+        }
+        const gpEmpty: HTMLElement | null = byId('weight-goal-progress');
+        if (gpEmpty) gpEmpty.classList.add('hidden');
         renderBodyFatLine();
         chartEl.innerHTML = chartEmpty('weight-scale', 'Log at least two weigh-ins to see your trend.');
         return;
@@ -373,7 +378,9 @@ function drawWeightChart(): void {
 
     const rateEl: HTMLElement | null = byId('weight-trend-rate');
     if (rateEl) {
-        rateEl.innerText = spanDays >= 7 ? `${sign(rate)}${Math.abs(rate).toFixed(1)} ${unit}/week` : '';
+        const rateText = spanDays >= 7 ? `${sign(rate)}${Math.abs(rate).toFixed(1)} ${unit}/wk` : '';
+        rateEl.innerText = rateText;
+        rateEl.classList.toggle('hidden', !rateText);
     }
 
     if (kpisEl) {
@@ -381,28 +388,52 @@ function drawWeightChart(): void {
             {
                 value: last.trend.toFixed(1),
                 unit,
-                label: 'trend weight',
+                label: 'Trend weight',
                 tone: 'var(--ink-kcal)'
             },
             {
                 value: `${sign(last.trend - first.trend)}${Math.abs(last.trend - first.trend).toFixed(1)}`,
                 unit,
-                label: `change, ${appState.progressRange || 30} days`
+                label: `${appState.progressRange || 30}d change`
             }
         ];
         if (goal) {
             kpiList.push({
                 value: Math.abs(last.trend - goal).toFixed(1),
                 unit,
-                label: 'to goal'
+                label: 'To goal'
             });
         }
         kpisEl.innerHTML = kpisHtml(kpiList);
     }
+
+    const gpEl: HTMLElement | null = byId('weight-goal-progress');
+    if (gpEl) {
+        const allWeightPts = weightPointsInUnit(appState.weightHistory, unit);
+        const startW: number = allWeightPts.length > 0 ? allWeightPts[0].value : first.value;
+        const curW: number = last.value;
+        if (goal !== null && Math.abs(startW - goal) >= 0.2) {
+            const rawPct: number = ((startW - curW) / (startW - goal)) * 100;
+            const pct: number = Math.max(0, Math.min(100, Math.round(rawPct)));
+            gpEl.innerHTML = `
+                <div class="prog-goal-meta tiny">
+                    <span class="muted">Start <b class="num">${startW.toFixed(1)}</b></span>
+                    <span class="prog-goal-pct num">${pct >= 100 ? 'Goal reached!' : `${pct}% there`}</span>
+                    <span class="muted">Goal <b class="num">${goal.toFixed(1)} ${unit}</b></span>
+                </div>
+                <div class="prog-goal-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward goal weight">
+                    <div class="prog-goal-fill" style="width:${Math.max(4, pct)}%"></div>
+                </div>
+            `;
+            gpEl.classList.remove('hidden');
+        } else {
+            gpEl.classList.add('hidden');
+        }
+    }
     renderBodyFatLine();
 
     const width: number = chartWidthOf(chartEl);
-    const height: number = 138;
+    const height: number = 150;
     const padL: number = 38;
     const padR: number = 10;
     const padT: number = 16;
@@ -1020,9 +1051,19 @@ function drawCalorieTrendChart(): void {
 
 function renderCalorieHeatmap(): void {
     const grid: HTMLElement | null = byId('weekly-cal-heatmap');
+    const weekdaysEl: HTMLElement | null = byId('cal-heatmap-weekdays');
     const summaryEl: HTMLElement | null = byId('cal-heatmap-summary');
     if (!grid) return;
     grid.innerHTML = '';
+
+    if (weekdaysEl) {
+        const dowLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+        const firstDow = localDayOffset(-27).getDay();
+        weekdaysEl.innerHTML = Array.from(
+            { length: 7 },
+            (_, col: number): string => `<span>${dowLetters[(firstDow + col) % 7]}</span>`
+        ).join('');
+    }
 
     let loggedDays: number = 0;
     for (let i: number = 27; i >= 0; i--) {
@@ -1032,10 +1073,13 @@ function renderCalorieHeatmap(): void {
         const target: number = dayGoal(dateKey) || 2000;
         const pct: number = target > 0 ? kcal / target : 0;
         const box: HTMLElement = document.createElement('div');
+        const classes: string[] = [];
         if (kcal > 0) {
             loggedDays++;
-            box.className = pct < 0.5 ? 'h1' : pct < 0.9 ? 'h2' : pct <= 1.05 ? 'h3' : 'h4';
+            classes.push(pct < 0.5 ? 'h1' : pct < 0.9 ? 'h2' : pct <= 1.05 ? 'h3' : 'h4');
         }
+        if (i === 0) classes.push('is-today');
+        if (classes.length) box.className = classes.join(' ');
         const dateLabel: string = date.toLocaleDateString();
         box.title = `${dateLabel}: ${kcal} kcal (${Math.round(pct * 100)}%) — tap to view log`;
         box.innerText = String(date.getDate());
@@ -1057,10 +1101,7 @@ function renderCalorieHeatmap(): void {
     }
 
     if (summaryEl) {
-        summaryEl.innerText =
-            loggedDays > 0
-                ? `${loggedDays} of 28 days logged`
-                : 'No days logged in the last 4 weeks';
+        summaryEl.innerText = loggedDays > 0 ? `${loggedDays} / 28 days` : '0 / 28 days';
     }
 }
 

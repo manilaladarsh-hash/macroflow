@@ -830,6 +830,7 @@ function renderLiftTracker(): void {
     }
 
     if (chartEl) {
+        const chartWrap: any = domEl('lift-chart-wrap');
         const liftRows = sorted.filter((l: LiftEntry): boolean => l.lift === selectedLiftFilter);
         if (chartTitleEl) {
             chartTitleEl.innerText = selectedLiftFilter
@@ -842,13 +843,13 @@ function renderLiftTracker(): void {
                 best > 0 && bwInUnit > 0 ? `${best.toFixed(1)} ${unit} · ${(best / bwInUnit).toFixed(2)}× BW` : '';
         }
 
-        if (liftRows.length < 2) {
-            chartEl.innerHTML = chartEmpty(
-                'trophy',
-                selectedLiftFilter
-                    ? `Log one more ${selectedLiftFilter} session to see your progress line.`
-                    : 'Log two sessions of a lift to see your strength curve.'
-            );
+        const isEmptyChart = liftRows.length < 2;
+        chartWrap?.classList?.toggle('is-empty', isEmptyChart);
+        if (isEmptyChart) {
+            const hintMsg = selectedLiftFilter
+                ? `Log one more ${selectedLiftFilter} session to see your progress curve.`
+                : 'Log 2 sessions of any exercise below to see your strength curve.';
+            chartEl.innerHTML = `<div class="lift-chart-hint">${svgIcon('chart-line')}<span>${escapeHTML(hintMsg)}</span></div>`;
         } else {
             const pts: DualLineChartPoint[] = liftRows.map((item: LiftEntry): DualLineChartPoint => {
                 const d = parseLocalDate(item.date);

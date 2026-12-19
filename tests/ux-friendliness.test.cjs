@@ -642,3 +642,42 @@ test('v3.46.0 expanded exercise catalog: 48 strength lifts, 48 activities + Othe
     }
 });
 
+test('v3.47.0 Progress UI visual overhaul: pastel icon medallions, Goal Journey bar, compact timeframe row, zero-orphan PR grid & weekday heatmap headers', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    assert.match(css, /v3\.47\.0 PROGRESS UI VISUAL OVERHAUL/);
+    assert.match(html, /class="prog-icon is-mint"/);
+    assert.match(html, /class="prog-icon is-amber"/);
+    assert.match(html, /class="prog-icon is-coral"/);
+    assert.match(html, /id="weight-goal-progress"/);
+    assert.match(html, /id="cal-heatmap-weekdays"/);
+    assert.match(html, /id="lift-chart-wrap"/);
+
+    const a = app();
+    a.run(`(() => {
+        appState.bodyProfile = { ...(appState.bodyProfile || {}), unit: 'kg' };
+        appState.goalWeight = 72;
+        appState.weightHistory = [
+            { date: localDateKey(localDayOffset(-14)), value: 77.0, unit: 'kg' },
+            { date: localDateKey(localDayOffset(-7)), value: 76.0, unit: 'kg' },
+            { date: localDateKey(localDayOffset(-1)), value: 75.0, unit: 'kg' },
+        ];
+        renderProgressTab();
+        renderCalorieHeatmap();
+    })()`);
+
+    const gpHtml = a.document.getElementById('weight-goal-progress').innerHTML;
+    assert.match(gpHtml, /40% there/, `Expected 40% progress bar from 77->75 toward 72, got: ${gpHtml}`);
+    assert.match(gpHtml, /role="progressbar"/);
+
+    const dowHtml = a.document.getElementById('cal-heatmap-weekdays').innerHTML;
+    assert.equal((dowHtml.match(/<span>/g) || []).length, 7, 'Expected 7 aligned weekday header columns');
+
+    // Empty strength lifts uses compact hint instead of blank empty state
+    a.run('appState.liftHistory = []; renderLiftTracker();');
+    assert.equal(a.document.getElementById('lift-chart-wrap').classList.contains('is-empty'), true);
+    assert.match(a.document.getElementById('lift-1rm-chart').innerHTML, /lift-chart-hint/);
+});
+
+

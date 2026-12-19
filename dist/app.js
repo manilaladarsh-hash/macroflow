@@ -7314,38 +7314,63 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-strength" onclick="setProgressSubTab('strength')" id="sub-tab-strength-btn">Strength</button>
                     <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-calories" onclick="setProgressSubTab('calories')" id="sub-tab-calories-btn">Calories</button>
                 </div>
-                <div class="view-toolbar">
-                    <div class="seg seg-compact" role="group" aria-label="Time range">
+                <div class="view-toolbar prog-range-row">
+                    <span class="tiny muted prog-range-label">Timeframe</span>
+                    <div class="seg seg-compact" id="progress-range-seg" role="group" aria-label="Time range">
                         <button type="button" onclick="setProgressRange(14)" id="range-btn-14">14D</button>
                         <button type="button" onclick="setProgressRange(30)" id="range-btn-30" class="is-active">30D</button>
                         <button type="button" onclick="setProgressRange(90)" id="range-btn-90">90D</button>
                     </div>
                 </div>
 
-                <div class="stat-tiles">
-                    <div class="tile"><div class="k">Weight change</div><div class="v" id="weight-change-summary">--</div><div class="s" id="weight-change-sub">Log 2+ weigh-ins to see trend</div></div>
-                    <div class="tile"><div class="k">Workout strength</div><div class="v" id="strength-change-summary">--</div><div class="s" id="strength-change-sub">Log a lift or workout feel</div></div>
+                <div class="stat-tiles prog-hero-tiles">
+                    <div class="tile prog-tile-weight" onclick="setProgressSubTab('weight')">
+                        <div class="prog-tile-head">
+                            <span class="prog-tile-ico is-mint" aria-hidden="true">${svgIcon('weight-scale')}</span>
+                            <div class="k">Weight change</div>
+                        </div>
+                        <div class="v" id="weight-change-summary">--</div>
+                        <div class="s" id="weight-change-sub">Log 2+ weigh-ins to see trend</div>
+                    </div>
+                    <div class="tile prog-tile-strength" onclick="setProgressSubTab('strength')">
+                        <div class="prog-tile-head">
+                            <span class="prog-tile-ico is-amber" aria-hidden="true">${svgIcon('dumbbell')}</span>
+                            <div class="k">Workout strength</div>
+                        </div>
+                        <div class="v" id="strength-change-summary">--</div>
+                        <div class="s" id="strength-change-sub">Log a lift or workout feel</div>
+                    </div>
                 </div>
 
                 <!-- Weight Sub-Panel -->
                 <div id="sub-panel-weight" role="tabpanel" aria-labelledby="sub-tab-weight-btn" class="progress-grid">
-                    <div class="card span-full" id="weight-trend-card">
-                        <div class="card-head"><h3 class="card-title"><span>Weight Trend</span></h3><span class="small muted" id="weight-trend-rate"></span></div>
-                        <div class="chart-kpis" id="weight-kpis"></div>
-                        <p class="small muted hidden" id="weight-bodyfat" style="margin:-4px 0 8px"></p>
+                    <div class="card span-full prog-hero-card" id="weight-trend-card">
+                        <div class="card-head">
+                            <div class="prog-card-title-row">
+                                <span class="prog-icon is-mint" aria-hidden="true">${svgIcon('chart-line')}</span>
+                                <h3 class="card-title"><span>Weight Trend</span></h3>
+                            </div>
+                            <span class="prog-rate-pill hidden" id="weight-trend-rate"></span>
+                        </div>
+                        <div class="chart-kpis prog-kpi-strip" id="weight-kpis"></div>
+                        <div class="prog-goal-progress hidden" id="weight-goal-progress"></div>
+                        <p class="small muted hidden" id="weight-bodyfat" style="margin:0 0 8px"></p>
                         <div class="chart" id="weight-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
                     </div>
 
-                    <div class="card" id="log-weight-card">
+                    <div class="card prog-scale-card" id="log-weight-card">
                         <div class="card-head">
-                            <h3 class="card-title">${svgIcon('weight-scale')}<span>Quick Log Weight</span></h3>
-                            <span class="tiny muted" id="weight-last-hint">Tap a chip or type</span>
+                            <div class="prog-card-title-row">
+                                <span class="prog-icon is-mint" aria-hidden="true">${svgIcon('weight-scale')}</span>
+                                <h3 class="card-title"><span>Quick Log Weight</span></h3>
+                            </div>
+                            <span class="prog-meta-pill" id="weight-last-hint">Tap a chip or type</span>
                         </div>
                         <form class="weight-log-form" onsubmit="event.preventDefault(); logCurrentWeight()">
                             <div class="weight-log-row">
                                 <input type="date" id="weight-log-date" class="input" aria-label="Weigh-in date">
-                                <div class="input-unit">
+                                <div class="input-unit prog-weight-field">
                                     <input type="number" id="weight-log-input" step="0.1" inputmode="decimal" placeholder="Weight" class="input" aria-label="Weight">
                                     <span id="weight-input-unit-label">lbs</span>
                                 </div>
@@ -7363,9 +7388,10 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
                     <div class="card prog-collapsible-card is-collapsed" id="goal-simulator-card">
                         <button type="button" class="prog-collapse-head" id="goal-simulator-toggle" onclick="toggleProgressCard('goal-simulator-card')" aria-expanded="false" aria-controls="goal-simulator-body">
+                            <span class="prog-icon is-mint" aria-hidden="true">${svgIcon('bullseye')}</span>
                             <div class="prog-collapse-title-wrap">
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <h3 class="card-title">${svgIcon('bullseye')}<span>Weight Goal Planner</span></h3>
+                                    <h3 class="card-title"><span>Weight Goal Planner</span></h3>
                                     <span id="goal-sim-zone" class="pace-zone-badge is-maintenance hidden">Maintenance</span>
                                 </div>
                                 <span class="tiny muted prog-collapse-sub" id="goal-planner-summary">Set a target weight to plan your weekly pace</span>
@@ -7428,9 +7454,12 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
                     <div class="card span-full" id="measurements-card">
                         <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('ruler')}<span>Body Measurements &amp; Body Fat</span></h3>
-                                <p class="tiny muted mt-0.5">Body fat %, lean mass &amp; waist size</p>
+                            <div class="prog-card-title-row min-w-0">
+                                <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('ruler')}</span>
+                                <div class="min-w-0">
+                                    <h3 class="card-title"><span>Body Measurements &amp; Body Fat</span></h3>
+                                    <p class="tiny muted mt-0.5">Body fat %, lean mass &amp; waist size</p>
+                                </div>
                             </div>
                         </div>
                         <div id="meas-navy-result" class="meas-navy-result" aria-live="polite"></div>
@@ -7487,6 +7516,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
                     <div class="card prog-collapsible-card is-collapsed" id="weight-history-card">
                         <button type="button" class="prog-collapse-head" id="weight-history-toggle" onclick="toggleProgressCard('weight-history-card')" aria-expanded="false" aria-controls="weight-history-body">
+                            <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('clock-rotate-left')}</span>
                             <div class="prog-collapse-title-wrap">
                                 <h3 class="card-title"><span>Weigh-in History</span></h3>
                                 <span class="tiny muted prog-collapse-sub" id="weight-history-summary">No weigh-ins logged yet</span>
@@ -7500,6 +7530,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
                     <div class="card prog-collapsible-card is-collapsed" id="weekly-averages-card">
                         <button type="button" class="prog-collapse-head" id="weekly-averages-toggle" onclick="toggleProgressCard('weekly-averages-card')" aria-expanded="false" aria-controls="weekly-averages-body">
+                            <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('calendar-week')}</span>
                             <div class="prog-collapse-title-wrap">
                                 <h3 class="card-title"><span>Weekly Averages</span></h3>
                                 <span class="tiny muted prog-collapse-sub" id="weekly-averages-summary">Week-by-week weight averages</span>
@@ -7521,15 +7552,18 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 <div id="sub-panel-strength" role="tabpanel" aria-labelledby="sub-tab-strength-btn" class="hidden progress-grid">
                     <div class="card span-full space-y-3" id="lift-tracker-card">
                         <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title">${svgIcon('trophy')}<span>Strength Lifts &amp; Personal Bests</span></h3>
-                                <p class="tiny muted mt-0.5">Track your best sets, personal records &amp; estimated max</p>
+                            <div class="prog-card-title-row min-w-0">
+                                <span class="prog-icon is-amber" aria-hidden="true">${svgIcon('trophy')}</span>
+                                <div class="min-w-0">
+                                    <h3 class="card-title"><span>Strength Lifts &amp; Personal Bests</span></h3>
+                                    <p class="tiny muted mt-0.5">Track your best sets, personal records &amp; estimated max</p>
+                                </div>
                             </div>
                         </div>
                         <div id="lift-pr-grid" class="lift-pr-grid"></div>
-                        <div class="pt-1">
+                        <div id="lift-chart-wrap" class="lift-chart-wrap pt-1">
                             <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="tiny muted" id="lift-chart-title">Max strength trend</span>
+                                <span class="tiny muted" id="lift-chart-title">Estimated max</span>
                                 <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
                             </div>
                             <div class="chart" id="lift-1rm-chart"></div>
@@ -7646,14 +7680,17 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     </div>
 
                     <div class="card space-y-3" id="strength-checkin-card">
-                        <div>
-                            <h3 class="card-title"><span>How Did Workouts Feel?</span></h3>
-                            <p class="tiny muted mt-0.5">Quick pulse on your gym strength &amp; energy</p>
+                        <div class="prog-card-title-row">
+                            <span class="prog-icon is-coral" aria-hidden="true">${svgIcon('heart-pulse')}</span>
+                            <div>
+                                <h3 class="card-title"><span>How Did Workouts Feel?</span></h3>
+                                <p class="tiny muted mt-0.5">Quick pulse on your gym strength &amp; energy</p>
+                            </div>
                         </div>
-                        <div class="rating-grid">
-                            <button type="button" onclick="setStrengthCheckRating(1)" id="strength-btn-up" class="rating up"><span style="color:var(--ink-kcal)">${svgIcon('arrow-trend-up')}</span>Stronger</button>
-                            <button type="button" onclick="setStrengthCheckRating(0)" id="strength-btn-same" class="rating same is-active"><span style="color:var(--warn)">${svgIcon('arrow-right')}</span>Same</button>
-                            <button type="button" onclick="setStrengthCheckRating(-1)" id="strength-btn-down" class="rating down"><span style="color:var(--danger)">${svgIcon('arrow-trend-down')}</span>Weaker</button>
+                        <div class="rating-grid prog-feel-grid">
+                            <button type="button" onclick="setStrengthCheckRating(1)" id="strength-btn-up" class="rating up"><span class="feel-ico is-mint">${svgIcon('arrow-trend-up')}</span><span>Stronger</span></button>
+                            <button type="button" onclick="setStrengthCheckRating(0)" id="strength-btn-same" class="rating same is-active"><span class="feel-ico is-amber">${svgIcon('arrow-right')}</span><span>Same</span></button>
+                            <button type="button" onclick="setStrengthCheckRating(-1)" id="strength-btn-down" class="rating down"><span class="feel-ico is-coral">${svgIcon('arrow-trend-down')}</span><span>Weaker</span></button>
                         </div>
                         <div class="field">
                             <label for="strength-check-notes">Notes (optional)</label>
@@ -7662,12 +7699,18 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                         <button type="button" onclick="saveStrengthCheckIn()" class="btn btn-primary btn-block">Save check-in</button>
                     </div>
                     <div class="card" id="strength-trend-card">
-                        <div class="card-head"><h3 class="card-title"><span>Strength Pulse Trend</span></h3></div>
+                        <div class="card-head">
+                            <div class="prog-card-title-row">
+                                <span class="prog-icon is-coral" aria-hidden="true">${svgIcon('heart-pulse')}</span>
+                                <h3 class="card-title"><span>Strength Pulse Trend</span></h3>
+                            </div>
+                        </div>
                         <div class="chart" id="strength-chart"></div>
                         <canvas id="strength-chart-canvas" class="hidden"></canvas>
                     </div>
                     <div class="card span-full prog-collapsible-card is-collapsed" id="strength-history-card">
                         <button type="button" class="prog-collapse-head" id="strength-history-toggle" onclick="toggleProgressCard('strength-history-card')" aria-expanded="false" aria-controls="strength-history-body">
+                            <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('clock-rotate-left')}</span>
                             <div class="prog-collapse-title-wrap">
                                 <h3 class="card-title"><span>Check-in History</span></h3>
                                 <span class="tiny muted prog-collapse-sub" id="strength-history-summary">No check-ins in this period yet</span>
@@ -7682,30 +7725,37 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
 
                 <!-- Calories Sub-Panel -->
                 <div id="sub-panel-calories" role="tabpanel" aria-labelledby="sub-tab-calories-btn" class="hidden progress-grid">
-                    <div class="card span-full" id="cal-trend-card">
+                    <div class="card span-full prog-hero-card" id="cal-trend-card">
                         <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title"><span>Daily Calories Over Time</span></h3>
-                                <p class="tiny muted mt-0.5">Daily intake vs your 7-day rolling average</p>
+                            <div class="prog-card-title-row min-w-0">
+                                <span class="prog-icon is-coral" aria-hidden="true">${svgIcon('fire')}</span>
+                                <div class="min-w-0">
+                                    <h3 class="card-title"><span>Daily Calories</span></h3>
+                                    <p class="tiny muted mt-0.5">Daily intake vs 7-day average</p>
+                                </div>
                             </div>
-                            <span class="small muted shrink-0" id="cal-trend-avg">Avg: --</span>
+                            <span class="prog-meta-pill shrink-0" id="cal-trend-avg">Avg: --</span>
                         </div>
                         <div class="chart" id="calorie-trend-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:var(--text);height:2px;width:14px"></i>7-day average</span></div>
                     </div>
                     <div class="card span-full" id="cal-heatmap-card">
                         <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title"><span>4-Week Consistency</span></h3>
-                                <p class="tiny muted mt-0.5">Tap any day to jump to its food log</p>
+                            <div class="prog-card-title-row min-w-0">
+                                <span class="prog-icon is-amber" aria-hidden="true">${svgIcon('calendar-days')}</span>
+                                <div class="min-w-0">
+                                    <h3 class="card-title"><span>4-Week Consistency</span></h3>
+                                    <p class="tiny muted mt-0.5">Tap any day to jump to its food log</p>
+                                </div>
                             </div>
-                            <span class="tiny muted num shrink-0" id="cal-heatmap-summary"></span>
+                            <span class="prog-rate-pill shrink-0" id="cal-heatmap-summary"></span>
                         </div>
+                        <div class="heat-weekdays" id="cal-heatmap-weekdays" aria-hidden="true"></div>
                         <div class="heat" id="weekly-cal-heatmap"></div>
-                        <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 tiny muted">
-                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(43,122,75,.30)"></span> under goal</span>
-                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:var(--ink-kcal)"></span> on target</span>
-                            <span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:rgba(166,123,46,.55)"></span> over goal</span>
+                        <div class="prog-heat-legend tiny muted">
+                            <span><i style="background:rgba(43,122,75,.34)"></i>Under goal</span>
+                            <span><i style="background:var(--ink-kcal)"></i>On target</span>
+                            <span><i style="background:rgba(196,142,46,.62)"></i>Over goal</span>
                         </div>
                     </div>
                 </div>
@@ -21524,8 +21574,13 @@ if (pts.length < 2) {
 if (kpisEl)
 kpisEl.innerHTML = '';
 const rateEl = byId('weight-trend-rate');
-if (rateEl)
+if (rateEl) {
 rateEl.innerText = '';
+rateEl.classList.add('hidden');
+}
+const gpEmpty = byId('weight-goal-progress');
+if (gpEmpty)
+gpEmpty.classList.add('hidden');
 renderBodyFatLine();
 chartEl.innerHTML = chartEmpty('weight-scale', 'Log at least two weigh-ins to see your trend.');
 return;
@@ -21538,34 +21593,60 @@ const rate = ((last.trend - first.trend) / spanDays) * 7;
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '');
 const rateEl = byId('weight-trend-rate');
 if (rateEl) {
-rateEl.innerText = spanDays >= 7 ? `${sign(rate)}${Math.abs(rate).toFixed(1)} ${unit}/week` : '';
+const rateText = spanDays >= 7 ? `${sign(rate)}${Math.abs(rate).toFixed(1)} ${unit}/wk` : '';
+rateEl.innerText = rateText;
+rateEl.classList.toggle('hidden', !rateText);
 }
 if (kpisEl) {
 const kpiList = [
 {
 value: last.trend.toFixed(1),
 unit,
-label: 'trend weight',
+label: 'Trend weight',
 tone: 'var(--ink-kcal)'
 },
 {
 value: `${sign(last.trend - first.trend)}${Math.abs(last.trend - first.trend).toFixed(1)}`,
 unit,
-label: `change, ${appState.progressRange || 30} days`
+label: `${appState.progressRange || 30}d change`
 }
 ];
 if (goal) {
 kpiList.push({
 value: Math.abs(last.trend - goal).toFixed(1),
 unit,
-label: 'to goal'
+label: 'To goal'
 });
 }
 kpisEl.innerHTML = kpisHtml(kpiList);
 }
+const gpEl = byId('weight-goal-progress');
+if (gpEl) {
+const allWeightPts = weightPointsInUnit(appState.weightHistory, unit);
+const startW = allWeightPts.length > 0 ? allWeightPts[0].value : first.value;
+const curW = last.value;
+if (goal !== null && Math.abs(startW - goal) >= 0.2) {
+const rawPct = ((startW - curW) / (startW - goal)) * 100;
+const pct = Math.max(0, Math.min(100, Math.round(rawPct)));
+gpEl.innerHTML = `
+                <div class="prog-goal-meta tiny">
+                    <span class="muted">Start <b class="num">${startW.toFixed(1)}</b></span>
+                    <span class="prog-goal-pct num">${pct >= 100 ? 'Goal reached!' : `${pct}% there`}</span>
+                    <span class="muted">Goal <b class="num">${goal.toFixed(1)} ${unit}</b></span>
+                </div>
+                <div class="prog-goal-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward goal weight">
+                    <div class="prog-goal-fill" style="width:${Math.max(4, pct)}%"></div>
+                </div>
+            `;
+gpEl.classList.remove('hidden');
+}
+else {
+gpEl.classList.add('hidden');
+}
+}
 renderBodyFatLine();
 const width = chartWidthOf(chartEl);
-const height = 138;
+const height = 150;
 const padL = 38;
 const padR = 10;
 const padT = 16;
@@ -22104,10 +22185,16 @@ onTap: 'selectInsightsDay'
 }
 function renderCalorieHeatmap() {
 const grid = byId('weekly-cal-heatmap');
+const weekdaysEl = byId('cal-heatmap-weekdays');
 const summaryEl = byId('cal-heatmap-summary');
 if (!grid)
 return;
 grid.innerHTML = '';
+if (weekdaysEl) {
+const dowLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const firstDow = localDayOffset(-27).getDay();
+weekdaysEl.innerHTML = Array.from({ length: 7 }, (_, col) => `<span>${dowLetters[(firstDow + col) % 7]}</span>`).join('');
+}
 let loggedDays = 0;
 for (let i = 27; i >= 0; i--) {
 const date = localDayOffset(-i);
@@ -22116,10 +22203,15 @@ const kcal = dayTotals(dateKey).calories;
 const target = dayGoal(dateKey) || 2000;
 const pct = target > 0 ? kcal / target : 0;
 const box = document.createElement('div');
+const classes = [];
 if (kcal > 0) {
 loggedDays++;
-box.className = pct < 0.5 ? 'h1' : pct < 0.9 ? 'h2' : pct <= 1.05 ? 'h3' : 'h4';
+classes.push(pct < 0.5 ? 'h1' : pct < 0.9 ? 'h2' : pct <= 1.05 ? 'h3' : 'h4');
 }
+if (i === 0)
+classes.push('is-today');
+if (classes.length)
+box.className = classes.join(' ');
 const dateLabel = date.toLocaleDateString();
 box.title = `${dateLabel}: ${kcal} kcal (${Math.round(pct * 100)}%) — tap to view log`;
 box.innerText = String(date.getDate());
@@ -22142,10 +22234,7 @@ openDay();
 grid.appendChild(box);
 }
 if (summaryEl) {
-summaryEl.innerText =
-loggedDays > 0
-? `${loggedDays} of 28 days logged`
-: 'No days logged in the last 4 weeks';
+summaryEl.innerText = loggedDays > 0 ? `${loggedDays} / 28 days` : '0 / 28 days';
 }
 }
 const FFLATE_URL = 'https://cdn.jsdelivr.net/npm/fflate@0.8.3/umd/index.js';
@@ -31143,6 +31232,7 @@ btn.onclick = () => selectLiftChartFilter(liftName);
 }
 }
 if (chartEl) {
+const chartWrap = domEl('lift-chart-wrap');
 const liftRows = sorted.filter((l) => l.lift === selectedLiftFilter);
 if (chartTitleEl) {
 chartTitleEl.innerText = selectedLiftFilter
@@ -31154,10 +31244,13 @@ const best = selectedLiftFilter && prByLift[selectedLiftFilter] ? prByLift[selec
 bwRatioEl.innerText =
 best > 0 && bwInUnit > 0 ? `${best.toFixed(1)} ${unit} · ${(best / bwInUnit).toFixed(2)}× BW` : '';
 }
-if (liftRows.length < 2) {
-chartEl.innerHTML = chartEmpty('trophy', selectedLiftFilter
-? `Log one more ${selectedLiftFilter} session to see your progress line.`
-: 'Log two sessions of a lift to see your strength curve.');
+const isEmptyChart = liftRows.length < 2;
+chartWrap?.classList?.toggle('is-empty', isEmptyChart);
+if (isEmptyChart) {
+const hintMsg = selectedLiftFilter
+? `Log one more ${selectedLiftFilter} session to see your progress curve.`
+: 'Log 2 sessions of any exercise below to see your strength curve.';
+chartEl.innerHTML = `<div class="lift-chart-hint">${svgIcon('chart-line')}<span>${escapeHTML(hintMsg)}</span></div>`;
 }
 else {
 const pts = liftRows.map((item) => {
