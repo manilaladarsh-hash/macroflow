@@ -1961,42 +1961,49 @@
         <h2 id="settings-title">Profile &amp; Settings</h2>
         <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Save</button>
     </div>
-    <div class="screen-body">
+    <div class="screen-body" id="settings-scroll-body">
         <div class="screen-inner">
-            <section class="settings-section settings-profile-card" id="settings-profile-summary" aria-label="Profile overview">
+            <section class="settings-section settings-profile-card prof-hero-card" id="settings-profile-summary" aria-label="Profile overview">
                 <div class="profile-head-row">
                     <span class="profile-avatar" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg></span>
                     <div class="min-w-0 flex-1">
                         <b class="profile-title" id="settings-profile-headline">Daily Nutrition Profile</b>
-                        <p class="small muted mt-0.5" id="settings-profile-meta">Balanced · 2,000 kcal · 150g P · 200g C · 65g F · 28g Fiber</p>
+                        <p class="tiny muted mt-0.5" id="settings-profile-stats">Personalize your daily goals, units &amp; wearables</p>
+                        <p class="sr-only" id="settings-profile-meta">Balanced · 2,000 kcal · 150g P · 200g C · 65g F · 28g Fiber</p>
                     </div>
                 </div>
-            </section>
-
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span>Appearance</span></h3>
-                <div class="seg" id="settings-theme-seg" role="group" aria-label="Theme preference">
-                    <button type="button" id="theme-opt-system" data-theme-opt="system" class="is-active" onclick="setThemePreference('system')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg><span>System</span></button>
-                    <button type="button" id="theme-opt-light" data-theme-opt="light" onclick="setThemePreference('light')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span>Light</span></button>
-                    <button type="button" id="theme-opt-dark" data-theme-opt="dark" onclick="setThemePreference('dark')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Dark</span></button>
+                <div class="prof-macro-pills" id="settings-profile-macro-pills" aria-label="Current daily macro targets">
+                    <div class="prof-macro-pill is-kcal"><b class="num">2,000</b><span>kcal</span></div>
+                    <div class="prof-macro-pill is-pro"><b class="num">150g</b><span>Protein</span></div>
+                    <div class="prof-macro-pill is-carb"><b class="num">200g</b><span>Carbs</span></div>
+                    <div class="prof-macro-pill is-fat"><b class="num">65g</b><span>Fat</span></div>
+                    <div class="prof-macro-pill is-fib"><b class="num">28g</b><span>Fiber</span></div>
                 </div>
             </section>
 
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span>Daily routine &amp; recurring items</span></h3>
-                <p class="small muted">Automatically log daily multivitamins, supplements, or morning staples without entering them every day. Pause or resume anytime.</p>
-                <button type="button" onclick="openRecurringModal()" class="btn btn-soft btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span>Manage daily routine</span></button>
-            </section>
+            <nav class="prof-section-bar" id="settings-section-bar" role="tablist" aria-label="Profile sections">
+                <button type="button" role="tab" aria-selected="true" class="is-active" data-sec="goals" onclick="setSettingsSection('goals')">Goals</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="app" onclick="setSettingsSection('app')">App</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="sync" onclick="setSettingsSection('sync')">Sync</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="data" onclick="setSettingsSection('data')">Data</button>
+            </nav>
 
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Daily targets</span></h3>
+            <!-- ===== SECTION 1: GOALS ===== -->
+            <section class="settings-section" data-settings-section="goals">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Daily Targets</span></h3>
+                        <p class="tiny muted">Edit your daily calorie, macro, fiber &amp; hydration goals</p>
+                    </div>
+                </div>
                 <div class="grid-2">
-                    <div class="field"><label for="settings-target-cal">Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input"><span>kcal</span></div></div>
-                    <div class="field"><label for="settings-target-water">Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500"><span>ml</span></div></div>
-                    <div class="field"><label for="settings-target-protein">Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-carbs">Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-fats">Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-fiber">Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-cal"><i class="macro-dot is-kcal"></i>Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input"><span>kcal</span></div></div>
+                    <div class="field"><label for="settings-target-water"><i class="macro-dot is-water"></i>Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500"><span>ml</span></div></div>
+                    <div class="field"><label for="settings-target-protein"><i class="macro-dot is-pro"></i>Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-carbs"><i class="macro-dot is-carb"></i>Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-fats"><i class="macro-dot is-fat"></i>Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-fiber"><i class="macro-dot is-fib"></i>Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30"><span>g</span></div></div>
                     <div class="field"><label for="settings-target-sugar">Sugar limit</label><div class="input-unit"><input type="number" id="settings-target-sugar" min="0" max="300" inputmode="numeric" class="input" placeholder="50"><span>g</span></div></div>
                     <div class="field"><label for="settings-target-satfat">Sat fat limit</label><div class="input-unit"><input type="number" id="settings-target-satfat" min="0" max="150" inputmode="numeric" class="input" placeholder="22"><span>g</span></div></div>
                     <div class="field"><label for="settings-weight-unit">Weight unit</label>
@@ -2012,18 +2019,20 @@
                         </select>
                     </div>
                 </div>
-                <label class="check mt-2"><input type="checkbox" id="settings-show-water" checked>Show daily water tracker on Today dashboard</label>
+                <label class="settings-switch-row mt-2">
+                    <span>Show water tracker on Today</span>
+                    <input type="checkbox" id="settings-show-water" checked>
+                </label>
             </section>
 
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="4" r="1.5"/><path d="m9.5 8.5 3-1 3 2.5 3 1"/><path d="m6 13 3.5-4.5"/><path d="m13 11-2.5 4.5L14 18l1.5 4"/><path d="m10.5 15.5-4 1L4 20"/></svg><span>Exercise</span></h3>
-                <label class="check"><input type="checkbox" id="settings-exercise-goal">Add exercise calories to my daily goal</label>
-                <p class="small muted">Leave this off if your calorie target already includes your activity level (the calculator below does), otherwise exercise is counted twice.</p>
-            </section>
-
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg><span>Calculate my targets</span></h3>
-                <p class="small muted">Estimates your daily calories from your body stats and activity level, then balances protein, carbs, fat, and fiber for your goal.</p>
+            <section class="settings-section" data-settings-section="goals">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Goal Calculator</span></h3>
+                        <p class="tiny muted">Auto-calculate calories &amp; macros from your body stats</p>
+                    </div>
+                </div>
                 <div class="grid-2">
                     <div class="field"><label for="settings-profile-sex">Sex</label><select id="settings-profile-sex" class="select"><option value="male">Male</option><option value="female">Female</option></select></div>
                     <div class="field"><label for="settings-profile-age">Age</label><input type="number" id="settings-profile-age" min="13" max="100" inputmode="numeric" class="input"></div>
@@ -2036,7 +2045,7 @@
                 <div class="hidden" id="settings-height-metric-wrap">
                     <div class="field"><label for="settings-profile-height-cm">Height (cm)</label><div class="input-unit"><input type="number" id="settings-profile-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div></div>
                 </div>
-                <div class="field"><label for="settings-profile-activity">Activity</label>
+                <div class="field"><label for="settings-profile-activity">Activity level</label>
                     <select id="settings-profile-activity" class="select">
                         <option value="sedentary">Sedentary (desk job, little exercise)</option>
                         <option value="light">Light (exercise 1–3 days/week)</option>
@@ -2066,11 +2075,82 @@
                     </select>
                     <p class="tiny muted mt-1" id="settings-profile-goal-hint"></p>
                 </div>
-                <button type="button" onclick="calculateTDEETargets()" class="btn btn-primary btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/></svg><span>Calculate &amp; apply</span></button>
+                <button type="button" onclick="calculateTDEETargets()" class="btn btn-primary btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/></svg><span>Calculate &amp; apply goals</span></button>
             </section>
 
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>Micronutrient targets</span></h3>
+            <section class="settings-section" data-settings-section="goals">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-amber" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="4" r="1.5"/><path d="m9.5 8.5 3-1 3 2.5 3 1"/><path d="m6 13 3.5-4.5"/><path d="m13 11-2.5 4.5L14 18l1.5 4"/><path d="m10.5 15.5-4 1L4 20"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Exercise Calories</span></h3>
+                        <p class="tiny muted">Choose whether burned workout calories add back to your daily goal</p>
+                    </div>
+                </div>
+                <label class="settings-switch-row">
+                    <span>Add exercise calories to my daily goal</span>
+                    <input type="checkbox" id="settings-exercise-goal">
+                </label>
+                <p class="tiny muted">Leave off if your daily target already accounts for your activity level.</p>
+            </section>
+
+            <!-- ===== SECTION 2: APP ===== -->
+            <section class="settings-section prof-sec-hidden" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-amber" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Appearance</span></h3>
+                        <p class="tiny muted">Match your phone or pick Light / Dark theme</p>
+                    </div>
+                </div>
+                <div class="seg" id="settings-theme-seg" role="group" aria-label="Theme preference">
+                    <button type="button" id="theme-opt-system" data-theme-opt="system" class="is-active" onclick="setThemePreference('system')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg><span>System</span></button>
+                    <button type="button" id="theme-opt-light" data-theme-opt="light" onclick="setThemePreference('light')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span>Light</span></button>
+                    <button type="button" id="theme-opt-dark" data-theme-opt="dark" onclick="setThemePreference('dark')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Dark</span></button>
+                </div>
+            </section>
+
+            <section class="settings-section prof-sec-hidden" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Daily Routine &amp; Supplements</span></h3>
+                        <p class="tiny muted">Auto-log multivitamins or morning staples every day</p>
+                    </div>
+                </div>
+                <button type="button" onclick="openRecurringModal()" class="btn btn-soft btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span>Manage daily routine</span></button>
+            </section>
+
+            <section class="settings-section prof-sec-hidden" id="settings-reminders-section" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-coral" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="prof-sec-title-line">
+                            <h3><span>Daily Reminders</span></h3>
+                            <span id="rem-status-badge" class="status-pill off shrink-0">Off</span>
+                        </div>
+                        <p class="tiny muted">Private on-device meal &amp; water nudges</p>
+                    </div>
+                </div>
+                <label class="settings-switch-row">
+                    <span>Enable daily reminders</span>
+                    <input type="checkbox" id="rem-master-toggle" onchange="updateReminderPreference('enabled', this.checked)">
+                </label>
+                <div id="rem-options-grid" class="rem-options-grid hidden">
+                    <label class="settings-switch-row is-compact"><span>Breakfast · 8:30 AM</span><input type="checkbox" id="rem-breakfast" checked onchange="updateReminderPreference('breakfast', this.checked)"></label>
+                    <label class="settings-switch-row is-compact"><span>Lunch · 12:30 PM</span><input type="checkbox" id="rem-lunch" checked onchange="updateReminderPreference('lunch', this.checked)"></label>
+                    <label class="settings-switch-row is-compact"><span>Dinner · 6:30 PM</span><input type="checkbox" id="rem-dinner" checked onchange="updateReminderPreference('dinner', this.checked)"></label>
+                    <label class="settings-switch-row is-compact"><span>Hydration · 3:00 PM</span><input type="checkbox" id="rem-water" onchange="updateReminderPreference('water', this.checked)"></label>
+                </div>
+            </section>
+
+            <section class="settings-section prof-sec-hidden" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Vitamins &amp; Minerals (RDA)</span></h3>
+                        <p class="tiny muted">Pick an age/sex preset or customize individual goals</p>
+                    </div>
+                </div>
                 <div class="flex gap-2">
                     <select id="rda-profile-selector" class="select flex-1" aria-label="RDA profile">
                         <option value="male_19_50">Adult male (19–50)</option>
@@ -2084,30 +2164,46 @@
                 <div id="form-micros-panel" class="hidden"><div class="grid-2" id="form-micros-grid"></div></div>
             </section>
 
-            <section class="settings-section" id="settings-ai-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4-1 2-2 1 2 1 1 2 1-2 2-1-2-1-1-2Z"/><path d="m6 4-.5 1.5L4 6l1.5.5L6 8l.5-1.5L8 6l-1.5-.5L6 4Z"/><path d="m19 14-.5 1.5L17 16l1.5.5.5 1.5.5-1.5L21 16l-1.5-.5-.5-1.5Z"/><path d="M3.4 20.6 13 11"/><path d="m11 9 4 4"/></svg><span>AI features (Google Gemini)</span></h3>
+            <!-- ===== SECTION 3: SYNC ===== -->
+            <section class="settings-section prof-sec-hidden" data-settings-section="sync">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-coral" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
+                        <p class="tiny muted">Sync steps, active burn, weight &amp; nutrition on-device</p>
+                    </div>
+                </div>
+                <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
+                <div class="settings-health-actions">
+                    <button type="button" class="btn btn-primary btn-block" onclick="openHealthSync('guide')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span id="settings-health-open-label">Apple Health Hub</span></button>
+                    <button type="button" class="btn btn-soft btn-block" onclick="syncFromAppleHealth()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span>Quick sync</span></button>
+                </div>
+                <p class="small faint" id="health-sync-status-settings">Not synced yet.</p>
+                <button type="button" class="btn btn-soft btn-block" onclick="triggerHealthImport()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg><span>Import health files</span></button>
                 <div class="flex items-center justify-between gap-3">
-                    <span class="small muted">Status</span>
-                    <span id="gemini-status-badge" class="status-pill off">Not set up</span>
+                    <span class="small faint" id="health-import-status">No files imported yet.</span>
+                    <button type="button" class="btn btn-ghost btn-sm hidden" id="health-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
                 </div>
-                <p class="small muted">Photo estimates, label transcription, and AI meal parsing use your own free Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Offline meal parsing works without a key. Your key stays in this browser only and is never exported.</p>
-                <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
-                    <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
-                    <button class="btn btn-soft" type="submit">Save</button>
-                </form>
-                <div class="flex gap-2">
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="testGeminiKey()" id="gemini-test-btn"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg><span>Test</span></button>
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="removeGeminiKey()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Remove</span></button>
-                </div>
+                <input type="file" id="health-file-input" accept=".zip,.csv,.json,.xml,.txt,application/zip,text/csv,application/json,application/xml,text/xml" multiple class="hidden" onchange="onHealthFilesChosen(event)">
             </section>
 
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg><span>Food databases</span></h3>
-                <div class="flex items-center justify-between gap-3">
-                    <span class="small muted">World &amp; USDA databases</span>
-                    <span id="usda-status-badge" class="status-pill on" style="white-space:nowrap">No key needed</span>
+            <section class="settings-section prof-sec-hidden" data-settings-section="sync">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="prof-sec-title-line">
+                            <h3><span>Offline Food Databases</span></h3>
+                            <span id="usda-status-badge" class="status-pill on shrink-0" style="white-space:nowrap">No key needed</span>
+                        </div>
+                        <p class="tiny muted">Built-in global &amp; USDA nutrition archives</p>
+                    </div>
                 </div>
-                <p class="small muted">Over <b class="text-strong">63,000</b> foods work built-in offline with <b class="text-strong">zero API key</b>: <b class="text-strong">30,083</b> official lab foods (USDA, Canada CNF, UK CoFID, EU CIQUAL, Australia FSANZ, India IFCT/INDB, FAO Africa &amp; Brazil TACO), <b class="text-strong">1,735</b> global staples, and <b class="text-strong">32,987</b> retail barcodes across 55 countries. Online barcode &amp; product search uses Open Food Facts for free — no account or key required.</p>
+                <div class="prof-db-stats" aria-label="Built-in offline food catalog counts">
+                    <div><b class="num">63,000+</b><span>Offline foods</span></div>
+                    <div><b class="num">30,083</b><span>Lab records</span></div>
+                    <div><b class="num">32,987</b><span>Barcodes</span></div>
+                </div>
+                <p class="tiny muted">Includes USDA, Canada CNF, UK CoFID, EU CIQUAL, Australia FSANZ, India IFCT/INDB, FAO Africa &amp; Brazil TACO, plus free Open Food Facts online search.</p>
                 <details class="options">
                     <summary><span><svg class="mf-svg-icon mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>Optional personal USDA API key (not required)</span><span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
                     <div class="mt-2 flex flex-col gap-2">
@@ -2121,43 +2217,37 @@
                 </details>
             </section>
 
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
-                <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
-                <div class="settings-health-actions">
-                    <button type="button" class="btn btn-primary btn-block" onclick="openHealthSync('guide')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span id="settings-health-open-label">Apple Health Hub</span></button>
-                    <button type="button" class="btn btn-soft btn-block" onclick="syncFromAppleHealth()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span>Quick sync</span></button>
+            <section class="settings-section prof-sec-hidden" id="settings-ai-section" data-settings-section="sync">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4-1 2-2 1 2 1 1 2 1-2 2-1-2-1-1-2Z"/><path d="m6 4-.5 1.5L4 6l1.5.5L6 8l.5-1.5L8 6l-1.5-.5L6 4Z"/><path d="m19 14-.5 1.5L17 16l1.5.5.5 1.5.5-1.5L21 16l-1.5-.5-.5-1.5Z"/><path d="M3.4 20.6 13 11"/><path d="m11 9 4 4"/></svg></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="prof-sec-title-line">
+                            <h3><span>AI Photo &amp; Meal Scan</span></h3>
+                            <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
+                        </div>
+                        <p class="tiny muted">Optional Google Gemini API key</p>
+                    </div>
                 </div>
-                <p class="small faint" id="health-sync-status-settings">Not synced yet.</p>
-                <button type="button" class="btn btn-soft btn-block" onclick="triggerHealthImport()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg><span>Import health files (.json, .xml, .zip, .csv)</span></button>
-                <div class="flex items-center justify-between gap-3">
-                    <span class="small faint" id="health-import-status">No files imported yet.</span>
-                    <button type="button" class="btn btn-ghost btn-sm hidden" id="health-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
-                </div>
-                <input type="file" id="health-file-input" accept=".zip,.csv,.json,.xml,.txt,application/zip,text/csv,application/json,application/xml,text/xml" multiple class="hidden" onchange="onHealthFilesChosen(event)">
-            </section>
-
-            <section class="settings-section" id="settings-reminders-section">
-                <div class="flex items-center justify-between gap-3">
-                    <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Daily Reminders</span></h3>
-                    <span id="rem-status-badge" class="status-pill off">Off</span>
-                </div>
-                <p class="small muted">Opt-in on-device meal and hydration notifications (Android app). No cloud push servers required.</p>
-                <label class="toggle-row">
-                    <span>Enable daily reminders</span>
-                    <input type="checkbox" id="rem-master-toggle" onchange="updateReminderPreference('enabled', this.checked)">
-                </label>
-                <div id="rem-options-grid" class="rem-options-grid hidden">
-                    <label class="check"><input type="checkbox" id="rem-breakfast" checked onchange="updateReminderPreference('breakfast', this.checked)">Breakfast (8:30 AM)</label>
-                    <label class="check"><input type="checkbox" id="rem-lunch" checked onchange="updateReminderPreference('lunch', this.checked)">Lunch (12:30 PM)</label>
-                    <label class="check"><input type="checkbox" id="rem-dinner" checked onchange="updateReminderPreference('dinner', this.checked)">Dinner (6:30 PM)</label>
-                    <label class="check"><input type="checkbox" id="rem-water" onchange="updateReminderPreference('water', this.checked)">Hydration (3:00 PM)</label>
+                <p class="tiny muted">Photo estimates and label transcription use your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Offline text meal parsing works without a key. Your key stays on this device only.</p>
+                <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
+                    <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
+                    <button class="btn btn-soft" type="submit">Save</button>
+                </form>
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="testGeminiKey()" id="gemini-test-btn"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg><span>Test</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="removeGeminiKey()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Remove</span></button>
                 </div>
             </section>
 
-            <section class="settings-section">
-                <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg><span>Your data &amp; Privacy</span></h3>
-                <p class="small muted">Everything stays private on this device. Export a JSON backup, download a spreadsheet-ready CSV log, or review our Health Connect privacy disclosure anytime.</p>
+            <!-- ===== SECTION 4: DATA ===== -->
+            <section class="settings-section prof-sec-hidden" data-settings-section="data">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Backup &amp; Export</span></h3>
+                        <p class="tiny muted">Everything stays 100% private on this device</p>
+                    </div>
+                </div>
                 <div class="grid-2">
                     <button type="button" onclick="exportData()" class="btn btn-soft"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M10 15h8"/><path d="m15 12 3 3-3 3"/></svg><span>Export JSON</span></button>
                     <button type="button" onclick="triggerImport()" class="btn btn-soft"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 15h8"/><path d="m13 12 3 3-3 3"/></svg><span>Import JSON</span></button>
@@ -2166,11 +2256,32 @@
                     <button type="button" onclick="exportNutritionCsv()" class="btn btn-soft"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></svg><span>Export CSV</span></button>
                     <button type="button" onclick="printReport()" class="btn btn-ghost"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg><span>Print / PDF</span></button>
                 </div>
-                <button type="button" onclick="openPrivacyPolicy()" class="btn btn-ghost btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>Privacy Policy &amp; Health Connect Disclosure</span></button>
                 <input type="file" id="import-file-input" accept="application/json,.json" onchange="importData(event)" class="hidden">
+            </section>
+
+            <section class="settings-section prof-sec-hidden" data-settings-section="data">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Privacy &amp; Disclosures</span></h3>
+                        <p class="tiny muted">Local-first storage, zero accounts, zero tracking</p>
+                    </div>
+                </div>
+                <button type="button" onclick="openPrivacyPolicy()" class="btn btn-soft btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>Privacy &amp; Health Connect Policy</span></button>
+            </section>
+
+            <section class="settings-section prof-danger-card prof-sec-hidden" data-settings-section="data">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-coral" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></span>
+                    <div class="min-w-0">
+                        <h3><span>Reset App Data</span></h3>
+                        <p class="tiny muted">Permanently clear all logs, recipes &amp; targets on this device</p>
+                    </div>
+                </div>
                 <button type="button" onclick="clearStateData()" class="btn btn-danger btn-block"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Erase all data</span></button>
             </section>
-            <p class="tiny faint text-center">MacroFlow · Local-first nutrition telemetry · Open Food Facts (ODbL) &amp; USDA</p>
+
+            <p class="tiny faint text-center mt-1">MacroFlow · Local-first nutrition · Open Food Facts &amp; USDA</p>
         </div>
     </div>
 </div>

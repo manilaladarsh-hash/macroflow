@@ -680,4 +680,42 @@ test('v3.47.0 Progress UI visual overhaul: pastel icon medallions, Goal Journey 
     assert.match(a.document.getElementById('lift-1rm-chart').innerHTML, /lift-chart-hint/);
 });
 
+test('v3.48.0 Profile & Settings visual overhaul: Hero macro pills, sticky 4-section switcher (Goals · App · Sync · Data), pastel medallions & iOS toggle rows', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    assert.match(css, /v3\.48\.0 PROFILE & SETTINGS VISUAL OVERHAUL/);
+    assert.match(html, /id="settings-section-bar"/);
+    assert.match(html, /id="settings-profile-macro-pills"/);
+    assert.match(html, /class="prof-icon is-mint"/);
+    assert.match(html, /class="settings-switch-row/);
+    assert.match(html, /class="prof-db-stats"/);
+    assert.match(html, /class="settings-section prof-danger-card/);
+
+    const a = app();
+    a.run(`(() => {
+        appState.bodyProfile = { ...appState.bodyProfile, unit: 'kg', sex: 'male', age: 29, heightCm: 180, weight: 174.2, goal: 'bulk', dietStyle: 'high_protein' };
+        appState.targets = { ...appState.targets, calories: 3100, protein: 195, carbs: 420, fats: 70, fiber: 40 };
+        openSettingsModal();
+    })()`);
+
+    const pillsHtml = a.document.getElementById('settings-profile-macro-pills').innerHTML;
+    assert.match(pillsHtml, /3,100/);
+    assert.match(pillsHtml, /195g/);
+    assert.match(pillsHtml, /420g/);
+    assert.match(pillsHtml, /70g/);
+    assert.match(pillsHtml, /40g/);
+
+    const statsTxt = a.document.getElementById('settings-profile-stats').innerText;
+    assert.match(statsTxt, /29y/);
+    assert.match(statsTxt, /180 cm/);
+
+    // Section switching updates activeSettingsSection cleanly
+    assert.equal(a.run('setSettingsSection("sync"); activeSettingsSection'), 'sync');
+    assert.equal(a.run('setSettingsSection("data"); activeSettingsSection'), 'data');
+    assert.equal(a.run('setSettingsSection("app"); activeSettingsSection'), 'app');
+    assert.equal(a.run('setSettingsSection("goals"); activeSettingsSection'), 'goals');
+});
+
+
 

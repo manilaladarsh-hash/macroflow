@@ -18534,4 +18534,446 @@ html:not(.is-native-app) .nav-fab,
     padding-bottom: 24px;
 }
 
+/* ==========================================================================
+   v3.48.0 PROFILE & SETTINGS VISUAL OVERHAUL — FITBIT + LIQUID GLASS POLISH
+   Rich Hero card with 5-pill macro targets, sticky 4-section Liquid Glass
+   switcher (Goals · App · Sync · Data), bubbly 24px cards, pastel icon
+   medallions, native iOS toggle switches, offline DB stats & clean Danger Zone
+   ========================================================================== */
+#modal-settings .screen-head {
+    background: var(--lg-dock-bg) !important;
+    backdrop-filter: blur(22px) saturate(185%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+    border-bottom: 1px solid var(--lg-btn-glass-border) !important;
+}
+
+#modal-settings .screen-head h2 {
+    font-size: 16.5px !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.015em !important;
+}
+
+#modal-settings .screen-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 14px calc(32px + var(--safe-bottom)) !important;
+}
+
+#modal-settings .settings-section {
+    border-radius: 24px !important;
+    padding: 16px !important;
+    margin: 0 !important;
+    border: 1px solid var(--v24-card-border) !important;
+    box-shadow: var(--v24-card-shadow) !important;
+    background: var(--surface) !important;
+}
+
+#modal-settings .settings-section.prof-sec-hidden {
+    display: none !important;
+}
+
+/* 1. Rich Fitbit-inspired Profile Hero Card */
+#modal-settings .prof-hero-card {
+    background:
+        radial-gradient(125% 85% at 0% 0%, rgba(16, 185, 129, 0.12), transparent 62%),
+        var(--surface) !important;
+    padding: 16px !important;
+}
+
+:root[data-theme="dark"] #modal-settings .prof-hero-card {
+    background:
+        radial-gradient(125% 85% at 0% 0%, rgba(52, 211, 153, 0.14), transparent 64%),
+        var(--surface) !important;
+}
+
+#modal-settings .profile-head-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#modal-settings .profile-avatar {
+    width: 46px !important;
+    height: 46px !important;
+    flex: 0 0 46px !important;
+    border-radius: 15px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 185, 129, 0.16) !important;
+    color: #059669 !important;
+}
+
+:root[data-theme="dark"] #modal-settings .profile-avatar {
+    background: rgba(52, 211, 153, 0.18) !important;
+    color: #34d399 !important;
+}
+
+#modal-settings .profile-avatar svg {
+    width: 24px;
+    height: 24px;
+}
+
+#modal-settings .profile-title {
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em !important;
+    display: block;
+}
+
+#modal-settings .prof-macro-pills {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+}
+
+#modal-settings .prof-macro-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 4px;
+    border-radius: 13px;
+    text-align: center;
+    min-width: 0;
+}
+
+#modal-settings .prof-macro-pill b {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+#modal-settings .prof-macro-pill span {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: 0.78;
+    margin-top: 1px;
+    white-space: nowrap;
+}
+
+#modal-settings .prof-macro-pill.is-kcal {
+    background: rgba(16, 185, 129, 0.13);
+    color: #047857;
+}
+#modal-settings .prof-macro-pill.is-pro {
+    background: rgba(244, 63, 94, 0.12);
+    color: #be123c;
+}
+#modal-settings .prof-macro-pill.is-carb {
+    background: rgba(59, 130, 246, 0.12);
+    color: #1d4ed8;
+}
+#modal-settings .prof-macro-pill.is-fat {
+    background: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+}
+#modal-settings .prof-macro-pill.is-fib {
+    background: rgba(16, 185, 129, 0.11);
+    color: #059669;
+}
+
+:root[data-theme="dark"] #modal-settings .prof-macro-pill.is-kcal {
+    background: rgba(52, 211, 153, 0.15);
+    color: #6ee7b7;
+}
+:root[data-theme="dark"] #modal-settings .prof-macro-pill.is-pro {
+    background: rgba(251, 113, 133, 0.15);
+    color: #fda4af;
+}
+:root[data-theme="dark"] #modal-settings .prof-macro-pill.is-carb {
+    background: rgba(96, 165, 250, 0.15);
+    color: #93c5fd;
+}
+:root[data-theme="dark"] #modal-settings .prof-macro-pill.is-fat {
+    background: rgba(251, 191, 36, 0.15);
+    color: #fcd34d;
+}
+:root[data-theme="dark"] #modal-settings .prof-macro-pill.is-fib {
+    background: rgba(52, 211, 153, 0.13);
+    color: #6ee7b7;
+}
+
+/* 2. Sticky 1-Row Frosted Liquid Glass 4-Section Switcher (Goals · App · Sync · Data) */
+#modal-settings #settings-section-bar {
+    position: sticky;
+    top: 6px;
+    z-index: 6;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--lg-dock-bg);
+    border: 1px solid var(--lg-btn-glass-border);
+    box-shadow: var(--lg-btn-glass-shadow);
+    backdrop-filter: blur(22px) saturate(190%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
+}
+
+#modal-settings #settings-section-bar > button,
+#modal-settings #settings-section-bar.has-lg-seg > button {
+    position: relative;
+    z-index: 2;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 6px !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: var(--muted) !important;
+    cursor: pointer;
+    transition: color 0.18s ease, transform 0.18s cubic-bezier(0.32, 1.35, 0.56, 1) !important;
+}
+
+#modal-settings #settings-section-bar > button::before,
+#modal-settings #settings-section-bar > button::after {
+    display: none !important;
+}
+
+#modal-settings #settings-section-bar > button.is-active {
+    color: var(--b-mint-ink) !important;
+}
+
+#modal-settings #settings-section-bar.has-lg-seg > button.is-lg-seg-over {
+    transform: scale(1.06) !important;
+    color: var(--b-mint-ink) !important;
+}
+
+/* 3. Card Header with Pastel Icon Medallions */
+#modal-settings .prof-sec-head-split {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#modal-settings .prof-sec-head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+#modal-settings .prof-sec-title-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#modal-settings .prof-sec-head h3 {
+    margin: 0 !important;
+    font-size: 15.5px !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.015em !important;
+}
+
+#modal-settings .prof-sec-head .status-pill {
+    font-size: 10px !important;
+    padding: 2px 8px !important;
+}
+
+#modal-settings .prof-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 34px;
+}
+
+#modal-settings .prof-icon svg {
+    width: 16px;
+    height: 16px;
+}
+
+#modal-settings .prof-icon.is-mint {
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+}
+#modal-settings .prof-icon.is-sky {
+    background: rgba(59, 130, 246, 0.13);
+    color: #2563eb;
+}
+#modal-settings .prof-icon.is-amber {
+    background: rgba(245, 158, 11, 0.15);
+    color: #d97706;
+}
+#modal-settings .prof-icon.is-coral {
+    background: rgba(244, 63, 94, 0.13);
+    color: #e11d48;
+}
+
+:root[data-theme="dark"] #modal-settings .prof-icon.is-mint {
+    background: rgba(52, 211, 153, 0.16);
+    color: #34d399;
+}
+:root[data-theme="dark"] #modal-settings .prof-icon.is-sky {
+    background: rgba(96, 165, 250, 0.16);
+    color: #60a5fa;
+}
+:root[data-theme="dark"] #modal-settings .prof-icon.is-amber {
+    background: rgba(251, 191, 36, 0.16);
+    color: #fbbf24;
+}
+:root[data-theme="dark"] #modal-settings .prof-icon.is-coral {
+    background: rgba(251, 113, 133, 0.16);
+    color: #fb7185;
+}
+
+/* Color-coded macro indicator dots inside Daily Targets labels */
+#modal-settings .macro-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+}
+#modal-settings .macro-dot.is-kcal { background: var(--ink-kcal); }
+#modal-settings .macro-dot.is-water { background: #38bdf8; }
+#modal-settings .macro-dot.is-pro { background: var(--protein); }
+#modal-settings .macro-dot.is-carb { background: var(--carbs); }
+#modal-settings .macro-dot.is-fat { background: var(--fat); }
+#modal-settings .macro-dot.is-fib { background: #10b981; }
+
+/* 4. Native iOS-Style Animated Toggle Switch Rows */
+#modal-settings .settings-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 15px;
+    background: var(--surface-2);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#modal-settings .settings-switch-row.is-compact {
+    padding: 8px 11px;
+    font-size: 13px;
+}
+
+#modal-settings .settings-switch-row input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 44px;
+    height: 26px;
+    flex: 0 0 44px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.35);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s ease;
+    border: 0;
+    margin: 0;
+}
+
+:root[data-theme="dark"] #modal-settings .settings-switch-row input[type="checkbox"] {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+#modal-settings .settings-switch-row input[type="checkbox"]::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#modal-settings .settings-switch-row input[type="checkbox"]:checked,
+:root[data-theme="dark"] #modal-settings .settings-switch-row input[type="checkbox"]:checked {
+    background: #10b981 !important;
+}
+
+#modal-settings .settings-switch-row input[type="checkbox"]:checked::after {
+    transform: translateX(18px);
+}
+
+/* 5. Offline Food Database 3-Tile Counter Strip */
+#modal-settings .prof-db-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#modal-settings .prof-db-stats > div {
+    background: var(--surface-2);
+    border-radius: 14px;
+    padding: 10px 8px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#modal-settings .prof-db-stats b {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink-kcal);
+}
+
+#modal-settings .prof-db-stats span {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+/* 6. Calm Coral-Tinted Danger Zone Card */
+#modal-settings .prof-danger-card {
+    background:
+        radial-gradient(120% 80% at 0% 0%, rgba(244, 63, 94, 0.08), transparent 60%),
+        var(--surface) !important;
+}
+
+:root[data-theme="dark"] #modal-settings .prof-danger-card {
+    background:
+        radial-gradient(120% 80% at 0% 0%, rgba(251, 113, 133, 0.1), transparent 60%),
+        var(--surface) !important;
+}
+
+#modal-settings .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+@media (max-width: 350px) {
+    #modal-settings .prof-macro-pills {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+
 

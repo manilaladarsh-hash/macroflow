@@ -1910,42 +1910,49 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <h2 id="settings-title">Profile &amp; Settings</h2>
         <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Save</button>
     </div>
-    <div class="screen-body">
+    <div class="screen-body" id="settings-scroll-body">
         <div class="screen-inner">
-            <section class="settings-section settings-profile-card" id="settings-profile-summary" aria-label="Profile overview">
+            <section class="settings-section settings-profile-card prof-hero-card" id="settings-profile-summary" aria-label="Profile overview">
                 <div class="profile-head-row">
                     <span class="profile-avatar" aria-hidden="true">${svgIcon('user-circle')}</span>
                     <div class="min-w-0 flex-1">
                         <b class="profile-title" id="settings-profile-headline">Daily Nutrition Profile</b>
-                        <p class="small muted mt-0.5" id="settings-profile-meta">Balanced · 2,000 kcal · 150g P · 200g C · 65g F · 28g Fiber</p>
+                        <p class="tiny muted mt-0.5" id="settings-profile-stats">Personalize your daily goals, units &amp; wearables</p>
+                        <p class="sr-only" id="settings-profile-meta">Balanced · 2,000 kcal · 150g P · 200g C · 65g F · 28g Fiber</p>
                     </div>
                 </div>
-            </section>
-
-            <section class="settings-section">
-                <h3>${svgIcon('sun')}<span>Appearance</span></h3>
-                <div class="seg" id="settings-theme-seg" role="group" aria-label="Theme preference">
-                    <button type="button" id="theme-opt-system" data-theme-opt="system" class="is-active" onclick="setThemePreference('system')">${svgIcon('laptop')}<span>System</span></button>
-                    <button type="button" id="theme-opt-light" data-theme-opt="light" onclick="setThemePreference('light')">${svgIcon('sun')}<span>Light</span></button>
-                    <button type="button" id="theme-opt-dark" data-theme-opt="dark" onclick="setThemePreference('dark')">${svgIcon('moon')}<span>Dark</span></button>
+                <div class="prof-macro-pills" id="settings-profile-macro-pills" aria-label="Current daily macro targets">
+                    <div class="prof-macro-pill is-kcal"><b class="num">2,000</b><span>kcal</span></div>
+                    <div class="prof-macro-pill is-pro"><b class="num">150g</b><span>Protein</span></div>
+                    <div class="prof-macro-pill is-carb"><b class="num">200g</b><span>Carbs</span></div>
+                    <div class="prof-macro-pill is-fat"><b class="num">65g</b><span>Fat</span></div>
+                    <div class="prof-macro-pill is-fib"><b class="num">28g</b><span>Fiber</span></div>
                 </div>
             </section>
 
-            <section class="settings-section">
-                <h3>${svgIcon('repeat')}<span>Daily routine &amp; recurring items</span></h3>
-                <p class="small muted">Automatically log daily multivitamins, supplements, or morning staples without entering them every day. Pause or resume anytime.</p>
-                <button type="button" onclick="openRecurringModal()" class="btn btn-soft btn-block">${svgIcon('repeat')}<span>Manage daily routine</span></button>
-            </section>
+            <nav class="prof-section-bar" id="settings-section-bar" role="tablist" aria-label="Profile sections">
+                <button type="button" role="tab" aria-selected="true" class="is-active" data-sec="goals" onclick="setSettingsSection('goals')">Goals</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="app" onclick="setSettingsSection('app')">App</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="sync" onclick="setSettingsSection('sync')">Sync</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="data" onclick="setSettingsSection('data')">Data</button>
+            </nav>
 
-            <section class="settings-section">
-                <h3>${svgIcon('bullseye')}<span>Daily targets</span></h3>
+            <!-- ===== SECTION 1: GOALS ===== -->
+            <section class="settings-section" data-settings-section="goals">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('bullseye')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Daily Targets</span></h3>
+                        <p class="tiny muted">Edit your daily calorie, macro, fiber &amp; hydration goals</p>
+                    </div>
+                </div>
                 <div class="grid-2">
-                    <div class="field"><label for="settings-target-cal">Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input"><span>kcal</span></div></div>
-                    <div class="field"><label for="settings-target-water">Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500"><span>ml</span></div></div>
-                    <div class="field"><label for="settings-target-protein">Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-carbs">Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-fats">Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input"><span>g</span></div></div>
-                    <div class="field"><label for="settings-target-fiber">Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-cal"><i class="macro-dot is-kcal"></i>Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input"><span>kcal</span></div></div>
+                    <div class="field"><label for="settings-target-water"><i class="macro-dot is-water"></i>Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500"><span>ml</span></div></div>
+                    <div class="field"><label for="settings-target-protein"><i class="macro-dot is-pro"></i>Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-carbs"><i class="macro-dot is-carb"></i>Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-fats"><i class="macro-dot is-fat"></i>Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input"><span>g</span></div></div>
+                    <div class="field"><label for="settings-target-fiber"><i class="macro-dot is-fib"></i>Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30"><span>g</span></div></div>
                     <div class="field"><label for="settings-target-sugar">Sugar limit</label><div class="input-unit"><input type="number" id="settings-target-sugar" min="0" max="300" inputmode="numeric" class="input" placeholder="50"><span>g</span></div></div>
                     <div class="field"><label for="settings-target-satfat">Sat fat limit</label><div class="input-unit"><input type="number" id="settings-target-satfat" min="0" max="150" inputmode="numeric" class="input" placeholder="22"><span>g</span></div></div>
                     <div class="field"><label for="settings-weight-unit">Weight unit</label>
@@ -1961,18 +1968,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </select>
                     </div>
                 </div>
-                <label class="check mt-2"><input type="checkbox" id="settings-show-water" checked>Show daily water tracker on Today dashboard</label>
+                <label class="settings-switch-row mt-2">
+                    <span>Show water tracker on Today</span>
+                    <input type="checkbox" id="settings-show-water" checked>
+                </label>
             </section>
 
-            <section class="settings-section">
-                <h3>${svgIcon('person-running')}<span>Exercise</span></h3>
-                <label class="check"><input type="checkbox" id="settings-exercise-goal">Add exercise calories to my daily goal</label>
-                <p class="small muted">Leave this off if your calorie target already includes your activity level (the calculator below does), otherwise exercise is counted twice.</p>
-            </section>
-
-            <section class="settings-section">
-                <h3>${svgIcon('calculator')}<span>Calculate my targets</span></h3>
-                <p class="small muted">Estimates your daily calories from your body stats and activity level, then balances protein, carbs, fat, and fiber for your goal.</p>
+            <section class="settings-section" data-settings-section="goals">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('calculator')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Goal Calculator</span></h3>
+                        <p class="tiny muted">Auto-calculate calories &amp; macros from your body stats</p>
+                    </div>
+                </div>
                 <div class="grid-2">
                     <div class="field"><label for="settings-profile-sex">Sex</label><select id="settings-profile-sex" class="select"><option value="male">Male</option><option value="female">Female</option></select></div>
                     <div class="field"><label for="settings-profile-age">Age</label><input type="number" id="settings-profile-age" min="13" max="100" inputmode="numeric" class="input"></div>
@@ -1985,7 +1994,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div class="hidden" id="settings-height-metric-wrap">
                     <div class="field"><label for="settings-profile-height-cm">Height (cm)</label><div class="input-unit"><input type="number" id="settings-profile-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div></div>
                 </div>
-                <div class="field"><label for="settings-profile-activity">Activity</label>
+                <div class="field"><label for="settings-profile-activity">Activity level</label>
                     <select id="settings-profile-activity" class="select">
                         <option value="sedentary">Sedentary (desk job, little exercise)</option>
                         <option value="light">Light (exercise 1–3 days/week)</option>
@@ -2015,11 +2024,82 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     </select>
                     <p class="tiny muted mt-1" id="settings-profile-goal-hint"></p>
                 </div>
-                <button type="button" onclick="calculateTDEETargets()" class="btn btn-primary btn-block">${svgIcon('bolt')}<span>Calculate &amp; apply</span></button>
+                <button type="button" onclick="calculateTDEETargets()" class="btn btn-primary btn-block">${svgIcon('bolt')}<span>Calculate &amp; apply goals</span></button>
             </section>
 
-            <section class="settings-section">
-                <h3>${svgIcon('capsules')}<span>Micronutrient targets</span></h3>
+            <section class="settings-section" data-settings-section="goals">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-amber" aria-hidden="true">${svgIcon('person-running')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Exercise Calories</span></h3>
+                        <p class="tiny muted">Choose whether burned workout calories add back to your daily goal</p>
+                    </div>
+                </div>
+                <label class="settings-switch-row">
+                    <span>Add exercise calories to my daily goal</span>
+                    <input type="checkbox" id="settings-exercise-goal">
+                </label>
+                <p class="tiny muted">Leave off if your daily target already accounts for your activity level.</p>
+            </section>
+
+            <!-- ===== SECTION 2: APP ===== -->
+            <section class="settings-section prof-sec-hidden" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-amber" aria-hidden="true">${svgIcon('sun')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Appearance</span></h3>
+                        <p class="tiny muted">Match your phone or pick Light / Dark theme</p>
+                    </div>
+                </div>
+                <div class="seg" id="settings-theme-seg" role="group" aria-label="Theme preference">
+                    <button type="button" id="theme-opt-system" data-theme-opt="system" class="is-active" onclick="setThemePreference('system')">${svgIcon('laptop')}<span>System</span></button>
+                    <button type="button" id="theme-opt-light" data-theme-opt="light" onclick="setThemePreference('light')">${svgIcon('sun')}<span>Light</span></button>
+                    <button type="button" id="theme-opt-dark" data-theme-opt="dark" onclick="setThemePreference('dark')">${svgIcon('moon')}<span>Dark</span></button>
+                </div>
+            </section>
+
+            <section class="settings-section prof-sec-hidden" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('repeat')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Daily Routine &amp; Supplements</span></h3>
+                        <p class="tiny muted">Auto-log multivitamins or morning staples every day</p>
+                    </div>
+                </div>
+                <button type="button" onclick="openRecurringModal()" class="btn btn-soft btn-block">${svgIcon('repeat')}<span>Manage daily routine</span></button>
+            </section>
+
+            <section class="settings-section prof-sec-hidden" id="settings-reminders-section" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-coral" aria-hidden="true">${svgIcon('clock')}</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="prof-sec-title-line">
+                            <h3><span>Daily Reminders</span></h3>
+                            <span id="rem-status-badge" class="status-pill off shrink-0">Off</span>
+                        </div>
+                        <p class="tiny muted">Private on-device meal &amp; water nudges</p>
+                    </div>
+                </div>
+                <label class="settings-switch-row">
+                    <span>Enable daily reminders</span>
+                    <input type="checkbox" id="rem-master-toggle" onchange="updateReminderPreference('enabled', this.checked)">
+                </label>
+                <div id="rem-options-grid" class="rem-options-grid hidden">
+                    <label class="settings-switch-row is-compact"><span>Breakfast · 8:30 AM</span><input type="checkbox" id="rem-breakfast" checked onchange="updateReminderPreference('breakfast', this.checked)"></label>
+                    <label class="settings-switch-row is-compact"><span>Lunch · 12:30 PM</span><input type="checkbox" id="rem-lunch" checked onchange="updateReminderPreference('lunch', this.checked)"></label>
+                    <label class="settings-switch-row is-compact"><span>Dinner · 6:30 PM</span><input type="checkbox" id="rem-dinner" checked onchange="updateReminderPreference('dinner', this.checked)"></label>
+                    <label class="settings-switch-row is-compact"><span>Hydration · 3:00 PM</span><input type="checkbox" id="rem-water" onchange="updateReminderPreference('water', this.checked)"></label>
+                </div>
+            </section>
+
+            <section class="settings-section prof-sec-hidden" data-settings-section="app">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('capsules')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Vitamins &amp; Minerals (RDA)</span></h3>
+                        <p class="tiny muted">Pick an age/sex preset or customize individual goals</p>
+                    </div>
+                </div>
                 <div class="flex gap-2">
                     <select id="rda-profile-selector" class="select flex-1" aria-label="RDA profile">
                         <option value="male_19_50">Adult male (19–50)</option>
@@ -2033,30 +2113,46 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div id="form-micros-panel" class="hidden"><div class="grid-2" id="form-micros-grid"></div></div>
             </section>
 
-            <section class="settings-section" id="settings-ai-section">
-                <h3>${svgIcon('wand-magic-sparkles')}<span>AI features (Google Gemini)</span></h3>
+            <!-- ===== SECTION 3: SYNC ===== -->
+            <section class="settings-section prof-sec-hidden" data-settings-section="sync">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-coral" aria-hidden="true">${svgIcon('heart-pulse')}</span>
+                    <div class="min-w-0">
+                        <h3><span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
+                        <p class="tiny muted">Sync steps, active burn, weight &amp; nutrition on-device</p>
+                    </div>
+                </div>
+                <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
+                <div class="settings-health-actions">
+                    <button type="button" class="btn btn-primary btn-block" onclick="openHealthSync('guide')">${svgIcon('heart-pulse')}<span id="settings-health-open-label">Apple Health Hub</span></button>
+                    <button type="button" class="btn btn-soft btn-block" onclick="syncFromAppleHealth()">${svgIcon('rotate')}<span>Quick sync</span></button>
+                </div>
+                <p class="small faint" id="health-sync-status-settings">Not synced yet.</p>
+                <button type="button" class="btn btn-soft btn-block" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Import health files</span></button>
                 <div class="flex items-center justify-between gap-3">
-                    <span class="small muted">Status</span>
-                    <span id="gemini-status-badge" class="status-pill off">Not set up</span>
+                    <span class="small faint" id="health-import-status">No files imported yet.</span>
+                    <button type="button" class="btn btn-ghost btn-sm hidden" id="health-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
                 </div>
-                <p class="small muted">Photo estimates, label transcription, and AI meal parsing use your own free Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Offline meal parsing works without a key. Your key stays in this browser only and is never exported.</p>
-                <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
-                    <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
-                    <button class="btn btn-soft" type="submit">Save</button>
-                </form>
-                <div class="flex gap-2">
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="testGeminiKey()" id="gemini-test-btn">${svgIcon('plug')}<span>Test</span></button>
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="removeGeminiKey()">${svgIcon('trash-can')}<span>Remove</span></button>
-                </div>
+                <input type="file" id="health-file-input" accept=".zip,.csv,.json,.xml,.txt,application/zip,text/csv,application/json,application/xml,text/xml" multiple class="hidden" onchange="onHealthFilesChosen(event)">
             </section>
 
-            <section class="settings-section">
-                <h3>${svgIcon('barcode')}<span>Food databases</span></h3>
-                <div class="flex items-center justify-between gap-3">
-                    <span class="small muted">World &amp; USDA databases</span>
-                    <span id="usda-status-badge" class="status-pill on" style="white-space:nowrap">No key needed</span>
+            <section class="settings-section prof-sec-hidden" data-settings-section="sync">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('barcode')}</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="prof-sec-title-line">
+                            <h3><span>Offline Food Databases</span></h3>
+                            <span id="usda-status-badge" class="status-pill on shrink-0" style="white-space:nowrap">No key needed</span>
+                        </div>
+                        <p class="tiny muted">Built-in global &amp; USDA nutrition archives</p>
+                    </div>
                 </div>
-                <p class="small muted">Over <b class="text-strong">63,000</b> foods work built-in offline with <b class="text-strong">zero API key</b>: <b class="text-strong">30,083</b> official lab foods (USDA, Canada CNF, UK CoFID, EU CIQUAL, Australia FSANZ, India IFCT/INDB, FAO Africa &amp; Brazil TACO), <b class="text-strong">1,735</b> global staples, and <b class="text-strong">32,987</b> retail barcodes across 55 countries. Online barcode &amp; product search uses Open Food Facts for free — no account or key required.</p>
+                <div class="prof-db-stats" aria-label="Built-in offline food catalog counts">
+                    <div><b class="num">63,000+</b><span>Offline foods</span></div>
+                    <div><b class="num">30,083</b><span>Lab records</span></div>
+                    <div><b class="num">32,987</b><span>Barcodes</span></div>
+                </div>
+                <p class="tiny muted">Includes USDA, Canada CNF, UK CoFID, EU CIQUAL, Australia FSANZ, India IFCT/INDB, FAO Africa &amp; Brazil TACO, plus free Open Food Facts online search.</p>
                 <details class="options">
                     <summary><span>${svgIcon('sliders', 'mr-2')}Optional personal USDA API key (not required)</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
                     <div class="mt-2 flex flex-col gap-2">
@@ -2070,43 +2166,37 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </details>
             </section>
 
-            <section class="settings-section">
-                <h3>${svgIcon('heart-pulse')}<span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
-                <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
-                <div class="settings-health-actions">
-                    <button type="button" class="btn btn-primary btn-block" onclick="openHealthSync('guide')">${svgIcon('heart-pulse')}<span id="settings-health-open-label">Apple Health Hub</span></button>
-                    <button type="button" class="btn btn-soft btn-block" onclick="syncFromAppleHealth()">${svgIcon('rotate')}<span>Quick sync</span></button>
+            <section class="settings-section prof-sec-hidden" id="settings-ai-section" data-settings-section="sync">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('wand-magic-sparkles')}</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="prof-sec-title-line">
+                            <h3><span>AI Photo &amp; Meal Scan</span></h3>
+                            <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
+                        </div>
+                        <p class="tiny muted">Optional Google Gemini API key</p>
+                    </div>
                 </div>
-                <p class="small faint" id="health-sync-status-settings">Not synced yet.</p>
-                <button type="button" class="btn btn-soft btn-block" onclick="triggerHealthImport()">${svgIcon('file-arrow-up')}<span>Import health files (.json, .xml, .zip, .csv)</span></button>
-                <div class="flex items-center justify-between gap-3">
-                    <span class="small faint" id="health-import-status">No files imported yet.</span>
-                    <button type="button" class="btn btn-ghost btn-sm hidden" id="health-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
-                </div>
-                <input type="file" id="health-file-input" accept=".zip,.csv,.json,.xml,.txt,application/zip,text/csv,application/json,application/xml,text/xml" multiple class="hidden" onchange="onHealthFilesChosen(event)">
-            </section>
-
-            <section class="settings-section" id="settings-reminders-section">
-                <div class="flex items-center justify-between gap-3">
-                    <h3>${svgIcon('clock')}<span>Daily Reminders</span></h3>
-                    <span id="rem-status-badge" class="status-pill off">Off</span>
-                </div>
-                <p class="small muted">Opt-in on-device meal and hydration notifications (Android app). No cloud push servers required.</p>
-                <label class="toggle-row">
-                    <span>Enable daily reminders</span>
-                    <input type="checkbox" id="rem-master-toggle" onchange="updateReminderPreference('enabled', this.checked)">
-                </label>
-                <div id="rem-options-grid" class="rem-options-grid hidden">
-                    <label class="check"><input type="checkbox" id="rem-breakfast" checked onchange="updateReminderPreference('breakfast', this.checked)">Breakfast (8:30 AM)</label>
-                    <label class="check"><input type="checkbox" id="rem-lunch" checked onchange="updateReminderPreference('lunch', this.checked)">Lunch (12:30 PM)</label>
-                    <label class="check"><input type="checkbox" id="rem-dinner" checked onchange="updateReminderPreference('dinner', this.checked)">Dinner (6:30 PM)</label>
-                    <label class="check"><input type="checkbox" id="rem-water" onchange="updateReminderPreference('water', this.checked)">Hydration (3:00 PM)</label>
+                <p class="tiny muted">Photo estimates and label transcription use your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Offline text meal parsing works without a key. Your key stays on this device only.</p>
+                <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
+                    <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
+                    <button class="btn btn-soft" type="submit">Save</button>
+                </form>
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="testGeminiKey()" id="gemini-test-btn">${svgIcon('plug')}<span>Test</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="removeGeminiKey()">${svgIcon('trash-can')}<span>Remove</span></button>
                 </div>
             </section>
 
-            <section class="settings-section">
-                <h3>${svgIcon('database')}<span>Your data &amp; Privacy</span></h3>
-                <p class="small muted">Everything stays private on this device. Export a JSON backup, download a spreadsheet-ready CSV log, or review our Health Connect privacy disclosure anytime.</p>
+            <!-- ===== SECTION 4: DATA ===== -->
+            <section class="settings-section prof-sec-hidden" data-settings-section="data">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('database')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Backup &amp; Export</span></h3>
+                        <p class="tiny muted">Everything stays 100% private on this device</p>
+                    </div>
+                </div>
                 <div class="grid-2">
                     <button type="button" onclick="exportData()" class="btn btn-soft">${svgIcon('file-export')}<span>Export JSON</span></button>
                     <button type="button" onclick="triggerImport()" class="btn btn-soft">${svgIcon('file-import')}<span>Import JSON</span></button>
@@ -2115,11 +2205,32 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <button type="button" onclick="exportNutritionCsv()" class="btn btn-soft">${svgIcon('file-csv')}<span>Export CSV</span></button>
                     <button type="button" onclick="printReport()" class="btn btn-ghost">${svgIcon('print')}<span>Print / PDF</span></button>
                 </div>
-                <button type="button" onclick="openPrivacyPolicy()" class="btn btn-ghost btn-block">${svgIcon('circle-info')}<span>Privacy Policy &amp; Health Connect Disclosure</span></button>
                 <input type="file" id="import-file-input" accept="application/json,.json" onchange="importData(event)" class="hidden">
+            </section>
+
+            <section class="settings-section prof-sec-hidden" data-settings-section="data">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('circle-info')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Privacy &amp; Disclosures</span></h3>
+                        <p class="tiny muted">Local-first storage, zero accounts, zero tracking</p>
+                    </div>
+                </div>
+                <button type="button" onclick="openPrivacyPolicy()" class="btn btn-soft btn-block">${svgIcon('circle-info')}<span>Privacy &amp; Health Connect Policy</span></button>
+            </section>
+
+            <section class="settings-section prof-danger-card prof-sec-hidden" data-settings-section="data">
+                <div class="prof-sec-head">
+                    <span class="prof-icon is-coral" aria-hidden="true">${svgIcon('trash-can')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Reset App Data</span></h3>
+                        <p class="tiny muted">Permanently clear all logs, recipes &amp; targets on this device</p>
+                    </div>
+                </div>
                 <button type="button" onclick="clearStateData()" class="btn btn-danger btn-block">${svgIcon('trash-can')}<span>Erase all data</span></button>
             </section>
-            <p class="tiny faint text-center">MacroFlow · Local-first nutrition telemetry · Open Food Facts (ODbL) &amp; USDA</p>
+
+            <p class="tiny faint text-center mt-1">MacroFlow · Local-first nutrition · Open Food Facts &amp; USDA</p>
         </div>
     </div>
 </div>

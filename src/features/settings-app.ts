@@ -520,7 +520,7 @@ function initNavGlassBar(): void {
     }
 }
 
-const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg, #nutrition-jump-strip';
+const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg, #nutrition-jump-strip, #settings-section-bar';
 const LG_BTN_SELECTOR =
     'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .lift-cat-chips button, .exercise-cat-chips button, .exercise-min-chips button, .rating-grid button';
 
@@ -1450,16 +1450,83 @@ const SETTINGS_GOAL_HINTS: Record<string, string> = {
     aggressive_bulk: 'High +20% surplus for faster weight and mass gain.'
 };
 
+let activeSettingsSection: string = 'goals';
+
+function setSettingsSection(section: string, scrollTopReset: boolean = true): void {
+    const valid = ['goals', 'app', 'sync', 'data'];
+    const next = valid.includes(section) ? section : 'goals';
+    activeSettingsSection = next;
+
+    const modal: any = domEl('modal-settings');
+    if (modal && typeof modal.querySelectorAll === 'function') {
+        Array.from(modal.querySelectorAll('[data-settings-section]')).forEach((el: any): void => {
+            const sec = el.getAttribute?.('data-settings-section') ?? el.dataset?.settingsSection;
+            el.classList?.toggle('prof-sec-hidden', sec !== next);
+        });
+    }
+
+    const bar: any = domEl('settings-section-bar');
+    if (bar && typeof bar.querySelectorAll === 'function') {
+        Array.from(bar.querySelectorAll('button[data-sec]')).forEach((btn: any): void => {
+            const isSel = (btn.getAttribute?.('data-sec') ?? btn.dataset?.sec) === next;
+            btn.classList?.toggle('is-active', isSel);
+            if (typeof btn.setAttribute === 'function') {
+                btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+            }
+        });
+    }
+
+    if (scrollTopReset) {
+        const scroller: any = domEl('settings-scroll-body');
+        if (scroller && typeof scroller.scrollTop === 'number') {
+            scroller.scrollTop = 0;
+        }
+    }
+
+    if (typeof syncAllLiquidGlassSegs === 'function') {
+        syncAllLiquidGlassSegs(true);
+    }
+}
+
 function updateSettingsProfileSummary(): void {
     const t: MacroTargets = appState.targets;
     const p: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
     const headEl = domEl('settings-profile-headline');
     const metaEl = domEl('settings-profile-meta');
+    const statsEl = domEl('settings-profile-stats');
+    const pillsEl = domEl('settings-profile-macro-pills');
+
     if (headEl) {
         headEl.innerText = `${SETTINGS_GOAL_LABELS[p.goal] || 'Daily Nutrition'} · ${SETTINGS_DIET_LABELS[p.dietStyle || 'balanced'] || 'Balanced'}`;
     }
     if (metaEl) {
         metaEl.innerText = `${Number(t.calories || 2000).toLocaleString('en-US')} kcal · ${t.protein}g P · ${t.carbs}g C · ${t.fats}g F · ${t.fiber ?? 28}g Fiber`;
+    }
+    if (statsEl) {
+        const parts: string[] = [];
+        if (p.sex) parts.push(p.sex === 'female' ? 'Female' : 'Male');
+        if (Number(p.age) > 0) parts.push(`${Math.round(Number(p.age))}y`);
+        const unit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
+        if (unit === 'kg') {
+            const cm = Number(p.heightCm) || Math.round(ftInToCm(Number(p.heightFt) || 5, Number(p.heightIn) || 10));
+            if (cm > 0) parts.push(`${Math.round(cm)} cm`);
+        } else if (Number(p.heightFt) > 0) {
+            parts.push(`${Number(p.heightFt)}'${Number(p.heightIn) || 0}"`);
+        }
+        if (Number(p.weight) > 0) {
+            const wVal = unit === 'kg' ? weightToUnit(Number(p.weight), 'lbs', 'kg') : Number(p.weight);
+            parts.push(`${wVal.toFixed(1)} ${unit}`);
+        }
+        statsEl.innerText = parts.length ? parts.join(' · ') : 'Personalize your daily goals, units & wearables';
+    }
+    if (pillsEl) {
+        const kcalStr = Number(t.calories || 2000).toLocaleString('en-US');
+        pillsEl.innerHTML =
+            `<div class="prof-macro-pill is-kcal"><b class="num">${kcalStr}</b><span>kcal</span></div>` +
+            `<div class="prof-macro-pill is-pro"><b class="num">${Math.round(Number(t.protein) || 0)}g</b><span>Protein</span></div>` +
+            `<div class="prof-macro-pill is-carb"><b class="num">${Math.round(Number(t.carbs) || 0)}g</b><span>Carbs</span></div>` +
+            `<div class="prof-macro-pill is-fat"><b class="num">${Math.round(Number(t.fats) || 0)}g</b><span>Fat</span></div>` +
+            `<div class="prof-macro-pill is-fib"><b class="num">${Math.round(Number(t.fiber ?? 28))}g</b><span>Fiber</span></div>`;
     }
 }
 
@@ -1476,6 +1543,14 @@ function openSettingsModal(): void {
     populateSettingsForm();
     syncNavButtons('settings');
     showOverlay('modal-settings');
+    setSettingsSection('goals', true);
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame((): void => {
+            if (typeof syncAllLiquidGlassSegs === 'function') {
+                syncAllLiquidGlassSegs(false);
+            }
+        });
+    }
 }
 
 function closeSettingsModal(): void {
