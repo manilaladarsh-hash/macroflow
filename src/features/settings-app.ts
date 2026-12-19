@@ -520,9 +520,9 @@ function initNavGlassBar(): void {
     }
 }
 
-const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg';
+const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg, #nutrition-jump-strip';
 const LG_BTN_SELECTOR =
-    'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today';
+    'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, .portion-quick-chips button';
 
 let lgControlsBound = false;
 const lgSegState = new WeakMap<

@@ -183,7 +183,7 @@
                                 <div class="flex-1 min-w-0">
                                     <p class="mono-kicker">GET STARTED</p>
                                     <h3 class="mt-1">Set your daily nutrition baseline</h3>
-                                    <p class="small muted mt-1">Calculate personalized calories, macros, and fiber in 30 seconds — or load a sample 16-day dataset to explore Adaptive TDEE.</p>
+                                    <p class="small muted mt-1">Set your daily calorie, protein, carb, fat, and fiber goals in 30 seconds — or explore with a sample week.</p>
                                 </div>
                                 <button type="button" class="icon-btn" onclick="dismissSetupCard()" aria-label="Dismiss"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
                             </div>
@@ -196,7 +196,7 @@
                         <div class="today-search">
                             <form id="nlp-quick-form" class="nlp-quick-form" onsubmit="event.preventDefault(); submitNaturalQuickLog()">
                                 <span class="nlp-lead-ico" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-                                <input type="text" id="nlp-quick-input" class="nlp-quick-input" placeholder="Search, speak, or type &quot;3 eggs, 80g oats&quot; — ⌘K" oninput="previewNaturalQuickLog(this.value)" autocomplete="off" aria-label="Quick food search and natural language logger">
+                                <input type="text" id="nlp-quick-input" class="nlp-quick-input" placeholder="Search or type a meal (e.g. &quot;2 eggs, toast&quot;)" oninput="previewNaturalQuickLog(this.value)" autocomplete="off" aria-label="Quick food search and natural language logger">
                                 <div class="nlp-quick-actions">
                                     <button type="submit" id="nlp-quick-submit" class="btn btn-primary btn-sm hidden">Log</button>
                                     <button type="button" id="nlp-voice-btn" class="voice-btn icon-btn" onclick="toggleVoiceMealLogging('quick')" title="Voice meal logging" aria-label="Speak meal to log" aria-pressed="false"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>
@@ -554,19 +554,19 @@
                                 <p class="tiny muted mt-1.5" id="weekly-bank-sub"></p>
                             </section>
 
-                            <section class="inspector-band coaching-card" id="today-coaching-card" aria-label="Adaptive TDEE coaching">
+                            <section class="inspector-band coaching-card" id="today-coaching-card" aria-label="Daily calorie burn coaching">
                                 <div class="coaching-row">
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-2">
-                                            <span class="mono-kicker">EXPENDITURE</span>
+                                            <span class="mono-kicker">DAILY BURN</span>
                                             <b class="small num" id="today-tdee-val">— kcal</b>
                                         </div>
-                                        <p class="tiny muted truncate mt-0.5" id="today-tdee-sub">Log food &amp; weight to calibrate expenditure</p>
+                                        <p class="tiny muted truncate mt-0.5" id="today-tdee-sub">Log meals &amp; weight to learn your daily burn</p>
                                     </div>
-                                    <button type="button" class="btn btn-ghost btn-sm" onclick="switchTab('dashboard')" aria-label="Open nutrition insights">Inspect</button>
+                                    <button type="button" class="btn btn-ghost btn-sm" onclick="switchTab('dashboard')" aria-label="Open nutrition insights">View</button>
                                 </div>
                                 <div class="coaching-actions hidden" id="today-checkin-actions">
-                                    <button type="button" id="today-checkin-accept" class="btn btn-primary btn-sm flex-1" onclick="acceptCoachingCheckIn()">Apply check-in</button>
+                                    <button type="button" id="today-checkin-accept" class="btn btn-primary btn-sm flex-1" onclick="acceptCoachingCheckIn()">Update goals</button>
                                     <button type="button" id="today-checkin-dismiss" class="btn btn-ghost btn-sm" onclick="dismissCoachingCheckIn()">Later</button>
                                 </div>
                             </section>
@@ -574,8 +574,8 @@
                             <section class="inspector-band solver-card" id="macro-solver-card" aria-label="Macro gap solver">
                                 <div class="solver-head">
                                     <div class="min-w-0 flex-1">
-                                        <h3 class="solver-title"><span class="mono-kicker">MACRO GAP SOLVER</span></h3>
-                                        <p class="tiny muted mt-0.5">Exact staple portions for remaining P · C · F</p>
+                                        <h3 class="solver-title"><span class="mono-kicker">FINISH YOUR MACROS</span></h3>
+                                        <p class="tiny muted mt-0.5">Simple foods to hit your remaining goals</p>
                                     </div>
                                     <button type="button" class="btn btn-ghost btn-sm shrink-0" onclick="toggleMacroSolver()" id="macro-solver-toggle" aria-expanded="false" aria-controls="macro-solver-body">Suggest</button>
                                 </div>
@@ -700,21 +700,21 @@
 
                 <div class="nutrition-jump-strip" id="nutrition-jump-strip" role="navigation" aria-label="Jump to nutrition section">
                     <button type="button" class="nutrition-jump-pill is-active" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Charts</button>
-                    <button type="button" class="nutrition-jump-pill" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Insights</button>
-                    <button type="button" class="nutrition-jump-pill" data-jump="ins-tdee-card" onclick="scrollToNutritionSection('ins-tdee-card')">TDEE</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Tips</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="ins-tdee-card" onclick="scrollToNutritionSection('ins-tdee-card')">Daily Burn</button>
                     <button type="button" class="nutrition-jump-pill" data-jump="ins-micro-advisor-card" onclick="scrollToNutritionSection('ins-micro-advisor-card')">Vitamins</button>
                 </div>
 
                 <div class="insights-grid">
                     <div class="card" id="ins-calories-card">
-                        <div class="card-head"><h3 class="card-title"><span>Daily calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
+                        <div class="card-head"><h3 class="card-title"><span>Daily Calories</span></h3><span class="small muted" id="ins-cal-range">last 7 days</span></div>
                         <div class="chart-kpis" id="ins-cal-kpis"></div>
                         <div class="chart" id="ins-cal-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span></div>
                     </div>
 
                     <div class="card" id="ins-macro-split-card">
-                        <div class="card-head"><h3 class="card-title"><span>Macro distribution</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
+                        <div class="card-head"><h3 class="card-title"><span>Macro Balance</span></h3><span class="small muted" id="ins-split-range">average, last 7 days</span></div>
                         <div class="flex items-center gap-4">
                             <div class="shrink-0" id="ins-split-donut" style="width:86px;height:86px"></div>
                             <div class="legend flex-1">
@@ -727,7 +727,7 @@
                     </div>
 
                     <div class="card" id="ins-protein-card">
-                        <div class="card-head"><h3 class="card-title"><span>Protein intake</span></h3><span class="small muted" id="ins-protein-target">target 150 g</span></div>
+                        <div class="card-head"><h3 class="card-title"><span>Daily Protein</span></h3><span class="small muted" id="ins-protein-target">goal 150 g</span></div>
                         <div class="chart-kpis" id="ins-protein-kpis"></div>
                         <div class="chart" id="ins-protein-chart"></div>
                     </div>
@@ -735,61 +735,103 @@
                     <div class="card span-full insights-card" id="nutrition-insights-card">
                         <div class="card-head insights-card-head">
                             <div class="min-w-0">
-                                <h3 class="card-title"><span>Nutrition Insights</span></h3>
-                                <p class="tiny muted mt-0.5">Key takeaways from your recent logs</p>
+                                <h3 class="card-title"><span>Smart Takeaways</span></h3>
+                                <p class="tiny muted mt-0.5">Helpful tips from your recent meals</p>
                             </div>
                             <span class="insights-count-pill num hidden" id="nutrition-insights-count"></span>
                         </div>
                         <div id="nutrition-insights-list" class="daily-insights-list"></div>
                         <button type="button" id="nutrition-insights-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleNutritionInsightsExpanded()" aria-expanded="false" aria-controls="nutrition-insights-list">
-                            <span id="nutrition-insights-toggle-text">Show more insights</span>
+                            <span id="nutrition-insights-toggle-text">Show more tips</span>
                             <span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
                         </button>
                     </div>
 
                     <div class="card span-full" id="ins-tdee-card">
                         <div class="card-head">
-                            <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Adaptive Expenditure (TDEE)</span></h3>
-                            <span class="badge" id="ins-tdee-confidence">Calibrating</span>
+                            <div class="min-w-0">
+                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Daily Calorie Burn</span></h3>
+                                <p class="tiny muted mt-0.5">Learns how many calories your body burns each day</p>
+                            </div>
+                            <span class="badge" id="ins-tdee-confidence">Learning</span>
                         </div>
                         <div id="ins-checkin-banner" class="coaching-banner hidden">
                             <div class="min-w-0 flex-1">
-                                <b class="small block">Weekly coaching check-in ready</b>
-                                <span class="tiny muted">Adjust daily targets based on empirical intake and trend weight.</span>
+                                <b class="small block">Weekly target check-in ready</b>
+                                <span class="tiny muted">Update your daily calorie &amp; macro goals based on your recent meals and weight trend.</span>
                             </div>
                             <div class="coaching-banner-actions">
-                                <button type="button" class="btn btn-primary btn-sm" onclick="acceptCoachingCheckIn()">Accept update</button>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="acceptCoachingCheckIn()">Update goals</button>
                                 <button type="button" class="btn btn-soft btn-sm" onclick="dismissCoachingCheckIn()">Dismiss</button>
                             </div>
                         </div>
                         <div class="chart-kpis" id="ins-tdee-kpis"></div>
                         <div class="chart" id="ins-tdee-chart"></div>
-                        <p class="small muted mt-2" id="ins-tdee-note">Back-calculated from your logged calories and smoothed scale trend.</p>
+                        <p class="small muted mt-2" id="ins-tdee-note">Learned from your logged meals and weight trend.</p>
                     </div>
 
-                    <div class="card span-full" id="ins-averages-card">
+                    <div class="card span-full micro-advisor-card" id="ins-micro-advisor-card">
                         <div class="card-head">
-                            <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/><path d="M7 14h.01"/><path d="M17 18h.01"/></svg><span>Weekly &amp; Monthly Nutritional Averages</span></h3>
-                            <span class="small muted" id="ins-averages-sub">Logged days compared to targets</span>
+                            <div class="min-w-0">
+                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span id="ins-micro-advisor-title">Vitamins &amp; Minerals (7D)</span></h3>
+                                <p class="small muted mt-0.5" id="micro-score-sub">How well your meals cover 25 essential nutrients</p>
+                            </div>
+                            <div class="micro-score-pill">
+                                <b class="num" id="micro-score-value">0%</b>
+                                <span>Score</span>
+                            </div>
                         </div>
-                        <div class="overflow-x-auto">
-                            <table class="table averages-table">
-                                <thead>
-                                    <tr>
-                                        <th>Nutrient</th>
-                                        <th class="text-right">Range</th>
-                                        <th class="text-right">7D</th>
-                                        <th class="text-right">30D</th>
-                                        <th class="text-right">Goal</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="ins-averages-tbody"></tbody>
-                            </table>
+                        <div class="micro-status-strip" id="micro-status-strip" role="group" aria-label="Filter vitamins and minerals by status">
+                            <button type="button" class="micro-stat-pill is-ok" id="micro-filter-ok" onclick="toggleMicroBarsFilter('ok')" aria-pressed="false"><b id="micro-met-count">0</b> on track</button>
+                            <button type="button" class="micro-stat-pill is-low" id="micro-filter-low" onclick="toggleMicroBarsFilter('low')" aria-pressed="false"><b id="micro-low-count">0</b> low</button>
+                            <button type="button" class="micro-stat-pill is-ul" id="micro-filter-ul" onclick="toggleMicroBarsFilter('ul')" aria-pressed="false"><b id="micro-ul-count">0</b> too high</button>
+                        </div>
+                        <div id="micro-bars-grid" class="micro-bars-grid"></div>
+                        <button type="button" id="micro-bars-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleMicroBarsExpanded()" aria-expanded="false" aria-controls="micro-bars-grid">
+                            <span id="micro-bars-toggle-text">Show all vitamins &amp; minerals</span>
+                            <span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                        </button>
+                        <div class="micro-gaps-section" id="micro-gaps-section">
+                            <div class="micro-gaps-head" id="micro-gaps-head">
+                                <h4>Easy foods to fill gaps</h4>
+                                <span class="tiny muted">Tap + to log</span>
+                            </div>
+                            <div id="micro-gaps-list" class="micro-gaps-list"></div>
+                            <button type="button" id="micro-gaps-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleMicroGapsExpanded()" aria-expanded="false" aria-controls="micro-gaps-list">
+                                <span id="micro-gaps-toggle-text">Show more nutrient gaps</span>
+                                <span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                            </button>
                         </div>
                     </div>
 
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span>Eaten vs burned</span></h3><span class="small muted">finished days</span></div>
+                    <div class="card span-full nut-collapsible-card is-collapsed" id="ins-averages-card">
+                        <button type="button" class="nut-collapse-head" id="ins-averages-toggle" onclick="toggleNutritionCard('ins-averages-card')" aria-expanded="false" aria-controls="ins-averages-body">
+                            <div class="nut-collapse-title-wrap">
+                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/><path d="M7 14h.01"/><path d="M17 18h.01"/></svg><span>Nutrient Averages</span></h3>
+                                <span class="tiny muted nut-collapse-sub" id="ins-averages-sub">7D &amp; 30D averages vs goals</span>
+                            </div>
+                            <span class="nut-collapse-chev" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                        </button>
+                        <div id="ins-averages-body" class="nut-collapse-body hidden">
+                            <div class="overflow-x-auto">
+                                <table class="table averages-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Nutrient</th>
+                                            <th class="text-right">Range</th>
+                                            <th class="text-right">7D</th>
+                                            <th class="text-right">30D</th>
+                                            <th class="text-right">Goal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ins-averages-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card" id="ins-bal-card">
+                        <div class="card-head"><h3 class="card-title"><span>Eaten vs Burned</span></h3><span class="small muted" id="ins-bal-sub">completed days</span></div>
                         <div class="chart-kpis" id="ins-bal-kpis"></div>
                         <div class="chart" id="ins-bal-chart"></div>
                         <div class="chart-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span></div>
@@ -800,51 +842,32 @@
                         <div class="chart" id="ins-steps-chart"></div>
                     </div>
 
-                    <div class="card">
-                        <div class="card-head"><h3 class="card-title"><span id="weekly-report-title">Last 7 days</span></h3><span class="small muted">summary</span></div>
-                        <div class="detail-list" id="weekly-report"></div>
-                    </div>
-
-                    <div class="card span-full micro-advisor-card" id="ins-micro-advisor-card">
-                        <div class="card-head">
-                            <div class="min-w-0">
-                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span id="ins-micro-advisor-title">7-Day Micronutrient Completeness</span></h3>
-                                <p class="small muted mt-0.5" id="micro-score-sub">Average RDA coverage across essential vitamins &amp; minerals</p>
+                    <div class="card nut-collapsible-card is-collapsed" id="ins-summary-card">
+                        <button type="button" class="nut-collapse-head" id="ins-summary-toggle" onclick="toggleNutritionCard('ins-summary-card')" aria-expanded="false" aria-controls="weekly-report">
+                            <div class="nut-collapse-title-wrap">
+                                <h3 class="card-title"><span id="weekly-report-title">Last 7 days</span></h3>
+                                <span class="tiny muted nut-collapse-sub" id="weekly-report-preview">Period summary</span>
                             </div>
-                            <div class="micro-score-pill">
-                                <b class="num" id="micro-score-value">0%</b>
-                                <span>Completeness</span>
-                            </div>
-                        </div>
-                        <div class="micro-status-strip" id="micro-status-strip" role="group" aria-label="Filter micronutrients by status">
-                            <button type="button" class="micro-stat-pill is-ok" id="micro-filter-ok" onclick="toggleMicroBarsFilter('ok')" aria-pressed="false"><b id="micro-met-count">0</b> met (≥80%)</button>
-                            <button type="button" class="micro-stat-pill is-low" id="micro-filter-low" onclick="toggleMicroBarsFilter('low')" aria-pressed="false"><b id="micro-low-count">0</b> low (&lt;70%)</button>
-                            <button type="button" class="micro-stat-pill is-ul" id="micro-filter-ul" onclick="toggleMicroBarsFilter('ul')" aria-pressed="false"><b id="micro-ul-count">0</b> over UL</button>
-                        </div>
-                        <div id="micro-bars-grid" class="micro-bars-grid"></div>
-                        <button type="button" id="micro-bars-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleMicroBarsExpanded()" aria-expanded="false" aria-controls="micro-bars-grid">
-                            <span id="micro-bars-toggle-text">Show all vitamins &amp; minerals</span>
-                            <span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                            <span class="nut-collapse-chev" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
                         </button>
-                        <div class="micro-gaps-section" id="micro-gaps-section">
-                            <div class="micro-gaps-head" id="micro-gaps-head">
-                                <h4>Quick foods to fill gaps</h4>
-                                <span class="tiny muted">Tap any food to log</span>
-                            </div>
-                            <div id="micro-gaps-list" class="micro-gaps-list"></div>
-                            <button type="button" id="micro-gaps-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleMicroGapsExpanded()" aria-expanded="false" aria-controls="micro-gaps-list">
-                                <span id="micro-gaps-toggle-text">Show more nutrient gaps</span>
-                                <span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
-                            </button>
-                        </div>
+                        <div class="detail-list nut-collapse-body hidden" id="weekly-report"></div>
                     </div>
 
-                    <div class="card">
-                        <div class="card-head">
-                            <h3 class="card-title"><span>Fasting</span></h3>
-                            <div class="flex items-center gap-2">
+                    <div class="card nut-collapsible-card is-collapsed" id="ins-fasting-card">
+                        <div class="nut-fast-compact-head">
+                            <button type="button" class="nut-collapse-head flex-1" id="ins-fasting-toggle" onclick="toggleNutritionCard('ins-fasting-card')" aria-expanded="false" aria-controls="ins-fasting-body">
+                                <div class="nut-collapse-title-wrap">
+                                    <h3 class="card-title"><span>Fasting Timer</span></h3>
+                                    <span class="tiny muted nut-collapse-sub" id="fasting-compact-summary">16:8 · Ready to start</span>
+                                </div>
+                                <span class="nut-collapse-chev" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+                            </button>
+                            <button type="button" id="fasting-quick-btn" class="btn btn-primary btn-sm shrink-0" onclick="toggleFastingState()">Start fast</button>
+                        </div>
+                        <div id="ins-fasting-body" class="nut-collapse-body hidden">
+                            <div class="flex items-center justify-end gap-2 mb-3">
                                 <button type="button" id="fasting-edit-start-btn" class="icon-btn hidden" onclick="editFastingStartTime()" aria-label="Edit fast start time" title="Edit start time"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
-                                <select id="fasting-target-select" onchange="changeFastingProtocol(this.value)" class="select" style="width:auto;min-height:38px;font-size:14px" aria-label="Fasting protocol">
+                                <select id="fasting-target-select" onchange="changeFastingProtocol(this.value)" class="select" style="width:auto;min-height:36px;font-size:13.5px" aria-label="Fasting protocol">
                                     <option value="14">14:10</option>
                                     <option value="16">16:8</option>
                                     <option value="18">18:6</option>
@@ -852,23 +875,23 @@
                                     <option value="24">24 h</option>
                                 </select>
                             </div>
-                        </div>
-                        <div class="fast-wrap">
-                            <div class="fast-ring">
-                                <svg viewBox="0 0 80 80" aria-hidden="true">
-                                    <defs><linearGradient id="grad-fast" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--fiber)"/><stop offset="1" style="stop-color:var(--ink-kcal)"/></linearGradient></defs>
-                                    <circle cx="40" cy="40" r="34" stroke="var(--surface-3)"/>
-                                    <circle id="fasting-progress-ring" cx="40" cy="40" r="34" stroke="url(#grad-fast)" stroke-dasharray="213.6" stroke-dashoffset="213.6" stroke-linecap="round" style="transition:stroke-dashoffset .5s"/>
-                                </svg>
-                                <div class="center"><span id="fasting-percent-display">0%</span></div>
+                            <div class="fast-wrap">
+                                <div class="fast-ring">
+                                    <svg viewBox="0 0 80 80" aria-hidden="true">
+                                        <defs><linearGradient id="grad-fast" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--fiber)"/><stop offset="1" style="stop-color:var(--ink-kcal)"/></linearGradient></defs>
+                                        <circle cx="40" cy="40" r="34" stroke="var(--surface-3)"/>
+                                        <circle id="fasting-progress-ring" cx="40" cy="40" r="34" stroke="url(#grad-fast)" stroke-dasharray="213.6" stroke-dashoffset="213.6" stroke-linecap="round" style="transition:stroke-dashoffset .5s"/>
+                                    </svg>
+                                    <div class="center"><span id="fasting-percent-display">0%</span></div>
+                                </div>
+                                <div class="flex-1 min-w-0 space-y-2">
+                                    <div><p class="small muted">Status</p><p id="fasting-status-text" class="font-outfit text-lg font-bold">Eating window</p></div>
+                                    <div><p class="small muted">Elapsed</p><p id="fasting-time-display" class="font-outfit text-lg font-bold num">00h 00m 00s</p></div>
+                                </div>
                             </div>
-                            <div class="flex-1 min-w-0 space-y-2">
-                                <div><p class="small muted">Status</p><p id="fasting-status-text" class="font-outfit text-lg font-bold">Eating window</p></div>
-                                <div><p class="small muted">Elapsed</p><p id="fasting-time-display" class="font-outfit text-lg font-bold num">00h 00m 00s</p></div>
-                            </div>
+                            <button type="button" id="fasting-toggle-btn" onclick="toggleFastingState()" class="btn btn-primary btn-block mt-4">Start fast</button>
+                            <div id="fasting-history-list" class="detail-list mt-3"></div>
                         </div>
-                        <button type="button" id="fasting-toggle-btn" onclick="toggleFastingState()" class="btn btn-primary btn-block mt-4">Start fast</button>
-                        <div id="fasting-history-list" class="detail-list mt-3"></div>
                     </div>
                 </div>
             </section>
@@ -974,7 +997,7 @@
                     <div class="card span-full" id="measurements-card">
                         <div class="card-head">
                             <div class="min-w-0">
-                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg><span>Body circumference &amp; Navy body fat</span></h3>
+                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg><span>Body Measurements &amp; Body Fat</span></h3>
                                 <p class="tiny muted mt-0.5">U.S. Navy body-fat %, lean mass &amp; waist-to-height ratio</p>
                             </div>
                         </div>
@@ -1051,7 +1074,7 @@
                     <div class="card span-full space-y-3" id="lift-tracker-card">
                         <div class="card-head">
                             <div class="min-w-0">
-                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>Key Lifts &amp; Estimated 1RM</span></h3>
+                                <h3 class="card-title"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>Strength Lifts &amp; Max Estimate</span></h3>
                                 <p class="tiny muted mt-0.5">Auto Epley 1RM, PR badges &amp; strength-to-bodyweight ratio</p>
                             </div>
                         </div>
@@ -1815,7 +1838,7 @@
 
             <section class="settings-section">
                 <h3><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg><span>Calculate my targets</span></h3>
-                <p class="small muted">Estimates calories with the Mifflin–St Jeor equation, then distributes protein, fat, carbs, and fiber according to your goal and diet style.</p>
+                <p class="small muted">Estimates your daily calories from your body stats and activity level, then balances protein, carbs, fat, and fiber for your goal.</p>
                 <div class="grid-2">
                     <div class="field"><label for="settings-profile-sex">Sex</label><select id="settings-profile-sex" class="select"><option value="male">Male</option><option value="female">Female</option></select></div>
                     <div class="field"><label for="settings-profile-age">Age</label><input type="number" id="settings-profile-age" min="13" max="100" inputmode="numeric" class="input"></div>
@@ -2000,6 +2023,12 @@
                     <input id="label-portion-amount" type="number" inputmode="decimal" min="0.01" step="any" required oninput="previewDiaryPortion()" class="input">
                     <select id="label-portion-unit-select" class="select" onchange="onDiaryUnitChange()" aria-label="Portion unit"></select>
                     <button type="button" class="stepper" onclick="stepDiaryPortion(1)" aria-label="Increase portion">+</button>
+                </div>
+                <div class="portion-quick-chips" id="label-portion-presets" role="group" aria-label="Quick portion presets">
+                    <button type="button" class="chip" onclick="applyDiaryPortionMultiplier(0.5)">½×</button>
+                    <button type="button" class="chip" onclick="applyDiaryPortionMultiplier(1)">1×</button>
+                    <button type="button" class="chip" onclick="applyDiaryPortionMultiplier(1.5)">1.5×</button>
+                    <button type="button" class="chip" onclick="applyDiaryPortionMultiplier(2)">2×</button>
                 </div>
                 <p id="label-portion-error" role="status" class="small" style="color:var(--danger)"></p>
             </form>

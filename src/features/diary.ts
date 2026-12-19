@@ -692,7 +692,7 @@ function renderAll(): void {
     if (ledgerProEl) {
         ledgerProEl.innerText = totals.itemCount > 0
             ? `Protein timing: ${proteinHitMeals} of 4 meals ≥ 25g P · ${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`
-            : 'Type a meal above or press ⌘K to log in seconds.';
+            : 'Tap + Add on any meal, scan a barcode, or type what you ate above.';
     }
 
     // Rings + calorie equation
@@ -1135,7 +1135,7 @@ function buildNutritionInsights(
 
 let nutritionInsightsExpanded = false;
 let lastNutritionInsightsItems: ActionableInsightItem[] = [];
-const NUTRITION_INSIGHTS_PREVIEW_LIMIT = 3;
+const NUTRITION_INSIGHTS_PREVIEW_LIMIT = 2;
 
 function insightIconNameFor(item: ActionableInsightItem): string {
     const badgeLower: string = String(item.badge || '').toLowerCase();
@@ -1186,8 +1186,8 @@ function renderInsightsListInto(containerId: string, items: ActionableInsightIte
             if (toggleText) {
                 const hiddenCount: number = Math.max(0, total - NUTRITION_INSIGHTS_PREVIEW_LIMIT);
                 toggleText.innerText = nutritionInsightsExpanded
-                    ? 'Show fewer insights'
-                    : `Show ${hiddenCount} more insight${hiddenCount === 1 ? '' : 's'}`;
+                    ? 'Show fewer tips'
+                    : `Show ${hiddenCount} more tip${hiddenCount === 1 ? '' : 's'}`;
             }
         }
     }
@@ -2623,6 +2623,20 @@ function stepDiaryPortion(direction: number): void {
     const step: number = option.step > 0 ? option.step : 1;
     const cur: number = Number(input.value) || 0;
     const next: number = Math.max(step, Math.round((cur + direction * step) / step) * step);
+    input.value = formatAmount(next);
+    previewDiaryPortion();
+}
+
+function applyDiaryPortionMultiplier(mult: number): void {
+    if (!activeDiaryPortion) return;
+    const option: PortionOption = currentDiaryPortionOption();
+    const input: any = domEl('label-portion-amount');
+    if (!input) return;
+    const baseAmt: number =
+        option.defaultAmount > 0
+            ? option.defaultAmount
+            : Number(activeDiaryPortion.food.servingSize) || 1;
+    const next: number = Math.max(0.1, Math.round(baseAmt * mult * 100) / 100);
     input.value = formatAmount(next);
     previewDiaryPortion();
 }

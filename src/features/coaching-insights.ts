@@ -219,13 +219,13 @@ function dailySeries(days: number, endKey: string = insightsEndDateKey()): Daily
 function coachingConfidenceLabel(conf: CoachingConfidence): string {
     switch (conf) {
         case 'high':
-            return 'High confidence';
+            return 'High accuracy';
         case 'medium':
-            return 'Medium confidence';
+            return 'Good estimate';
         case 'low':
-            return 'Low confidence';
+            return 'Early estimate';
         default:
-            return 'Calibrating';
+            return 'Learning';
     }
 }
 
@@ -380,9 +380,9 @@ function renderTodayCoachingCard(): void {
     if (subEl) {
         if (report.confidence === 'calibrating') {
             if (report.loggedDays === 0 && report.weighInCount === 0) {
-                subEl.innerText = 'Log food & weight to calibrate your expenditure';
+                subEl.innerText = 'Log meals & weight to learn your daily burn';
             } else {
-                subEl.innerText = `Calibrating · ${Math.min(report.loggedDays, 4)}/4 food days, ${Math.min(report.weighInCount, 2)}/2 weigh-ins`;
+                subEl.innerText = `Learning your burn · ${Math.min(report.loggedDays, 4)}/4 food days, ${Math.min(report.weighInCount, 2)}/2 weigh-ins`;
             }
         } else {
             const confLabel: string = coachingConfidenceLabel(report.confidence);
@@ -396,7 +396,7 @@ function renderTodayCoachingCard(): void {
     }
 
     if (acceptBtn && showCheckIn) {
-        acceptBtn.innerText = `Apply ${fmt(report.recommended.calories)} kcal`;
+        acceptBtn.innerText = `Use ${fmt(report.recommended.calories)} kcal`;
     }
     if (actionsEl) {
         actionsEl.classList.toggle('hidden', !showCheckIn);
@@ -424,6 +424,13 @@ function renderAdaptiveInsightsCard(): void {
     if (bannerEl) {
         bannerEl.classList.toggle('hidden', !showCheckIn);
     }
+    const burnPill: any =
+        typeof document !== 'undefined' && typeof document.querySelector === 'function'
+            ? document.querySelector('#nutrition-jump-strip [data-jump="ins-tdee-card"]')
+            : null;
+    if (burnPill && burnPill.classList) {
+        burnPill.classList.toggle('has-checkin-dot', showCheckIn);
+    }
 
     const kpisEl: HTMLElement | null = byId('ins-tdee-kpis');
     if (kpisEl) {
@@ -434,23 +441,23 @@ function renderAdaptiveInsightsCard(): void {
             {
                 value: fmt(report.estimatedTdee),
                 unit: 'kcal',
-                label: 'estimated TDEE',
+                label: 'daily burn',
                 tone: 'var(--ai)'
             },
             {
                 value: fmt(report.baselineTdee),
                 unit: 'kcal',
-                label: 'formula TDEE'
+                label: 'profile estimate'
             },
             {
                 value: hasRate ? `${rateSign}${Math.abs(rateVal).toFixed(2)}` : '—',
                 unit: hasRate ? `${unit}/wk` : undefined,
-                label: 'weekly trend rate'
+                label: 'weight change'
             },
             {
                 value: fmt(report.recommended.calories),
                 unit: 'kcal',
-                label: 'recommended target',
+                label: 'suggested goal',
                 tone: 'var(--ink-kcal)'
             }
         ]);
@@ -459,7 +466,7 @@ function renderAdaptiveInsightsCard(): void {
     const chartEl: HTMLElement | null = byId('ins-tdee-chart');
     if (chartEl) {
         if (report.loggedDays < 4 || report.weighInCount < 2 || report.series.length < 2) {
-            const msg: string = `Calibrating (${Math.min(report.loggedDays, 4)}/4 complete food days, ${Math.min(report.weighInCount, 2)}/2 weigh-ins across 4+ days). Keep logging daily meals and scale weight to unlock your expenditure curve.`;
+            const msg: string = `Still learning (${Math.min(report.loggedDays, 4)}/4 food days, ${Math.min(report.weighInCount, 2)}/2 weigh-ins). Keep logging meals and weight to unlock your personal burn chart.`;
             chartEl.innerHTML = chartEmpty('activity', msg);
         } else {
             const windowDays: number = Math.max(7, appState.insightsRange || 7);
@@ -472,7 +479,7 @@ function renderAdaptiveInsightsCard(): void {
                     key: pt.date,
                     date: pt.date,
                     label: `${d.getMonth() + 1}/${d.getDate()}`,
-                    title: `${formatDateShort(pt.date)} · Est. TDEE ${fmt(pt.tdee)} kcal${hasIntake ? ` · Eaten ${fmt(pt.intake)} kcal` : ''}`,
+                    title: `${formatDateShort(pt.date)} · Daily burn ${fmt(pt.tdee)} kcal${hasIntake ? ` · Eaten ${fmt(pt.intake)} kcal` : ''}`,
                     raw: hasIntake ? pt.intake : null,
                     value: hasIntake ? pt.intake : NaN,
                     trend: pt.tdee
@@ -489,7 +496,7 @@ function renderAdaptiveInsightsCard(): void {
                 areaOpacity: 0.11,
                 fill: true,
                 goal: report.baselineTdee,
-                goalLabel: 'Formula',
+                goalLabel: 'Estimate',
                 onTap: 'selectInsightsDay'
             };
             chartEl.innerHTML = lineChartSvg(cfg as unknown as LineChartOptions);
@@ -500,18 +507,18 @@ function renderAdaptiveInsightsCard(): void {
     if (noteEl) {
         const skippedNote: string =
             report.partialDaysSkipped > 0
-                ? ` Skipped ${report.partialDaysSkipped} partial day${report.partialDaysSkipped === 1 ? '' : 's'} (< 500 kcal) so incomplete logs never skew your expenditure.`
+                ? ` Skipped ${report.partialDaysSkipped} light day${report.partialDaysSkipped === 1 ? '' : 's'} (< 500 kcal) so incomplete logs don't skew your estimate.`
                 : '';
         if (report.confidence === 'calibrating') {
-            noteEl.innerText = `Anchored to your Mifflin–St Jeor baseline (${fmt(report.baselineTdee)} kcal) until at least 4 complete food days and 2 weigh-ins are logged.${skippedNote}`;
+            noteEl.innerText = `Using your profile estimate (${fmt(report.baselineTdee)} kcal/day) while MacroFlow learns your real burn — log 4 food days and 2 weigh-ins to personalize it.${skippedNote}`;
         } else {
             const diff: number = report.deltaFromBaseline;
             const diffText: string =
                 diff === 0
-                    ? 'matches formula baseline'
-                    : `${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} kcal vs formula`;
+                    ? 'matches your profile estimate'
+                    : `${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} kcal vs profile estimate`;
             const rec: AdaptiveRecommendedTargets = report.recommended;
-            noteEl.innerText = `Back-calculated from ${report.loggedDays} logged food days and ${report.weighInCount} weigh-ins (${diffText}). Recommended split: ${rec.protein}g P · ${rec.carbs}g C · ${rec.fats}g F.${skippedNote}`;
+            noteEl.innerText = `Learned from ${report.loggedDays} food days and ${report.weighInCount} weigh-ins (${diffText}). Suggested daily split: ${rec.protein}g protein · ${rec.carbs}g carbs · ${rec.fats}g fat.${skippedNote}`;
         }
     }
 }
@@ -612,6 +619,7 @@ function renderDashboardTab(): void {
     renderWeeklyReport();
     renderInsightsCharts();
     renderFastingUI();
+    applyNutritionSectionFilter(false);
 }
 
 interface InsightsWindowInfo {
@@ -727,17 +735,113 @@ function renderNutritionPageInsights(): void {
     renderInsightsListInto('nutrition-insights-list', [...baseItems, ...patternItems].slice(0, 6));
 }
 
-function scrollToNutritionSection(targetId: string): void {
+let activeNutritionSection: 'charts' | 'tips' | 'burn' | 'vitamins' = 'charts';
+
+const NUTRITION_SECTION_CARDS: Record<'charts' | 'tips' | 'burn' | 'vitamins', readonly string[]> = {
+    charts: ['ins-calories-card', 'ins-macro-split-card', 'ins-protein-card', 'ins-averages-card', 'ins-fasting-card'],
+    tips: ['nutrition-insights-card', 'ins-summary-card'],
+    burn: ['ins-tdee-card', 'ins-bal-card', 'ins-steps-card'],
+    vitamins: ['ins-micro-advisor-card']
+};
+
+const NUTRITION_TARGET_TO_SECTION: Record<string, 'charts' | 'tips' | 'burn' | 'vitamins'> = {
+    'ins-calories-card': 'charts',
+    'ins-macro-split-card': 'charts',
+    'ins-protein-card': 'charts',
+    'ins-averages-card': 'charts',
+    'ins-fasting-card': 'charts',
+    'nutrition-insights-card': 'tips',
+    'ins-summary-card': 'tips',
+    'ins-tdee-card': 'burn',
+    'ins-bal-card': 'burn',
+    'ins-steps-card': 'burn',
+    'ins-micro-advisor-card': 'vitamins'
+};
+
+const NUTRITION_SECTION_JUMP_TARGET: Record<'charts' | 'tips' | 'burn' | 'vitamins', string> = {
+    charts: 'ins-calories-card',
+    tips: 'nutrition-insights-card',
+    burn: 'ins-tdee-card',
+    vitamins: 'ins-micro-advisor-card'
+};
+
+function applyNutritionSectionFilter(animatePill: boolean = false): void {
+    const visibleSet = new Set<string>(NUTRITION_SECTION_CARDS[activeNutritionSection] || NUTRITION_SECTION_CARDS.charts);
+    Object.values(NUTRITION_SECTION_CARDS).forEach((ids: readonly string[]): void => {
+        ids.forEach((id: string): void => {
+            const el: any = domEl(id);
+            if (!el || !el.classList) return;
+            el.classList.toggle('nut-sec-hidden', !visibleSet.has(id));
+        });
+    });
+
+    const activeJump: string = NUTRITION_SECTION_JUMP_TARGET[activeNutritionSection];
     const strip: any = domEl('nutrition-jump-strip');
     if (strip && typeof strip.querySelectorAll === 'function') {
         Array.from(strip.querySelectorAll('.nutrition-jump-pill')).forEach((btn: any): void => {
-            const match: boolean = btn.getAttribute?.('data-jump') === targetId;
+            const match: boolean = btn.getAttribute?.('data-jump') === activeJump;
             btn.classList?.toggle('is-active', match);
+            btn.setAttribute?.('aria-pressed', String(match));
         });
+        if (typeof syncLiquidGlassSeg === 'function') {
+            syncLiquidGlassSeg(strip, animatePill);
+        }
+    }
+}
+
+function toggleNutritionCard(cardId: string, forceOpen?: boolean): void {
+    const card: any = domEl(cardId);
+    if (!card) return;
+    const isCollapsed: boolean = card.classList?.contains('is-collapsed') ?? true;
+    const nextOpen: boolean = typeof forceOpen === 'boolean' ? forceOpen : isCollapsed;
+    card.classList?.toggle('is-collapsed', !nextOpen);
+    card.classList?.toggle('is-expanded', nextOpen);
+    const bodyMap: Record<string, string> = {
+        'ins-averages-card': 'ins-averages-body',
+        'ins-summary-card': 'weekly-report',
+        'ins-fasting-card': 'ins-fasting-body'
+    };
+    const toggleMap: Record<string, string> = {
+        'ins-averages-card': 'ins-averages-toggle',
+        'ins-summary-card': 'ins-summary-toggle',
+        'ins-fasting-card': 'ins-fasting-toggle'
+    };
+    const body: any = bodyMap[cardId] ? domEl(bodyMap[cardId]) : null;
+    if (body) body.classList?.toggle('hidden', !nextOpen);
+    const btn: any = toggleMap[cardId] ? domEl(toggleMap[cardId]) : null;
+    if (btn && typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-expanded', String(nextOpen));
+    }
+}
+
+function scrollToNutritionSection(targetId: string): void {
+    const mapped: 'charts' | 'tips' | 'burn' | 'vitamins' | undefined = NUTRITION_TARGET_TO_SECTION[targetId];
+    const isSectionSwitch: boolean = Boolean(mapped && NUTRITION_SECTION_JUMP_TARGET[mapped] === targetId);
+    if (mapped) {
+        const changed: boolean = mapped !== activeNutritionSection;
+        activeNutritionSection = mapped;
+        applyNutritionSectionFilter(true);
+        if (changed && mapped === 'burn') {
+            renderAdaptiveInsightsCard();
+            renderInsightsCharts();
+            applyNutritionSectionFilter(false);
+        } else if (changed && mapped === 'charts') {
+            renderInsightsCharts();
+            applyNutritionSectionFilter(false);
+        }
     }
     const target: any = domEl(targetId);
+    if (target && target.classList?.contains('is-collapsed')) {
+        toggleNutritionCard(targetId, true);
+    }
     if (target && typeof target.scrollIntoView === 'function') {
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (isSectionSwitch && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const ws: any = document.querySelector('.app-workspace');
+        if (ws && typeof ws.scrollTop === 'number') {
+            ws.scrollTop = 0;
+        }
     }
 }
 
@@ -795,7 +899,10 @@ function renderNutritionalAveragesCard(win: InsightsWindowInfo): void {
 
     const subEl = byId('ins-averages-sub');
     if (subEl) {
-        subEl.innerText = `${sel.loggedDays} logged day${sel.loggedDays === 1 ? '' : 's'} in ${win.rangeLabel}`;
+        subEl.innerText =
+            sel.loggedDays > 0
+                ? `Avg ${sel.kcal.toLocaleString('en-US')} kcal · ${sel.protein}g protein (${sel.loggedDays}d)`
+                : `7D & 30D averages vs goals`;
     }
 
     const rows: [string, string, string, string, string, string][] = [
@@ -935,13 +1042,13 @@ function renderInsightsCharts(): void {
             {
                 value: logged.length ? fmt(avg(logged, 'kcal')) : '—',
                 unit: logged.length ? 'kcal' : undefined,
-                label: 'avg per logged day',
+                label: 'daily avg',
                 tone: 'var(--ink-kcal)'
             },
             {
                 value: onTarget,
                 unit: `/ ${logged.length}`,
-                label: 'days within 10%'
+                label: 'days on target'
             },
             {
                 value: logged.length,
@@ -975,9 +1082,11 @@ function renderInsightsCharts(): void {
     const balance: DailySeriesEntry[] = series.filter((d: DailySeriesEntry): boolean =>
         Boolean(d.burned && d.kcal > 0 && d.key < today)
     );
+    const balCardEl: HTMLElement | null = byId('ins-bal-card');
     const balEl: HTMLElement | null = byId('ins-bal-chart');
     const balKpisEl: HTMLElement | null = byId('ins-bal-kpis');
     byId('ins-bal-legend')?.classList.toggle('hidden', !balance.length);
+    if (balCardEl) balCardEl.classList.toggle('is-bal-empty', !balance.length);
 
     if (balance.length) {
         const net: number = avg(balance, 'kcal') - avg(balance, 'burned');
@@ -1029,18 +1138,17 @@ function renderInsightsCharts(): void {
     } else {
         if (balKpisEl) balKpisEl.innerHTML = '';
         if (balEl) {
-            balEl.innerHTML = chartEmpty(
-                'heart-pulse',
-                'See calories eaten next to calories burned once burn data arrives from Apple Health (Google Health, Fitbit) or an import.',
-                `<button type="button" class="btn btn-soft btn-sm" onclick="syncFromAppleHealth()">${svgIcon('apple')}<span>Sync Apple Health</span></button>`
-            );
+            balEl.innerHTML = `<div class="bal-compact-prompt">
+                <span class="tiny muted flex-1 min-w-0">Connect Health / Fitbit to compare calories eaten vs burned.</span>
+                <button type="button" class="btn btn-soft btn-sm shrink-0" onclick="syncFromAppleHealth()">${svgIcon('heart-pulse')}<span>Sync</span></button>
+            </div>`;
         }
     }
 
     // 3. Protein
     const proteinTarget: number = appState.targets.protein || 150;
     const proteinTargetEl: HTMLElement | null = byId('ins-protein-target');
-    if (proteinTargetEl) proteinTargetEl.innerText = `target ${proteinTarget} g`;
+    if (proteinTargetEl) proteinTargetEl.innerText = `goal ${proteinTarget} g`;
     const proteinEl: HTMLElement | null = byId('ins-protein-chart');
     const hit: number = logged.filter(
         (d: DailySeriesEntry): boolean => d.protein >= proteinTarget * 0.9
@@ -1051,13 +1159,13 @@ function renderInsightsCharts(): void {
             {
                 value: logged.length ? fmt(avg(logged, 'protein')) : '—',
                 unit: logged.length ? 'g' : undefined,
-                label: 'avg per logged day',
+                label: 'daily avg',
                 tone: 'var(--protein)'
             },
             {
                 value: hit,
                 unit: `/ ${logged.length}`,
-                label: 'days at 90%+ of target'
+                label: 'days hit goal'
             }
         ]);
     }
@@ -1226,13 +1334,20 @@ function renderWeeklyReport(): void {
 
     const r: WeeklyReportSummary = weeklyReport(endKey, days);
     const fmt = (n: number | null | undefined): string => Number(n || 0).toLocaleString('en-US');
+    const previewEl: HTMLElement | null = byId('weekly-report-preview');
+    if (previewEl) {
+        previewEl.innerText =
+            r.daysLogged > 0
+                ? `${r.daysLogged}/${r.days} days logged · ${fmt(r.avgCalories)} avg kcal`
+                : 'No days logged yet';
+    }
     const rows: [string, string][] = [
         ['Days logged', `${r.daysLogged} of ${r.days}`],
         [
             'Average intake',
             r.daysLogged ? `${fmt(r.avgCalories)} kcal <span class="faint">/ ${fmt(r.avgGoal)} goal</span>` : '—'
         ],
-        ['Days within 10% of goal', r.daysLogged ? `${r.onTarget}` : '—'],
+        ['Days on target', r.daysLogged ? `${r.onTarget}` : '—'],
         [
             'Average protein',
             r.daysLogged ? `${r.avgProtein} g <span class="faint">/ ${appState.targets.protein} g</span>` : '—'
@@ -1374,6 +1489,9 @@ function renderFastingUI(): void {
     const pTime = byId('fasting-time-display');
     const toggleBtn = byId('fasting-toggle-btn');
     const insEditBtn = byId('fasting-edit-start-btn');
+    const compactSub = byId('fasting-compact-summary');
+    const quickBtn = byId('fasting-quick-btn');
+    const protoLabel = targetHours === 24 ? '24h' : `${targetHours}:${24 - targetHours}`;
 
     const todayBadge = byId('today-fasting-badge');
     const todayTime = byId('today-fasting-time');
@@ -1394,6 +1512,11 @@ function renderFastingUI(): void {
             toggleBtn.className = 'btn btn-primary btn-block mt-4';
         }
         if (insEditBtn) insEditBtn.classList.add('hidden');
+        if (compactSub) compactSub.innerText = `${protoLabel} · Ready to start`;
+        if (quickBtn) {
+            quickBtn.innerText = 'Start fast';
+            quickBtn.className = 'btn btn-primary btn-sm shrink-0';
+        }
 
         if (todayBadge) {
             todayBadge.innerText = 'Eating window';
@@ -1412,6 +1535,12 @@ function renderFastingUI(): void {
             toggleBtn.className = 'btn btn-soft btn-block mt-4';
         }
         if (insEditBtn) insEditBtn.classList.remove('hidden');
+        if (compactSub) compactSub.innerText = `${protoLabel} · Fasting now`;
+        if (quickBtn) {
+            quickBtn.innerText = 'End fast';
+            quickBtn.className = 'btn btn-soft btn-sm shrink-0';
+        }
+        toggleNutritionCard('ins-fasting-card', true);
 
         if (todayBtn) todayBtn.innerText = 'End fast';
         if (todayEditBtn) todayEditBtn.classList.remove('hidden');

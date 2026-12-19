@@ -1341,10 +1341,10 @@ function renderMicronutrientAdvisor(): void {
     if (titleEl) {
         titleEl.innerText =
             win.isCustom
-                ? `Custom (${rangeDays}d) Micronutrient Intake`
+                ? `Vitamins & Minerals (${rangeDays}d)`
                 : rangeDays === 1
-                  ? 'Daily Micronutrient Intake'
-                  : `${rangeDays}-Day Micronutrient Completeness`;
+                  ? "Today's Vitamins & Minerals"
+                  : `Vitamins & Minerals (${rangeDays}D)`;
     }
     const endDate: Date = parseLocalDate(win.endKey);
 
@@ -1447,7 +1447,7 @@ function renderMicronutrientAdvisor(): void {
 
     scoreEl.innerText = `${advice.completenessScore}%`;
     if (subEl) {
-        subEl.innerText = `Averaged across ${loggedDaysCount} logged day${loggedDaysCount === 1 ? '' : 's'} (25 essential vitamins & minerals)`;
+        subEl.innerText = `Based on ${loggedDaysCount} logged day${loggedDaysCount === 1 ? '' : 's'} · 25 essential nutrients`;
     }
 
     lastMicroGapItems = Array.isArray(advice.gaps) ? advice.gaps.slice() : [];
@@ -1529,10 +1529,10 @@ function renderMicroBarsSection(): void {
     if (!visible.length) {
         const label =
             microBarsFilter === 'ul'
-                ? 'No micronutrients are over the Upper Limit.'
+                ? 'No nutrients are above the safe daily limit.'
                 : microBarsFilter === 'low'
-                  ? 'No micronutrients are currently below 70%.'
-                  : 'No micronutrients match this filter yet.';
+                  ? 'Great job — no vitamins or minerals are running low.'
+                  : 'No nutrients match this filter yet.';
         barsEl.innerHTML = `<p class="small muted py-2">${label}</p>`;
         return;
     }
@@ -1540,11 +1540,11 @@ function renderMicroBarsSection(): void {
     barsEl.innerHTML = visible
         .map((r: MicroBarRow): string => {
             const fillW: number = Math.min(100, Math.max(2, r.pct));
-            const ulNote: string = r.ul ? ` · UL ${r.ul.toLocaleString('en-US')} ${r.unit}` : '';
-            const tip: string = `${r.name} | Avg ${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${r.unit} (${r.pct}% of target${ulNote})`;
+            const ulNote: string = r.ul ? ` · Limit ${r.ul.toLocaleString('en-US')} ${r.unit}` : '';
+            const tip: string = `${r.name} | Avg ${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${r.unit} (${r.pct}% of daily goal${ulNote})`;
             const statusTag: string =
                 r.status === 'ul'
-                    ? '<span class="mbar-tag is-ul">Over UL</span>'
+                    ? '<span class="mbar-tag is-ul">High</span>'
                     : r.status === 'low'
                       ? `<span class="mbar-tag is-low">${r.pct}%</span>`
                       : `<span class="mbar-tag is-ok">${r.pct}%</span>`;
@@ -1554,7 +1554,7 @@ function renderMicroBarsSection(): void {
                     ${statusTag}
                 </div>
                 <div class="micro-bar-track"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
-                <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">UL ${r.ul.toLocaleString('en-US')}</span>` : ''}</div>
+                <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">Max ${r.ul.toLocaleString('en-US')}</span>` : ''}</div>
             </div>`;
         })
         .join('');
@@ -1570,7 +1570,7 @@ function renderMicroGapsSection(): void {
     if (!lastMicroGapItems.length) {
         if (headEl) headEl.classList.add('hidden');
         if (toggleBtn) toggleBtn.classList.add('hidden');
-        listEl.innerHTML = `<p class="small" style="color:var(--brand)">All 25 essential micronutrients are averaging ≥80% of daily targets.</p>`;
+        listEl.innerHTML = `<p class="small" style="color:var(--brand)">All 25 essential vitamins &amp; minerals are on track (80%+ of daily goals).</p>`;
         return;
     }
 

@@ -483,3 +483,57 @@ test('v3.43.0 coaching check-in banner disappears immediately after Accept updat
     assert.equal(banner.classList.contains('hidden'), true, 'banner must hide after Accept update');
     assert.equal(todayActions.classList.contains('hidden'), true, 'today actions must hide after Accept update');
 });
+
+test('v3.44.0 user-friendliness: plain-English Nutrition tab, collapsible secondary cards, inline Today steppers & 1-tap portion chips', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // Plain-English headings instead of technical jargon
+    assert.match(html, />Daily Calorie Burn</);
+    assert.match(html, />Daily Burn</);
+    assert.match(html, />Macro Balance</);
+    assert.match(html, />Smart Takeaways</);
+    assert.doesNotMatch(html, /Adaptive Expenditure \(TDEE\)/);
+    assert.doesNotMatch(html, /empirical intake/);
+    assert.doesNotMatch(html, /Mifflin–St Jeor equation/);
+
+    // Inline mobile steppers, Quick Add meal pill & sticky Liquid Glass jump bar CSS
+    assert.match(css, /v3\.44\.0 USER-FRIENDLINESS/);
+    assert.match(css, /#tab-content-nutrition \.meal \.entry-steppers\s*\{\s*display:\s*inline-flex\s*!important/);
+    assert.match(css, /#tab-content-dashboard \.nutrition-jump-strip\s*\{[\s\S]*position:\s*sticky/);
+
+    // Collapsible secondary cards start collapsed in HTML, toggle open/closed cleanly, and fasting auto-expands when active
+    assert.match(html, /class="card span-full nut-collapsible-card is-collapsed" id="ins-averages-card"/);
+    assert.match(html, /class="card nut-collapsible-card is-collapsed" id="ins-summary-card"/);
+    assert.match(html, /class="card nut-collapsible-card is-collapsed" id="ins-fasting-card"/);
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("dashboard");');
+    const avgCard = a.document.getElementById('ins-averages-card');
+    const avgBody = a.document.getElementById('ins-averages-body');
+    a.run('toggleNutritionCard("ins-averages-card", true);');
+    assert.equal(avgCard.classList.contains('is-expanded'), true);
+    assert.equal(avgCard.classList.contains('is-collapsed'), false);
+    assert.equal(avgBody.classList.contains('hidden'), false);
+    a.run('toggleNutritionCard("ins-averages-card", false);');
+    assert.equal(avgCard.classList.contains('is-collapsed'), true);
+    assert.equal(avgBody.classList.contains('hidden'), true);
+
+    // 4-section focused Nutrition switcher isolates Charts / Daily Burn / Vitamins
+    assert.equal(a.document.getElementById('ins-tdee-card').classList.contains('nut-sec-hidden'), true);
+    a.run('scrollToNutritionSection("ins-tdee-card");');
+    assert.equal(a.document.getElementById('ins-tdee-card').classList.contains('nut-sec-hidden'), false);
+    assert.equal(a.document.getElementById('ins-calories-card').classList.contains('nut-sec-hidden'), true);
+    a.run('scrollToNutritionSection("ins-micro-advisor-card");');
+    assert.equal(a.document.getElementById('ins-micro-advisor-card').classList.contains('nut-sec-hidden'), false);
+    assert.equal(a.document.getElementById('ins-tdee-card').classList.contains('nut-sec-hidden'), true);
+
+    // 1-tap portion multiplier chip scales logged food amount cleanly
+    a.run(`
+        const f = { id: 'pf1', name: 'Oats', calories: 150, protein: 5, carbs: 27, fats: 3, servingSize: 40, servingUnit: 'g' };
+        appState.dailyLogs[appState.currentDate].meals.breakfast = [f];
+        openNutritionLabel(f, { date: appState.currentDate, meal: 'breakfast', id: 'pf1' });
+        applyDiaryPortionMultiplier(2);
+    `);
+    assert.equal(String(a.document.getElementById('label-portion-amount').value), '80');
+});
+
