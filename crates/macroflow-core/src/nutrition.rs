@@ -1040,6 +1040,15 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
     let c_100 = find_nutrient(&[1005]).max(0.0);
     let f_100 = find_nutrient(&[1004]).max(0.0);
     let fib_100 = find_nutrient(&[1079]).max(0.0);
+    let raw_sug_100 = find_nutrient(&[2000, 1063]).max(0.0);
+    let sug_100 = if raw_sug_100 > c_100 + 0.5 { c_100 } else { raw_sug_100 };
+    let add_sug_cap = if sug_100 > 0.0 { sug_100 } else { c_100 };
+    let raw_add_sug_100 = find_nutrient(&[1235]).max(0.0);
+    let add_sug_100 = if raw_add_sug_100 > add_sug_cap + 0.5 { add_sug_cap } else { raw_add_sug_100 };
+    let raw_sat_100 = find_nutrient(&[1258]).max(0.0);
+    let sat_100 = if raw_sat_100 > f_100 + 0.5 { f_100 } else { raw_sat_100 };
+    let desc_lower = val_to_str(fdc_food.get("description")).to_ascii_lowercase();
+    let na_100 = sanitize_sodium_per_100(&desc_lower, find_nutrient(&[1093]).max(0.0));
     let mut kcal_serving = find_nutrient(&[1008, 2047, 2048]) * scale;
     if kcal_serving <= 0.5 && (p_100 > 0.0 || c_100 > 0.0 || f_100 > 0.0) {
         let label_cal = fdc_food
@@ -1064,9 +1073,9 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
         "carbs": round1(c_100 * scale),
         "fats": round1(f_100 * scale),
         "fiber": round1(fib_100 * scale),
-        "sugar": round1(find_nutrient(&[2000, 1063]) * scale),
-        "addedSugar": round1(find_nutrient(&[1235]) * scale),
-        "saturatedFat": round1(find_nutrient(&[1258]) * scale),
+        "sugar": round1(sug_100 * scale),
+        "addedSugar": round1(add_sug_100 * scale),
+        "saturatedFat": round1(sat_100 * scale),
         "servingSize": size,
         "servingUnit": serving_unit,
         "store": store,
@@ -1091,7 +1100,7 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
             "magnesium": find_nutrient(&[1090]) * scale,
             "phosphorus": find_nutrient(&[1091]) * scale,
             "potassium": find_nutrient(&[1092]) * scale,
-            "sodium": find_nutrient(&[1093]) * scale,
+            "sodium": na_100 * scale,
             "zinc": find_nutrient(&[1095]) * scale,
             "selenium": find_nutrient(&[1103]) * scale,
             "copper": find_nutrient(&[1098]) * scale,
@@ -1622,6 +1631,16 @@ fn is_bogus_spoon_serving_label(label: &str, serving_qty: f64) -> bool {
 }
 
 fn is_alcohol_product_name(lower: &str) -> bool {
+    if has_ascii_phrase(
+        lower,
+        &[
+            "ginger ale", "ginger beer", "root beer", "non-alcoholic", "non alcoholic",
+            "alcohol-free", "alcohol free", "0.0%", "mocktail", "cream soda", "birch beer",
+            "peanut butter", "almond butter",
+        ],
+    ) {
+        return false;
+    }
     has_ascii_phrase(
         lower,
         &[
@@ -1630,23 +1649,91 @@ fn is_alcohol_product_name(lower: &str) -> bool {
             "stout", "ipa", "cocktail", "bourbon", "scotch", "cognac", "vermouth", "mezcal",
             "spritz", "seltzer", "aperitif", "biere", "bière", "vin", "cidre", "birra", "cerveza",
             "bier", "wein", "extract", "essence", "bitters", "vinegar", "kombucha", "blonde",
-            "baileys", "mirin", "sangria",
+            "baileys", "mirin", "sangria", "weissbier", "corona", "heineken", "budweiser",
+            "guinness",
         ],
     )
 }
 
 fn is_polyol_or_sweetener_name(lower: &str) -> bool {
-    has_ascii_phrase(
+    if has_ascii_phrase(
         lower,
         &[
             "sugar free", "sugar-free", "sans sucre", "zuckerfrei", "sin azucar", "sin azúcar",
             "erythritol", "xylitol", "sorbitol", "maltitol", "stevia", "monk fruit", "allulose",
             "tagatosa", "tagatose", "sweetener", "chewing gum", "gum", "mint", "mints", "pastille",
-            "lozenge", "keto", "low carb", "zero sugar", "no added sugar", "no sugar", "konjac",
-            "shirataki", "fiber one", "fibre one", "all-bran", "all bran", "david protein", "epg",
-            "pure via", "alusweet", "canderel",
+            "lozenge", "keto", "low carb", "zero sugar", "no sugar", "konjac", "shirataki",
+            "fiber one", "fibre one", "all-bran", "all bran", "david protein", "epg", "pure via",
+            "alusweet", "canderel",
+        ],
+    ) {
+        return true;
+    }
+    has_ascii_phrase(lower, &["no added sugar"])
+        && !has_ascii_phrase(
+            lower,
+            &[
+                "peanut butter", "almond butter", "cashew butter", "nut butter", "juice", "milk",
+                "oats", "oatmeal",
+            ],
+        )
+}
+
+fn is_salt_or_seasoning_name(lower: &str) -> bool {
+    has_ascii_phrase(
+        lower,
+        &[
+            "salt", "sel", "sal", "salz", "soy sauce", "sojasaus", "shoyu", "tamari", "kikkoman",
+            "teriyaki", "fish sauce", "nuoc mam", "miso", "gochujang", "bouillon", "broth",
+            "stock", "cube", "cubes", "knorr", "maggi", "bovril", "marmite", "vegemite", "vegeta",
+            "herbamare", "masala", "seasoning", "spice", "rub", "taco mix", "curry paste",
+            "pickle", "pickles", "achaar", "achar", "baking soda", "baking powder", "bicarbonate",
+            "levure", "natron", "anchovy", "anchovies", "amino", "aminos", "electrolyte",
+            "sweetener", "edulcorant", "tajin", "peri peri", "hot sauce", "tabasco", "sriracha",
+            "mustard", "kicap", "olives", "caper", "capers", "jerky", "salami", "prosciutto",
+            "bacon",
         ],
     )
+}
+
+fn is_low_sodium_drink_or_sweet_name(lower: &str) -> bool {
+    has_ascii_phrase(
+        lower,
+        &[
+            "water", "spring", "tea", "juice", "jugo", "nectar", "lemonade", "soda", "cola",
+            "sprite", "mountain dew", "schweppes", "energy", "hydration", "milk", "leche",
+            "almond", "oat drink", "soy", "yogurt", "yoghurt", "kefir", "jam", "mermelada",
+            "ghee", "oats", "rolled oats", "avena", "granola", "muesli", "fruit", "mango",
+            "puffs", "olive oil", "coconut oil", "sunflower oil", "canola oil", "avocado oil",
+        ],
+    )
+}
+
+fn sanitize_sodium_per_100(name_lower: &str, raw_mg: f64) -> f64 {
+    if !raw_mg.is_finite() || raw_mg <= 0.0 {
+        return 0.0;
+    }
+    let is_salt = is_salt_or_seasoning_name(name_lower);
+    let fixed = if raw_mg > 39_340.0 {
+        if is_salt && raw_mg <= 45_000.0 {
+            39_340.0
+        } else if raw_mg >= 100_000.0 || is_low_sodium_drink_or_sweet_name(name_lower) {
+            raw_mg / 1000.0
+        } else {
+            raw_mg / 100.0
+        }
+    } else if raw_mg > 5_000.0 && !is_salt {
+        if is_low_sodium_drink_or_sweet_name(name_lower) {
+            raw_mg / 1000.0
+        } else if raw_mg >= 10_000.0 {
+            raw_mg / 100.0
+        } else {
+            raw_mg / 10.0
+        }
+    } else {
+        raw_mg
+    };
+    js_round(fixed * 1000.0) / 1000.0
 }
 
 fn is_nut_butter_oil_or_sweet_name(lower: &str) -> bool {
@@ -1692,7 +1779,8 @@ fn high_density_dry_band(lower: &str) -> Option<(f64, f64)> {
         &[
             "peanut butter", "almond butter", "cashew butter", "nut butter", "nutella",
             "hazelnut spread", "tahini", "mayonnaise", "mayo", "almonds", "walnuts", "pecans",
-            "cashews", "pistachios", "peanuts", "hazelnuts", "macadamia",
+            "cashews", "pistachios", "peanuts", "hazelnuts", "macadamia", "mixed nuts",
+            "sunflower seeds", "pumpkin seeds", "chia seeds",
         ],
     ) {
         return Some((460.0, 760.0));
@@ -1704,9 +1792,10 @@ fn high_density_dry_band(lower: &str) -> Option<(f64, f64)> {
             "doritos", "pringles", "dark chocolate", "milk chocolate", "chocolate bar",
             "rolled oats", "instant oats", "oatmeal", "granola", "whey protein", "whey isolate",
             "protein powder", "crackers", "biscuit", "biscuits", "cookie", "cookies",
+            "spaghetti", "penne", "macaroni", "fusilli", "rigatoni", "manuka honey",
         ],
     ) {
-        return Some((320.0, 640.0));
+        return Some((300.0, 640.0));
     }
     None
 }
@@ -2134,6 +2223,11 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         String::new()
     };
 
+    // Guard F: Unconditional sub-macro physical bounds (sugar <= carbs, addedSugar <= sugar/carbs, satFat <= fats)
+    sug_val = sug_val.min(c_val);
+    add_sug_val = add_sug_val.min(if sug_val > 0.0 { sug_val } else { c_val });
+    sat_val = sat_val.min(f_val);
+
     let protein = round1(p_val);
     let carbs = round1(c_val);
     let fats = round1(f_val);
@@ -2142,6 +2236,17 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     let added_sugar = round1(add_sug_val);
     let saturated_fat = round1(sat_val);
     let net_carbs = round1((carbs - fiber).max(0.0));
+
+    // Guard G: Sanitize impossible mg-entered-as-g sodium in live OFF payloads
+    let mut micros = off_micros_per_100(n);
+    if let Some(m_obj) = micros.as_object_mut() {
+        if let Some(raw_na) = m_obj.get("sodium").and_then(|v| v.as_f64()) {
+            let safe_na = sanitize_sodium_per_100(&name_lower, raw_na);
+            if (safe_na - raw_na).abs() > 1e-6 {
+                m_obj.insert("sodium".to_string(), json!(safe_na));
+            }
+        }
+    }
 
     let mut out = json!({
         "name": if !name.is_empty() { name.clone() } else { format!("Product {}", code) },
@@ -2164,7 +2269,7 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
         "servingLabel": serving_label,
         "imageUrl": image_url,
         "sourceUrl": source_url,
-        "micros": off_micros_per_100(n),
+        "micros": micros,
         "missingNutrition": kcal.is_none(),
         "hasName": !name.is_empty()
     });
@@ -3756,4 +3861,157 @@ mod tests {
         );
         assert_eq!(beer.get("calories"), Some(&json!(54)));
     }
+
+    #[test]
+    fn v360_live_submacro_sodium_and_false_exemption_guards() {
+        // 1. Sub-macro clamping: per-bottle sugars (44g) > per-100ml carbs (12.9g) & satFat (5g) > fat (3.4g)
+        let clamped = food_from_open_food_facts_product(
+            &json!({
+                "code": "6281007034067",
+                "product_name": "Almarai Laban",
+                "nutriments": {
+                    "energy-kcal_100g": 62,
+                    "proteins_100g": 3.2,
+                    "carbohydrates_100g": 4.6,
+                    "sugars_100g": 12.0,
+                    "added-sugars_100g": 8.0,
+                    "fat_100g": 3.4,
+                    "saturated-fat_100g": 5.0
+                }
+            }),
+            "6281007034067",
+        );
+        assert_eq!(clamped.get("sugar"), Some(&json!(4.6)));
+        assert_eq!(clamped.get("addedSugar"), Some(&json!(4.6)));
+        assert_eq!(clamped.get("saturatedFat"), Some(&json!(3.4)));
+
+        // 2. Live sodium sanity: Horlicks 29.6g sodium_100g (29,600mg) -> 296mg; Yogurt 21g -> 21mg; Sea Salt 40g -> 39,340mg; Soy Sauce 6.4g -> 6,400mg preserved
+        let horlicks = food_from_open_food_facts_product(
+            &json!({
+                "code": "8901571000036",
+                "product_name": "Horlicks Chocolate Delight",
+                "nutriments": {
+                    "energy-kcal_100g": 370,
+                    "proteins_100g": 10,
+                    "carbohydrates_100g": 78,
+                    "fat_100g": 2,
+                    "sodium_100g": 29.6
+                }
+            }),
+            "8901571000036",
+        );
+        assert_eq!(
+            horlicks.get("micros").and_then(|m| m.get("sodium")),
+            Some(&json!(296.0))
+        );
+
+        let yogurt = food_from_open_food_facts_product(
+            &json!({
+                "code": "8904083302063",
+                "product_name": "Milky Mist Yogurt",
+                "nutriments": {
+                    "energy-kcal_100g": 104,
+                    "proteins_100g": 3.6,
+                    "carbohydrates_100g": 15.3,
+                    "fat_100g": 3.1,
+                    "sodium_100g": 21.0
+                }
+            }),
+            "8904083302063",
+        );
+        assert_eq!(
+            yogurt.get("micros").and_then(|m| m.get("sodium")),
+            Some(&json!(21.0))
+        );
+
+        let sea_salt = food_from_open_food_facts_product(
+            &json!({
+                "code": "3245390028594",
+                "product_name": "Pure Sea Salt",
+                "nutriments": { "energy-kcal_100g": 0, "salt_100g": 100.0 }
+            }),
+            "3245390028594",
+        );
+        assert_eq!(
+            sea_salt.get("micros").and_then(|m| m.get("sodium")),
+            Some(&json!(39340.0))
+        );
+
+        let soy = food_from_open_food_facts_product(
+            &json!({
+                "code": "4901515003783",
+                "product_name": "Kikkoman Soy Sauce",
+                "nutriments": {
+                    "energy-kcal_100g": 77,
+                    "proteins_100g": 10,
+                    "carbohydrates_100g": 3.2,
+                    "fat_100g": 0,
+                    "sodium_100g": 6.4
+                }
+            }),
+            "4901515003783",
+        );
+        assert_eq!(
+            soy.get("micros").and_then(|m| m.get("sodium")),
+            Some(&json!(6400.0))
+        );
+
+        // 3. Ginger Ale must NOT be falsely treated as alcohol; No Added Sugar PB must NOT be falsely treated as polyol
+        let ginger_ale = food_from_open_food_facts_product(
+            &json!({
+                "code": "07811801",
+                "product_name": "Canada Dry Ginger Ale",
+                "nutriments": {
+                    "energy-kcal_100g": 100,
+                    "proteins_100g": 0,
+                    "carbohydrates_100g": 10,
+                    "fat_100g": 0
+                }
+            }),
+            "07811801",
+        );
+        assert_eq!(ginger_ale.get("calories"), Some(&json!(40)));
+
+        let no_sug_pb = food_from_open_food_facts_product(
+            &json!({
+                "code": "6001069033569",
+                "product_name": "Yum Yum No Added Sugar Peanut Butter",
+                "nutriments": {
+                    "energy-kcal_100g": 300,
+                    "proteins_100g": 28,
+                    "carbohydrates_100g": 14,
+                    "fat_100g": 50,
+                    "fiber_100g": 9
+                }
+            }),
+            "6001069033569",
+        );
+        assert_eq!(no_sug_pb.get("calories"), Some(&json!(600)));
+
+        // 4. USDA sub-macro & sodium bounds
+        let usda_bad = normalize_usda_nutrients(
+            &json!({
+                "description": "Rolled Oats Plain",
+                "servingSize": 100,
+                "servingSizeUnit": "g",
+                "foodNutrients": [
+                    { "nutrientId": 1008, "value": 380 },
+                    { "nutrientId": 1003, "value": 13 },
+                    { "nutrientId": 1005, "value": 66 },
+                    { "nutrientId": 1004, "value": 7 },
+                    { "nutrientId": 2000, "value": 90 },
+                    { "nutrientId": 1258, "value": 15 },
+                    { "nutrientId": 1093, "value": 9500 }
+                ]
+            }),
+            "u_oats",
+        );
+        assert_eq!(usda_bad.get("sugar"), Some(&json!(66.0)));
+        assert_eq!(usda_bad.get("saturatedFat"), Some(&json!(7.0)));
+        assert_eq!(
+            usda_bad.get("micros").and_then(|m| m.get("sodium")),
+            Some(&json!(9.5))
+        );
+    }
 }
+

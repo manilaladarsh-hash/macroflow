@@ -4555,25 +4555,87 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return false;
     };
 
-    const isAlcoholProductNameFallback = (lower: string): boolean =>
-        hasAsciiPhraseFallback(lower, [
+    const isAlcoholProductNameFallback = (lower: string): boolean => {
+        if (hasAsciiPhraseFallback(lower, [
+            'ginger ale', 'ginger beer', 'root beer', 'non-alcoholic', 'non alcoholic',
+            'alcohol-free', 'alcohol free', '0.0%', 'mocktail', 'cream soda', 'birch beer',
+            'peanut butter', 'almond butter'
+        ])) {
+            return false;
+        }
+        return hasAsciiPhraseFallback(lower, [
             'beer', 'wine', 'vodka', 'whiskey', 'whisky', 'gin', 'rum', 'tequila', 'brandy',
             'liqueur', 'cider', 'alcohol', 'sake', 'soju', 'champagne', 'prosecco', 'ale', 'lager',
             'stout', 'ipa', 'cocktail', 'bourbon', 'scotch', 'cognac', 'vermouth', 'mezcal',
             'spritz', 'seltzer', 'aperitif', 'biere', 'bière', 'vin', 'cidre', 'birra', 'cerveza',
             'bier', 'wein', 'extract', 'essence', 'bitters', 'vinegar', 'kombucha', 'blonde',
-            'baileys', 'mirin', 'sangria'
+            'baileys', 'mirin', 'sangria', 'weissbier', 'corona', 'heineken', 'budweiser',
+            'guinness'
         ]);
+    };
 
-    const isPolyolOrSweetenerNameFallback = (lower: string): boolean =>
-        hasAsciiPhraseFallback(lower, [
+    const isPolyolOrSweetenerNameFallback = (lower: string): boolean => {
+        if (hasAsciiPhraseFallback(lower, [
             'sugar free', 'sugar-free', 'sans sucre', 'zuckerfrei', 'sin azucar', 'sin azúcar',
             'erythritol', 'xylitol', 'sorbitol', 'maltitol', 'stevia', 'monk fruit', 'allulose',
             'tagatosa', 'tagatose', 'sweetener', 'chewing gum', 'gum', 'mint', 'mints', 'pastille',
-            'lozenge', 'keto', 'low carb', 'zero sugar', 'no added sugar', 'no sugar', 'konjac',
-            'shirataki', 'fiber one', 'fibre one', 'all-bran', 'all bran', 'david protein', 'epg',
-            'pure via', 'alusweet', 'canderel'
+            'lozenge', 'keto', 'low carb', 'zero sugar', 'no sugar', 'konjac', 'shirataki',
+            'fiber one', 'fibre one', 'all-bran', 'all bran', 'david protein', 'epg', 'pure via',
+            'alusweet', 'canderel'
+        ])) {
+            return true;
+        }
+        return hasAsciiPhraseFallback(lower, ['no added sugar']) && !hasAsciiPhraseFallback(lower, [
+            'peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'juice', 'milk',
+            'oats', 'oatmeal'
         ]);
+    };
+
+    const isSaltOrSeasoningNameFallback = (lower: string): boolean =>
+        hasAsciiPhraseFallback(lower, [
+            'salt', 'sel', 'sal', 'salz', 'soy sauce', 'sojasaus', 'shoyu', 'tamari', 'kikkoman',
+            'teriyaki', 'fish sauce', 'nuoc mam', 'miso', 'gochujang', 'bouillon', 'broth',
+            'stock', 'cube', 'cubes', 'knorr', 'maggi', 'bovril', 'marmite', 'vegemite', 'vegeta',
+            'herbamare', 'masala', 'seasoning', 'spice', 'rub', 'taco mix', 'curry paste',
+            'pickle', 'pickles', 'achaar', 'achar', 'baking soda', 'baking powder', 'bicarbonate',
+            'levure', 'natron', 'anchovy', 'anchovies', 'amino', 'aminos', 'electrolyte',
+            'sweetener', 'edulcorant', 'tajin', 'peri peri', 'hot sauce', 'tabasco', 'sriracha',
+            'mustard', 'kicap', 'olives', 'caper', 'capers', 'jerky', 'salami', 'prosciutto',
+            'bacon'
+        ]);
+
+    const isLowSodiumDrinkOrSweetNameFallback = (lower: string): boolean =>
+        hasAsciiPhraseFallback(lower, [
+            'water', 'spring', 'tea', 'juice', 'jugo', 'nectar', 'lemonade', 'soda', 'cola',
+            'sprite', 'mountain dew', 'schweppes', 'energy', 'hydration', 'milk', 'leche',
+            'almond', 'oat drink', 'soy', 'yogurt', 'yoghurt', 'kefir', 'jam', 'mermelada',
+            'ghee', 'oats', 'rolled oats', 'avena', 'granola', 'muesli', 'fruit', 'mango',
+            'puffs', 'olive oil', 'coconut oil', 'sunflower oil', 'canola oil', 'avocado oil'
+        ]);
+
+    const sanitizeSodiumPer100Fallback = (nameLower: string, rawMg: number): number => {
+        if (!Number.isFinite(rawMg) || rawMg <= 0) return 0;
+        const isSalt = isSaltOrSeasoningNameFallback(nameLower);
+        let fixed = rawMg;
+        if (rawMg > 39340) {
+            if (isSalt && rawMg <= 45000) {
+                fixed = 39340;
+            } else if (rawMg >= 100000 || isLowSodiumDrinkOrSweetNameFallback(nameLower)) {
+                fixed = rawMg / 1000;
+            } else {
+                fixed = rawMg / 100;
+            }
+        } else if (rawMg > 5000 && !isSalt) {
+            if (isLowSodiumDrinkOrSweetNameFallback(nameLower)) {
+                fixed = rawMg / 1000;
+            } else if (rawMg >= 10000) {
+                fixed = rawMg / 100;
+            } else {
+                fixed = rawMg / 10;
+            }
+        }
+        return Math.round(fixed * 1000) / 1000;
+    };
 
     const isNutButterOilOrSweetNameFallback = (lower: string): boolean =>
         hasAsciiPhraseFallback(lower, [
@@ -4606,7 +4668,8 @@ function createMacroFlowJsFallback(): RustWasmApi {
         if (hasAsciiPhraseFallback(lower, [
             'peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'nutella',
             'hazelnut spread', 'tahini', 'mayonnaise', 'mayo', 'almonds', 'walnuts', 'pecans',
-            'cashews', 'pistachios', 'peanuts', 'hazelnuts', 'macadamia'
+            'cashews', 'pistachios', 'peanuts', 'hazelnuts', 'macadamia', 'mixed nuts',
+            'sunflower seeds', 'pumpkin seeds', 'chia seeds'
         ])) {
             return [460, 760];
         }
@@ -4614,9 +4677,10 @@ function createMacroFlowJsFallback(): RustWasmApi {
             'protein bar', 'energy bar', 'granola bar', 'potato chips', 'tortilla chips',
             'doritos', 'pringles', 'dark chocolate', 'milk chocolate', 'chocolate bar',
             'rolled oats', 'instant oats', 'oatmeal', 'granola', 'whey protein', 'whey isolate',
-            'protein powder', 'crackers', 'biscuit', 'biscuits', 'cookie', 'cookies'
+            'protein powder', 'crackers', 'biscuit', 'biscuits', 'cookie', 'cookies',
+            'spaghetti', 'penne', 'macaroni', 'fusilli', 'rigatoni', 'manuka honey'
         ])) {
-            return [320, 640];
+            return [300, 640];
         }
         return null;
     };
@@ -4862,6 +4926,15 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const c100 = Math.max(0, findNutrient([1005]));
             const f100 = Math.max(0, findNutrient([1004]));
             const fib100 = Math.max(0, findNutrient([1079]));
+            const rawSug100 = Math.max(0, findNutrient([2000, 1063]));
+            const sug100 = rawSug100 > c100 + 0.5 ? c100 : rawSug100;
+            const addSugCap = sug100 > 0 ? sug100 : c100;
+            const rawAddSug100 = Math.max(0, findNutrient([1235]));
+            const addSug100 = rawAddSug100 > addSugCap + 0.5 ? addSugCap : rawAddSug100;
+            const rawSat100 = Math.max(0, findNutrient([1258]));
+            const sat100 = rawSat100 > f100 + 0.5 ? f100 : rawSat100;
+            const descLower = valToStr(obj.description).toLowerCase();
+            const na100 = sanitizeSodiumPer100Fallback(descLower, Math.max(0, findNutrient([1093])));
             let kcalServing = findNutrient([1008, 2047, 2048]) * scale;
             if (kcalServing <= 0.5 && (p100 > 0 || c100 > 0 || f100 > 0)) {
                 const ln = asObj(obj.labelNutrients);
@@ -4881,9 +4954,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     carbs: round1(c100 * scale),
                     fats: round1(f100 * scale),
                     fiber: round1(fib100 * scale),
-                    sugar: round1(findNutrient([2000, 1063]) * scale),
-                    addedSugar: round1(findNutrient([1235]) * scale),
-                    saturatedFat: round1(findNutrient([1258]) * scale),
+                    sugar: round1(sug100 * scale),
+                    addedSugar: round1(addSug100 * scale),
+                    saturatedFat: round1(sat100 * scale),
                     servingSize: size,
                     servingUnit,
                     store,
@@ -4908,7 +4981,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         magnesium: findNutrient([1090]) * scale,
                         phosphorus: findNutrient([1091]) * scale,
                         potassium: findNutrient([1092]) * scale,
-                        sodium: findNutrient([1093]) * scale,
+                        sodium: na100 * scale,
                         zinc: findNutrient([1095]) * scale,
                         selenium: findNutrient([1103]) * scale,
                         copper: findNutrient([1098]) * scale,
@@ -5338,6 +5411,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const sourceUrl = urlCode
                 ? `https://${isIndian ? 'in' : 'world'}.openfoodfacts.org/product/${urlCode}`
                 : '';
+            sugVal = Math.min(sugVal, cVal);
+            addSugVal = Math.min(addSugVal, sugVal > 0 ? sugVal : cVal);
+            satVal = Math.min(satVal, fVal);
             const protein = round1(pVal);
             const carbs = round1(cVal);
             const fats = round1(fVal);
@@ -5346,6 +5422,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const addedSugar = round1(addSugVal);
             const saturatedFat = round1(satVal);
             const netCarbs = round1(Math.max(0, carbs - fiber));
+            const micros = computeOffMicrosFallback(n);
+            if (typeof micros.sodium === 'number') {
+                const safeNa = sanitizeSodiumPer100Fallback(nameLower, micros.sodium);
+                if (Math.abs(safeNa - micros.sodium) > 1e-6) {
+                    micros.sodium = safeNa;
+                }
+            }
             const out: FoodItem = {
                 name: name || `Product ${code}`,
                 brand,
@@ -5367,7 +5450,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 servingLabel,
                 imageUrl,
                 sourceUrl,
-                micros: computeOffMicrosFallback(n),
+                micros,
                 missingNutrition: kcal === null,
                 hasName: Boolean(name)
             };

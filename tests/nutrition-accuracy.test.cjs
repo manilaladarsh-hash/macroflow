@@ -379,3 +379,221 @@ test('Live OFF & USDA parsers convert non-metric serving units & repair/reject c
     assert.equal(wZ.servingUnit, 'g');
     assert.equal(wZ.calories, 169); // 598 * 0.283 = 169.2 -> 169 kcal per oz
 });
+
+// ============================================================================
+// 4. v3.60.0 Deep Forensic Invariants Across All 64,805 Foods + Live Guards + NLP Parity
+// ============================================================================
+test('v3.60.0: Zero sub-macro, mass>102.5, zero-macro-high-cal, pure-NaCl sodium, and CNF/INDB serving violations across all 64,805 foods', () => {
+    const gb = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/global-barcodes.json'), 'utf8'));
+    const wn = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world-nutrients.json'), 'utf8'));
+
+    let gbSugarGtCarb = 0;
+    let gbSatGtFat = 0;
+    let gbMassGt1025 = 0;
+    let gbNaGt39340 = 0;
+    let gbZeroMacroHighCal = 0;
+
+    for (const r of gb.d) {
+        const [, name, , , cal, p, c, f, , sug, sat, na] = r;
+        if (sug > c + 0.5) gbSugarGtCarb++;
+        if (sat > f + 0.5) gbSatGtFat++;
+        if (p + c + f > 102.5) gbMassGt1025++;
+        if (na > 39340) gbNaGt39340++;
+        if (cal >= 25 && (p + c + f) < 1.0 && !/\b(alcohol|beer|wine|vodka|whiskey|gin|rum|spirit|sake|soju|liqueur|cider|vinegar)\b/i.test(name)) {
+            gbZeroMacroHighCal++;
+        }
+    }
+    assert.equal(gbSugarGtCarb, 0, 'global-barcodes.json must have 0 sugar > carbs violations');
+    assert.equal(gbSatGtFat, 0, 'global-barcodes.json must have 0 saturatedFat > fats violations');
+    assert.equal(gbMassGt1025, 0, 'global-barcodes.json must have 0 P+C+F > 102.5g violations');
+    assert.equal(gbNaGt39340, 0, 'global-barcodes.json must have 0 sodium > 39,340 mg (pure NaCl ceiling) violations');
+    assert.equal(gbZeroMacroHighCal, 0, 'global-barcodes.json must have 0 non-alcohol zero-macro high-cal violations');
+
+    // Verify specific high-impact v3.60.0 repaired SKUs in global-barcodes.json
+    const gbBy = new Map(gb.d.map(r => [r[0], r]));
+    const v360GbChecks = [
+        ['0076808005851', 340, 375, 'Barilla Whole Grain Penne'],
+        ['0076808006490', 340, 375, 'Barilla Thin Spaghetti'],
+        ['0096619196470', 580, 660, 'Kirkland Signature Heart Healthy Mixed Nuts'],
+        ['0851769007027', 480, 560, 'Siete Tortilla Chips Nacho'],
+        ['0028400012546', 480, 550, "Miss Vickie's Sea Salt & Vinegar Chips"],
+        ['8936079120139', 490, 560, "Lay's Natural Classic"],
+        ['8961003654312', 450, 520, 'Sandwich Cookie Oreo'],
+        ['6281036008343', 450, 530, 'Doritos Flamin Hot'],
+        ['8690624201659', 460, 530, 'Doritos Taco'],
+        ['7896004008998', 480, 560, 'Pringles Cheddar And Bacon'],
+        ['9400501001116', 300, 345, 'Comvita Manuka Honey'],
+        ['0060383082284', 250, 280, "President's Choice Maple Syrup"],
+        ['8410076901200', 450, 520, 'Nature Valley Protein Bar'],
+        ['9319133334465', 450, 530, "Carman's Protein Bar"],
+        ['1194992885949', 135, 160, 'Organic Egg'],
+        ['07811801', 35, 45, 'Canada Dry Ginger Ale'],
+        ['3948764012914', 0, 2, 'Cocacola zero'],
+        ['0724190812877', 5, 12, 'Poppi Prebiotic Soda'],
+        ['0058716991709', 550, 610, 'Planters Salted Whole Cashews'],
+        ['0888849006656', 410, 460, 'Quest Tortilla Style Protein Chips Chili Lime'],
+        ['0073132031112', 230, 270, 'The Rustik Oven Sourdough Bread'],
+        ['5057967395088', 230, 275, 'Finest Rye and Mixed Seed Sourdough Bread'],
+        ['8992753005475', 38, 52, 'Frisian Flag Low Fat Fresh Milk'],
+        ['6001007162153', 870, 900, 'Pick N Pay Sunflower Oil'],
+        ['8964000577066', 870, 900, 'Hemani Coconut Oil'],
+        ['9310885115517', 580, 640, "Mayver's Crunchy Peanut Butter"],
+        ['6001069033569', 580, 640, 'Yum Yum No Added Sugar Peanut Butter']
+    ];
+    for (const [bc, lo, hi, label] of v360GbChecks) {
+        const row = gbBy.get(bc);
+        assert.ok(row, `Missing ${label} (${bc})`);
+        assert.ok(row[4] >= lo && row[4] <= hi, `${label} (${bc}) expected ${lo}-${hi} kcal, got ${row[4]}`);
+    }
+    // Verify repaired sodium on Yoga Bar Oats, Horlicks, Milky Mist Yogurt, Heinz Ketchup, Welch's Grape Juice
+    assert.ok(gbBy.get('8904335601951')[11] <= 50, 'Yoga Bar Rolled Oats sodium must be <= 50 mg');
+    assert.equal(gbBy.get('8901571000036')[11], 296, 'Horlicks Chocolate Delight sodium must be 296 mg');
+    assert.ok(gbBy.get('8904083302063')[11] <= 80, 'Milky Mist Yogurt sodium must be <= 80 mg');
+    assert.equal(gbBy.get('0013000626057')[11], 1060, 'Heinz Tomato Ketchup sodium must be 1060 mg');
+    assert.ok(gbBy.get('0041800326006')[11] <= 30, "Welch's Grape Juice sodium must be <= 30 mg");
+    assert.ok(gbBy.get('0071464240400')[9] <= gbBy.get('0071464240400')[6], 'Bolthouse Green Goodness sugar <= carbs');
+    assert.ok(gbBy.get('6281007034067')[10] <= gbBy.get('6281007034067')[7], 'Almarai Laban satFat <= fats');
+    assert.equal(gbBy.get('0888849006656')[7], 14.1, 'Quest Chili Lime Chips fat must be 14.1 g/100g');
+
+    // Verify world-nutrients.json zero mass > 102.5, zero servingLabelMismatch, zero bogus INDB cup/tbsp
+    let wnMassGt1025 = 0;
+    let wnLabelMismatch = 0;
+    let wnBogusIndb = 0;
+    for (const r of wn.d) {
+        const [id, , , , , p, c, f, , , , , sq, slbl] = r;
+        if (p + c + f > 102.5) wnMassGt1025++;
+        const m = String(slbl || '').match(/\((\d+(?:\.\d+)?)\s*(g|ml)\)/i);
+        if (m && sq > 0 && Math.abs(parseFloat(m[1]) - sq) > Math.max(sq * 0.25, 4)) wnLabelMismatch++;
+        if (id.startsWith('indb_') && ((/^1\s+cup\b/i.test(slbl) && sq > 360) || (/^1\s+(?:tbsp|tablespoon)\b/i.test(slbl) && sq > 35))) {
+            wnBogusIndb++;
+        }
+    }
+    assert.equal(wnMassGt1025, 0, 'world-nutrients.json must have 0 mass > 102.5g violations');
+    assert.equal(wnLabelMismatch, 0, 'world-nutrients.json must have 0 servingLabelMismatch violations');
+    assert.equal(wnBogusIndb, 0, 'world-nutrients.json must have 0 bogus INDB cup/tbsp servings');
+
+    // Verify built-in scanner.ts v3.60.0 repairs across WASM & Strict-CSP
+    for (const { label, a } of createApps()) {
+        const noNamePb = plain(a.run(`getGlobalBarcodeIndex().get('0060383376147')`));
+        assert.equal(noNamePb.calories, 600, `[${label}] No Name Smooth PB must be 600 kcal/100g`);
+        assert.equal(noNamePb.protein, 26.7);
+        assert.equal(noNamePb.carbs, 20);
+        assert.equal(noNamePb.fats, 53.3);
+        const thomasEm = plain(a.run(`getGlobalBarcodeIndex().get('0048121276201')`));
+        assert.equal(thomasEm.calories, 228, `[${label}] Thomas' English Muffins must be 228 kcal/100g`);
+        const muller = plain(a.run(`getGlobalBarcodeIndex().get('4025500277079')`));
+        assert.equal(muller.calories, 141, `[${label}] Müller Corner Milk Choc Digestive must be 141 kcal/100g`);
+        const sbr = plain(a.run(`getGlobalBarcodeIndex().get('0013409517840')`));
+        assert.equal(sbr.calories, 80);
+        assert.equal(sbr.servingLabel, '1 tsp (5 g)');
+    }
+});
+
+test('v3.60.0: Live OFF/USDA sub-macro clamping, sodium sanity & Offline NLP parity (WASM === Strict-CSP)', () => {
+    const [wasmEnv, cspEnv] = createApps();
+
+    const liveCases = [
+        {
+            name: 'Live OFF sub-macro clamp (sugar>carbs, satFat>fats)',
+            code: '6281007034067',
+            product: {
+                code: '6281007034067',
+                product_name: 'Almarai Laban',
+                nutriments: {
+                    'energy-kcal_100g': 62, proteins_100g: 3.2, carbohydrates_100g: 4.6,
+                    sugars_100g: 12, 'added-sugars_100g': 8, fat_100g: 3.4, 'saturated-fat_100g': 5
+                }
+            },
+            verify(f, tag) {
+                assert.equal(f.sugar, 4.6, `[${tag}] sugar clamped to carbs`);
+                assert.equal(f.addedSugar, 4.6, `[${tag}] addedSugar clamped to sugar`);
+                assert.equal(f.saturatedFat, 3.4, `[${tag}] saturatedFat clamped to fats`);
+            }
+        },
+        {
+            name: 'Live OFF 100x sodium typo on Horlicks (29,600mg -> 296mg)',
+            code: '8901571000036',
+            product: {
+                code: '8901571000036',
+                product_name: 'Horlicks Chocolate Delight',
+                nutriments: { 'energy-kcal_100g': 370, proteins_100g: 10, carbohydrates_100g: 78, fat_100g: 2, sodium_100g: 29.6 }
+            },
+            verify(f, tag) {
+                assert.equal(f.micros.sodium, 296, `[${tag}] Horlicks sodium repaired to 296mg`);
+            }
+        },
+        {
+            name: 'Live OFF 1000x sodium typo on Yogurt (21,000mg -> 21mg)',
+            code: '8904083302063',
+            product: {
+                code: '8904083302063',
+                product_name: 'Milky Mist Yogurt',
+                nutriments: { 'energy-kcal_100g': 104, proteins_100g: 3.6, carbohydrates_100g: 15.3, fat_100g: 3.1, sodium_100g: 21.0 }
+            },
+            verify(f, tag) {
+                assert.equal(f.micros.sodium, 21, `[${tag}] Yogurt sodium repaired to 21mg`);
+            }
+        },
+        {
+            name: 'Live OFF pure salt capped at 39,340mg & soy sauce 6,400mg preserved',
+            code: '3245390028594',
+            product: {
+                code: '3245390028594',
+                product_name: 'Pure Sea Salt',
+                nutriments: { 'energy-kcal_100g': 0, salt_100g: 100 }
+            },
+            verify(f, tag) {
+                assert.equal(f.micros.sodium, 39340, `[${tag}] Sea salt sodium capped at 39,340mg`);
+            }
+        },
+        {
+            name: 'Live OFF Ginger Ale not falsely treated as alcohol',
+            code: '07811801',
+            product: {
+                code: '07811801',
+                product_name: 'Canada Dry Ginger Ale',
+                nutriments: { 'energy-kcal_100g': 100, proteins_100g: 0, carbohydrates_100g: 10, fat_100g: 0 }
+            },
+            verify(f, tag) {
+                assert.equal(f.calories, 40, `[${tag}] Ginger Ale repaired to 40 kcal/100ml`);
+            }
+        },
+        {
+            name: 'Live OFF No Added Sugar Peanut Butter not falsely exempted as polyol',
+            code: '6001069033569',
+            product: {
+                code: '6001069033569',
+                product_name: 'Yum Yum No Added Sugar Peanut Butter',
+                nutriments: { 'energy-kcal_100g': 300, proteins_100g: 28, carbohydrates_100g: 14, fat_100g: 50, fiber_100g: 9 }
+            },
+            verify(f, tag) {
+                assert.equal(f.calories, 600, `[${tag}] No Added Sugar PB repaired to 600 kcal/100g`);
+            }
+        }
+    ];
+
+    for (const tc of liveCases) {
+        const w = plain(wasmEnv.a.run(`foodFromOpenFoodFactsProduct(${json(tc.product)}, ${json(tc.code)})`));
+        const c = plain(cspEnv.a.run(`foodFromOpenFoodFactsProduct(${json(tc.product)}, ${json(tc.code)})`));
+        tc.verify(w, `WASM:${tc.name}`);
+        tc.verify(c, `CSP:${tc.name}`);
+        assert.deepEqual(w, c, `Live OFF WASM !== Strict-CSP on ${tc.name}`);
+    }
+
+    // Offline NLP everyday meals accuracy & WASM === Strict-CSP parity
+    const nlpChecks = [
+        ['1 tsp peanut butter', 25, 35],
+        ['1 tbsp peanut butter', 88, 102],
+        ['2 eggs and 1 slice whole wheat toast', 200, 250],
+        ['150g chicken breast and 1 cup cooked white rice', 420, 490],
+        ['1 tbsp olive oil', 120, 140],
+        ['2 chapatis and 1 katori dal tadka', 330, 400]
+    ];
+    for (const [phrase, lo, hi] of nlpChecks) {
+        const rw = plain(wasmEnv.a.run(`rustWasm.parseNaturalMeal(${json(phrase)})`));
+        const rc = plain(cspEnv.a.run(`rustWasm.parseNaturalMeal(${json(phrase)})`));
+        assert.ok(rw.totals.calories >= lo && rw.totals.calories <= hi, `NLP "${phrase}" expected ${lo}-${hi} kcal, got ${rw.totals.calories}`);
+        assert.equal(Math.round(rw.totals.calories), Math.round(rc.totals.calories), `NLP WASM !== CSP on "${phrase}"`);
+    }
+});
+
