@@ -779,5 +779,30 @@ test('v3.50.0 complete iOS 26 Liquid Glass UI & icon system: sculpted glass laun
     assert.match(bgVec, /#6634D399/);
 });
 
+test('v3.51.0 translucent Liquid Glass center + orb & click bloom: backdrop refraction, Fresnel rim, elastic press/bloom & + icon twist', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+    const settingsTs = fs.readFileSync(path.join(__dirname, '..', 'src', 'features', 'settings-app.ts'), 'utf8');
+
+    assert.match(css, /v3\.51\.0 TRANSLUCENT iOS 26 LIQUID GLASS CENTER \+ ORB/);
+    assert.match(css, /--lg-fab-bg:/);
+    assert.match(css, /--lg-fab-press-bg:/);
+    assert.match(css, /--lg-fab-rim:/);
+    assert.match(css, /backdrop-filter:\s*saturate\(240%\)\s*blur\(18px\)/);
+    assert.match(css, /@keyframes mfFabLiquidBloom/);
+    assert.match(css, /@keyframes mfFabIconBloom/);
+    assert.match(css, /@keyframes mfPlusLiquidBloom/);
+    assert.match(css, /html:not\(\.is-native-app\)\s*\.nav-fab\.is-lg-pressing/);
+    assert.match(css, /\.nav-fab\.is-lg-bloom/);
+    assert.match(css, /scale:\s*1\.18\s+1\.12/);
+    assert.match(css, /outline-offset:\s*8px/);
+    assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.nav-fab\.is-lg-bloom/);
+
+    assert.match(settingsTs, /LG_BLOOM_SELECTOR/);
+    assert.match(settingsTs, /triggerLiquidBloom/);
+    assert.match(settingsTs, /is-log-open/);
+    assert.match(settingsTs, /is-lg-bloom/);
+});
+
+
 
 

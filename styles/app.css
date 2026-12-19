@@ -20067,7 +20067,7 @@ html:not(.is-native-app) .nav-fab {
 @keyframes mfSheetGlassIn {
     from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(2px);
     }
     to {
         opacity: 1;
@@ -20312,6 +20312,363 @@ textarea.input:focus,
     #tab-content-progress .prog-hero-tiles .tile:active,
     #modal-log .routine-shortcut-row:active,
     #tab-content-nutrition .ql-item:active {
+        transform: none !important;
+    }
+}
+
+/* ==========================================================================
+   v3.51.0 TRANSLUCENT iOS 26 LIQUID GLASS CENTER + ORB & TACTILE CLICK BLOOM
+   Replaces the opaque solid-green .nav-fab with a genuinely translucent
+   emerald crystal Liquid Glass lens that refracts the dock/content behind it,
+   gleams with a continuous Fresnel prismatic rim, squishes elastically on
+   touchdown, tracks pointer refraction, rotates +, and bursts with an
+   expanding caustic ripple ring on click & sheet dismissal.
+   ========================================================================== */
+:root {
+    --lg-fab-bg:
+        radial-gradient(118% 54% at 30% -14%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.42) 38%, transparent 66%),
+        radial-gradient(92% 46% at 50% 108%, rgba(167, 243, 208, 0.86) 0%, rgba(52, 211, 153, 0.28) 54%, transparent 78%),
+        linear-gradient(155deg, rgba(167, 243, 208, 0.54) 0%, rgba(52, 211, 153, 0.54) 48%, rgba(16, 185, 129, 0.66) 100%);
+    --lg-fab-press-bg:
+        radial-gradient(118% 58% at 34% -8%, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.56) 44%, transparent 72%),
+        radial-gradient(96% 52% at 50% 106%, rgba(187, 247, 208, 0.95) 0%, rgba(52, 211, 153, 0.38) 58%, transparent 80%),
+        linear-gradient(155deg, rgba(187, 247, 208, 0.72) 0%, rgba(52, 211, 153, 0.68) 48%, rgba(16, 185, 129, 0.76) 100%);
+    --lg-fab-ink: #054E3B;
+    --lg-fab-icon-shadow: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.72));
+    --lg-fab-rim: linear-gradient(138deg,
+        rgba(255, 255, 255, 1) 0%,
+        rgba(187, 247, 208, 0.94) 24%,
+        rgba(147, 197, 253, 0.76) 48%,
+        rgba(255, 255, 255, 0.52) 68%,
+        rgba(52, 211, 153, 0.90) 88%,
+        rgba(255, 255, 255, 0.98) 100%);
+    --lg-fab-shadow:
+        inset 0 1.75px 1.5px rgba(255, 255, 255, 0.96),
+        inset 0 -2px 5px rgba(5, 120, 87, 0.22),
+        0 10px 24px -6px rgba(16, 185, 129, 0.44),
+        0 3px 10px -2px rgba(15, 23, 42, 0.14);
+    --lg-fab-hover-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 1),
+        inset 0 -2px 6px rgba(52, 211, 153, 0.36),
+        0 14px 28px -5px rgba(16, 185, 129, 0.56),
+        0 4px 12px -2px rgba(15, 23, 42, 0.16);
+    --lg-fab-press-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 1),
+        inset 0 -2px 6px rgba(167, 243, 208, 0.76),
+        0 0 0 5px rgba(16, 185, 129, 0.24),
+        0 14px 32px -4px rgba(16, 185, 129, 0.62);
+    --lg-fab-caustic: rgba(16, 185, 129, 0.52);
+}
+
+:root[data-theme="dark"] {
+    --lg-fab-bg:
+        radial-gradient(120% 56% at 30% -14%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 40%, transparent 66%),
+        radial-gradient(88% 44% at 50% 108%, rgba(167, 243, 208, 0.62) 0%, rgba(52, 211, 153, 0.22) 54%, transparent 78%),
+        linear-gradient(155deg, rgba(110, 231, 183, 0.30) 0%, rgba(16, 185, 129, 0.38) 50%, rgba(6, 95, 70, 0.52) 100%);
+    --lg-fab-press-bg:
+        radial-gradient(120% 58% at 34% -8%, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.24) 44%, transparent 70%),
+        radial-gradient(92% 48% at 50% 106%, rgba(167, 243, 208, 0.84) 0%, rgba(52, 211, 153, 0.34) 56%, transparent 78%),
+        linear-gradient(155deg, rgba(110, 231, 183, 0.48) 0%, rgba(16, 185, 129, 0.56) 50%, rgba(5, 150, 105, 0.68) 100%);
+    --lg-fab-ink: #ECFFF6;
+    --lg-fab-icon-shadow: drop-shadow(0 0 8px rgba(110, 231, 183, 0.62)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.38));
+    --lg-fab-rim: linear-gradient(138deg,
+        rgba(255, 255, 255, 0.96) 0%,
+        rgba(167, 243, 208, 0.76) 24%,
+        rgba(125, 211, 252, 0.52) 48%,
+        rgba(255, 255, 255, 0.16) 66%,
+        rgba(52, 211, 153, 0.82) 86%,
+        rgba(255, 255, 255, 0.88) 100%);
+    --lg-fab-shadow:
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.72),
+        inset 0 -2px 5px rgba(110, 231, 183, 0.42),
+        0 10px 26px -6px rgba(16, 185, 129, 0.56),
+        0 4px 12px -2px rgba(0, 0, 0, 0.52);
+    --lg-fab-hover-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.86),
+        inset 0 -2px 6px rgba(110, 231, 183, 0.58),
+        0 14px 32px -4px rgba(16, 185, 129, 0.72),
+        0 6px 16px -2px rgba(0, 0, 0, 0.56);
+    --lg-fab-press-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.94),
+        inset 0 -2px 6px rgba(167, 243, 208, 0.74),
+        0 0 0 5px rgba(52, 211, 153, 0.30),
+        0 16px 36px -4px rgba(16, 185, 129, 0.84);
+    --lg-fab-caustic: rgba(52, 211, 153, 0.64);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --lg-fab-bg:
+            radial-gradient(120% 56% at 30% -14%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 40%, transparent 66%),
+            radial-gradient(88% 44% at 50% 108%, rgba(167, 243, 208, 0.62) 0%, rgba(52, 211, 153, 0.22) 54%, transparent 78%),
+            linear-gradient(155deg, rgba(110, 231, 183, 0.30) 0%, rgba(16, 185, 129, 0.38) 50%, rgba(6, 95, 70, 0.52) 100%);
+        --lg-fab-press-bg:
+            radial-gradient(120% 58% at 34% -8%, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.24) 44%, transparent 70%),
+            radial-gradient(92% 48% at 50% 106%, rgba(167, 243, 208, 0.84) 0%, rgba(52, 211, 153, 0.34) 56%, transparent 78%),
+            linear-gradient(155deg, rgba(110, 231, 183, 0.48) 0%, rgba(16, 185, 129, 0.56) 50%, rgba(5, 150, 105, 0.68) 100%);
+        --lg-fab-ink: #ECFFF6;
+        --lg-fab-icon-shadow: drop-shadow(0 0 8px rgba(110, 231, 183, 0.62)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.38));
+        --lg-fab-rim: linear-gradient(138deg,
+            rgba(255, 255, 255, 0.96) 0%,
+            rgba(167, 243, 208, 0.76) 24%,
+            rgba(125, 211, 252, 0.52) 48%,
+            rgba(255, 255, 255, 0.16) 66%,
+            rgba(52, 211, 153, 0.82) 86%,
+            rgba(255, 255, 255, 0.88) 100%);
+        --lg-fab-shadow:
+            inset 0 1.5px 1.5px rgba(255, 255, 255, 0.72),
+            inset 0 -2px 5px rgba(110, 231, 183, 0.42),
+            0 10px 26px -6px rgba(16, 185, 129, 0.56),
+            0 4px 12px -2px rgba(0, 0, 0, 0.52);
+        --lg-fab-hover-shadow:
+            inset 0 2px 2px rgba(255, 255, 255, 0.86),
+            inset 0 -2px 6px rgba(110, 231, 183, 0.58),
+            0 14px 32px -4px rgba(16, 185, 129, 0.72),
+            0 6px 16px -2px rgba(0, 0, 0, 0.56);
+        --lg-fab-press-shadow:
+            inset 0 2px 3px rgba(255, 255, 255, 0.94),
+            inset 0 -2px 6px rgba(167, 243, 208, 0.74),
+            0 0 0 5px rgba(52, 211, 153, 0.30),
+            0 16px 36px -4px rgba(16, 185, 129, 0.84);
+        --lg-fab-caustic: rgba(52, 211, 153, 0.64);
+    }
+}
+
+/* Base translucent Liquid Glass crystal orb across all platforms & viewports */
+.nav-fab,
+html.is-native-app .nav-fab,
+html:not(.is-native-app) .nav-fab {
+    background: var(--lg-fab-bg) !important;
+    color: var(--lg-fab-ink) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-fab-shadow) !important;
+    backdrop-filter: saturate(240%) blur(18px) brightness(1.08) !important;
+    -webkit-backdrop-filter: saturate(240%) blur(18px) brightness(1.08) !important;
+    transform: translateX(-50%) !important;
+    scale: 1;
+    translate: 0 0;
+    outline: 0 solid transparent;
+    outline-offset: 0;
+    transition:
+        scale 0.36s cubic-bezier(0.34, 1.56, 0.64, 1),
+        translate 0.36s cubic-bezier(0.34, 1.56, 0.64, 1),
+        outline-color 0.24s ease,
+        outline-width 0.24s ease,
+        outline-offset 0.24s ease,
+        box-shadow 0.24s ease,
+        background 0.22s ease,
+        filter 0.20s ease !important;
+    will-change: scale, translate, box-shadow;
+}
+
+/* Always-crisp continuous Fresnel prismatic refraction rim */
+.nav-fab::before {
+    padding: 1.6px !important;
+    background: var(--lg-fab-rim) !important;
+    opacity: 0.96 !important;
+    transition: opacity 0.2s ease, padding 0.2s ease, background 0.2s ease !important;
+}
+
+/* Pointer-tracking liquid crystal specular flash */
+.nav-fab::after {
+    background: radial-gradient(
+        circle 44px at var(--lg-px, 50%) var(--lg-py, 22%),
+        rgba(255, 255, 255, 0.90) 0%,
+        rgba(167, 243, 208, 0.44) 44%,
+        transparent 74%
+    ) !important;
+    opacity: 0;
+    transition: opacity 0.22s ease !important;
+}
+
+.nav-fab svg {
+    position: relative;
+    z-index: 3;
+    color: var(--lg-fab-ink) !important;
+    filter: var(--lg-fab-icon-shadow) !important;
+    transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+/* Hover lift on pointer devices */
+@media (hover: hover) {
+    .nav-fab:hover,
+    html.is-native-app .nav-fab:hover,
+    html:not(.is-native-app) .nav-fab:hover {
+        scale: 1.08;
+        translate: 0 -1.5px;
+        box-shadow: var(--lg-fab-hover-shadow) !important;
+        filter: brightness(1.06) saturate(1.12);
+    }
+    .nav-fab:hover::before {
+        padding: 1.85px !important;
+        background: var(--lg-rim-prism) !important;
+        opacity: 1 !important;
+    }
+    .nav-fab:hover::after {
+        opacity: 0.42 !important;
+    }
+    .nav-fab:hover svg {
+        transform: scale(1.08);
+    }
+}
+
+/* Elastic Liquid Glass Press (works on native Android, mobile web & desktop preview) */
+.nav-fab:active,
+.nav-fab.is-lg-pressing,
+html.is-native-app .nav-fab:active,
+html.is-native-app .nav-fab.is-lg-pressing,
+html:not(.is-native-app) .nav-fab:active,
+html:not(.is-native-app) .nav-fab.is-lg-pressing {
+    background: var(--lg-fab-press-bg) !important;
+    box-shadow: var(--lg-fab-press-shadow) !important;
+    transform: translateX(-50%) !important;
+    scale: 0.85 0.89;
+    translate: 0 1.5px;
+    outline: 3.5px solid rgba(52, 211, 153, 0.42);
+    outline-offset: 2px;
+    filter: brightness(1.12) saturate(1.20) !important;
+}
+
+.nav-fab:active::before,
+.nav-fab.is-lg-pressing::before,
+.nav-fab.is-lg-bloom::before {
+    padding: 2px !important;
+    background: var(--lg-rim-prism) !important;
+    opacity: 1 !important;
+}
+
+.nav-fab:active::after,
+.nav-fab.is-lg-pressing::after,
+.nav-fab.is-lg-bloom::after {
+    opacity: 0.96 !important;
+}
+
+.nav-fab:active svg,
+.nav-fab.is-lg-pressing svg,
+.nav-fab.is-log-open svg {
+    transform: rotate(45deg) scale(1.14) !important;
+}
+
+/* Elastic Liquid Glass Click Bloom & Expanding Caustic Shockwave Ring */
+@keyframes mfFabLiquidBloom {
+    0% {
+        scale: 0.86 0.90;
+        translate: 0 1px;
+        outline: 3px solid var(--lg-fab-caustic);
+        outline-offset: 0px;
+        filter: brightness(1.18) saturate(1.26);
+    }
+    38% {
+        scale: 1.18 1.12;
+        translate: 0 -2.5px;
+        outline: 2.5px solid rgba(52, 211, 153, 0.42);
+        outline-offset: 8px;
+        filter: brightness(1.12) saturate(1.16);
+    }
+    70% {
+        scale: 0.95 1.03;
+        translate: 0 0px;
+        outline: 1px solid rgba(52, 211, 153, 0);
+        outline-offset: 16px;
+        filter: brightness(1.02);
+    }
+    100% {
+        scale: 1;
+        translate: 0 0;
+        outline: 0 solid transparent;
+        outline-offset: 16px;
+        filter: none;
+    }
+}
+
+@keyframes mfFabIconBloom {
+    0% {
+        transform: rotate(45deg) scale(1.16);
+    }
+    52% {
+        transform: rotate(98deg) scale(1.08);
+    }
+    100% {
+        transform: rotate(90deg) scale(1);
+    }
+}
+
+.nav-fab.is-lg-bloom,
+html.is-native-app .nav-fab.is-lg-bloom,
+html:not(.is-native-app) .nav-fab.is-lg-bloom {
+    animation: mfFabLiquidBloom 0.46s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.nav-fab.is-lg-bloom svg {
+    animation: mfFabIconBloom 0.44s cubic-bezier(0.34, 1.48, 0.64, 1) !important;
+}
+
+/* Matching translucent Liquid Glass bloom on all secondary green + buttons (+ Add, Quick Add +, Search +) */
+@keyframes mfPlusLiquidBloom {
+    0% {
+        scale: 0.88;
+        outline: 2.5px solid var(--lg-fab-caustic);
+        outline-offset: 0px;
+        filter: brightness(1.14);
+    }
+    45% {
+        scale: 1.09;
+        outline: 1.5px solid rgba(52, 211, 153, 0);
+        outline-offset: 8px;
+        filter: brightness(1.06);
+    }
+    100% {
+        scale: 1;
+        outline: 0 solid transparent;
+        outline-offset: 8px;
+        filter: none;
+    }
+}
+
+#tab-content-nutrition .meal-plus.is-lg-bloom,
+.result-add.is-lg-bloom,
+#tab-content-nutrition .ql-item .ql-add.is-lg-bloom {
+    animation: mfPlusLiquidBloom 0.40s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+#tab-content-nutrition .ql-item .ql-add {
+    position: relative;
+    transition: transform 0.26s cubic-bezier(0.34, 1.52, 0.64, 1), scale 0.26s cubic-bezier(0.34, 1.52, 0.64, 1), box-shadow 0.22s ease, filter 0.18s ease !important;
+}
+
+#tab-content-nutrition .ql-item:active .ql-add,
+#tab-content-nutrition .ql-item .ql-add.is-lg-pressing {
+    transform: scale(0.86) rotate(45deg);
+    filter: brightness(1.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-fab,
+    html.is-native-app .nav-fab,
+    html:not(.is-native-app) .nav-fab,
+    .nav-fab svg,
+    .nav-fab.is-lg-bloom,
+    .nav-fab.is-lg-bloom svg,
+    #tab-content-nutrition .meal-plus.is-lg-bloom,
+    .result-add.is-lg-bloom,
+    #tab-content-nutrition .ql-item .ql-add.is-lg-bloom {
+        animation: none !important;
+        transition: none !important;
+    }
+    .nav-fab:hover,
+    .nav-fab:active,
+    .nav-fab.is-lg-pressing,
+    html.is-native-app .nav-fab:active,
+    html.is-native-app .nav-fab.is-lg-pressing,
+    html:not(.is-native-app) .nav-fab:active,
+    html:not(.is-native-app) .nav-fab.is-lg-pressing {
+        scale: 1 !important;
+        translate: 0 0 !important;
+        transform: translateX(-50%) !important;
+    }
+    .nav-fab:active svg,
+    .nav-fab.is-lg-pressing svg,
+    .nav-fab.is-log-open svg {
         transform: none !important;
     }
 }

@@ -522,7 +522,8 @@ function initNavGlassBar(): void {
 
 const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg, #nutrition-jump-strip, #settings-section-bar';
 const LG_BTN_SELECTOR =
-    'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .lift-cat-chips button, .exercise-cat-chips button, .exercise-min-chips button, .rating-grid button, .prog-hero-tiles .tile, .routine-shortcut-row, .ql-item';
+    'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .lift-cat-chips button, .exercise-cat-chips button, .exercise-min-chips button, .rating-grid button, .prog-hero-tiles .tile, .routine-shortcut-row, .ql-item, .ql-add';
+const LG_BLOOM_SELECTOR = 'button.nav-fab, button.meal-plus, button.result-add, .ql-add';
 
 let lgControlsBound = false;
 const lgSegState = new WeakMap<
@@ -845,8 +846,28 @@ function initLiquidGlassControls(): void {
     if (!root || typeof root.addEventListener !== 'function') return;
     lgControlsBound = true;
 
-    // 1. Delegated pointer-tracking Liquid Glass specular illumination on ALL buttons
+    // 1. Delegated pointer-tracking Liquid Glass specular illumination & elastic bloom on ALL buttons
     let pressedBtn: HTMLElement | null = null;
+    const bloomTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+    const triggerLiquidBloom = (el: HTMLElement): void => {
+        if (!el || !el.classList) return;
+        const prev = bloomTimers.get(el);
+        if (prev) clearTimeout(prev);
+        el.classList.remove('is-lg-bloom');
+        try {
+            void el.offsetWidth;
+        } catch {
+            // Ignore in headless/non-layout DOMs
+        }
+        el.classList.add('is-lg-bloom');
+        const timer = setTimeout((): void => {
+            el.classList.remove('is-lg-bloom');
+            bloomTimers.delete(el);
+        }, 480);
+        bloomTimers.set(el, timer);
+    };
+
     const updateTouchOrigin = (btn: HTMLElement, ev: PointerEvent): void => {
         if (typeof btn.getBoundingClientRect !== 'function') return;
         const r = btn.getBoundingClientRect();
@@ -869,6 +890,9 @@ function initLiquidGlassControls(): void {
             pressedBtn = btn;
             updateTouchOrigin(btn, pe);
             btn.classList.add('is-lg-pressing');
+            if (btn.classList.contains('nav-fab') && typeof triggerHaptic === 'function') {
+                triggerHaptic('light');
+            }
         },
         { passive: true }
     );
@@ -892,6 +916,18 @@ function initLiquidGlassControls(): void {
     };
     root.addEventListener('pointerup', releasePressed, { passive: true });
     root.addEventListener('pointercancel', releasePressed, { passive: true });
+
+    root.addEventListener(
+        'click',
+        (ev: Event): void => {
+            const target = ev.target as HTMLElement | null;
+            const bloomBtn =
+                target && typeof target.closest === 'function' ? (target.closest(LG_BLOOM_SELECTOR) as HTMLElement | null) : null;
+            if (!bloomBtn || (bloomBtn as HTMLButtonElement).disabled) return;
+            triggerLiquidBloom(bloomBtn);
+        },
+        { passive: true }
+    );
 
     // 2. Auto-sync sliding Liquid Glass pills across every segmented switcher on class/visibility changes
     let rafPending = false;
@@ -926,10 +962,22 @@ function initLiquidGlassControls(): void {
 
     if (typeof MutationObserver !== 'undefined') {
         try {
+            let wasLogOpen = false;
             const mo = new MutationObserver((mutations: MutationRecord[]): void => {
                 for (let i = 0; i < mutations.length; i++) {
                     const target = mutations[i].target as HTMLElement | null;
                     if (!target || !target.classList) continue;
+                    if (target.id === 'modal-log') {
+                        const isOpen = !target.classList.contains('hidden');
+                        const navFab = document.getElementById('mb-log');
+                        if (navFab) {
+                            navFab.classList.toggle('is-log-open', isOpen);
+                            if (wasLogOpen && !isOpen) {
+                                triggerLiquidBloom(navFab);
+                            }
+                        }
+                        wasLogOpen = isOpen;
+                    }
                     if (
                         target.classList.contains('overlay') ||
                         target.classList.contains('tab-panel') ||

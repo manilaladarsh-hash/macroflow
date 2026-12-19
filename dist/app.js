@@ -33242,7 +33242,8 @@ syncNavGlassPill(appState.activeTab || 'nutrition', false);
 }
 }
 const LG_SEG_SELECTOR = '.seg, .underline-tabs, .recipe-meal-pills, #log-meal-seg, #nutrition-jump-strip, #settings-section-bar';
-const LG_BTN_SELECTOR = 'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .lift-cat-chips button, .exercise-cat-chips button, .exercise-min-chips button, .rating-grid button, .prog-hero-tiles .tile, .routine-shortcut-row, .ql-item';
+const LG_BTN_SELECTOR = 'button.btn, button.nav-fab, button.meal-plus, button.copy-day, button.water-btn, button.icon-btn, button.filter-chip, button.nutrition-jump-pill, button.chip, button.action, button.result-add, button.gap-food-cta, button.cf-calc-pill, button.recipe-weigh-btn, button.recipe-cta-log, button.more-tools-btn, .more-tools-grid button, #quick-add-list button, button.caf-preset-btn, button.scan-btn, button.topbar-streak, .meal-save, .meal-copy-today, button.entry-step, button.nut-collapse-head, button.prog-collapse-head, .portion-quick-chips button, .weight-nudge-chips button, .pace-preset-chips button, .lift-rep-chips button, .lift-cat-chips button, .exercise-cat-chips button, .exercise-min-chips button, .rating-grid button, .prog-hero-tiles .tile, .routine-shortcut-row, .ql-item, .ql-add';
+const LG_BLOOM_SELECTOR = 'button.nav-fab, button.meal-plus, button.result-add, .ql-add';
 let lgControlsBound = false;
 const lgSegState = new WeakMap();
 function setLgSegPillStyle(pill, x, y, w, h, sx = 1, sy = 1) {
@@ -33532,6 +33533,26 @@ if (!root || typeof root.addEventListener !== 'function')
 return;
 lgControlsBound = true;
 let pressedBtn = null;
+const bloomTimers = new WeakMap();
+const triggerLiquidBloom = (el) => {
+if (!el || !el.classList)
+return;
+const prev = bloomTimers.get(el);
+if (prev)
+clearTimeout(prev);
+el.classList.remove('is-lg-bloom');
+try {
+void el.offsetWidth;
+}
+catch {
+}
+el.classList.add('is-lg-bloom');
+const timer = setTimeout(() => {
+el.classList.remove('is-lg-bloom');
+bloomTimers.delete(el);
+}, 480);
+bloomTimers.set(el, timer);
+};
 const updateTouchOrigin = (btn, ev) => {
 if (typeof btn.getBoundingClientRect !== 'function')
 return;
@@ -33556,6 +33577,9 @@ pressedBtn.classList.remove('is-lg-pressing');
 pressedBtn = btn;
 updateTouchOrigin(btn, pe);
 btn.classList.add('is-lg-pressing');
+if (btn.classList.contains('nav-fab') && typeof triggerHaptic === 'function') {
+triggerHaptic('light');
+}
 }, { passive: true });
 root.addEventListener('pointermove', (ev) => {
 if (!pressedBtn)
@@ -33573,6 +33597,13 @@ el.classList.remove('is-lg-pressing');
 };
 root.addEventListener('pointerup', releasePressed, { passive: true });
 root.addEventListener('pointercancel', releasePressed, { passive: true });
+root.addEventListener('click', (ev) => {
+const target = ev.target;
+const bloomBtn = target && typeof target.closest === 'function' ? target.closest(LG_BLOOM_SELECTOR) : null;
+if (!bloomBtn || bloomBtn.disabled)
+return;
+triggerLiquidBloom(bloomBtn);
+}, { passive: true });
 let rafPending = false;
 const dirtySegs = new Set();
 let fullResyncNeeded = false;
@@ -33606,11 +33637,23 @@ flushSegSync();
 };
 if (typeof MutationObserver !== 'undefined') {
 try {
+let wasLogOpen = false;
 const mo = new MutationObserver((mutations) => {
 for (let i = 0; i < mutations.length; i++) {
 const target = mutations[i].target;
 if (!target || !target.classList)
 continue;
+if (target.id === 'modal-log') {
+const isOpen = !target.classList.contains('hidden');
+const navFab = document.getElementById('mb-log');
+if (navFab) {
+navFab.classList.toggle('is-log-open', isOpen);
+if (wasLogOpen && !isOpen) {
+triggerLiquidBloom(navFab);
+}
+}
+wasLogOpen = isOpen;
+}
 if (target.classList.contains('overlay') ||
 target.classList.contains('tab-panel') ||
 target.classList.contains('more-tools-panel')) {
