@@ -181,15 +181,58 @@ function isValidCompactUsdaArchive(obj: unknown): obj is CompactUsdaArchive {
     );
 }
 
+let usdaRustReady = false;
+let usdaRustRowCount = 0;
+
+function setOfflineUsdaArchiveBytes(bytes: Uint8Array): boolean {
+    if (!bytes || !bytes.length) return false;
+    if (rustWasm && rustWasm.raw && typeof rustWasm.loadUsdaArchiveBytes === 'function') {
+        const count = rustWasm.loadUsdaArchiveBytes(bytes);
+        if (count > 0) {
+            usdaRustReady = true;
+            usdaRustRowCount = count;
+            usdaOfflineIndex = null;
+            usdaOfflineFetchFailed = false;
+            return true;
+        }
+        return false;
+    }
+    try {
+        const jsonText =
+            typeof TextDecoder === 'function'
+                ? new TextDecoder('utf-8').decode(bytes)
+                : decodeUtf8Fallback(bytes);
+        return setOfflineUsdaArchive(JSON.parse(jsonText));
+    } catch {
+        return false;
+    }
+}
+
 function setOfflineUsdaArchive(archive: unknown): boolean {
+    if (archive instanceof Uint8Array) {
+        return setOfflineUsdaArchiveBytes(archive);
+    }
     if (!isValidCompactUsdaArchive(archive)) return false;
+    if (rustWasm && rustWasm.raw && typeof rustWasm.loadUsdaArchiveBytes === 'function') {
+        const bytes = encodeUtf8(JSON.stringify(archive));
+        const count = rustWasm.loadUsdaArchiveBytes(bytes);
+        if (count > 0) {
+            usdaRustReady = true;
+            usdaRustRowCount = count;
+            usdaOfflineIndex = null;
+            usdaOfflineFetchFailed = false;
+            return true;
+        }
+    }
     usdaOfflineIndex = buildUsdaOfflineIndex(archive);
+    usdaRustReady = false;
+    usdaRustRowCount = 0;
     usdaOfflineFetchFailed = false;
     return true;
 }
 
 function tryHydrateEmbeddedUsdaArchive(): boolean {
-    if (usdaOfflineIndex) return true;
+    if (usdaRustReady || usdaOfflineIndex) return true;
     const g: any = typeof window !== 'undefined' ? window : globalThis;
     if (g && g.MACROFLOW_USDA_ARCHIVE && isValidCompactUsdaArchive(g.MACROFLOW_USDA_ARCHIVE)) {
         return setOfflineUsdaArchive(g.MACROFLOW_USDA_ARCHIVE);
@@ -204,12 +247,7 @@ function tryHydrateEmbeddedUsdaArchive(): boolean {
         try {
             const compressed = decodeBase64ToBytes(g.MACROFLOW_USDA_ARCHIVE_B64);
             const rawBytes = inflateRawBytes(compressed, compressed.length * 4);
-            const jsonText =
-                typeof TextDecoder === 'function'
-                    ? new TextDecoder('utf-8').decode(rawBytes)
-                    : decodeUtf8Fallback(rawBytes);
-            const parsed: unknown = JSON.parse(jsonText);
-            return setOfflineUsdaArchive(parsed);
+            return setOfflineUsdaArchiveBytes(rawBytes);
         } catch (err: unknown) {
             console.warn('Could not decode embedded offline USDA archive:', err);
         }
@@ -246,20 +284,21 @@ function canFetchOfflineUsdaArchive(): boolean {
 }
 
 function canLoadOfflineUsdaArchive(): boolean {
-    if (usdaOfflineIndex) return true;
+    if (usdaRustReady || usdaOfflineIndex) return true;
     const g: any = typeof window !== 'undefined' ? window : globalThis;
     if (g && (g.MACROFLOW_USDA_ARCHIVE || g.MACROFLOW_USDA_ARCHIVE_B64)) return true;
     return !usdaOfflineFetchFailed && canFetchOfflineUsdaArchive();
 }
 
 function isOfflineUsdaArchiveReady(): boolean {
-    if (usdaOfflineIndex) return true;
+    if (usdaRustReady || usdaOfflineIndex) return true;
     return tryHydrateEmbeddedUsdaArchive();
 }
 
 function getOfflineUsdaArchiveCount(): number {
-    if (isOfflineUsdaArchiveReady() && usdaOfflineIndex) {
-        return usdaOfflineIndex.archive.d.length;
+    if (isOfflineUsdaArchiveReady()) {
+        if (usdaRustReady) return usdaRustRowCount || rustWasm.usdaArchiveCount() || 12299;
+        if (usdaOfflineIndex) return usdaOfflineIndex.archive.d.length;
     }
     return 12299;
 }
@@ -285,8 +324,14 @@ async function loadOfflineUsdaArchive(
                 usdaOfflineFetchFailed = true;
                 return false;
             }
-            const data: unknown = await res.json();
-            const ok = setOfflineUsdaArchive(data);
+            let ok = false;
+            if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
+                const buf = await res.arrayBuffer();
+                ok = setOfflineUsdaArchiveBytes(new Uint8Array(buf));
+            } else {
+                const data: unknown = await res.json();
+                ok = setOfflineUsdaArchive(data);
+            }
             if (!ok) usdaOfflineFetchFailed = true;
             return ok;
         } catch (_err: unknown) {
@@ -401,7 +446,11 @@ function searchOfflineUsdaArchive(
     limit: number = 30,
     cuisineFilter?: string
 ): FoodItem[] {
-    if (!isOfflineUsdaArchiveReady() || !usdaOfflineIndex) return [];
+    if (!isOfflineUsdaArchiveReady()) return [];
+    if (usdaRustReady && rustWasm && rustWasm.raw && typeof rustWasm.searchUsdaArchive === 'function') {
+        return rustWasm.searchUsdaArchive(query, limit, cuisineFilter || '');
+    }
+    if (!usdaOfflineIndex) return [];
     const filterLower = String(cuisineFilter || '').trim().toLowerCase();
     // Respect explicit non-USDA regional cuisine filters (e.g. Indian, East Asian, European)
     if (

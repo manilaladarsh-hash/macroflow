@@ -78,22 +78,29 @@ function shiftWeek(direction: number): void {
     selectDate(localDateKey(d));
 }
 
+const MF_DOW_LONG: readonly string[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MF_DOW_SHORT: readonly string[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MF_MONTH_LONG: readonly string[] = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+];
+const MF_MONTH_SHORT: readonly string[] = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+];
+
 function relativeDayLabel(dateStr: string): string {
     if (dateStr === localDateKey()) return 'Today';
     if (dateStr === localDateKey(localDayOffset(-1))) return 'Yesterday';
     if (dateStr === localDateKey(localDayOffset(1))) return 'Tomorrow';
-    return parseLocalDate(dateStr).toLocaleDateString('en-US', { weekday: 'long' });
+    return MF_DOW_LONG[parseLocalDate(dateStr).getDay()] || 'Today';
 }
 
 function renderDateNavigator(): void {
     const dateStr: string = appState.currentDate;
     const todayKey: string = localDateKey();
     const d: Date = parseLocalDate(dateStr);
-    const fullDate: string = d.toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric'
-    });
+    const fullDate: string = `${MF_DOW_LONG[d.getDay()]}, ${MF_MONTH_LONG[d.getMonth()]} ${d.getDate()}`;
     const tab: string = appState.activeTab || 'nutrition';
     const resolvedPanel: string = tab === 'diary' ? 'nutrition' : tab;
     if (typeof document !== 'undefined' && document.body && document.body.dataset) {
@@ -104,27 +111,26 @@ function renderDateNavigator(): void {
 
     if (tab === 'nutrition') {
         const rel: string = relativeDayLabel(dateStr);
-        if (titleEl) titleEl.innerText = rel;
+        if (titleEl && titleEl.innerText !== rel) titleEl.innerText = rel;
         if (eyebrowEl) {
-            eyebrowEl.innerText =
+            const subText: string =
                 /day$/.test(rel) && !['Today', 'Yesterday'].includes(rel)
-                    ? d.toLocaleDateString('en-US', {
-                          month: 'long',
-                          day: 'numeric',
-                          year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
-                      })
+                    ? `${MF_MONTH_LONG[d.getMonth()]} ${d.getDate()}${d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : ''}`
                     : fullDate;
+            if (eyebrowEl.innerText !== subText) eyebrowEl.innerText = subText;
         }
     } else if (tab === 'diary') {
-        if (titleEl) titleEl.innerText = 'Food Diary';
-        if (eyebrowEl) eyebrowEl.innerText = fullDate;
+        if (titleEl && titleEl.innerText !== 'Food Diary') titleEl.innerText = 'Food Diary';
+        if (eyebrowEl && eyebrowEl.innerText !== fullDate) eyebrowEl.innerText = fullDate;
     } else {
-        if (titleEl) titleEl.innerText = TAB_TITLES[tab] || 'Today';
+        const nextTitle: string = TAB_TITLES[tab] || 'Today';
+        if (titleEl && titleEl.innerText !== nextTitle) titleEl.innerText = nextTitle;
         if (eyebrowEl) {
-            eyebrowEl.innerText =
+            const nextSub: string =
                 tab === 'progress'
                     ? `Last ${appState.progressRange || 30} days`
-                    : `${relativeDayLabel(dateStr)} · ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+                    : `${relativeDayLabel(dateStr)} · ${MF_MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
+            if (eyebrowEl.innerText !== nextSub) eyebrowEl.innerText = nextSub;
         }
     }
 
@@ -140,9 +146,8 @@ function renderDateNavigator(): void {
 }
 
 function renderWeekStrip(): void {
-    const container = domEl('week-days');
+    const container: any = domEl('week-days');
     if (!container) return;
-    container.innerHTML = '';
 
     // Show the 7 days ending today; step back or forward a week at a time
     // so the strip never jumps while tapping between visible days.
@@ -157,6 +162,19 @@ function renderWeekStrip(): void {
         end.setDate(end.getDate() - 7);
     }
 
+    const daysData: {
+        day: Date;
+        key: string;
+        kcal: number;
+        protein: number;
+        goal: number;
+        proGoal: number;
+        calPct: number;
+        proPct: number;
+        isSelected: boolean;
+        isOver: boolean;
+    }[] = [];
+    let sig = `${todayKey}|${selectedKey}`;
     for (let i = 0; i < 7; i++) {
         const day: Date = new Date(start);
         day.setDate(start.getDate() + i);
@@ -170,29 +188,49 @@ function renderWeekStrip(): void {
         const proGoal: number = Math.max(1, Number(activeTargets?.protein) || Number(appState.targets?.protein) || 150);
         const calPct: number = kcal > 0 ? Math.max(4, Math.min(100, Math.round((kcal / goal) * 100))) : 0;
         const proPct: number = protein > 0 ? Math.max(4, Math.min(100, Math.round((protein / proGoal) * 100))) : 0;
+        const isSelected: boolean = key === selectedKey;
+        const isOver: boolean = kcal > goal * 1.05;
+        sig += `|${key}:${kcal}:${Math.round(protein)}:${goal}:${proGoal}`;
+        daysData.push({ day, key, kcal, protein, goal, proGoal, calPct, proPct, isSelected, isOver });
+    }
+
+    const curChildren: number = container.children ? container.children.length : -1;
+    if (container._mfWeekSig === sig && curChildren === 7) {
+        return;
+    }
+    container._mfWeekSig = sig;
+    container.innerHTML = '';
+
+    const frag: any =
+        typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+            ? document.createDocumentFragment()
+            : null;
+    const targetParent: any = frag || container;
+    const outerCirc: number = 120.64; // 2 * pi * 19.2
+    const innerCirc: number = 89.22;  // 2 * pi * 14.2
+
+    for (let i = 0; i < 7; i++) {
+        const item = daysData[i];
+        const { day, key, kcal, protein, calPct, proPct, isSelected, isOver } = item;
         const btn: HTMLButtonElement = document.createElement('button');
         btn.type = 'button';
-        const isSelected: boolean = key === appState.currentDate;
-        const isOver: boolean = kcal > goal * 1.05;
         btn.className = `day${isSelected ? ' is-selected' : ''}${key === todayKey ? ' is-today' : ''}${key > todayKey ? ' is-future' : ''}${kcal > 0 ? ' has-log' : ''}`;
         if (typeof btn.setAttribute === 'function') {
+            const dowLong = MF_DOW_LONG[day.getDay()];
+            const monLong = MF_MONTH_LONG[day.getMonth()];
             btn.setAttribute(
                 'aria-label',
-                `${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${kcal ? `, ${kcal} kcal, ${Math.round(protein)}g protein` : ''}`
+                `${dowLong}, ${monLong} ${day.getDate()}${kcal ? `, ${kcal} kcal, ${Math.round(protein)}g protein` : ''}`
             );
             if (isSelected) btn.setAttribute('aria-current', 'date');
         }
-        const outerCirc: number = 120.64; // 2 * pi * 19.2
-        const innerCirc: number = 89.22;  // 2 * pi * 14.2
         const outerOff: number = outerCirc * (1 - calPct / 100);
         const innerOff: number = innerCirc * (1 - proPct / 100);
-        btn.innerHTML = `
-            <span class="dow">${day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-            <span class="dnum"><svg class="day-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="track track-outer" cx="22" cy="22" r="19.2"/><circle class="prog prog-cal${isOver ? ' over' : ''}" cx="22" cy="22" r="19.2" style="stroke-dasharray:${outerCirc} ${outerCirc};stroke-dashoffset:${kcal > 0 ? outerOff.toFixed(2) : outerCirc};opacity:${kcal > 0 ? 1 : 0}"/><circle class="track track-inner" cx="22" cy="22" r="14.2"/><circle class="prog prog-pro" cx="22" cy="22" r="14.2" style="stroke-dasharray:${innerCirc} ${innerCirc};stroke-dashoffset:${protein > 0 ? innerOff.toFixed(2) : innerCirc};opacity:${protein > 0 ? 1 : 0}"/></svg><span class="dnum-txt">${day.getDate()}</span></span>
-            <span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${calPct}%"></i>` : ''}</span>`;
+        btn.innerHTML = `<span class="dow">${MF_DOW_SHORT[day.getDay()]}</span><span class="dnum"><svg class="day-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="track track-outer" cx="22" cy="22" r="19.2"/><circle class="prog prog-cal${isOver ? ' over' : ''}" cx="22" cy="22" r="19.2" style="stroke-dasharray:${outerCirc} ${outerCirc};stroke-dashoffset:${kcal > 0 ? outerOff.toFixed(2) : outerCirc};opacity:${kcal > 0 ? 1 : 0}"/><circle class="track track-inner" cx="22" cy="22" r="14.2"/><circle class="prog prog-pro" cx="22" cy="22" r="14.2" style="stroke-dasharray:${innerCirc} ${innerCirc};stroke-dashoffset:${protein > 0 ? innerOff.toFixed(2) : innerCirc};opacity:${protein > 0 ? 1 : 0}"/></svg><span class="dnum-txt">${day.getDate()}</span></span><span class="day-meter" aria-hidden="true">${kcal > 0 ? `<i class="day-meter-fill${isOver ? ' over' : ''}" style="width:${calPct}%"></i>` : ''}</span>`;
         btn.onclick = (): void => selectDate(key);
-        container.appendChild(btn);
+        targetParent.appendChild(btn);
     }
+    if (frag) container.appendChild(frag);
 }
 
 function formatDateShort(dateStr: string | null | undefined): string {
@@ -847,7 +885,12 @@ function initLiquidGlassControls(): void {
     lgControlsBound = true;
 
     // 1. Delegated pointer-tracking Liquid Glass specular illumination & elastic bloom on ALL buttons
+    //    Zero forced synchronous layout: caches rect on pointerdown and coalesces pointermove/bloom via rAF.
     let pressedBtn: HTMLElement | null = null;
+    let pressedRect: DOMRect | null = null;
+    let pendingMoveX = 0;
+    let pendingMoveY = 0;
+    let moveRafPending = false;
     const bloomTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
     const triggerLiquidBloom = (el: HTMLElement): void => {
@@ -855,25 +898,25 @@ function initLiquidGlassControls(): void {
         const prev = bloomTimers.get(el);
         if (prev) clearTimeout(prev);
         el.classList.remove('is-lg-bloom');
-        try {
-            void el.offsetWidth;
-        } catch {
-            // Ignore in headless/non-layout DOMs
+        const applyBloom = (): void => {
+            el.classList.add('is-lg-bloom');
+            const timer = setTimeout((): void => {
+                el.classList.remove('is-lg-bloom');
+                bloomTimers.delete(el);
+            }, 480);
+            bloomTimers.set(el, timer);
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(applyBloom);
+        } else {
+            applyBloom();
         }
-        el.classList.add('is-lg-bloom');
-        const timer = setTimeout((): void => {
-            el.classList.remove('is-lg-bloom');
-            bloomTimers.delete(el);
-        }, 480);
-        bloomTimers.set(el, timer);
     };
 
-    const updateTouchOrigin = (btn: HTMLElement, ev: PointerEvent): void => {
-        if (typeof btn.getBoundingClientRect !== 'function') return;
-        const r = btn.getBoundingClientRect();
-        if (!r || r.width <= 0 || r.height <= 0) return;
-        const px = Math.max(0, Math.min(100, ((ev.clientX - r.left) / r.width) * 100));
-        const py = Math.max(0, Math.min(100, ((ev.clientY - r.top) / r.height) * 100));
+    const applyTouchOrigin = (btn: HTMLElement, rect: DOMRect | null, clientX: number, clientY: number): void => {
+        if (!rect || rect.width <= 0 || rect.height <= 0) return;
+        const px = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+        const py = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
         btn.style.setProperty('--lg-px', `${px.toFixed(1)}%`);
         btn.style.setProperty('--lg-py', `${py.toFixed(1)}%`);
     };
@@ -888,7 +931,8 @@ function initLiquidGlassControls(): void {
             if (!btn || (btn as HTMLButtonElement).disabled) return;
             if (pressedBtn && pressedBtn !== btn) pressedBtn.classList.remove('is-lg-pressing');
             pressedBtn = btn;
-            updateTouchOrigin(btn, pe);
+            pressedRect = typeof btn.getBoundingClientRect === 'function' ? btn.getBoundingClientRect() : null;
+            applyTouchOrigin(btn, pressedRect, pe.clientX, pe.clientY);
             btn.classList.add('is-lg-pressing');
             if (btn.classList.contains('nav-fab') && typeof triggerHaptic === 'function') {
                 triggerHaptic('light');
@@ -900,8 +944,23 @@ function initLiquidGlassControls(): void {
     root.addEventListener(
         'pointermove',
         (ev: Event): void => {
-            if (!pressedBtn) return;
-            updateTouchOrigin(pressedBtn, ev as PointerEvent);
+            if (!pressedBtn || !pressedRect) return;
+            const pe = ev as PointerEvent;
+            pendingMoveX = pe.clientX;
+            pendingMoveY = pe.clientY;
+            if (moveRafPending) return;
+            moveRafPending = true;
+            const flushMove = (): void => {
+                moveRafPending = false;
+                if (pressedBtn && pressedRect) {
+                    applyTouchOrigin(pressedBtn, pressedRect, pendingMoveX, pendingMoveY);
+                }
+            };
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(flushMove);
+            } else {
+                flushMove();
+            }
         },
         { passive: true }
     );
@@ -910,6 +969,7 @@ function initLiquidGlassControls(): void {
         if (!pressedBtn) return;
         const el = pressedBtn;
         pressedBtn = null;
+        pressedRect = null;
         setTimeout((): void => {
             el.classList.remove('is-lg-pressing');
         }, 120);
@@ -2683,6 +2743,66 @@ function bootstrapMacroFlow(): void {
     registerServiceWorker();
     if (typeof initAndroidNativeRuntime === 'function') {
         initAndroidNativeRuntime();
+    }
+
+    // User-idle-aware staggered preload of the 3 offline food archives (61,898 foods) into Rust WASM memory.
+    // Never runs while the user is actively scrolling or tapping, preventing main-thread jank on old Android phones.
+    if (
+        typeof window !== 'undefined' &&
+        typeof HTMLElement === 'function' &&
+        typeof setTimeout === 'function'
+    ) {
+        let lastInteractionAt = Date.now();
+        const markInteraction = (): void => {
+            lastInteractionAt = Date.now();
+        };
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('pointerdown', markInteraction, { passive: true, capture: true });
+            window.addEventListener('touchstart', markInteraction, { passive: true, capture: true });
+            window.addEventListener('scroll', markInteraction, { passive: true, capture: true });
+        }
+        const scheduleWhenCalm = (initialDelayMs: number, task: () => void): void => {
+            const attempt = (): void => {
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                    setTimeout(attempt, 3000);
+                    return;
+                }
+                const sinceInput = Date.now() - lastInteractionAt;
+                if (sinceInput < 2500) {
+                    setTimeout(attempt, 2500 - sinceInput + 250);
+                    return;
+                }
+                const ric = (window as any).requestIdleCallback;
+                if (typeof ric === 'function') {
+                    ric(
+                        (): void => {
+                            if (Date.now() - lastInteractionAt < 1800) {
+                                setTimeout(attempt, 2000);
+                                return;
+                            }
+                            task();
+                        },
+                        { timeout: 2500 }
+                    );
+                } else {
+                    task();
+                }
+            };
+            setTimeout(attempt, initialDelayMs);
+        };
+        scheduleWhenCalm(6000, (): void => {
+            if (typeof preloadOfflineUsdaArchive === 'function') preloadOfflineUsdaArchive();
+        });
+        scheduleWhenCalm(9000, (): void => {
+            if (typeof loadOfflineWorldNutrientsArchive === 'function' && canLoadOfflineWorldNutrients()) {
+                void loadOfflineWorldNutrientsArchive();
+            }
+        });
+        scheduleWhenCalm(12000, (): void => {
+            if (typeof loadOfflineGlobalBarcodesArchive === 'function' && canLoadOfflineGlobalBarcodes()) {
+                void loadOfflineGlobalBarcodesArchive();
+            }
+        });
     }
 
     if (!hadSavedState) {

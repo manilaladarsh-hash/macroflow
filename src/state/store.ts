@@ -1151,6 +1151,32 @@ async function recoverStateFromIndexedDBIfNeeded(): Promise<boolean> {
 // Synchronous LocalStorage Persistence & Clean Import Replacement
 // ============================================================================
 
+let idbMirrorPendingPayload: string | null = null;
+let idbMirrorTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleIdbMirrorSave(serialized: string): void {
+    if (!serialized || !getSafeIndexedDB()) return;
+    idbMirrorPendingPayload = serialized;
+    if (idbMirrorTimer !== null) return;
+    const flush = (): void => {
+        idbMirrorTimer = null;
+        const payload = idbMirrorPendingPayload;
+        idbMirrorPendingPayload = null;
+        if (payload) void idbMirrorSave(payload);
+    };
+    const ric =
+        typeof window !== 'undefined' && typeof (window as any).requestIdleCallback === 'function'
+            ? (window as any).requestIdleCallback
+            : null;
+    if (ric) {
+        idbMirrorTimer = setTimeout((): void => {
+            ric(flush, { timeout: 600 });
+        }, 120);
+    } else {
+        idbMirrorTimer = setTimeout(flush, 150);
+    }
+}
+
 function saveStateToLocalStorage(): void {
     pruneFoodFrequency(appState);
     let serialized = '';
@@ -1172,9 +1198,7 @@ function saveStateToLocalStorage(): void {
             toastFn('Could not save — browser storage may be full or blocked.', true);
         }
     }
-    if (serialized && getSafeIndexedDB()) {
-        void idbMirrorSave(serialized);
-    }
+    scheduleIdbMirrorSave(serialized);
 }
 
 function loadStateFromLocalStorage(): boolean {

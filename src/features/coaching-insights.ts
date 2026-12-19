@@ -410,6 +410,9 @@ function nutStackedCaloriesSvg(
     series: DailySeriesEntry[],
     goal: number
 ): string {
+    if (rustWasm && rustWasm.raw && typeof rustWasm.nutStackedCaloriesSvg === 'function') {
+        return rustWasm.nutStackedCaloriesSvg({ width, height, series, goal });
+    }
     const w = Math.max(250, Math.round(width || 320));
     const h = Math.max(148, Math.round(height || 176));
     const padL = 34;
@@ -592,6 +595,9 @@ function nutSingleMetricBarSvg(opts: {
     theme: 'protein' | 'steps';
     unitSuffix?: string;
 }): string {
+    if (rustWasm && rustWasm.raw && typeof rustWasm.nutSingleMetricBarSvg === 'function') {
+        return rustWasm.nutSingleMetricBarSvg(opts as unknown as Record<string, unknown>);
+    }
     const w = Math.max(250, Math.round(opts.width || 320));
     const h = Math.max(142, Math.round(opts.height || 168));
     const padL = 34;
@@ -732,6 +738,9 @@ function nutAdaptiveBurnSplineSvg(
     points: NutBurnPoint[],
     baselineTdee: number
 ): string {
+    if (rustWasm && rustWasm.raw && typeof rustWasm.nutAdaptiveBurnSplineSvg === 'function') {
+        return rustWasm.nutAdaptiveBurnSplineSvg({ width, height, points, baselineTdee });
+    }
     const w = Math.max(250, Math.round(width || 320));
     const h = Math.max(150, Math.round(height || 172));
     const padL = 36;
@@ -882,6 +891,9 @@ function nutPairedBalanceSvg(
     series: DailySeriesEntry[],
     todayKey: string
 ): string {
+    if (rustWasm && rustWasm.raw && typeof rustWasm.nutPairedBalanceSvg === 'function') {
+        return rustWasm.nutPairedBalanceSvg({ width, height, series, todayKey });
+    }
     const w = Math.max(250, Math.round(width || 320));
     const h = Math.max(150, Math.round(height || 174));
     const padL = 34;
@@ -995,6 +1007,9 @@ function nutPairedBalanceSvg(
 }
 
 function nutMacroDonutSvg(kcalP: number, kcalC: number, kcalF: number, avgDailyKcal: number): string {
+    if (rustWasm && rustWasm.raw && typeof rustWasm.nutMacroDonutSvg === 'function') {
+        return rustWasm.nutMacroDonutSvg(kcalP, kcalC, kcalF, avgDailyKcal);
+    }
     const size = 118;
     const cx = size / 2;
     const cy = size / 2;
@@ -1073,6 +1088,9 @@ function coachingConfidenceBadgeClass(conf: CoachingConfidence): string {
     }
 }
 
+let _adaptiveCoachingCacheKey = '';
+let _adaptiveCoachingCacheVal: AdaptiveExpenditureOutput | null = null;
+
 function getAdaptiveCoachingReport(): AdaptiveExpenditureOutput {
     const profile: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
     const heightInVal: number = Number.isFinite(Number(profile.heightIn)) ? Number(profile.heightIn) : 9;
@@ -1080,6 +1098,53 @@ function getAdaptiveCoachingReport(): AdaptiveExpenditureOutput {
         profile.heightCm && Number(profile.heightCm) > 0
             ? Number(profile.heightCm)
             : ftInToCm(profile.heightFt || 5, heightInVal);
+    const todayKey: string = localDateKey();
+    const lastCheckIn: string | null = appState.settings?.lastCoachingCheckIn ?? null;
+    const bfVal: number | null = latestBodyFat()?.value ?? null;
+
+    const todayDate: Date = parseLocalDate(todayKey);
+    const intakeDays: CoachingIntakeDayPayload[] = [];
+    let intakeSig = '';
+    for (let i: number = 41; i >= 0; i--) {
+        const d: Date = localDayOffset(-i, todayDate);
+        const date: string = localDateKey(d);
+        const log: DayLog | undefined = appState.dailyLogs?.[date];
+        let itemCount: number = 0;
+        let calories: number = 0;
+        if (log && log.meals) {
+            const m = log.meals;
+            for (let mi = 0; mi < MEAL_KEYS.length; mi++) {
+                const items = m[MEAL_KEYS[mi]];
+                if (!Array.isArray(items)) continue;
+                for (let fi = 0; fi < items.length; fi++) {
+                    const food = items[fi];
+                    if (!food) continue;
+                    itemCount++;
+                    calories += Number(food.calories) || 0;
+                }
+            }
+        }
+        if (itemCount > 0) {
+            intakeSig += `${i}:${itemCount}:${Math.round(calories)},`;
+        }
+        intakeDays.push({
+            date,
+            calories,
+            logged: itemCount > 0
+        });
+    }
+
+    const wh = Array.isArray(appState.weightHistory) ? appState.weightHistory : [];
+    let whSig = `${wh.length}`;
+    for (let i = 0; i < wh.length; i++) {
+        const w = wh[i];
+        if (w) whSig += `,${w.date}:${w.value}:${w.unit || ''}`;
+    }
+
+    const cacheKey = `${profile.sex || 'male'}|${Number(profile.age) || 30}|${heightCm}|${Number(profile.weight) || 165}|${profile.activityLevel || 'moderate'}|${profile.goal || 'recomp'}|${profile.dietStyle || 'balanced'}|${todayKey}|${lastCheckIn || ''}|${bfVal ?? ''}|${whSig}|${intakeSig}`;
+    if (cacheKey === _adaptiveCoachingCacheKey && _adaptiveCoachingCacheVal) {
+        return _adaptiveCoachingCacheVal;
+    }
 
     const base: TargetCalculationOutput = computeTargets({
         sex: profile.sex || 'male',
@@ -1090,32 +1155,6 @@ function getAdaptiveCoachingReport(): AdaptiveExpenditureOutput {
         goal: profile.goal || 'recomp',
         dietStyle: profile.dietStyle || 'balanced'
     });
-
-    const todayKey: string = localDateKey();
-    const todayDate: Date = parseLocalDate(todayKey);
-    const intakeDays: CoachingIntakeDayPayload[] = [];
-    for (let i: number = 41; i >= 0; i--) {
-        const d: Date = localDayOffset(-i, todayDate);
-        const date: string = localDateKey(d);
-        const log: DayLog | undefined = appState.dailyLogs?.[date];
-        let itemCount: number = 0;
-        let calories: number = 0;
-        if (log && log.meals) {
-            for (const items of Object.values(log.meals)) {
-                if (!Array.isArray(items)) continue;
-                for (const food of items) {
-                    if (!food) continue;
-                    itemCount++;
-                    calories += Number(food.calories) || 0;
-                }
-            }
-        }
-        intakeDays.push({
-            date,
-            calories,
-            logged: itemCount > 0
-        });
-    }
 
     const weightsKg: { date: string; value: number }[] = weightPointsInUnit(
         appState.weightHistory,
@@ -1134,16 +1173,19 @@ function getAdaptiveCoachingReport(): AdaptiveExpenditureOutput {
         baselineTdee: base.tdee,
         weightLbs,
         heightCm,
-        bodyFatPct: latestBodyFat()?.value ?? null,
+        bodyFatPct: bfVal,
         goal: profile.goal || 'recomp',
         dietStyle: profile.dietStyle || 'balanced',
         todayKey,
-        lastCheckInDate: appState.settings?.lastCoachingCheckIn ?? null,
+        lastCheckInDate: lastCheckIn,
         intakeDays,
         weightsKg
     };
 
-    return computeAdaptiveExpenditure(payload as unknown as AdaptiveExpenditureInput);
+    const result = computeAdaptiveExpenditure(payload as unknown as AdaptiveExpenditureInput);
+    _adaptiveCoachingCacheKey = cacheKey;
+    _adaptiveCoachingCacheVal = result;
+    return result;
 }
 
 function hasAnyCoachingSourceData(): boolean {
@@ -2333,7 +2375,12 @@ function setStreakText(current: number, best: number): void {
     }
 }
 
+let lastStreakSig = '';
+let lastStreakCurrent = 0;
+let lastStreakBest = 0;
+
 function calculateStreak(): void {
+    const todayKey: string = localDateKey();
     const logDates: string[] = Object.keys(appState.dailyLogs || {})
         .filter((d: string): boolean => {
             const log: DayLog | undefined = appState.dailyLogs[d];
@@ -2343,16 +2390,26 @@ function calculateStreak(): void {
         .sort();
 
     if (logDates.length === 0) {
+        lastStreakSig = '';
         setStreakText(0, appState.bestStreak || 0);
+        return;
+    }
+
+    const sig = `${todayKey}|${appState.bestStreak || 0}|${logDates.length}|${logDates[0]}|${logDates[logDates.length - 1]}|${logDates.join(',')}`;
+    if (sig === lastStreakSig) {
+        setStreakText(lastStreakCurrent, lastStreakBest);
         return;
     }
 
     const { current: currentStreak, best: maxContig } = rustWasm.calculateStreakMetrics(
         logDates,
-        localDateKey()
+        todayKey
     );
     const bestStreak: number = Math.max(appState.bestStreak || 0, currentStreak, maxContig);
     appState.bestStreak = bestStreak;
+    lastStreakSig = sig;
+    lastStreakCurrent = currentStreak;
+    lastStreakBest = bestStreak;
     setStreakText(currentStreak, bestStreak);
 }
 

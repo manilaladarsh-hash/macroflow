@@ -607,6 +607,16 @@ function renderAll(): void {
 
     let proteinHitMeals = 0;
     const isViewingToday: boolean = dateKey === localDateKey();
+    let totalKcalRaw = 0;
+    let totalP = 0;
+    let totalC = 0;
+    let totalF = 0;
+    let totalFiber = 0;
+    let totalSugar = 0;
+    let totalAddedSugar = 0;
+    let totalSatFat = 0;
+    let totalNetCarbs = 0;
+    let totalItemCount = 0;
 
     MEAL_KEYS.forEach((meal: MealSlot): void => {
         const foods: FoodItem[] = log.meals?.[meal] || [];
@@ -616,117 +626,162 @@ function renderAll(): void {
         let mealFat = 0;
         let mealFib = 0;
 
-        const listContainer: any = domEl(`logged-list-${meal}`);
-        if (listContainer) {
-            listContainer.innerHTML = '';
+        const mealCardEl: any = domEl(`meal-${meal}`);
+        if (mealCardEl && mealCardEl.classList) {
+            mealCardEl.classList.toggle('is-empty', foods.length === 0);
         }
 
-        foods.forEach((food: FoodItem): void => {
-            mealCal += Number(food.calories) || 0;
-            mealProt += Number(food.protein) || 0;
-            mealCarb += Number(food.carbs) || 0;
-            mealFat += Number(food.fats) || 0;
-            mealFib += Number(food.fiber) || 0;
+        const listContainer: any = domEl(`logged-list-${meal}`);
+        let mealSig = `${dateKey}|${meal}|${foods.length}`;
+
+        for (let fi = 0; fi < foods.length; fi++) {
+            const food = foods[fi];
+            if (!food) continue;
+            totalItemCount++;
+            const fCal = Number(food.calories) || 0;
+            const fPro = Number(food.protein) || 0;
+            const fCarb = Number(food.carbs) || 0;
+            const fFat = Number(food.fats) || 0;
+            const fFib = Number(food.fiber) || 0;
+            const fNc =
+                food.netCarbs !== undefined && Number.isFinite(Number(food.netCarbs))
+                    ? Number(food.netCarbs)
+                    : Math.max(0, fCarb - fFib);
+
+            mealCal += fCal;
+            mealProt += fPro;
+            mealCarb += fCarb;
+            mealFat += fFat;
+            mealFib += fFib;
+
+            totalKcalRaw += fCal;
+            totalP += fPro;
+            totalC += fCarb;
+            totalF += fFat;
+            totalFiber += fFib;
+            totalSugar += Number(food.sugar) || 0;
+            totalAddedSugar += Number(food.addedSugar) || 0;
+            totalSatFat += Number(food.saturatedFat) || 0;
+            totalNetCarbs += fNc;
+
+            mealSig += `|${food.id || ''}:${food.name || ''}:${fCal}:${fPro}:${fCarb}:${fFat}:${food.servingSize || ''}:${food.servingUnit || ''}:${food.loggedAt || ''}:${food.recurringId ? 1 : 0}`;
 
             if (food.micros) {
-                micronutrients.forEach((m: MicronutrientDefinition): void => {
-                    microLogged[m.id] += Number(food.micros?.[m.id]) || 0;
-                });
+                for (let mi = 0; mi < micronutrients.length; mi++) {
+                    const mid = micronutrients[mi].id;
+                    const mv = Number(food.micros[mid]);
+                    if (mv) microLogged[mid] += mv;
+                }
             }
-        });
+        }
 
         if (listContainer) {
-            const grouped: GroupedMealEntry[] = groupMealEntries(foods);
-            grouped.forEach((group: GroupedMealEntry): void => {
-                const food: FoodItem = group.food;
-                const count: number = group.count;
-                const item: any = document.createElement('div');
-                item.className = 'entry';
-                const storePart: string = getDisplayBrand(food);
-                const unitStr: string = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
-                const portionPart: string =
-                    count > 1
-                        ? Number(food.servingSize) > 0
-                            ? `${count} × ${unitStr} (${formatAmount(group.totalServingSize)} ${food.servingUnit || ''})`.replace(/\s+\)/, ')')
-                            : `${count} × ${unitStr}`
-                        : unitStr;
-                const metaParts: string[] = [portionPart, storePart, group.latestTime]
-                    .filter(Boolean)
-                    .map(escapeHTML);
-                if (group.hasRecurring) {
-                    metaParts.push('<span class="entry-auto-tag" title="Auto-logged from Daily Routine">Daily</span>');
-                }
-                const meta: string = metaParts.join(' · ');
-
-                const pVal: number = Math.round(group.totalProtein);
-                const cVal: number = Math.round(group.totalCarbs);
-                const fVal: number = Math.round(group.totalFats);
-                const kcalVal: number = Math.round(group.totalCalories);
-                const nameHtml: string =
-                    count > 1
-                        ? `<p class="entry-name has-qty"><span class="entry-name-text">${escapeHTML(food.name)}</span><span class="entry-qty-badge" aria-label="${count} times">×${count}</span></p>`
-                        : `<p class="entry-name">${escapeHTML(food.name)}</p>`;
-
-                item.innerHTML = `
-                    <button type="button" class="diary-details entry-main" aria-label="Edit ${escapeHTML(food.name)}${count > 1 ? ` ×${count}` : ''}">
-                        ${nameHtml}
-                        <p class="entry-meta">${meta}</p>
-                    </button>
-                    <div class="entry-steppers" aria-label="${count > 1 ? 'Quick adjust count' : 'Quick adjust portion'}">
-                        <button type="button" class="entry-step entry-step-minus" title="${count > 1 ? 'Remove one' : 'Decrease portion'}" aria-label="${count > 1 ? 'Remove one' : 'Decrease'} ${escapeHTML(food.name)}">−</button>
-                        <button type="button" class="entry-step entry-step-plus" title="${count > 1 ? 'Add one more' : 'Increase portion'}" aria-label="${count > 1 ? 'Add one more' : 'Increase'} ${escapeHTML(food.name)}">+</button>
-                    </div>
-                    <div class="entry-macros-cols">
-                        <span class="em-col em-p" title="Protein">${pVal}<small>P</small></span>
-                        <span class="em-col em-c" title="Carbs">${cVal}<small>C</small></span>
-                        <span class="em-col em-f" title="Fat">${fVal}<small>F</small></span>
-                        <span class="entry-kcal">${kcalVal.toLocaleString('en-US')}<small>kcal</small></span>
-                    </div>
-                `;
-
-                const ctx: DiaryEntryContext =
-                    count > 1
-                        ? { date: dateKey, meal, id: food.id, groupIds: group.ids.slice() }
-                        : { date: dateKey, meal, id: food.id };
-
-                const detailsBtn: any = item.querySelector('.diary-details');
-                if (detailsBtn) {
-                    detailsBtn.onclick = (): void => {
-                        openNutritionLabel(food, ctx);
-                    };
-                }
-                const minusBtn: any = item.querySelector('.entry-step-minus');
-                if (minusBtn && food.id) {
-                    const entryId: string = food.id;
-                    const lastId: string = group.ids[group.ids.length - 1] || entryId;
-                    minusBtn.onclick = (ev: Event): void => {
-                        ev.stopPropagation();
-                        if (count > 1) {
-                            removeFood(lastId, meal, dateKey);
-                        } else {
-                            stepLoggedEntryPortion(dateKey, meal, entryId, -1);
+            const grouped: GroupedMealEntry[] = foods.length > 0 ? groupMealEntries(foods) : [];
+            const curLen: number = listContainer.children ? listContainer.children.length : -1;
+            const canSkipMealDom: boolean =
+                listContainer._mfMealSig === mealSig && curLen === grouped.length;
+            if (!canSkipMealDom) {
+                listContainer._mfMealSig = mealSig;
+                listContainer.innerHTML = '';
+                if (grouped.length > 0) {
+                    const frag: any =
+                        typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+                            ? document.createDocumentFragment()
+                            : null;
+                    const targetParent: any = frag || listContainer;
+                    grouped.forEach((group: GroupedMealEntry): void => {
+                        const food: FoodItem = group.food;
+                        const count: number = group.count;
+                        const item: any = document.createElement('div');
+                        item.className = 'entry';
+                        const storePart: string = getDisplayBrand(food);
+                        const unitStr: string = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
+                        const portionPart: string =
+                            count > 1
+                                ? Number(food.servingSize) > 0
+                                    ? `${count} × ${unitStr} (${formatAmount(group.totalServingSize)} ${food.servingUnit || ''})`.replace(/\s+\)/, ')')
+                                    : `${count} × ${unitStr}`
+                                : unitStr;
+                        const metaParts: string[] = [portionPart, storePart, group.latestTime]
+                            .filter(Boolean)
+                            .map(escapeHTML);
+                        if (group.hasRecurring) {
+                            metaParts.push('<span class="entry-auto-tag" title="Auto-logged from Daily Routine">Daily</span>');
                         }
-                    };
-                }
-                const plusBtn: any = item.querySelector('.entry-step-plus');
-                if (plusBtn && food.id) {
-                    const entryId: string = food.id;
-                    plusBtn.onclick = (ev: Event): void => {
-                        ev.stopPropagation();
-                        if (count > 1) {
-                            addOneCopyToMeal(food, meal, dateKey);
-                        } else {
-                            stepLoggedEntryPortion(dateKey, meal, entryId, 1);
+                        const meta: string = metaParts.join(' · ');
+
+                        const pVal: number = Math.round(group.totalProtein);
+                        const cVal: number = Math.round(group.totalCarbs);
+                        const fVal: number = Math.round(group.totalFats);
+                        const kcalVal: number = Math.round(group.totalCalories);
+                        const nameHtml: string =
+                            count > 1
+                                ? `<p class="entry-name has-qty"><span class="entry-name-text">${escapeHTML(food.name)}</span><span class="entry-qty-badge" aria-label="${count} times">×${count}</span></p>`
+                                : `<p class="entry-name">${escapeHTML(food.name)}</p>`;
+
+                        item.innerHTML = `
+                            <button type="button" class="diary-details entry-main" aria-label="Edit ${escapeHTML(food.name)}${count > 1 ? ` ×${count}` : ''}">
+                                ${nameHtml}
+                                <p class="entry-meta">${meta}</p>
+                            </button>
+                            <div class="entry-steppers" aria-label="${count > 1 ? 'Quick adjust count' : 'Quick adjust portion'}">
+                                <button type="button" class="entry-step entry-step-minus" title="${count > 1 ? 'Remove one' : 'Decrease portion'}" aria-label="${count > 1 ? 'Remove one' : 'Decrease'} ${escapeHTML(food.name)}">−</button>
+                                <button type="button" class="entry-step entry-step-plus" title="${count > 1 ? 'Add one more' : 'Increase portion'}" aria-label="${count > 1 ? 'Add one more' : 'Increase'} ${escapeHTML(food.name)}">+</button>
+                            </div>
+                            <div class="entry-macros-cols">
+                                <span class="em-col em-p" title="Protein">${pVal}<small>P</small></span>
+                                <span class="em-col em-c" title="Carbs">${cVal}<small>C</small></span>
+                                <span class="em-col em-f" title="Fat">${fVal}<small>F</small></span>
+                                <span class="entry-kcal">${kcalVal.toLocaleString('en-US')}<small>kcal</small></span>
+                            </div>
+                        `;
+
+                        const ctx: DiaryEntryContext =
+                            count > 1
+                                ? { date: dateKey, meal, id: food.id, groupIds: group.ids.slice() }
+                                : { date: dateKey, meal, id: food.id };
+
+                        const detailsBtn: any = item.querySelector('.diary-details');
+                        if (detailsBtn) {
+                            detailsBtn.onclick = (): void => {
+                                openNutritionLabel(food, ctx);
+                            };
                         }
-                    };
+                        const minusBtn: any = item.querySelector('.entry-step-minus');
+                        if (minusBtn && food.id) {
+                            const entryId: string = food.id;
+                            const lastId: string = group.ids[group.ids.length - 1] || entryId;
+                            minusBtn.onclick = (ev: Event): void => {
+                                ev.stopPropagation();
+                                if (count > 1) {
+                                    removeFood(lastId, meal, dateKey);
+                                } else {
+                                    stepLoggedEntryPortion(dateKey, meal, entryId, -1);
+                                }
+                            };
+                        }
+                        const plusBtn: any = item.querySelector('.entry-step-plus');
+                        if (plusBtn && food.id) {
+                            const entryId: string = food.id;
+                            plusBtn.onclick = (ev: Event): void => {
+                                ev.stopPropagation();
+                                if (count > 1) {
+                                    addOneCopyToMeal(food, meal, dateKey);
+                                } else {
+                                    stepLoggedEntryPortion(dateKey, meal, entryId, 1);
+                                }
+                            };
+                        }
+                        item.onclick = (e: any): void => {
+                            if (e?.target === item || e?.target?.classList?.contains('entry-kcal')) {
+                                openNutritionLabel(food, ctx);
+                            }
+                        };
+                        targetParent.appendChild(item);
+                    });
+                    if (frag) listContainer.appendChild(frag);
                 }
-                item.onclick = (e: any): void => {
-                    if (e?.target === item || e?.target?.classList?.contains('entry-kcal')) {
-                        openNutritionLabel(food, ctx);
-                    }
-                };
-                listContainer.appendChild(item);
-            });
+            }
         }
 
         const mealHitPro: boolean = mealProt >= 25;
@@ -764,11 +819,23 @@ function renderAll(): void {
         renderSmartSuggestionSlot(meal);
     });
 
-    const totals: DayTotalsSummary = dayTotals(dateKey);
+    const roundClean = (n: number): number => Math.round(n * 100) / 100;
+    const totals: DayTotalsSummary = {
+        calories: Math.round(totalKcalRaw),
+        protein: roundClean(totalP),
+        carbs: roundClean(totalC),
+        fats: roundClean(totalF),
+        fiber: roundClean(totalFiber),
+        sugar: roundClean(totalSugar),
+        addedSugar: roundClean(totalAddedSugar),
+        saturatedFat: roundClean(totalSatFat),
+        netCarbs: roundClean(totalNetCarbs),
+        itemCount: totalItemCount
+    };
     const totalKcal: number = totals.calories;
-    const totalP: number = totals.protein;
-    const totalC: number = totals.carbs;
-    const totalF: number = totals.fats;
+    totalP = totals.protein;
+    totalC = totals.carbs;
+    totalF = totals.fats;
     const shownCarbs: number = isNetCarb ? totals.netCarbs : totalC;
 
     const ledgerProEl: any = domEl('ledger-protein-summary');
@@ -839,11 +906,45 @@ function renderAll(): void {
         if (leftPillEl.classList) leftPillEl.classList.toggle('is-over', consumedMode && remaining < 0);
     }
 
-    setRing('kcal', totalKcal / target);
-    setRing('protein', totalP / (targets.protein || 1));
-    setRing('carbs', shownCarbs / (activeCarbTarget || 1));
-    setRing('fat', totalF / (targets.fats || 1));
+    // Batch compute all 4 rings + 4 liquid macro fills in 1 single Rust WASM call
+    const batchMetrics: TodayBatchMetrics | null =
+        rustWasm && typeof rustWasm.batchTodayRingAndVesselMetrics === 'function'
+            ? rustWasm.batchTodayRingAndVesselMetrics(
+                  totalKcal,
+                  target,
+                  totalP,
+                  targets.protein || 1,
+                  shownCarbs,
+                  activeCarbTarget || 1,
+                  totalF,
+                  targets.fats || 1,
+                  totals.fiber,
+                  fiberTarget
+              )
+            : null;
 
+    if (batchMetrics && batchMetrics.rings) {
+        const applyRingMetrics = (name: string, m: RingStrokeMetrics): void => {
+            const arc: any = domEl(`ring-${name}`);
+            const lap: any = domEl(`ring-${name}-lap`);
+            if (!arc || !lap || !m) return;
+            arc.style.strokeDasharray = m.dasharray;
+            lap.style.strokeDasharray = m.dasharray;
+            arc.style.strokeDashoffset = m.dashoffset;
+            lap.style.strokeDashoffset = m.lapDashoffset;
+            arc.style.opacity = m.opacity;
+            lap.style.opacity = m.lapOpacity;
+        };
+        applyRingMetrics('kcal', batchMetrics.rings.kcal);
+        applyRingMetrics('protein', batchMetrics.rings.protein);
+        applyRingMetrics('carbs', batchMetrics.rings.carbs);
+        applyRingMetrics('fat', batchMetrics.rings.fat);
+    } else {
+        setRing('kcal', totalKcal / target);
+        setRing('protein', totalP / (targets.protein || 1));
+        setRing('carbs', shownCarbs / (activeCarbTarget || 1));
+        setRing('fat', totalF / (targets.fats || 1));
+    }
 
     const rings: any = domEl('hero-rings');
     if (rings && typeof rings.setAttribute === 'function') {
@@ -853,12 +954,12 @@ function renderAll(): void {
         );
     }
 
-    const macroRows: [string, number, number, string][] = [
+    const macroRows: ['protein' | 'carbs' | 'fats', number, number, string][] = [
         ['protein', totalP, targets.protein || 1, 'hero-pro-bar'],
         ['carbs', shownCarbs, activeCarbTarget || 1, 'hero-carb-bar'],
         ['fats', totalF, targets.fats || 1, 'hero-fat-bar']
     ];
-    macroRows.forEach(([key, value, goal, barId]: [string, number, number, string]): void => {
+    macroRows.forEach(([key, value, goal, barId]: ['protein' | 'carbs' | 'fats', number, number, string]): void => {
         const loggedEl: any = domEl(`${key}-logged`);
         const leftEl: any = domEl(`${key}-left`);
         const barEl: any = domEl(barId);
@@ -872,7 +973,27 @@ function renderAll(): void {
             const pct: number = Math.min(100, Math.max(0, (value / Math.max(1, goal)) * 100));
             barEl.style.width = `${pct.toFixed(1)}%`;
         }
-        setMacroLiquidFill(`hm-${key}`, value, goal);
+        const vm: TodayVesselMetric | undefined = batchMetrics?.vessels?.[key];
+        if (vm) {
+            const tile: any = domEl(`hm-${key}`);
+            if (tile) {
+                if (tile.style && typeof tile.style.setProperty === 'function') {
+                    tile.style.setProperty('--hm-fill', `${vm.visualPct.toFixed(1)}%`);
+                } else if (tile.style) {
+                    tile.style['--hm-fill'] = `${vm.visualPct.toFixed(1)}%`;
+                }
+                if (tile.dataset) {
+                    tile.dataset.fillState = vm.state;
+                    tile.dataset.fillPct = String(vm.rawPct);
+                }
+                if (typeof tile.setAttribute === 'function') {
+                    tile.setAttribute('data-fill-state', vm.state);
+                    tile.setAttribute('data-fill-pct', String(vm.rawPct));
+                }
+            }
+        } else {
+            setMacroLiquidFill(`hm-${key}`, value, goal);
+        }
     });
 
     renderSecondaryMacrosStrip(totals, targets);
@@ -1403,7 +1524,9 @@ function renderQuickLog(): void {
         quickLogFilter === 'all' ? allItems : quickLogItems(12, quickLogFilter);
     section.classList.toggle('hidden', !allItems.length);
     const mealLbl: any = domEl('quick-log-meal');
-    if (mealLbl) mealLbl.innerText = MEAL_LABELS[targetMeal];
+    if (mealLbl && mealLbl.innerText !== MEAL_LABELS[targetMeal]) {
+        mealLbl.innerText = MEAL_LABELS[targetMeal];
+    }
     setSegActive('ql-meal-pills', targetMeal);
 
     const filterBar: any = domEl('ql-filter-pills');
@@ -1413,7 +1536,28 @@ function renderQuickLog(): void {
         });
     }
 
+    let qlSig = `${quickLogFilter}|${allItems.length}|${items.length}`;
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.kind === 'meal') {
+            const m = it.meal;
+            const mc = (m.items || []).reduce((s: number, f: FoodItem) => s + (Number(f.calories) || 0), 0);
+            qlSig += `|M:${m.id}:${m.name}:${m.servings || 1}:${m.items?.length || 0}:${Math.round(mc)}`;
+        } else {
+            const f = it.food;
+            const pin = typeof isFavoriteFood === 'function' && isFavoriteFood(f) ? 1 : 0;
+            const cnt = typeof getFoodFrequencyCount === 'function' ? getFoodFrequencyCount(f) : 0;
+            qlSig += `|F:${f.name}:${Math.round(Number(f.calories) || 0)}:${Math.round(Number(f.protein) || 0)}:${f.servingSize || ''}:${f.servingUnit || ''}:${pin}:${cnt}`;
+        }
+    }
+    const expectedLen: number = items.length > 0 ? items.length : allItems.length > 0 ? 1 : 0;
+    const curLen: number = list.children ? list.children.length : -1;
+    if (list._mfQuickSig === qlSig && curLen === expectedLen) {
+        return;
+    }
+    list._mfQuickSig = qlSig;
     list.innerHTML = '';
+
     if (!items.length && allItems.length > 0) {
         const emptyHint: string =
             quickLogFilter === 'favorites'
@@ -1424,6 +1568,12 @@ function renderQuickLog(): void {
         list.innerHTML = `<div class="ql-empty-hint tiny muted">${escapeHTML(emptyHint)}</div>`;
         return;
     }
+
+    const frag: any =
+        typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+            ? document.createDocumentFragment()
+            : null;
+    const targetParent: any = frag || list;
 
     items.forEach((item: QuickLogItem): void => {
         const card: any = document.createElement('div');
@@ -1498,8 +1648,9 @@ function renderQuickLog(): void {
                 }
             };
         }
-        list.appendChild(card);
+        targetParent.appendChild(card);
     });
+    if (frag) list.appendChild(frag);
 }
 
 function lastMealBefore(

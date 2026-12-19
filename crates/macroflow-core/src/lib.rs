@@ -1,8 +1,11 @@
 #[macro_use]
 pub mod json;
 pub mod analytics;
+pub mod archives;
 pub mod barcode;
+pub mod charts;
 pub mod coaching;
+pub mod diary_engine;
 pub mod health;
 pub mod nutrition;
 pub mod parser;
@@ -933,6 +936,243 @@ pub extern "C" fn wasm_initial_staple_foods() -> usize {
 pub extern "C" fn wasm_full_staple_foods() -> usize {
     let out = staples::full_staple_foods_value();
     set_value_result(&out)
+}
+
+// ============================================================================
+// Native Rust 1D Barcode Vision Decoder FFI exports (v3.56.0)
+// ============================================================================
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_decode_barcode_grayscale(
+    ptr: *const u8,
+    len: usize,
+    width: usize,
+    height: usize,
+) -> usize {
+    if ptr.is_null() || len == 0 {
+        return set_result("[]".to_string());
+    }
+    let bytes = unsafe { slice::from_raw_parts(ptr, len) };
+    match barcode::decode_retail_barcode_from_grayscale(bytes, width, height) {
+        Some((text, format)) => set_result(format!(r#"[{{"text":"{}","format":"{}"}}]"#, text, format)),
+        None => set_result("[]".to_string()),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_decode_barcode_rgba(
+    ptr: *const u8,
+    len: usize,
+    width: usize,
+    height: usize,
+) -> usize {
+    if ptr.is_null() || len == 0 {
+        return set_result("[]".to_string());
+    }
+    let bytes = unsafe { slice::from_raw_parts(ptr, len) };
+    match barcode::decode_retail_barcode_from_rgba(bytes, width, height) {
+        Some((text, format)) => set_result(format!(r#"[{{"text":"{}","format":"{}"}}]"#, text, format)),
+        None => set_result("[]".to_string()),
+    }
+}
+
+// ============================================================================
+// Native Rust 61,898-Food Multi-Archive Engine FFI exports (v3.56.0)
+// ============================================================================
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_load_usda_archive(ptr: *const u8, len: usize) -> i32 {
+    if ptr.is_null() || len == 0 {
+        return -1;
+    }
+    let bytes = unsafe { slice::from_raw_parts(ptr, len) };
+    archives::load_usda_archive_bytes(bytes)
+        .map(|n| n as i32)
+        .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_usda_archive_count() -> u32 {
+    archives::usda_archive_count() as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_search_usda_archive(
+    q_ptr: *const u8,
+    q_len: usize,
+    limit: u32,
+    cui_ptr: *const u8,
+    cui_len: usize,
+) -> usize {
+    let q = unsafe { str_from_raw(q_ptr, q_len) };
+    let cui = unsafe { str_from_raw(cui_ptr, cui_len) };
+    set_result(archives::search_usda_archive(q, limit as usize, cui))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_load_world_archive(ptr: *const u8, len: usize) -> i32 {
+    if ptr.is_null() || len == 0 {
+        return -1;
+    }
+    let bytes = unsafe { slice::from_raw_parts(ptr, len) };
+    archives::load_world_archive_bytes(bytes)
+        .map(|n| n as i32)
+        .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_world_archive_count() -> u32 {
+    archives::world_archive_count() as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_search_world_archive(
+    q_ptr: *const u8,
+    q_len: usize,
+    limit: u32,
+    cui_ptr: *const u8,
+    cui_len: usize,
+) -> usize {
+    let q = unsafe { str_from_raw(q_ptr, q_len) };
+    let cui = unsafe { str_from_raw(cui_ptr, cui_len) };
+    set_result(archives::search_world_archive(q, limit as usize, cui))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_load_global_barcodes_archive(ptr: *const u8, len: usize) -> i32 {
+    if ptr.is_null() || len == 0 {
+        return -1;
+    }
+    let bytes = unsafe { slice::from_raw_parts(ptr, len) };
+    archives::load_global_barcodes_bytes(bytes)
+        .map(|n| n as i32)
+        .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_global_barcodes_count() -> u32 {
+    archives::global_barcodes_count() as u32
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_lookup_global_barcode(ptr: *const u8, len: usize) -> u32 {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let cands: Vec<String> = json::from_str(s)
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .map(|arr| {
+            arr.into_iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    match archives::lookup_global_barcode(&cands) {
+        Some(hit_json) => {
+            set_result(hit_json);
+            1
+        }
+        None => {
+            set_result(String::new());
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_search_global_barcodes(
+    q_ptr: *const u8,
+    q_len: usize,
+    limit: u32,
+    cui_ptr: *const u8,
+    cui_len: usize,
+) -> usize {
+    let q = unsafe { str_from_raw(q_ptr, q_len) };
+    let cui = unsafe { str_from_raw(cui_ptr, cui_len) };
+    set_result(archives::search_global_barcodes(q, limit as usize, cui))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_browse_global_barcodes(
+    cui_ptr: *const u8,
+    cui_len: usize,
+    limit: u32,
+) -> usize {
+    let cui = unsafe { str_from_raw(cui_ptr, cui_len) };
+    set_result(archives::browse_global_barcodes(cui, limit as usize))
+}
+
+// ============================================================================
+// Native Rust Liquid Glass Nutrition SVG Charts & Diary Batch Engine (v3.56.0)
+// ============================================================================
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_nut_stacked_calories_svg(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let cfg = json::from_str(s).unwrap_or_else(|_| json!({}));
+    set_result(charts::nut_stacked_calories_svg(&cfg))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_nut_single_metric_bar_svg(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let cfg = json::from_str(s).unwrap_or_else(|_| json!({}));
+    set_result(charts::nut_single_metric_bar_svg(&cfg))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_nut_adaptive_burn_spline_svg(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let cfg = json::from_str(s).unwrap_or_else(|_| json!({}));
+    set_result(charts::nut_adaptive_burn_spline_svg(&cfg))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_nut_paired_balance_svg(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let cfg = json::from_str(s).unwrap_or_else(|_| json!({}));
+    set_result(charts::nut_paired_balance_svg(&cfg))
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_nut_macro_donut_svg(
+    kcal_p: f64,
+    kcal_c: f64,
+    kcal_f: f64,
+    avg_daily_kcal: f64,
+) -> usize {
+    set_result(charts::nut_macro_donut_svg(kcal_p, kcal_c, kcal_f, avg_daily_kcal))
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_batch_today_ring_and_vessel_metrics(
+    kcal: f64,
+    kcal_goal: f64,
+    protein: f64,
+    pro_goal: f64,
+    carbs: f64,
+    carb_goal: f64,
+    fat: f64,
+    fat_goal: f64,
+    fiber: f64,
+    fiber_goal: f64,
+) -> usize {
+    let out = diary_engine::batch_today_ring_and_vessel_metrics(
+        kcal, kcal_goal, protein, pro_goal, carbs, carb_goal, fat, fat_goal, fiber, fiber_goal,
+    );
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_compute_caffeine_summary(ptr: *const u8, len: usize) -> usize {
+    let s = unsafe { str_from_raw(ptr, len) };
+    let input = json::from_str(s).unwrap_or_else(|_| json!({}));
+    let out = diary_engine::compute_caffeine_summary(&input);
+    set_value_result(&out)
+}
+
+#[no_mangle]
+pub extern "C" fn wasm_epley_1rm(weight: f64, reps: f64) -> f64 {
+    diary_engine::epley_1rm(weight, reps)
 }
 
 // ============================================================================

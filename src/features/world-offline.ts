@@ -244,36 +244,87 @@ function buildWorldNutrientsIndex(archive: CompactWorldNutrientArchive): WorldNu
     return { archive, foldedNames, headSegments, rowFlags, tokenMap, uniqueTokens, validMicroKeys };
 }
 
+let worldNutrientsRustReady = false;
+let worldNutrientsRustCount = 0;
+
+function setOfflineWorldNutrientsBytes(bytes: Uint8Array): boolean {
+    if (!bytes || !bytes.length) return false;
+    if (rustWasm && rustWasm.raw && typeof rustWasm.loadWorldArchiveBytes === 'function') {
+        const count = rustWasm.loadWorldArchiveBytes(bytes);
+        if (count > 0) {
+            worldNutrientsRustReady = true;
+            worldNutrientsRustCount = count;
+            worldNutrientsIndex = null;
+            worldNutrientsFetchFailed = false;
+            return true;
+        }
+        return false;
+    }
+    try {
+        const jsonText =
+            typeof TextDecoder === 'function'
+                ? new TextDecoder('utf-8').decode(bytes)
+                : decodeUtf8Fallback(bytes);
+        return setOfflineWorldNutrientsArchive(JSON.parse(jsonText));
+    } catch {
+        return false;
+    }
+}
+
 function setOfflineWorldNutrientsArchive(archive: unknown): boolean {
+    if (archive instanceof Uint8Array) {
+        return setOfflineWorldNutrientsBytes(archive);
+    }
     if (!isValidWorldNutrientArchive(archive)) return false;
+    if (rustWasm && rustWasm.raw && typeof rustWasm.loadWorldArchiveBytes === 'function') {
+        const bytes = encodeUtf8(JSON.stringify(archive));
+        const count = rustWasm.loadWorldArchiveBytes(bytes);
+        if (count > 0) {
+            worldNutrientsRustReady = true;
+            worldNutrientsRustCount = count;
+            worldNutrientsIndex = null;
+            worldNutrientsFetchFailed = false;
+            return true;
+        }
+    }
     worldNutrientsIndex = buildWorldNutrientsIndex(archive);
+    worldNutrientsRustReady = false;
+    worldNutrientsRustCount = 0;
     worldNutrientsFetchFailed = false;
     return true;
 }
 
 function tryHydrateEmbeddedWorldNutrients(): boolean {
-    if (worldNutrientsIndex) return true;
+    if (worldNutrientsRustReady || worldNutrientsIndex) return true;
     const g: any = typeof window !== 'undefined' ? window : globalThis;
     if (g && g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE && isValidWorldNutrientArchive(g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE)) {
         return setOfflineWorldNutrientsArchive(g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE);
     }
-    if (g && typeof g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE_B64 === 'string') {
-        const parsed = decodeEmbeddedDeflateJson(
-            g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE_B64,
-            'offline world nutrients archive'
-        );
-        if (parsed) return setOfflineWorldNutrientsArchive(parsed);
+    if (
+        g &&
+        typeof g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE_B64 === 'string' &&
+        g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE_B64.length > 64 &&
+        typeof decodeBase64ToBytes === 'function' &&
+        typeof inflateRawBytes === 'function'
+    ) {
+        try {
+            const compressed = decodeBase64ToBytes(g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE_B64);
+            const rawBytes = inflateRawBytes(compressed, compressed.length * 4);
+            return setOfflineWorldNutrientsBytes(rawBytes);
+        } catch (err: unknown) {
+            console.warn('Could not decode embedded offline world nutrients archive:', err);
+        }
     }
     return false;
 }
 
 function isOfflineWorldNutrientsReady(): boolean {
-    if (worldNutrientsIndex) return true;
+    if (worldNutrientsRustReady || worldNutrientsIndex) return true;
     return tryHydrateEmbeddedWorldNutrients();
 }
 
 function canLoadOfflineWorldNutrients(): boolean {
-    if (worldNutrientsIndex) return true;
+    if (worldNutrientsRustReady || worldNutrientsIndex) return true;
     const g: any = typeof window !== 'undefined' ? window : globalThis;
     if (g && (g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE || g.MACROFLOW_WORLD_NUTRIENTS_ARCHIVE_B64)) {
         return true;
@@ -282,8 +333,9 @@ function canLoadOfflineWorldNutrients(): boolean {
 }
 
 function getOfflineWorldNutrientsCount(): number {
-    if (isOfflineWorldNutrientsReady() && worldNutrientsIndex) {
-        return worldNutrientsIndex.archive.d.length;
+    if (isOfflineWorldNutrientsReady()) {
+        if (worldNutrientsRustReady) return worldNutrientsRustCount || rustWasm.worldArchiveCount() || 17784;
+        if (worldNutrientsIndex) return worldNutrientsIndex.archive.d.length;
     }
     return 17784;
 }
@@ -311,8 +363,14 @@ async function loadOfflineWorldNutrientsArchive(
                 worldNutrientsFetchFailed = true;
                 return false;
             }
-            const data: unknown = await res.json();
-            const ok = setOfflineWorldNutrientsArchive(data);
+            let ok = false;
+            if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
+                const buf = await res.arrayBuffer();
+                ok = setOfflineWorldNutrientsBytes(new Uint8Array(buf));
+            } else {
+                const data: unknown = await res.json();
+                ok = setOfflineWorldNutrientsArchive(data);
+            }
             if (!ok) worldNutrientsFetchFailed = true;
             return ok;
         } catch (_err: unknown) {
@@ -388,7 +446,11 @@ function searchOfflineWorldNutrientsArchive(
     limit: number = 30,
     cuisineFilter?: string
 ): FoodItem[] {
-    if (!isOfflineWorldNutrientsReady() || !worldNutrientsIndex) return [];
+    if (!isOfflineWorldNutrientsReady()) return [];
+    if (worldNutrientsRustReady && rustWasm && rustWasm.raw && typeof rustWasm.searchWorldArchive === 'function') {
+        return rustWasm.searchWorldArchive(query, limit, cuisineFilter || '');
+    }
+    if (!worldNutrientsIndex) return [];
     const normQ = foldWorldArchiveText(query);
     if (!normQ || normQ.length < 2) return [];
     const rawTokens = normQ.split(' ').filter((w: string): boolean => w.length >= 2);
@@ -602,36 +664,87 @@ function buildGlobalBarcodesIndex(archive: CompactGlobalBarcodeArchive): GlobalB
     return { archive, codeMap, foldedNames, tokenMap, uniqueTokens };
 }
 
+let globalBarcodesRustReady = false;
+let globalBarcodesRustCount = 0;
+
+function setOfflineGlobalBarcodesBytes(bytes: Uint8Array): boolean {
+    if (!bytes || !bytes.length) return false;
+    if (rustWasm && rustWasm.raw && typeof rustWasm.loadGlobalBarcodesBytes === 'function') {
+        const count = rustWasm.loadGlobalBarcodesBytes(bytes);
+        if (count > 0) {
+            globalBarcodesRustReady = true;
+            globalBarcodesRustCount = count;
+            globalBarcodesIndex = null;
+            globalBarcodesFetchFailed = false;
+            return true;
+        }
+        return false;
+    }
+    try {
+        const jsonText =
+            typeof TextDecoder === 'function'
+                ? new TextDecoder('utf-8').decode(bytes)
+                : decodeUtf8Fallback(bytes);
+        return setOfflineGlobalBarcodesArchive(JSON.parse(jsonText));
+    } catch {
+        return false;
+    }
+}
+
 function setOfflineGlobalBarcodesArchive(archive: unknown): boolean {
+    if (archive instanceof Uint8Array) {
+        return setOfflineGlobalBarcodesBytes(archive);
+    }
     if (!isValidGlobalBarcodeArchive(archive)) return false;
+    if (rustWasm && rustWasm.raw && typeof rustWasm.loadGlobalBarcodesBytes === 'function') {
+        const bytes = encodeUtf8(JSON.stringify(archive));
+        const count = rustWasm.loadGlobalBarcodesBytes(bytes);
+        if (count > 0) {
+            globalBarcodesRustReady = true;
+            globalBarcodesRustCount = count;
+            globalBarcodesIndex = null;
+            globalBarcodesFetchFailed = false;
+            return true;
+        }
+    }
     globalBarcodesIndex = buildGlobalBarcodesIndex(archive);
+    globalBarcodesRustReady = false;
+    globalBarcodesRustCount = 0;
     globalBarcodesFetchFailed = false;
     return true;
 }
 
 function tryHydrateEmbeddedGlobalBarcodes(): boolean {
-    if (globalBarcodesIndex) return true;
+    if (globalBarcodesRustReady || globalBarcodesIndex) return true;
     const g: any = typeof window !== 'undefined' ? window : globalThis;
     if (g && g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE && isValidGlobalBarcodeArchive(g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE)) {
         return setOfflineGlobalBarcodesArchive(g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE);
     }
-    if (g && typeof g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE_B64 === 'string') {
-        const parsed = decodeEmbeddedDeflateJson(
-            g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE_B64,
-            'offline global barcodes archive'
-        );
-        if (parsed) return setOfflineGlobalBarcodesArchive(parsed);
+    if (
+        g &&
+        typeof g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE_B64 === 'string' &&
+        g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE_B64.length > 64 &&
+        typeof decodeBase64ToBytes === 'function' &&
+        typeof inflateRawBytes === 'function'
+    ) {
+        try {
+            const compressed = decodeBase64ToBytes(g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE_B64);
+            const rawBytes = inflateRawBytes(compressed, compressed.length * 4);
+            return setOfflineGlobalBarcodesBytes(rawBytes);
+        } catch (err: unknown) {
+            console.warn('Could not decode embedded offline global barcodes archive:', err);
+        }
     }
     return false;
 }
 
 function isOfflineGlobalBarcodesReady(): boolean {
-    if (globalBarcodesIndex) return true;
+    if (globalBarcodesRustReady || globalBarcodesIndex) return true;
     return tryHydrateEmbeddedGlobalBarcodes();
 }
 
 function canLoadOfflineGlobalBarcodes(): boolean {
-    if (globalBarcodesIndex) return true;
+    if (globalBarcodesRustReady || globalBarcodesIndex) return true;
     const g: any = typeof window !== 'undefined' ? window : globalThis;
     if (g && (g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE || g.MACROFLOW_GLOBAL_BARCODES_ARCHIVE_B64)) {
         return true;
@@ -640,8 +753,9 @@ function canLoadOfflineGlobalBarcodes(): boolean {
 }
 
 function getOfflineGlobalBarcodesCount(): number {
-    if (isOfflineGlobalBarcodesReady() && globalBarcodesIndex) {
-        return globalBarcodesIndex.archive.d.length;
+    if (isOfflineGlobalBarcodesReady()) {
+        if (globalBarcodesRustReady) return globalBarcodesRustCount || rustWasm.globalBarcodesCount() || 31815;
+        if (globalBarcodesIndex) return globalBarcodesIndex.archive.d.length;
     }
     return 31815;
 }
@@ -669,8 +783,14 @@ async function loadOfflineGlobalBarcodesArchive(
                 globalBarcodesFetchFailed = true;
                 return false;
             }
-            const data: unknown = await res.json();
-            const ok = setOfflineGlobalBarcodesArchive(data);
+            let ok = false;
+            if (rustWasm && rustWasm.raw && typeof res.arrayBuffer === 'function') {
+                const buf = await res.arrayBuffer();
+                ok = setOfflineGlobalBarcodesBytes(new Uint8Array(buf));
+            } else {
+                const data: unknown = await res.json();
+                ok = setOfflineGlobalBarcodesArchive(data);
+            }
             if (!ok) globalBarcodesFetchFailed = true;
             return ok;
         } catch (_err: unknown) {
@@ -735,9 +855,13 @@ function hydrateGlobalBarcodeRow(idx: GlobalBarcodesIndexState, rowIndex: number
 }
 
 function lookupOfflineGlobalBarcodeArchive(candidates: readonly string[]): FoodItem | null {
-    if (!isOfflineGlobalBarcodesReady() || !globalBarcodesIndex || !Array.isArray(candidates)) {
+    if (!isOfflineGlobalBarcodesReady() || !Array.isArray(candidates)) {
         return null;
     }
+    if (globalBarcodesRustReady && rustWasm && rustWasm.raw && typeof rustWasm.lookupGlobalBarcode === 'function') {
+        return rustWasm.lookupGlobalBarcode(candidates);
+    }
+    if (!globalBarcodesIndex) return null;
     const idx = globalBarcodesIndex;
     for (let i = 0; i < candidates.length; i++) {
         const raw = String(candidates[i] || '').replace(/\D/g, '');
@@ -765,7 +889,11 @@ function searchOfflineGlobalBarcodes(
     limit: number = 25,
     cuisineFilter?: string
 ): FoodItem[] {
-    if (!isOfflineGlobalBarcodesReady() || !globalBarcodesIndex) return [];
+    if (!isOfflineGlobalBarcodesReady()) return [];
+    if (globalBarcodesRustReady && rustWasm && rustWasm.raw && typeof rustWasm.searchGlobalBarcodes === 'function') {
+        return rustWasm.searchGlobalBarcodes(query, limit, cuisineFilter || '');
+    }
+    if (!globalBarcodesIndex) return [];
     const idx = globalBarcodesIndex;
     const rawTrim = String(query || '').trim();
     if (!rawTrim) return [];
@@ -882,7 +1010,11 @@ function browseOfflineGlobalBarcodesByRegion(
     cuisineFilter?: string,
     limit: number = 60
 ): FoodItem[] {
-    if (!isOfflineGlobalBarcodesReady() || !globalBarcodesIndex) return [];
+    if (!isOfflineGlobalBarcodesReady()) return [];
+    if (globalBarcodesRustReady && rustWasm && rustWasm.raw && typeof rustWasm.browseGlobalBarcodes === 'function') {
+        return rustWasm.browseGlobalBarcodes(cuisineFilter || '', limit);
+    }
+    if (!globalBarcodesIndex) return [];
     const idx = globalBarcodesIndex;
     const archive = idx.archive;
     const rows = archive.d;

@@ -1920,9 +1920,18 @@ pub fn local_fuzzy_matches(query: &str, database: &[Value]) -> Vec<Value> {
 
 pub(crate) struct IndexedStaple {
     pub(crate) value: Value,
-    pub(crate) json_str: String,
+    json_str: OnceCell<String>,
     pub(crate) fields: CandidateFields,
     pub(crate) region: &'static str,
+}
+
+impl IndexedStaple {
+    #[inline]
+    fn json_str(&self) -> &str {
+        self.json_str
+            .get_or_init(|| crate::json::to_string_value(&self.value))
+            .as_str()
+    }
 }
 
 thread_local! {
@@ -1935,11 +1944,10 @@ pub(crate) fn with_staple_index<R>(f: impl FnOnce(&[IndexedStaple]) -> R) -> R {
             all_staple_specs()
                 .map(|spec| {
                     let value = spec.to_enriched_value();
-                    let json_str = crate::json::to_string_value(&value);
                     let fields = CandidateFields::from_value(&value);
                     IndexedStaple {
                         value,
-                        json_str,
+                        json_str: OnceCell::new(),
                         fields,
                         region: spec.region,
                     }
@@ -1950,6 +1958,20 @@ pub(crate) fn with_staple_index<R>(f: impl FnOnce(&[IndexedStaple]) -> R) -> R {
     })
 }
 
+#[inline]
+fn sort_staple_top_k(scored: &mut Vec<(i32, usize, usize)>, cap: usize) {
+    let cmp = |a: &(i32, usize, usize), b: &(i32, usize, usize)| {
+        b.0.cmp(&a.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+    };
+    if scored.len() > cap {
+        scored.select_nth_unstable_by(cap, cmp);
+        scored.truncate(cap);
+    }
+    scored.sort_unstable_by(cmp);
+}
+
 fn rank_staple_indices(
     index: &[IndexedStaple],
     q_folded: &str,
@@ -1957,18 +1979,14 @@ fn rank_staple_indices(
     cap: usize,
 ) -> Vec<usize> {
     let pq = PreparedQuery::new(q_folded, q_words);
-    let mut scored: Vec<(i32, usize, usize)> = Vec::new();
+    let mut scored: Vec<(i32, usize, usize)> = Vec::with_capacity(64);
     for (idx, entry) in index.iter().enumerate() {
         let sc = score_candidate_prepared(&pq, &entry.fields);
         if sc > 0 {
             scored.push((sc, entry.fields.name_char_len, idx));
         }
     }
-    scored.sort_by(|a, b| {
-        b.0.cmp(&a.0)
-            .then_with(|| a.1.cmp(&b.1))
-            .then_with(|| a.2.cmp(&b.2))
-    });
+    sort_staple_top_k(&mut scored, cap);
     scored.into_iter().take(cap).map(|(_, _, idx)| idx).collect()
 }
 
@@ -2008,7 +2026,7 @@ fn rank_staple_indices_by_cuisine(
     };
     let pq = PreparedQuery::new(&q_folded, &q_words);
 
-    let mut scored: Vec<(i32, usize, usize)> = Vec::new();
+    let mut scored: Vec<(i32, usize, usize)> = Vec::with_capacity(64);
     for (idx, entry) in index.iter().enumerate() {
         if !matches_filter(entry) {
             continue;
@@ -2018,11 +2036,7 @@ fn rank_staple_indices_by_cuisine(
             scored.push((sc, entry.fields.name_char_len, idx));
         }
     }
-    scored.sort_by(|a, b| {
-        b.0.cmp(&a.0)
-            .then_with(|| a.1.cmp(&b.1))
-            .then_with(|| a.2.cmp(&b.2))
-    });
+    sort_staple_top_k(&mut scored, cap);
     scored.into_iter().take(cap).map(|(_, _, idx)| idx).collect()
 }
 
@@ -2032,14 +2046,14 @@ fn join_indexed_json(index: &[IndexedStaple], indices: &[usize]) -> String {
     }
     let total_len: usize = 2
         + indices.len().saturating_sub(1)
-        + indices.iter().map(|&idx| index[idx].json_str.len()).sum::<usize>();
+        + indices.iter().map(|&idx| index[idx].json_str().len()).sum::<usize>();
     let mut out = String::with_capacity(total_len);
     out.push('[');
     for (i, &idx) in indices.iter().enumerate() {
         if i > 0 {
             out.push(',');
         }
-        out.push_str(&index[idx].json_str);
+        out.push_str(index[idx].json_str());
     }
     out.push(']');
     out

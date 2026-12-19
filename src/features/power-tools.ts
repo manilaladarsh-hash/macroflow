@@ -1886,6 +1886,13 @@ function renderBodyMeasurementsCard(): void {
 // 8. Weekly Calorie Bank & Rollover Budget (`renderWeeklyCalorieBank`)
 // ============================================================================
 
+const BANK_DOW_SHORT: readonly string[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const BANK_DOW_NARROW: readonly string[] = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const BANK_MONTH_SHORT: readonly string[] = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+];
+
 function renderWeeklyCalorieBank(): void {
     const summaryEl: any = domEl('weekly-bank-summary');
     const daysEl: any = domEl('weekly-bank-days');
@@ -1904,8 +1911,9 @@ function renderWeeklyCalorieBank(): void {
     let weeklyLogged = 0;
     let remainingDays = 0;
     let loggedDayCount = 0;
+    const weekCells: { d: Date; key: string; goal: number; eaten: number }[] = [];
+    let sig = `${todayKey}|${appState.currentDate}`;
 
-    daysEl.innerHTML = '';
     for (let i = 0; i < 7; i++) {
         const d: Date = new Date(monday);
         d.setDate(monday.getDate() + i);
@@ -1916,25 +1924,43 @@ function renderWeeklyCalorieBank(): void {
         weeklyLogged += eaten;
         if (eaten > 0) loggedDayCount++;
         if (key >= todayKey) remainingDays++;
+        sig += `|${key}:${eaten}:${goal}`;
+        weekCells.push({ d, key, goal, eaten });
+    }
 
+    const curChildren: number = daysEl.children ? daysEl.children.length : -1;
+    if (daysEl._mfBankSig === sig && curChildren === 7) {
+        return;
+    }
+    daysEl._mfBankSig = sig;
+    daysEl.innerHTML = '';
+
+    const frag: any =
+        typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function'
+            ? document.createDocumentFragment()
+            : null;
+    const targetParent: any = frag || daysEl;
+
+    for (let i = 0; i < 7; i++) {
+        const { d, key, goal, eaten } = weekCells[i];
         const pct: number = Math.min(100, Math.round((eaten / Math.max(1, goal)) * 100));
         const over: boolean = eaten > goal * 1.05;
         const cell: any = document.createElement('button');
         cell.type = 'button';
         cell.className = `bank-day${key === appState.currentDate ? ' is-selected' : ''}${eaten > 0 ? ' has-log' : ''}${over ? ' is-over' : ''}`;
         if (typeof cell.setAttribute === 'function') {
-            cell.setAttribute('aria-label', `${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}: ${eaten} of ${goal} kcal`);
-            cell.setAttribute('title', `${d.toLocaleDateString('en-US', { weekday: 'short' })}: ${eaten.toLocaleString('en-US')} / ${goal.toLocaleString('en-US')} kcal`);
+            const dowShort = BANK_DOW_SHORT[d.getDay()];
+            const monShort = BANK_MONTH_SHORT[d.getMonth()];
+            cell.setAttribute('aria-label', `${dowShort}, ${monShort} ${d.getDate()}: ${eaten} of ${goal} kcal`);
+            cell.setAttribute('title', `${dowShort}: ${eaten.toLocaleString('en-US')} / ${goal.toLocaleString('en-US')} kcal`);
         }
-        cell.innerHTML = `
-            <span class="bank-bar-track"><span class="bank-bar-fill" style="height:${pct}%"></span></span>
-            <span class="bank-dow">${d.toLocaleDateString('en-US', { weekday: 'narrow' })}</span>
-        `;
+        cell.innerHTML = `<span class="bank-bar-track"><span class="bank-bar-fill" style="height:${pct}%"></span></span><span class="bank-dow">${BANK_DOW_NARROW[d.getDay()]}</span>`;
         cell.onclick = (): void => {
             if (typeof selectDate === 'function') selectDate(key);
         };
-        daysEl.appendChild(cell);
+        targetParent.appendChild(cell);
     }
+    if (frag) daysEl.appendChild(frag);
 
     const bankLeft: number = Math.round(weeklyBudget - weeklyLogged);
     const fmt = (n: number): string => Math.round(n).toLocaleString('en-US');

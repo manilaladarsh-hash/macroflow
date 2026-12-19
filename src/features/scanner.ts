@@ -2168,7 +2168,7 @@ function scanLumaLineForBarcode(
     return null;
 }
 
-function decodeRetailBarcodeFromGrayscale(
+function decodeRetailBarcodeFromGrayscaleJs(
     luma: Uint8Array,
     width: number,
     height: number
@@ -2229,6 +2229,18 @@ function decodeRetailBarcodeFromGrayscale(
     return best ? [{ text: best.text, format: best.format }] : [];
 }
 
+function decodeRetailBarcodeFromGrayscale(
+    luma: Uint8Array,
+    width: number,
+    height: number
+): { text: string; format: string }[] {
+    if (!luma || width < 2 || height < 2 || (width < 51 && height < 51)) return [];
+    if (rustWasm && rustWasm.raw && typeof rustWasm.decodeBarcodeGrayscale === 'function') {
+        return rustWasm.decodeBarcodeGrayscale(luma, width, height);
+    }
+    return decodeRetailBarcodeFromGrayscaleJs(luma, width, height);
+}
+
 function createBuiltinOffline1dDecoder(): BarcodeDecoderAdapter {
     return {
         kind: 'builtin',
@@ -2245,11 +2257,15 @@ function createBuiltinOffline1dDecoder(): BarcodeDecoderAdapter {
             const w = canvas.width;
             const h = canvas.height;
             const data = ctx.getImageData(0, 0, w, h).data;
+            if (rustWasm && rustWasm.raw && typeof rustWasm.decodeBarcodeRgba === 'function') {
+                const rgba = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+                return rustWasm.decodeBarcodeRgba(rgba, w, h);
+            }
             const luma = new Uint8Array(w * h);
             for (let i = 0, p = 0; i < data.length; i += 4, p++) {
                 luma[p] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
             }
-            return decodeRetailBarcodeFromGrayscale(luma, w, h);
+            return decodeRetailBarcodeFromGrayscaleJs(luma, w, h);
         }
     };
 }

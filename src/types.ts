@@ -1133,5 +1133,66 @@ interface RustWasmApi {
     fullStapleFoods(): FoodItem[];
     ringStrokeMetrics(name: string, fraction: number): RingStrokeMetrics;
     calculateStreakMetrics(logDates: string[], todayKey: string): StreakMetrics;
+    decodeBarcodeGrayscale(luma: Uint8Array, width: number, height: number): { text: string; format: string }[];
+    decodeBarcodeRgba(rgba: Uint8Array, width: number, height: number): { text: string; format: string }[];
+    loadUsdaArchiveBytes(bytes: Uint8Array): number;
+    usdaArchiveCount(): number;
+    searchUsdaArchive(query: string, limit?: number, cuisineFilter?: string): FoodItem[];
+    loadWorldArchiveBytes(bytes: Uint8Array): number;
+    worldArchiveCount(): number;
+    searchWorldArchive(query: string, limit?: number, cuisineFilter?: string): FoodItem[];
+    loadGlobalBarcodesBytes(bytes: Uint8Array): number;
+    globalBarcodesCount(): number;
+    lookupGlobalBarcode(candidates: readonly string[]): FoodItem | null;
+    searchGlobalBarcodes(query: string, limit?: number, cuisineFilter?: string): FoodItem[];
+    browseGlobalBarcodes(cuisineFilter?: string, limit?: number): FoodItem[];
+    nutStackedCaloriesSvg(cfg: Record<string, unknown>): string;
+    nutSingleMetricBarSvg(cfg: Record<string, unknown>): string;
+    nutAdaptiveBurnSplineSvg(cfg: Record<string, unknown>): string;
+    nutPairedBalanceSvg(cfg: Record<string, unknown>): string;
+    nutMacroDonutSvg(kcalP: number, kcalC: number, kcalF: number, avgDailyKcal: number): string;
+    batchTodayRingAndVesselMetrics(
+        kcal: number,
+        kcalGoal: number,
+        protein: number,
+        proGoal: number,
+        carbs: number,
+        carbGoal: number,
+        fat: number,
+        fatGoal: number,
+        fiber: number,
+        fiberGoal: number
+    ): TodayBatchMetrics;
+    computeCaffeineSummary(input: Record<string, unknown>): CaffeineSummaryOutput;
+    epley1rm(weight: number, reps: number): number;
     mountAppShell(): void;
+}
+
+interface TodayVesselMetric {
+    visualPct: number;
+    state: 'empty' | 'partial' | 'full';
+    rawPct: number;
+}
+
+interface TodayBatchMetrics {
+    rings: {
+        kcal: RingStrokeMetrics;
+        protein: RingStrokeMetrics;
+        carbs: RingStrokeMetrics;
+        fat: RingStrokeMetrics;
+    };
+    vessels: {
+        protein: TodayVesselMetric;
+        carbs: TodayVesselMetric;
+        fats: TodayVesselMetric;
+        fiber: TodayVesselMetric;
+    };
+}
+
+interface CaffeineSummaryOutput {
+    totalMg: number;
+    activeNowMg: number;
+    atBedtimeMg: number;
+    sleepAlert: boolean;
+    overLimit: boolean;
 }

@@ -5114,6 +5114,110 @@ function createMacroFlowJsFallback(): RustWasmApi {
         fullStapleFoods: (): FoodItem[] => tagBuiltinStapleRefs(clone(getHydratedStaples())),
         ringStrokeMetrics,
         calculateStreakMetrics,
+        decodeBarcodeGrayscale: (luma: Uint8Array, width: number, height: number): { text: string; format: string }[] =>
+            typeof decodeRetailBarcodeFromGrayscaleJs === 'function'
+                ? decodeRetailBarcodeFromGrayscaleJs(luma, width, height)
+                : [],
+        decodeBarcodeRgba: (rgba: Uint8Array, width: number, height: number): { text: string; format: string }[] => {
+            if (typeof decodeRetailBarcodeFromGrayscaleJs !== 'function') return [];
+            const pixels = width * height;
+            if (!rgba || rgba.length < pixels * 4) return [];
+            const luma = new Uint8Array(pixels);
+            for (let i = 0, p = 0; p < pixels; i += 4, p++) {
+                luma[p] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
+            }
+            return decodeRetailBarcodeFromGrayscaleJs(luma, width, height);
+        },
+        loadUsdaArchiveBytes: (): number => -1,
+        usdaArchiveCount: (): number => 0,
+        searchUsdaArchive: (): FoodItem[] => [],
+        loadWorldArchiveBytes: (): number => -1,
+        worldArchiveCount: (): number => 0,
+        searchWorldArchive: (): FoodItem[] => [],
+        loadGlobalBarcodesBytes: (): number => -1,
+        globalBarcodesCount: (): number => 0,
+        lookupGlobalBarcode: (): FoodItem | null => null,
+        searchGlobalBarcodes: (): FoodItem[] => [],
+        browseGlobalBarcodes: (): FoodItem[] => [],
+        nutStackedCaloriesSvg: (): string => '',
+        nutSingleMetricBarSvg: (): string => '',
+        nutAdaptiveBurnSplineSvg: (): string => '',
+        nutPairedBalanceSvg: (): string => '',
+        nutMacroDonutSvg: (): string => '',
+        batchTodayRingAndVesselMetrics: (
+            kcal: number,
+            kcalGoal: number,
+            protein: number,
+            proGoal: number,
+            carbs: number,
+            carbGoal: number,
+            fat: number,
+            fatGoal: number,
+            fiber: number,
+            fiberGoal: number
+        ): TodayBatchMetrics => {
+            const vCalc = (val: number, goal: number): TodayVesselMetric => {
+                const sg = Number.isFinite(goal) && goal > 0 ? goal : 1;
+                const sv = Number.isFinite(val) && val > 0 ? val : 0;
+                const rawPct = Math.min(100, Math.max(0, (sv / sg) * 100));
+                const state: 'empty' | 'partial' | 'full' =
+                    rawPct <= 0.05 ? 'empty' : rawPct >= 99.5 ? 'full' : 'partial';
+                const visualPct =
+                    state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(98, Math.max(6, rawPct));
+                return {
+                    visualPct: Math.round(visualPct * 10) / 10,
+                    state,
+                    rawPct: Math.round(rawPct)
+                };
+            };
+            return {
+                rings: {
+                    kcal: ringStrokeMetrics('kcal', kcal / Math.max(1, kcalGoal)),
+                    protein: ringStrokeMetrics('protein', protein / Math.max(1, proGoal)),
+                    carbs: ringStrokeMetrics('carbs', carbs / Math.max(1, carbGoal)),
+                    fat: ringStrokeMetrics('fat', fat / Math.max(1, fatGoal))
+                },
+                vessels: {
+                    protein: vCalc(protein, proGoal),
+                    carbs: vCalc(carbs, carbGoal),
+                    fats: vCalc(fat, fatGoal),
+                    fiber: vCalc(fiber, fiberGoal)
+                }
+            };
+        },
+        computeCaffeineSummary: (input: Record<string, unknown>): CaffeineSummaryOutput => {
+            const entries = Array.isArray(input?.entries) ? (input.entries as any[]) : [];
+            const nowMin = Number.isFinite(Number(input?.nowMinutes)) ? Number(input.nowMinutes) : 720;
+            const bedMin = Number.isFinite(Number(input?.bedtimeMinutes)) ? Number(input.bedtimeMinutes) : 1380;
+            const limitMg = Number(input?.dailyLimitMg) > 0 ? Number(input.dailyLimitMg) : 400;
+            const sleepThr = Number(input?.sleepThresholdMg) > 0 ? Number(input.sleepThresholdMg) : 50;
+            let totalMg = 0;
+            const effBed = bedMin < nowMin ? bedMin + 1440 : bedMin;
+            let activeNow = 0;
+            let atBed = 0;
+            for (const e of entries) {
+                const mg = Number(e?.mg) || 0;
+                if (mg <= 0) continue;
+                const m = Number.isFinite(Number(e?.minutes)) ? Number(e.minutes) : nowMin;
+                totalMg += mg;
+                const dNow = (nowMin - m) / 60;
+                if (dNow >= 0) activeNow += mg * Math.pow(0.5, dNow / 5);
+                const dBed = (effBed - m) / 60;
+                if (dBed >= 0) atBed += mg * Math.pow(0.5, dBed / 5);
+            }
+            return {
+                totalMg: Math.round(totalMg),
+                activeNowMg: Math.round(activeNow * 100) / 100,
+                atBedtimeMg: Math.round(atBed * 100) / 100,
+                sleepAlert: atBed >= sleepThr,
+                overLimit: totalMg > limitMg
+            };
+        },
+        epley1rm: (weight: number, reps: number): number => {
+            if (!Number.isFinite(weight) || weight <= 0 || !Number.isFinite(reps) || reps <= 0) return 0;
+            if (reps <= 1) return Math.round(weight * 10) / 10;
+            return Math.round(weight * (1 + Math.min(36, reps) / 30) * 10) / 10;
+        },
         mountAppShell: (): void => {
             if (typeof mountAppShell === 'function') mountAppShell();
         }

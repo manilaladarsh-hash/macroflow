@@ -467,6 +467,9 @@ function computeEpley1RM(weight: number, reps: number): number {
     const w = Number(weight);
     const r = Math.max(1, Math.min(30, Math.round(Number(reps) || 1)));
     if (!Number.isFinite(w) || w <= 0) return 0;
+    if (rustWasm && typeof rustWasm.epley1rm === 'function') {
+        return rustWasm.epley1rm(w, r);
+    }
     if (r === 1) return Math.round(w * 10) / 10;
     return Math.round(w * (1 + r / 30) * 10) / 10;
 }

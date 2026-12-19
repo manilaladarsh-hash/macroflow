@@ -104,6 +104,40 @@ interface MacroFlowWasmExports {
     wasm_ring_stroke_metrics(namePtr: number, nameLen: number, fraction: number): number;
     wasm_calculate_streak_metrics(datesPtr: number, datesLen: number, todayPtr: number, todayLen: number): number;
 
+    // v3.56.0: Native Rust Barcode Vision, 61,898-Food Multi-Archive Engine, Liquid Glass Charts & Diary Batch Engine
+    wasm_decode_barcode_grayscale(ptr: number, len: number, width: number, height: number): number;
+    wasm_decode_barcode_rgba(ptr: number, len: number, width: number, height: number): number;
+    wasm_load_usda_archive(ptr: number, len: number): number;
+    wasm_usda_archive_count(): number;
+    wasm_search_usda_archive(qPtr: number, qLen: number, limit: number, cuiPtr: number, cuiLen: number): number;
+    wasm_load_world_archive(ptr: number, len: number): number;
+    wasm_world_archive_count(): number;
+    wasm_search_world_archive(qPtr: number, qLen: number, limit: number, cuiPtr: number, cuiLen: number): number;
+    wasm_load_global_barcodes_archive(ptr: number, len: number): number;
+    wasm_global_barcodes_count(): number;
+    wasm_lookup_global_barcode(ptr: number, len: number): number;
+    wasm_search_global_barcodes(qPtr: number, qLen: number, limit: number, cuiPtr: number, cuiLen: number): number;
+    wasm_browse_global_barcodes(cuiPtr: number, cuiLen: number, limit: number): number;
+    wasm_nut_stacked_calories_svg(ptr: number, len: number): number;
+    wasm_nut_single_metric_bar_svg(ptr: number, len: number): number;
+    wasm_nut_adaptive_burn_spline_svg(ptr: number, len: number): number;
+    wasm_nut_paired_balance_svg(ptr: number, len: number): number;
+    wasm_nut_macro_donut_svg(kcalP: number, kcalC: number, kcalF: number, avgDailyKcal: number): number;
+    wasm_batch_today_ring_and_vessel_metrics(
+        kcal: number,
+        kcalGoal: number,
+        protein: number,
+        proGoal: number,
+        carbs: number,
+        carbGoal: number,
+        fat: number,
+        fatGoal: number,
+        fiber: number,
+        fiberGoal: number
+    ): number;
+    wasm_compute_caffeine_summary(ptr: number, len: number): number;
+    wasm_epley_1rm(weight: number, reps: number): number;
+
     // Rust Self-Test Suite
     wasm_run_self_tests(): number;
 }
@@ -140,13 +174,31 @@ function decodeBase64ToBytes(b64: string): Uint8Array {
 }
 
 interface HuffmanTable {
-    counts: number[];
-    symbols: number[];
+    fast: Int32Array;
+    counts: Int32Array;
+    symbols: Uint16Array;
     maxBits: number;
 }
 
-function buildHuffmanTable(lengths: number[], count: number): HuffmanTable {
-    const counts: number[] = new Array(16).fill(0);
+const HUFF_FAST_BITS = 10;
+const HUFF_FAST_MASK = (1 << HUFF_FAST_BITS) - 1;
+const BIT_REV_10 = ((): Uint16Array => {
+    const size = 1 << HUFF_FAST_BITS;
+    const t = new Uint16Array(size);
+    for (let i = 0; i < size; i++) {
+        let r = 0;
+        let v = i;
+        for (let b = 0; b < HUFF_FAST_BITS; b++) {
+            r = (r << 1) | (v & 1);
+            v >>>= 1;
+        }
+        t[i] = r;
+    }
+    return t;
+})();
+
+function buildHuffmanTable(lengths: Int32Array | number[], count: number): HuffmanTable {
+    const counts = new Int32Array(16);
     let maxBits = 0;
     for (let i = 0; i < count; i++) {
         const len = lengths[i] || 0;
@@ -155,149 +207,314 @@ function buildHuffmanTable(lengths: number[], count: number): HuffmanTable {
             if (len > maxBits) maxBits = len;
         }
     }
-    const offsets: number[] = new Array(16).fill(0);
+    const offsets = new Int32Array(16);
+    const nextCode = new Int32Array(16);
     let total = 0;
+    let code = 0;
     for (let bits = 1; bits <= 15; bits++) {
         offsets[bits] = total;
         total += counts[bits];
+        code = (code + counts[bits - 1]) << 1;
+        nextCode[bits] = code;
     }
-    const symbols: number[] = new Array(total).fill(0);
+    const symbols = new Uint16Array(total);
+    const fastSize = 1 << HUFF_FAST_BITS;
+    const fast = new Int32Array(fastSize);
     for (let sym = 0; sym < count; sym++) {
         const len = lengths[sym] || 0;
         if (len > 0) {
             symbols[offsets[len]++] = sym;
+            const c = nextCode[len]++;
+            if (len <= HUFF_FAST_BITS) {
+                const rev = BIT_REV_10[c << (HUFF_FAST_BITS - len)];
+                const step = 1 << len;
+                const val = (sym << 5) | len;
+                for (let idx = rev; idx < fastSize; idx += step) {
+                    fast[idx] = val;
+                }
+            }
         }
     }
-    return { counts, symbols, maxBits };
+    return { fast, counts, symbols, maxBits };
+}
+
+const INF_LEN_BASE = new Uint16Array([3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]);
+const INF_LEN_EXTRA = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]);
+const INF_DIST_BASE = new Uint16Array([1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]);
+const INF_DIST_EXTRA = new Uint8Array([0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]);
+const INF_CL_ORDER = new Uint8Array([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+let cachedFixedLitTbl: HuffmanTable | null = null;
+let cachedFixedDistTbl: HuffmanTable | null = null;
+
+function growInflateBuffer(out: Uint8Array, outPos: number, need: number): Uint8Array {
+    let nextLen = out.length * 2;
+    while (nextLen < outPos + need) nextLen *= 2;
+    const grown = new Uint8Array(nextLen);
+    grown.set(out.subarray(0, outPos));
+    return grown;
 }
 
 function inflateRawBytes(src: Uint8Array, expectedLen: number = 0): Uint8Array {
-    let bitPos = 0;
-    const readBits = (n: number): number => {
-        let val = 0;
-        for (let i = 0; i < n; i++) {
-            val |= ((src[bitPos >> 3] >> (bitPos & 7)) & 1) << i;
-            bitPos++;
-        }
-        return val;
-    };
-    const decodeSym = (tbl: HuffmanTable): number => {
-        let code = 0;
-        let first = 0;
-        let idx = 0;
-        const counts = tbl.counts;
-        const syms = tbl.symbols;
-        for (let len = 1; len <= tbl.maxBits; len++) {
-            code |= (src[bitPos >> 3] >> (bitPos & 7)) & 1;
-            bitPos++;
-            const c = counts[len];
-            if (code - c < first) {
-                return syms[idx + (code - first)];
-            }
-            idx += c;
-            first = (first + c) << 1;
-            code <<= 1;
-        }
-        throw new Error('Invalid deflate Huffman code');
-    };
-
-    const lenBase = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
-    const lenExtra = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
-    const distBase = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
-    const distExtra = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
-    const clOrder = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
-
-    let fixedLitTbl: HuffmanTable | null = null;
-    let fixedDistTbl: HuffmanTable | null = null;
-
-    let out = new Uint8Array(expectedLen > 0 ? expectedLen : Math.max(256, src.length * 3));
+    const srcLen = src.length;
+    let srcPos = 0;
+    let bitBuf = 0;
+    let bitCnt = 0;
+    let out: Uint8Array = new Uint8Array(expectedLen > 0 ? expectedLen : Math.max(256, srcLen * 3));
     let outPos = 0;
-    const ensureCap = (need: number): void => {
-        if (outPos + need <= out.length) return;
-        let nextLen = out.length * 2;
-        while (nextLen < outPos + need) nextLen *= 2;
-        const grown = new Uint8Array(nextLen);
-        grown.set(out.subarray(0, outPos));
-        out = grown;
-    };
 
     let bfinal = 0;
     while (!bfinal) {
-        bfinal = readBits(1);
-        const btype = readBits(2);
+        while (bitCnt < 3 && srcPos < srcLen) {
+            bitBuf |= src[srcPos++] << bitCnt;
+            bitCnt += 8;
+        }
+        bfinal = bitBuf & 1;
+        const btype = (bitBuf >>> 1) & 3;
+        bitBuf >>>= 3;
+        bitCnt -= 3;
+
         if (btype === 0) {
-            if (bitPos & 7) bitPos = (bitPos + 7) & ~7;
-            const byteIdx = bitPos >> 3;
-            const len = src[byteIdx] | (src[byteIdx + 1] << 8);
-            const nlen = src[byteIdx + 2] | (src[byteIdx + 3] << 8);
+            const skip = bitCnt & 7;
+            bitBuf >>>= skip;
+            bitCnt -= skip;
+            srcPos -= bitCnt >>> 3;
+            bitBuf = 0;
+            bitCnt = 0;
+            const len = src[srcPos] | (src[srcPos + 1] << 8);
+            const nlen = src[srcPos + 2] | (src[srcPos + 3] << 8);
             if ((len ^ 0xffff) !== nlen) throw new Error('Corrupt stored deflate block');
-            bitPos += 32;
-            const start = bitPos >> 3;
-            ensureCap(len);
-            out.set(src.subarray(start, start + len), outPos);
+            srcPos += 4;
+            if (outPos + len > out.length) out = growInflateBuffer(out, outPos, len);
+            out.set(src.subarray(srcPos, srcPos + len), outPos);
             outPos += len;
-            bitPos += len << 3;
+            srcPos += len;
         } else if (btype === 1 || btype === 2) {
             let litTbl: HuffmanTable;
             let distTbl: HuffmanTable;
             if (btype === 1) {
-                if (!fixedLitTbl) {
-                    const ll: number[] = new Array(288);
-                    for (let i = 0; i <= 143; i++) ll[i] = 8;
-                    for (let i = 144; i <= 255; i++) ll[i] = 9;
-                    for (let i = 256; i <= 279; i++) ll[i] = 7;
-                    for (let i = 280; i <= 287; i++) ll[i] = 8;
-                    fixedLitTbl = buildHuffmanTable(ll, 288);
-                    fixedDistTbl = buildHuffmanTable(new Array(32).fill(5), 32);
+                if (!cachedFixedLitTbl) {
+                    const ll = new Int32Array(288);
+                    ll.fill(8, 0, 144);
+                    ll.fill(9, 144, 256);
+                    ll.fill(7, 256, 280);
+                    ll.fill(8, 280, 288);
+                    cachedFixedLitTbl = buildHuffmanTable(ll, 288);
+                    const dl = new Int32Array(32);
+                    dl.fill(5);
+                    cachedFixedDistTbl = buildHuffmanTable(dl, 32);
                 }
-                litTbl = fixedLitTbl;
-                distTbl = fixedDistTbl as HuffmanTable;
+                litTbl = cachedFixedLitTbl;
+                distTbl = cachedFixedDistTbl as HuffmanTable;
             } else {
-                const hlit = readBits(5) + 257;
-                const hdist = readBits(5) + 1;
-                const hclen = readBits(4) + 4;
-                const clLens: number[] = new Array(19).fill(0);
-                for (let i = 0; i < hclen; i++) clLens[clOrder[i]] = readBits(3);
+                while (bitCnt < 14 && srcPos < srcLen) {
+                    bitBuf |= src[srcPos++] << bitCnt;
+                    bitCnt += 8;
+                }
+                const hlit = (bitBuf & 31) + 257;
+                const hdist = ((bitBuf >>> 5) & 31) + 1;
+                const hclen = ((bitBuf >>> 10) & 15) + 4;
+                bitBuf >>>= 14;
+                bitCnt -= 14;
+
+                const clLens = new Int32Array(19);
+                for (let i = 0; i < hclen; i++) {
+                    if (bitCnt < 3 && srcPos < srcLen) {
+                        bitBuf |= src[srcPos++] << bitCnt;
+                        bitCnt += 8;
+                    }
+                    clLens[INF_CL_ORDER[i]] = bitBuf & 7;
+                    bitBuf >>>= 3;
+                    bitCnt -= 3;
+                }
                 const clTbl = buildHuffmanTable(clLens, 19);
+                const clFast = clTbl.fast;
                 const totalCodes = hlit + hdist;
-                const lens: number[] = new Array(totalCodes).fill(0);
+                const lens = new Int32Array(totalCodes);
                 let i = 0;
                 while (i < totalCodes) {
-                    const sym = decodeSym(clTbl);
+                    while (bitCnt <= 24 && srcPos < srcLen) {
+                        bitBuf |= src[srcPos++] << bitCnt;
+                        bitCnt += 8;
+                    }
+                    const ce = clFast[bitBuf & HUFF_FAST_MASK];
+                    const sym = ce >>> 5;
+                    const cb = ce & 31;
+                    if (cb === 0 || cb > bitCnt) throw new Error('Invalid deflate code-length Huffman code');
+                    bitBuf >>>= cb;
+                    bitCnt -= cb;
                     if (sym < 16) {
                         lens[i++] = sym;
                     } else if (sym === 16) {
-                        const rep = readBits(2) + 3;
+                        if (bitCnt < 2 && srcPos < srcLen) {
+                            bitBuf |= src[srcPos++] << bitCnt;
+                            bitCnt += 8;
+                        }
+                        const rep = (bitBuf & 3) + 3;
+                        bitBuf >>>= 2;
+                        bitCnt -= 2;
                         const prev = i > 0 ? lens[i - 1] : 0;
-                        for (let r = 0; r < rep; r++) lens[i++] = prev;
+                        lens.fill(prev, i, i + rep);
+                        i += rep;
                     } else if (sym === 17) {
-                        const rep = readBits(3) + 3;
-                        for (let r = 0; r < rep; r++) lens[i++] = 0;
+                        if (bitCnt < 3 && srcPos < srcLen) {
+                            bitBuf |= src[srcPos++] << bitCnt;
+                            bitCnt += 8;
+                        }
+                        const rep = (bitBuf & 7) + 3;
+                        bitBuf >>>= 3;
+                        bitCnt -= 3;
+                        i += rep;
                     } else {
-                        const rep = readBits(7) + 11;
-                        for (let r = 0; r < rep; r++) lens[i++] = 0;
+                        if (bitCnt < 7 && srcPos < srcLen) {
+                            bitBuf |= src[srcPos++] << bitCnt;
+                            bitCnt += 8;
+                        }
+                        const rep = (bitBuf & 127) + 11;
+                        bitBuf >>>= 7;
+                        bitCnt -= 7;
+                        i += rep;
                     }
                 }
-                litTbl = buildHuffmanTable(lens.slice(0, hlit), hlit);
-                distTbl = buildHuffmanTable(lens.slice(hlit), hdist);
+                litTbl = buildHuffmanTable(lens.subarray(0, hlit), hlit);
+                distTbl = buildHuffmanTable(lens.subarray(hlit), hdist);
             }
 
+            const litFast = litTbl.fast;
+            const litCounts = litTbl.counts;
+            const litSyms = litTbl.symbols;
+            const litMaxBits = litTbl.maxBits;
+            const distFast = distTbl.fast;
+            const distCounts = distTbl.counts;
+            const distSyms = distTbl.symbols;
+            const distMaxBits = distTbl.maxBits;
+            let outLen = out.length;
+
             while (true) {
-                const sym = decodeSym(litTbl);
+                if (bitCnt < 15) {
+                    while (bitCnt <= 24 && srcPos < srcLen) {
+                        bitBuf |= src[srcPos++] << bitCnt;
+                        bitCnt += 8;
+                    }
+                }
+                let sym = -1;
+                const le = litFast[bitBuf & HUFF_FAST_MASK];
+                const lb = le & 31;
+                if (lb !== 0 && lb <= bitCnt) {
+                    bitBuf >>>= lb;
+                    bitCnt -= lb;
+                    sym = le >>> 5;
+                } else {
+                    let code = 0;
+                    let first = 0;
+                    let idx = 0;
+                    for (let len = 1; len <= litMaxBits; len++) {
+                        if (bitCnt === 0 && srcPos < srcLen) {
+                            bitBuf |= src[srcPos++];
+                            bitCnt = 8;
+                        }
+                        code |= bitBuf & 1;
+                        bitBuf >>>= 1;
+                        bitCnt--;
+                        const c = litCounts[len];
+                        if (code - c < first) {
+                            sym = litSyms[idx + (code - first)];
+                            break;
+                        }
+                        idx += c;
+                        first = (first + c) << 1;
+                        code <<= 1;
+                    }
+                    if (sym < 0) throw new Error('Invalid deflate literal Huffman code');
+                }
+
                 if (sym < 256) {
-                    ensureCap(1);
+                    if (outPos >= outLen) {
+                        out = growInflateBuffer(out, outPos, 1);
+                        outLen = out.length;
+                    }
                     out[outPos++] = sym;
                 } else if (sym === 256) {
                     break;
                 } else {
                     const li = sym - 257;
-                    const matchLen = lenBase[li] + readBits(lenExtra[li]);
-                    const di = decodeSym(distTbl);
-                    const dist = distBase[di] + readBits(distExtra[di]);
-                    ensureCap(matchLen);
+                    const lex = INF_LEN_EXTRA[li];
+                    let matchLen = INF_LEN_BASE[li];
+                    if (lex > 0) {
+                        if (bitCnt < lex) {
+                            while (bitCnt <= 24 && srcPos < srcLen) {
+                                bitBuf |= src[srcPos++] << bitCnt;
+                                bitCnt += 8;
+                            }
+                        }
+                        matchLen += bitBuf & ((1 << lex) - 1);
+                        bitBuf >>>= lex;
+                        bitCnt -= lex;
+                    }
+                    if (bitCnt < 15) {
+                        while (bitCnt <= 24 && srcPos < srcLen) {
+                            bitBuf |= src[srcPos++] << bitCnt;
+                            bitCnt += 8;
+                        }
+                    }
+                    let di = -1;
+                    const de = distFast[bitBuf & HUFF_FAST_MASK];
+                    const db = de & 31;
+                    if (db !== 0 && db <= bitCnt) {
+                        bitBuf >>>= db;
+                        bitCnt -= db;
+                        di = de >>> 5;
+                    } else {
+                        let code = 0;
+                        let first = 0;
+                        let idx = 0;
+                        for (let len = 1; len <= distMaxBits; len++) {
+                            if (bitCnt === 0 && srcPos < srcLen) {
+                                bitBuf |= src[srcPos++];
+                                bitCnt = 8;
+                            }
+                            code |= bitBuf & 1;
+                            bitBuf >>>= 1;
+                            bitCnt--;
+                            const c = distCounts[len];
+                            if (code - c < first) {
+                                di = distSyms[idx + (code - first)];
+                                break;
+                            }
+                            idx += c;
+                            first = (first + c) << 1;
+                            code <<= 1;
+                        }
+                        if (di < 0) throw new Error('Invalid deflate distance Huffman code');
+                    }
+                    const dex = INF_DIST_EXTRA[di];
+                    let dist = INF_DIST_BASE[di];
+                    if (dex > 0) {
+                        if (bitCnt < dex) {
+                            while (bitCnt <= 24 && srcPos < srcLen) {
+                                bitBuf |= src[srcPos++] << bitCnt;
+                                bitCnt += 8;
+                            }
+                        }
+                        dist += bitBuf & ((1 << dex) - 1);
+                        bitBuf >>>= dex;
+                        bitCnt -= dex;
+                    }
+                    if (outPos + matchLen > outLen) {
+                        out = growInflateBuffer(out, outPos, matchLen);
+                        outLen = out.length;
+                    }
                     let srcIdx = outPos - dist;
-                    for (let k = 0; k < matchLen; k++) {
-                        out[outPos++] = out[srcIdx++];
+                    if (dist >= matchLen && matchLen >= 8) {
+                        out.copyWithin(outPos, srcIdx, srcIdx + matchLen);
+                        outPos += matchLen;
+                    } else if (dist === 1) {
+                        out.fill(out[srcIdx], outPos, outPos + matchLen);
+                        outPos += matchLen;
+                    } else {
+                        const endPos = outPos + matchLen;
+                        while (outPos < endPos) {
+                            out[outPos++] = out[srcIdx++];
+                        }
                     }
                 }
             }
@@ -383,16 +600,84 @@ const rustWasm: RustWasmApi = ((): RustWasmApi => {
         throw _wasmBlockedErr;
     }
 
+    // Persistent 64KB linear-memory scratch buffer eliminates wasm_alloc/wasm_dealloc & Uint8Array GC churn on 99% of FFI calls
+    const SCRATCH_CAP = 65536;
+    const scratchPtr = raw.wasm_alloc(SCRATCH_CAP);
+    let scratchOff = 0;
+    let cachedBuf: ArrayBuffer | null = null;
+    let cachedU8: Uint8Array | null = null;
+
+    function memU8(): Uint8Array {
+        const buf = raw.memory.buffer;
+        if (cachedBuf !== buf || !cachedU8) {
+            cachedBuf = buf;
+            cachedU8 = new Uint8Array(buf);
+        }
+        return cachedU8;
+    }
+
     function withStr<T>(s: string, fn: (ptr: number, len: number) => T): T {
         const str = String(s ?? '');
-        if (!str.length) return fn(0, 0);
+        const strLen = str.length;
+        if (!strLen) return fn(0, 0);
+        const maxUtf8 = strLen * 3;
+        if (
+            utf8Encoder &&
+            typeof utf8Encoder.encodeInto === 'function' &&
+            scratchOff + maxUtf8 <= SCRATCH_CAP
+        ) {
+            const start = scratchPtr + scratchOff;
+            const view = memU8().subarray(start, start + maxUtf8);
+            const written = utf8Encoder.encodeInto(str, view).written || 0;
+            const prevOff = scratchOff;
+            scratchOff += (written + 7) & ~7;
+            try {
+                return fn(start, written);
+            } finally {
+                scratchOff = prevOff;
+            }
+        }
         const bytes = encodeUtf8(str);
+        if (scratchOff + bytes.length <= SCRATCH_CAP) {
+            const start = scratchPtr + scratchOff;
+            memU8().set(bytes, start);
+            const prevOff = scratchOff;
+            scratchOff += (bytes.length + 7) & ~7;
+            try {
+                return fn(start, bytes.length);
+            } finally {
+                scratchOff = prevOff;
+            }
+        }
         const ptr = raw.wasm_alloc(bytes.length);
         try {
-            new Uint8Array(raw.memory.buffer, ptr, bytes.length).set(bytes);
+            memU8().set(bytes, ptr);
             return fn(ptr, bytes.length);
         } finally {
             raw.wasm_dealloc(ptr, bytes.length);
+        }
+    }
+
+    function withBytes<T>(bytes: Uint8Array, fn: (ptr: number, len: number) => T): T {
+        if (!bytes || !bytes.length) return fn(0, 0);
+        const len = bytes.length;
+        if (scratchOff + len <= SCRATCH_CAP) {
+            const start = scratchPtr + scratchOff;
+            memU8().set(bytes, start);
+            const prevOff = scratchOff;
+            scratchOff += (len + 7) & ~7;
+            try {
+                return fn(start, len);
+            } finally {
+                scratchOff = prevOff;
+            }
+        }
+        const ptr = raw.wasm_alloc(len);
+        try {
+            memU8().set(bytes, ptr);
+            return fn(ptr, len);
+        } finally {
+            raw.wasm_dealloc(ptr, len);
         }
     }
 
@@ -408,7 +693,7 @@ const rustWasm: RustWasmApi = ((): RustWasmApi => {
         const ptr = raw.wasm_result_ptr();
         const len = raw.wasm_result_len();
         if (!len || !ptr) return '';
-        const view = new Uint8Array(raw.memory.buffer, ptr, len);
+        const view = memU8().subarray(ptr, ptr + len);
         return decodeUtf8(view);
     }
 
@@ -795,6 +1080,123 @@ const rustWasm: RustWasmApi = ((): RustWasmApi => {
                 raw.wasm_calculate_streak_metrics(p1, l1, p2, l2)
             );
             return readResultJson<StreakMetrics>();
+        },
+
+        // v3.56.0: Native Rust Barcode Vision, 61,898-Food Multi-Archive Engine, Liquid Glass Charts & Diary Batch Engine
+        decodeBarcodeGrayscale(luma: Uint8Array, width: number, height: number): { text: string; format: string }[] {
+            if (!luma || !luma.length || width < 2 || height < 2) return [];
+            withBytes(luma, (p, l) => raw.wasm_decode_barcode_grayscale(p, l, width >>> 0, height >>> 0));
+            return readResultJson<{ text: string; format: string }[]>() || [];
+        },
+        decodeBarcodeRgba(rgba: Uint8Array, width: number, height: number): { text: string; format: string }[] {
+            if (!rgba || !rgba.length || width < 2 || height < 2) return [];
+            withBytes(rgba, (p, l) => raw.wasm_decode_barcode_rgba(p, l, width >>> 0, height >>> 0));
+            return readResultJson<{ text: string; format: string }[]>() || [];
+        },
+        loadUsdaArchiveBytes(bytes: Uint8Array): number {
+            if (!bytes || !bytes.length) return -1;
+            return withBytes(bytes, (p, l) => raw.wasm_load_usda_archive(p, l));
+        },
+        usdaArchiveCount(): number {
+            return raw.wasm_usda_archive_count() >>> 0;
+        },
+        searchUsdaArchive(query: string, limit = 30, cuisineFilter = ''): FoodItem[] {
+            const cap = Math.max(1, Math.min(200, Math.floor(Number(limit) || 30))) >>> 0;
+            withTwoStrs(String(query ?? ''), String(cuisineFilter ?? ''), (p1, l1, p2, l2) =>
+                raw.wasm_search_usda_archive(p1, l1, cap, p2, l2)
+            );
+            return readResultJson<FoodItem[]>() || [];
+        },
+        loadWorldArchiveBytes(bytes: Uint8Array): number {
+            if (!bytes || !bytes.length) return -1;
+            return withBytes(bytes, (p, l) => raw.wasm_load_world_archive(p, l));
+        },
+        worldArchiveCount(): number {
+            return raw.wasm_world_archive_count() >>> 0;
+        },
+        searchWorldArchive(query: string, limit = 30, cuisineFilter = ''): FoodItem[] {
+            const cap = Math.max(1, Math.min(200, Math.floor(Number(limit) || 30))) >>> 0;
+            withTwoStrs(String(query ?? ''), String(cuisineFilter ?? ''), (p1, l1, p2, l2) =>
+                raw.wasm_search_world_archive(p1, l1, cap, p2, l2)
+            );
+            return readResultJson<FoodItem[]>() || [];
+        },
+        loadGlobalBarcodesBytes(bytes: Uint8Array): number {
+            if (!bytes || !bytes.length) return -1;
+            return withBytes(bytes, (p, l) => raw.wasm_load_global_barcodes_archive(p, l));
+        },
+        globalBarcodesCount(): number {
+            return raw.wasm_global_barcodes_count() >>> 0;
+        },
+        lookupGlobalBarcode(candidates: readonly string[]): FoodItem | null {
+            if (!Array.isArray(candidates) || !candidates.length) return null;
+            const ok = withStr(JSON.stringify(candidates), (p, l) => raw.wasm_lookup_global_barcode(p, l));
+            return ok === 1 ? readResultJson<FoodItem>() : null;
+        },
+        searchGlobalBarcodes(query: string, limit = 25, cuisineFilter = ''): FoodItem[] {
+            const cap = Math.max(1, Math.min(200, Math.floor(Number(limit) || 25))) >>> 0;
+            withTwoStrs(String(query ?? ''), String(cuisineFilter ?? ''), (p1, l1, p2, l2) =>
+                raw.wasm_search_global_barcodes(p1, l1, cap, p2, l2)
+            );
+            return readResultJson<FoodItem[]>() || [];
+        },
+        browseGlobalBarcodes(cuisineFilter = '', limit = 60): FoodItem[] {
+            const cap = Math.max(1, Math.min(200, Math.floor(Number(limit) || 60))) >>> 0;
+            withStr(String(cuisineFilter ?? ''), (p, l) => raw.wasm_browse_global_barcodes(p, l, cap));
+            return readResultJson<FoodItem[]>() || [];
+        },
+        nutStackedCaloriesSvg(cfg: Record<string, unknown>): string {
+            withStr(JSON.stringify(cfg || {}), (p, l) => raw.wasm_nut_stacked_calories_svg(p, l));
+            return readResultString();
+        },
+        nutSingleMetricBarSvg(cfg: Record<string, unknown>): string {
+            withStr(JSON.stringify(cfg || {}), (p, l) => raw.wasm_nut_single_metric_bar_svg(p, l));
+            return readResultString();
+        },
+        nutAdaptiveBurnSplineSvg(cfg: Record<string, unknown>): string {
+            withStr(JSON.stringify(cfg || {}), (p, l) => raw.wasm_nut_adaptive_burn_spline_svg(p, l));
+            return readResultString();
+        },
+        nutPairedBalanceSvg(cfg: Record<string, unknown>): string {
+            withStr(JSON.stringify(cfg || {}), (p, l) => raw.wasm_nut_paired_balance_svg(p, l));
+            return readResultString();
+        },
+        nutMacroDonutSvg(kcalP: number, kcalC: number, kcalF: number, avgDailyKcal: number): string {
+            raw.wasm_nut_macro_donut_svg(Number(kcalP), Number(kcalC), Number(kcalF), Number(avgDailyKcal));
+            return readResultString();
+        },
+        batchTodayRingAndVesselMetrics(
+            kcal: number,
+            kcalGoal: number,
+            protein: number,
+            proGoal: number,
+            carbs: number,
+            carbGoal: number,
+            fat: number,
+            fatGoal: number,
+            fiber: number,
+            fiberGoal: number
+        ): TodayBatchMetrics {
+            raw.wasm_batch_today_ring_and_vessel_metrics(
+                Number(kcal),
+                Number(kcalGoal),
+                Number(protein),
+                Number(proGoal),
+                Number(carbs),
+                Number(carbGoal),
+                Number(fat),
+                Number(fatGoal),
+                Number(fiber),
+                Number(fiberGoal)
+            );
+            return readResultJson<TodayBatchMetrics>();
+        },
+        computeCaffeineSummary(input: Record<string, unknown>): CaffeineSummaryOutput {
+            withStr(JSON.stringify(input || {}), (p, l) => raw.wasm_compute_caffeine_summary(p, l));
+            return readResultJson<CaffeineSummaryOutput>();
+        },
+        epley1rm(weight: number, reps: number): number {
+            return raw.wasm_epley_1rm(Number(weight), Number(reps));
         },
         mountAppShell(): void {
             if (typeof mountAppShell === 'function') {

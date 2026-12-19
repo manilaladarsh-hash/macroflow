@@ -34,6 +34,12 @@
             if (localStorage.getItem('macroflow_gemini_key')) {
                 document.documentElement.classList.add('has-ai-key');
             }
+            const dm = navigator.deviceMemory;
+            const hc = navigator.hardwareConcurrency;
+            const ua = navigator.userAgent || '';
+            const isOldAndroid = /Android\s(?:[5-9]|1[01])\b/i.test(ua);
+            const isLiteGpu = isOldAndroid || (typeof dm === 'number' && dm <= 4) || (typeof hc === 'number' && hc <= 4);
+            document.documentElement.dataset.gpuTier = isLiteGpu ? 'lite' : 'full';
         } catch (_e) {}
     </script>
     <script src="config.js"></script>
