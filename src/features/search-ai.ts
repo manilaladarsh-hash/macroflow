@@ -669,6 +669,31 @@ function refreshEmptyQueryCuisineResultsAfterFavoriteToggle(): void {
 
 type MacroHelperKind = 'protein' | 'carbs' | 'fats' | 'fiber';
 let activeSearchMacroHint: MacroHelperKind | null = null;
+let searchSessionAddedCount = 0;
+let searchSessionAddedKcal = 0;
+
+function updateSearchQuickDoneBar(): void {
+    const bar: any = domEl('search-quick-done-bar');
+    if (!bar) return;
+    const hide: boolean = searchSessionAddedCount <= 0 || selectedSearchFoods.length > 0;
+    bar.classList.toggle('hidden', hide);
+    const txt: any = domEl('search-quick-done-text');
+    if (txt && !hide) {
+        const kcal: number = Math.round(searchSessionAddedKcal);
+        txt.innerText =
+            kcal > 0
+                ? `${searchSessionAddedCount} added · +${kcal.toLocaleString('en-US')} kcal`
+                : `${searchSessionAddedCount} added`;
+    }
+}
+
+function recordSearchQuickAdd(loggedFood: FoodItem | null | undefined): void {
+    searchSessionAddedCount += 1;
+    searchSessionAddedKcal += Math.max(0, Number(loggedFood?.calories) || 0);
+    updateSearchBudgetPill();
+    renderSearchMacroHint();
+    updateSearchQuickDoneBar();
+}
 
 function updateSearchBudgetPill(): void {
     const pill: any = domEl('search-budget-pill');
@@ -802,6 +827,8 @@ function openFoodSearchModal(meal?: MealSlot): void {
     domEl('smart-search-debug')?.classList?.add('hidden');
     domEl('often-logged-panel')?.classList?.remove('hidden');
     selectedSearchFoods = [];
+    searchSessionAddedCount = 0;
+    searchSessionAddedKcal = 0;
     lastSearchQueryText = '';
     lastSearchSourceKey = '';
     lastSearchResults = [];
@@ -818,6 +845,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
     renderSearchMacroHint();
     updateSearchBudgetPill();
     updateMultiAddBar();
+    updateSearchQuickDoneBar();
     setSearchMeal(currentSearchMealSlot);
     scheduleFoodSearchArchivePreload();
     if (shouldFocusInput && searchInput && typeof searchInput.focus === 'function') {
@@ -944,9 +972,12 @@ function closeFoodSearchModal(): void {
     hideOverlay('modal-food-search');
     searchRequestId++;
     selectedSearchFoods = [];
+    searchSessionAddedCount = 0;
+    searchSessionAddedKcal = 0;
     activeSearchMacroHint = null;
     renderSearchMacroHint();
     updateMultiAddBar();
+    updateSearchQuickDoneBar();
 }
 
 function handleSearchKeyUp(event: KeyboardEvent): void {
@@ -1153,10 +1184,13 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
                 toggleSearchFoodSelection(food, row);
                 return;
             }
-            logFood(defaultPortionFood(food), currentSearchMealSlot);
+            const logged: FoodItem = logFood(defaultPortionFood(food), currentSearchMealSlot);
+            recordSearchQuickAdd(logged);
             addBtn.innerHTML = svgIcon('check');
+            addBtn.classList?.add('is-added');
             setTimeout((): void => {
                 addBtn.innerHTML = svgIcon('plus');
+                addBtn.classList?.remove('is-added');
             }, 1400);
         };
     }
@@ -2424,6 +2458,7 @@ function updateMultiAddBar(): void {
     if (bar) bar.classList.toggle('hidden', selectedSearchFoods.length === 0);
     const badge: any = domEl('multi-add-count-badge');
     if (badge) badge.innerText = selectedSearchFoods.length;
+    updateSearchQuickDoneBar();
 }
 
 function executeMultiAddLog(): void {

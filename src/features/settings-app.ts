@@ -1444,18 +1444,122 @@ function syncAiFeatureVisibility(): boolean {
     return active;
 }
 
+function cleanPastedApiKey(raw: unknown): string {
+    let val: string = String(raw || '').trim();
+    val = val.replace(/^export\s+/i, '');
+    val = val.replace(/^(?:GEMINI|GOOGLE|USDA)?_?API_?KEY\s*[:=]\s*/i, '');
+    val = val.replace(/^["'`]+|["'`;,\s]+$/g, '');
+    return val.trim();
+}
+
+function maskApiKey(key: string): string {
+    const clean: string = String(key || '').trim();
+    if (!clean) return '';
+    if (clean.length >= 10) return `${clean.slice(0, 4)}••••${clean.slice(-4)}`;
+    return `••••${clean.slice(-2)}`;
+}
+
+function toggleGeminiKeyVisibility(forceShow?: boolean): void {
+    const input: any = domEl('settings-gemini-key');
+    const btn: any = domEl('gemini-eye-btn');
+    if (!input) return;
+    const isCurrentlyText: boolean = String(input.type || input.getAttribute?.('type') || 'password') === 'text';
+    const nextShow: boolean = typeof forceShow === 'boolean' ? forceShow : !isCurrentlyText;
+    const nextType: string = nextShow ? 'text' : 'password';
+    input.type = nextType;
+    if (typeof input.setAttribute === 'function') input.setAttribute('type', nextType);
+    if (btn) {
+        btn.innerHTML = svgIcon(nextShow ? 'eye-slash' : 'eye');
+        if (typeof btn.setAttribute === 'function') {
+            btn.setAttribute('aria-label', nextShow ? 'Hide API key' : 'Show API key');
+            btn.setAttribute('aria-pressed', nextShow ? 'true' : 'false');
+        }
+    }
+}
+
+async function pasteGeminiKeyFromClipboard(): Promise<void> {
+    const input: any = domEl('settings-gemini-key');
+    if (!input) return;
+    try {
+        if (typeof navigator === 'undefined' || !navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+            if (typeof input.focus === 'function') input.focus();
+            showToast('Long-press the box to paste your key.');
+            return;
+        }
+        const clip: string = await navigator.clipboard.readText();
+        const cleaned: string = cleanPastedApiKey(clip);
+        if (!cleaned) {
+            if (typeof input.focus === 'function') input.focus();
+            showToast('Clipboard is empty — copy your key from Google AI Studio first.', true);
+            return;
+        }
+        input.value = cleaned;
+        if (typeof input.focus === 'function') input.focus();
+        showToast('Key pasted — tap Save key to enable AI.');
+    } catch (_e) {
+        if (typeof input.focus === 'function') input.focus();
+        showToast('Long-press the box to paste your key.');
+    }
+}
+
+function toggleGeminiKeyEditor(forceOpen?: boolean): void {
+    const form: any = domEl('gemini-key-form');
+    if (!form) return;
+    const shouldOpen: boolean =
+        typeof forceOpen === 'boolean' ? forceOpen : form.classList.contains('hidden');
+    form.classList.toggle('hidden', !shouldOpen);
+    const editBtn: any = domEl('gemini-edit-btn');
+    if (editBtn && typeof editBtn.setAttribute === 'function') {
+        editBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    }
+    if (shouldOpen) {
+        toggleGeminiKeyVisibility(false);
+        const input: any = domEl('settings-gemini-key');
+        if (input && typeof input.focus === 'function') input.focus();
+    }
+}
+
 function refreshGeminiStatus(): void {
     const badge = domEl('gemini-status-badge');
-    const fromDevice: boolean = Boolean(safeStorageGet(GEMINI_KEY_STORAGE));
+    const savedOnDevice: string = String(safeStorageGet(GEMINI_KEY_STORAGE) || '').trim();
+    const fromDevice: boolean = Boolean(savedOnDevice);
     const active: boolean = syncAiFeatureVisibility();
+    const effectiveKey: string = getGeminiKey();
     if (badge) {
         badge.innerText = active
             ? fromDevice
-                ? 'Key saved on this device'
-                : 'Key from config.js'
+                ? 'Key saved'
+                : 'Config key'
             : 'Not set up';
-        badge.className = `status-pill ${active ? 'on' : 'off'}`;
+        badge.className = `status-pill ${active ? 'on' : 'off'} shrink-0`;
     }
+
+    const guide = domEl('gemini-setup-guide');
+    if (guide) guide.classList.toggle('hidden', active);
+
+    const activeCard = domEl('gemini-active-card');
+    if (activeCard) activeCard.classList.toggle('hidden', !active);
+
+    const maskedEl = domEl('gemini-key-masked');
+    if (maskedEl) maskedEl.innerText = active ? maskApiKey(effectiveKey) : '';
+
+    const modelPill = domEl('gemini-active-model-pill');
+    if (modelPill) {
+        const modelName: string =
+            typeof getActiveGeminiModel === 'function'
+                ? getActiveGeminiModel()
+                : 'gemini-flash-lite-latest';
+        modelPill.innerText = `Auto · ${modelName}`;
+    }
+
+    const form = domEl('gemini-key-form');
+    if (form) form.classList.toggle('hidden', active);
+
+    const actions = domEl('gemini-key-actions');
+    if (actions) actions.classList.toggle('hidden', !active);
+
+    const removeGeminiBtn = domEl('gemini-remove-btn');
+    if (removeGeminiBtn) removeGeminiBtn.classList.toggle('hidden', !fromDevice);
 
     const usda = domEl('usda-status-badge');
     const usdaKey: string = getUsdaKey();
@@ -1471,7 +1575,7 @@ function refreshGeminiStatus(): void {
 
 function saveGeminiKeyFromSettings(): void {
     const input = domEl('settings-gemini-key');
-    const key: string = String(input?.value || '').trim();
+    const key: string = cleanPastedApiKey(input?.value || '');
     if (!key) {
         showToast('Paste your Gemini API key first.', true);
         return;
@@ -1482,18 +1586,19 @@ function saveGeminiKeyFromSettings(): void {
         return;
     }
     if (input) input.value = '';
+    toggleGeminiKeyVisibility(false);
     resetGeminiModelSelection();
     refreshGeminiStatus();
     showToast(
         res.sandboxed
             ? 'Gemini key saved for this preview session.'
-            : 'Gemini key saved on this device. Tap Test to check it.'
+            : 'Gemini AI unlocked! Tap Test anytime to verify.'
     );
 }
 
 function saveUsdaKeyFromSettings(): void {
     const input = domEl('settings-usda-key');
-    const key: string = String(input?.value || '').trim();
+    const key: string = cleanPastedApiKey(input?.value || '');
     if (!key) {
         showToast('Paste your USDA API key first.', true);
         return;
@@ -1516,12 +1621,13 @@ function removeUsdaKey(): void {
 
 function removeGeminiKey(): void {
     safeStorageRemove(GEMINI_KEY_STORAGE);
+    toggleGeminiKeyVisibility(false);
     resetGeminiModelSelection();
     refreshGeminiStatus();
     showToast(
         CONFIG.geminiApiKey
             ? 'Device key removed (config.js key still applies).'
-            : 'Gemini key removed from this device.'
+            : 'Gemini key removed. AI features are now hidden.'
     );
 }
 
@@ -1537,6 +1643,7 @@ async function testGeminiKey(): Promise<void> {
         await callGemini([{ text: 'Reply with the JSON object {"ok": true}.' }], {
             timeoutMs: 20000
         });
+        refreshGeminiStatus();
         showToast(`Gemini is working (${getActiveGeminiModel()}).`);
     } catch (e: unknown) {
         const msg = e instanceof Error && e.message ? e.message : 'Gemini test failed.';

@@ -1140,7 +1140,28 @@ function addWater(deltaMl: number): void {
     });
 }
 
+function updateLogSheetWater(dateKey: string = appState.currentDate): void {
+    const waterLiveEl: any = domEl('log-water-live');
+    const curMl: number = typeof dayWaterMl === 'function' ? dayWaterMl(dateKey) : 0;
+    const goalMl: number = typeof waterTargetMl === 'function' ? waterTargetMl() : 3000;
+    if (waterLiveEl) {
+        waterLiveEl.innerText = `${curMl.toLocaleString('en-US')} / ${goalMl.toLocaleString('en-US')} ml`;
+    }
+    const minusBtn: any = domEl('log-water-minus');
+    if (minusBtn && minusBtn.classList) {
+        minusBtn.classList.toggle('hidden', curMl <= 0);
+    }
+    const strip: any =
+        typeof document !== 'undefined' && typeof document.querySelector === 'function'
+            ? document.querySelector('#modal-log .log-water-quick')
+            : null;
+    if (strip && strip.classList) {
+        strip.classList.toggle('has-water', curMl > 0);
+    }
+}
+
 function renderWaterSection(): void {
+    updateLogSheetWater(appState.currentDate);
     const section: any = domEl('water-section');
     if (!section) return;
     const enabled: boolean = appState.settings?.showWaterTracker !== false;
@@ -1748,13 +1769,8 @@ function openLogSheet(): void {
             budgetEl.classList.add('hidden');
         }
     }
-    // Live hydration progress inside Quick water strip
-    const waterLiveEl: any = domEl('log-water-live');
-    if (waterLiveEl) {
-        const curMl: number = typeof dayWaterMl === 'function' ? dayWaterMl(d) : 0;
-        const goalMl: number = typeof waterTargetMl === 'function' ? waterTargetMl() : 3000;
-        waterLiveEl.innerText = `${curMl.toLocaleString('en-US')} / ${goalMl.toLocaleString('en-US')} ml`;
-    }
+    // Live hydration progress & undo chip inside Quick water strip
+    updateLogSheetWater(d);
     const backLabelEl: any = domEl('log-sheet-back-label');
     if (backLabelEl) {
         const tabLabels: Record<string, string> = {

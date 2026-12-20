@@ -14733,9 +14733,16 @@ html #modal-log .routine-shortcut-row {
 #tab-content-nutrition .meal .meal-ico,
 #tab-content-nutrition .meal .meal-title { cursor: pointer; }
 #tab-content-nutrition .meal.has-entries:not(.is-open) .meal-content,
-#tab-content-nutrition .meal.has-entries:not(.is-open) .meal-plus,
 #tab-content-nutrition .meal.has-entries:not(.is-open) .meal-copy-today,
 #tab-content-nutrition .meal.has-entries:not(.is-open) .meal-save { display: none !important; }
+#tab-content-nutrition .meal.has-entries:not(.is-open) .meal-plus {
+    width: 32px !important;
+    min-width: 32px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    gap: 0 !important;
+}
+#tab-content-nutrition .meal.has-entries:not(.is-open) .meal-plus .meal-action-label { display: none !important; }
 #tab-content-nutrition .meal:not(.has-entries) [id^="suggestion-slot-"] { display: none !important; }
 #tab-content-nutrition .meal.has-entries .meal-toggle {
     display: inline-grid !important;
@@ -24439,4 +24446,266 @@ html:not(.has-ai-key) #modal-food-search .action-grid .quick:first-child {
         font-size: 10.5px !important;
     }
 }
+
+/* ==========================================================================
+   v3.65.0: User-Friendliness Upgrades (Guided Gemini AI Setup, Live Search
+   Quick-Add Done Bar & Stay-In-Sheet Hydration Controls — Zero Extra Blur)
+   ========================================================================== */
+#settings-ai-section .gemini-guide {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--surface-2) 86%, transparent);
+    border: 1px solid var(--border);
+}
+
+#settings-ai-section .gemini-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#settings-ai-section .gemini-steps li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    line-height: 1.3;
+}
+
+#settings-ai-section .gemini-step-num {
+    width: 19px;
+    height: 19px;
+    border-radius: 999px;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--brand) 16%, transparent);
+    color: var(--brand);
+}
+
+#settings-ai-section .gemini-get-key-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    width: 100%;
+    font-weight: 700;
+}
+
+#settings-ai-section .gemini-active-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--brand) 10%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--border));
+}
+
+#settings-ai-section .gemini-active-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#settings-ai-section .gemini-key-masked {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.02em;
+}
+
+#settings-ai-section .gemini-model-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--brand) 16%, transparent);
+    color: var(--brand);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#settings-ai-section .gemini-key-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#settings-ai-section .gemini-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 4px 3px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+}
+
+#settings-ai-section .gemini-input-wrap:focus-within {
+    border-color: var(--brand);
+}
+
+#settings-ai-section .gemini-input-wrap .input {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 6px 2px !important;
+    min-width: 0;
+    flex: 1;
+}
+
+#settings-ai-section .gemini-ico-btn {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 9px;
+    display: inline-grid;
+    place-items: center;
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+    flex: none;
+}
+
+#settings-ai-section .gemini-paste-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: none;
+}
+
+#settings-ai-section .gemini-paste-btn svg,
+#settings-ai-section .gemini-ico-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+#settings-ai-section .gemini-key-actions {
+    display: flex;
+    gap: 6px;
+}
+
+#settings-ai-section .gemini-key-actions .btn {
+    flex: 1;
+    min-width: 0;
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+/* Food Search quick-add floating confirmation bar */
+.search-done-bar {
+    position: sticky;
+    bottom: calc(12px + var(--safe-bottom));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 9px 8px 13px;
+    margin-top: 12px;
+    border-radius: 16px;
+    background: var(--mf-cta-bg, var(--brand));
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--mf-fab-shadow, var(--shadow-md));
+}
+
+.search-done-bar.hidden {
+    display: none !important;
+}
+
+.search-done-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-done-info svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+.search-done-bar .search-done-btn {
+    background: #ffffff !important;
+    color: #0b4a33 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    padding: 0 14px !important;
+    min-height: 30px !important;
+    font-weight: 700 !important;
+    flex: none;
+}
+
+.result-add.is-added {
+    background: var(--mf-cta-bg, var(--brand)) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+
+/* Quick-Log Hub stay-in-sheet water undo chip */
+#modal-log .log-water-btns .log-water-minus {
+    min-width: 28px !important;
+    width: 28px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    opacity: 0.86;
+}
+
+@media (max-width: 390px) {
+    #modal-log .log-water-quick.has-water .log-water-meta {
+        flex-direction: column !important;
+        gap: 1px !important;
+    }
+}
+
+/* Crisp Light & Dark contrast on Toast Undo button */
+html body #toast-container .toast .toast-action {
+    background: color-mix(in srgb, var(--text) 10%, var(--surface-2)) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+    font-weight: 700 !important;
+}
+
+#settings-ai-section #gemini-edit-btn {
+    color: var(--text-2);
+}
+
+#settings-ai-section #gemini-remove-btn {
+    color: var(--danger, #e11d48);
+}
+
+
 

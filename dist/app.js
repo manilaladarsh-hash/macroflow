@@ -7990,7 +7990,10 @@ const MF_ICON_PATHS ={
 'microphone':'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
 'microphone-slash':'<line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/>',
 'trophy':'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
-'gauge':'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'
+'gauge':'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+'eye':'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+'eye-slash':'<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>',
+'arrow-up-right':'<path d="M7 17 17 7"/><path d="M7 7h10v10"/>'
 };
 function normalizeIconKey(rawName){
 const tokens = String(rawName || '')
@@ -9567,8 +9570,9 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                     </span>
                 </span>
                 <div class="log-water-btns">
-                    <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250</button>
-                    <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500</button>
+                    <button type="button" id="log-water-minus" class="chip log-water-minus hidden" onclick="addWater(-250)" aria-label="Remove 250 ml water" title="Remove 250 ml">−</button>
+                    <button type="button" class="chip" onclick="addWater(250)">+250</button>
+                    <button type="button" class="chip" onclick="addWater(500)">+500</button>
                 </div>
             </div>
             <div id="log-sheet-recent"></div>
@@ -9694,6 +9698,10 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             <div id="multi-add-floating-bar" class="multi-bar hidden">
                 <span>${svgIcon('list-check','mr-2')}<span id="multi-add-count-badge">0</span> selected</span>
                 <button type="button" onclick="executeMultiAddLog()" class="btn btn-sm">Log selected</button>
+            </div>
+            <div id="search-quick-done-bar" class="search-done-bar hidden" role="status" aria-live="polite">
+                <span class="search-done-info">${svgIcon('circle-check')}<span id="search-quick-done-text">1 added</span></span>
+                <button type="button" class="btn btn-sm search-done-btn" onclick="closeFoodSearchModal()">Done</button>
             </div>
         </div>
     </div>
@@ -10065,7 +10073,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
             <nav class="prof-section-bar" id="settings-section-bar" role="tablist" aria-label="Profile sections">
                 <button type="button" role="tab" aria-selected="true" class="is-active" data-sec="goals" onclick="setSettingsSection('goals')">Goals</button>
                 <button type="button" role="tab" aria-selected="false" data-sec="app" onclick="setSettingsSection('app')">App</button>
-                <button type="button" role="tab" aria-selected="false" data-sec="sync" onclick="setSettingsSection('sync')">Sync</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="sync" onclick="setSettingsSection('sync')">Sync &amp; AI</button>
                 <button type="button" role="tab" aria-selected="false" data-sec="data" onclick="setSettingsSection('data')">Data</button>
             </nav>
 
@@ -10329,17 +10337,39 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                             <h3><span>AI Photo &amp; Meal Scan</span></h3>
                             <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
                         </div>
-                        <p class="tiny muted">Optional Google Gemini API key · auto-uses latest low-cost Flash-Lite model</p>
+                        <p class="tiny muted">Optional Google Gemini key · auto-picks latest low-cost Flash-Lite</p>
                     </div>
                 </div>
-                <p class="tiny muted">Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to unlock Snap a Photo, AI nutrition label scanning, and AI meal estimates. MacroFlow automatically uses Google’s latest low-cost Gemini Flash-Lite model. AI options stay hidden until you save a key, and your key stays on this device only.</p>
-                <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
-                    <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
-                    <button class="btn btn-soft" type="submit">Save</button>
+                <div id="gemini-setup-guide" class="gemini-guide">
+                    <ol class="gemini-steps">
+                        <li><span class="gemini-step-num">1</span><span>Open Google AI Studio and tap <b>Create API key</b> (free tier available)</span></li>
+                        <li><span class="gemini-step-num">2</span><span>Copy the key, then tap <b>Paste</b> and <b>Save key</b> below</span></li>
+                        <li><span class="gemini-step-num">3</span><span>Snap a Photo, label scan &amp; AI estimates unlock automatically</span></li>
+                    </ol>
+                    <a class="btn btn-soft btn-sm gemini-get-key-btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
+                        <span>Get free Gemini key</span>${svgIcon('arrow-up-right')}
+                    </a>
+                    <p class="tiny muted">AI options stay hidden until you add a key. Stored on this device only.</p>
+                </div>
+                <div id="gemini-active-card" class="gemini-active-card hidden">
+                    <div class="gemini-active-row">
+                        <span id="gemini-key-masked" class="gemini-key-masked mono"></span>
+                        <span id="gemini-active-model-pill" class="gemini-model-pill mono">Auto · gemini-flash-lite-latest</span>
+                    </div>
+                    <p class="tiny muted">Snap a Photo, label scan &amp; AI meal estimates are active in <b>+ Log</b>. Stays on this device only.</p>
+                </div>
+                <form id="gemini-key-form" class="gemini-key-form" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
+                    <div class="gemini-input-wrap">
+                        <input type="password" id="settings-gemini-key" class="input mono" placeholder="Paste Gemini key (AIza…)" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+                        <button type="button" id="gemini-eye-btn" class="gemini-ico-btn" onclick="toggleGeminiKeyVisibility()" aria-label="Show API key" aria-pressed="false">${svgIcon('eye')}</button>
+                        <button type="button" id="gemini-paste-btn" class="gemini-paste-btn" onclick="pasteGeminiKeyFromClipboard()" aria-label="Paste API key from clipboard">${svgIcon('clipboard')}<span>Paste</span></button>
+                    </div>
+                    <button class="btn btn-primary btn-sm btn-block gemini-save-btn" type="submit">Save key</button>
                 </form>
-                <div class="flex gap-2">
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="testGeminiKey()" id="gemini-test-btn">${svgIcon('plug')}<span>Test</span></button>
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="removeGeminiKey()">${svgIcon('trash-can')}<span>Remove</span></button>
+                <div id="gemini-key-actions" class="gemini-key-actions hidden">
+                    <button type="button" class="btn btn-soft btn-sm" onclick="testGeminiKey()" id="gemini-test-btn">${svgIcon('plug')}<span>Test</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="toggleGeminiKeyEditor()" id="gemini-edit-btn" aria-expanded="false">${svgIcon('pen')}<span>Change</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="removeGeminiKey()" id="gemini-remove-btn">${svgIcon('trash-can')}<span>Remove</span></button>
                 </div>
             </section>
 
@@ -11869,14 +11899,24 @@ action.onClick();
 };
 }
 }
-container.appendChild(toast);
-const live = container.children ? Array.from(container.children) :[];
-if (live.length > 3){
-live.slice(0,live.length - 3).forEach((t) =>{
-if (typeof t.remove === 'function')
-t.remove();
-});
+while (container.children && container.children.length > 0){
+const prev = container.children[0];
+if (typeof prev.remove === 'function'){
+prev.remove();
 }
+else if (typeof container.removeChild === 'function'){
+container.removeChild(prev);
+}
+else{
+container.innerHTML = '';
+break;
+}
+if (container.children[0] === prev){
+container.innerHTML = '';
+break;
+}
+}
+container.appendChild(toast);
 const ttl = resolvedDuration || (action ? 6000 :isError ? 5000 :3200);
 setTimeout(() =>{
 if (typeof toast.remove === 'function')
@@ -15409,7 +15449,26 @@ renderDashboardTab();
 }
 });
 }
+function updateLogSheetWater(dateKey = appState.currentDate){
+const waterLiveEl = domEl('log-water-live');
+const curMl = typeof dayWaterMl === 'function' ? dayWaterMl(dateKey) :0;
+const goalMl = typeof waterTargetMl === 'function' ? waterTargetMl() :3000;
+if (waterLiveEl){
+waterLiveEl.innerText = `${curMl.toLocaleString('en-US')} / ${goalMl.toLocaleString('en-US')} ml`;
+}
+const minusBtn = domEl('log-water-minus');
+if (minusBtn && minusBtn.classList){
+minusBtn.classList.toggle('hidden',curMl <= 0);
+}
+const strip = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+? document.querySelector('#modal-log .log-water-quick')
+:null;
+if (strip && strip.classList){
+strip.classList.toggle('has-water',curMl > 0);
+}
+}
 function renderWaterSection(){
+updateLogSheetWater(appState.currentDate);
 const section = domEl('water-section');
 if (!section)
 return;
@@ -15940,12 +15999,7 @@ else if (budgetEl.classList){
 budgetEl.classList.add('hidden');
 }
 }
-const waterLiveEl = domEl('log-water-live');
-if (waterLiveEl){
-const curMl = typeof dayWaterMl === 'function' ? dayWaterMl(d) :0;
-const goalMl = typeof waterTargetMl === 'function' ? waterTargetMl() :3000;
-waterLiveEl.innerText = `${curMl.toLocaleString('en-US')} / ${goalMl.toLocaleString('en-US')} ml`;
-}
+updateLogSheetWater(d);
 const backLabelEl = domEl('log-sheet-back-label');
 if (backLabelEl){
 const tabLabels ={
@@ -19697,6 +19751,30 @@ matchedMeals:lastRenderedMatchedMeals
 }
 }
 let activeSearchMacroHint = null;
+let searchSessionAddedCount = 0;
+let searchSessionAddedKcal = 0;
+function updateSearchQuickDoneBar(){
+const bar = domEl('search-quick-done-bar');
+if (!bar)
+return;
+const hide = searchSessionAddedCount <= 0 || selectedSearchFoods.length > 0;
+bar.classList.toggle('hidden',hide);
+const txt = domEl('search-quick-done-text');
+if (txt && !hide){
+const kcal = Math.round(searchSessionAddedKcal);
+txt.innerText =
+kcal > 0
+? `${searchSessionAddedCount} added · +${kcal.toLocaleString('en-US')} kcal`
+:`${searchSessionAddedCount} added`;
+}
+}
+function recordSearchQuickAdd(loggedFood){
+searchSessionAddedCount += 1;
+searchSessionAddedKcal += Math.max(0,Number(loggedFood?.calories) || 0);
+updateSearchBudgetPill();
+renderSearchMacroHint();
+updateSearchQuickDoneBar();
+}
 function updateSearchBudgetPill(){
 const pill = domEl('search-budget-pill');
 if (!pill)
@@ -19829,6 +19907,8 @@ aiBox.innerHTML = '';
 domEl('smart-search-debug')?.classList?.add('hidden');
 domEl('often-logged-panel')?.classList?.remove('hidden');
 selectedSearchFoods = [];
+searchSessionAddedCount = 0;
+searchSessionAddedKcal = 0;
 lastSearchQueryText = '';
 lastSearchSourceKey = '';
 lastSearchResults = [];
@@ -19845,6 +19925,7 @@ syncCuisineChipsUI();
 renderSearchMacroHint();
 updateSearchBudgetPill();
 updateMultiAddBar();
+updateSearchQuickDoneBar();
 setSearchMeal(currentSearchMealSlot);
 scheduleFoodSearchArchivePreload();
 if (shouldFocusInput && searchInput && typeof searchInput.focus === 'function'){
@@ -19956,9 +20037,12 @@ cancelFoodSearchArchivePreload();
 hideOverlay('modal-food-search');
 searchRequestId++;
 selectedSearchFoods = [];
+searchSessionAddedCount = 0;
+searchSessionAddedKcal = 0;
 activeSearchMacroHint = null;
 renderSearchMacroHint();
 updateMultiAddBar();
+updateSearchQuickDoneBar();
 }
 function handleSearchKeyUp(event){
 if (event.key === 'Enter')
@@ -20127,10 +20211,13 @@ if (appState.multiAddEnabled){
 toggleSearchFoodSelection(food,row);
 return;
 }
-logFood(defaultPortionFood(food),currentSearchMealSlot);
+const logged = logFood(defaultPortionFood(food),currentSearchMealSlot);
+recordSearchQuickAdd(logged);
 addBtn.innerHTML = svgIcon('check');
+addBtn.classList?.add('is-added');
 setTimeout(() =>{
 addBtn.innerHTML = svgIcon('plus');
+addBtn.classList?.remove('is-added');
 },1400);
 };
 }
@@ -21230,6 +21317,7 @@ bar.classList.toggle('hidden',selectedSearchFoods.length === 0);
 const badge = domEl('multi-add-count-badge');
 if (badge)
 badge.innerText = selectedSearchFoods.length;
+updateSearchQuickDoneBar();
 }
 function executeMultiAddLog(){
 if (selectedSearchFoods.length === 0)
@@ -38570,18 +38658,126 @@ descSub.innerText = active
 }
 return active;
 }
+function cleanPastedApiKey(raw){
+let val = String(raw || '').trim();
+val = val.replace(/^export\s+/i,'');
+val = val.replace(/^(?:GEMINI|GOOGLE|USDA)?_?API_?KEY\s*[:=]\s*/i,'');
+val = val.replace(/^["'`]+|["'`;,\s]+$/g,'');
+return val.trim();
+}
+function maskApiKey(key){
+const clean = String(key || '').trim();
+if (!clean)
+return '';
+if (clean.length >= 10)
+return `${clean.slice(0,4)}••••${clean.slice(-4)}`;
+return `••••${clean.slice(-2)}`;
+}
+function toggleGeminiKeyVisibility(forceShow){
+const input = domEl('settings-gemini-key');
+const btn = domEl('gemini-eye-btn');
+if (!input)
+return;
+const isCurrentlyText = String(input.type || input.getAttribute?.('type') || 'password') === 'text';
+const nextShow = typeof forceShow === 'boolean' ? forceShow :!isCurrentlyText;
+const nextType = nextShow ? 'text' :'password';
+input.type = nextType;
+if (typeof input.setAttribute === 'function')
+input.setAttribute('type',nextType);
+if (btn){
+btn.innerHTML = svgIcon(nextShow ? 'eye-slash' :'eye');
+if (typeof btn.setAttribute === 'function'){
+btn.setAttribute('aria-label',nextShow ? 'Hide API key' :'Show API key');
+btn.setAttribute('aria-pressed',nextShow ? 'true' :'false');
+}
+}
+}
+async function pasteGeminiKeyFromClipboard(){
+const input = domEl('settings-gemini-key');
+if (!input)
+return;
+try{
+if (typeof navigator === 'undefined' || !navigator.clipboard || typeof navigator.clipboard.readText !== 'function'){
+if (typeof input.focus === 'function')
+input.focus();
+showToast('Long-press the box to paste your key.');
+return;
+}
+const clip = await navigator.clipboard.readText();
+const cleaned = cleanPastedApiKey(clip);
+if (!cleaned){
+if (typeof input.focus === 'function')
+input.focus();
+showToast('Clipboard is empty — copy your key from Google AI Studio first.',true);
+return;
+}
+input.value = cleaned;
+if (typeof input.focus === 'function')
+input.focus();
+showToast('Key pasted — tap Save key to enable AI.');
+}
+catch (_e){
+if (typeof input.focus === 'function')
+input.focus();
+showToast('Long-press the box to paste your key.');
+}
+}
+function toggleGeminiKeyEditor(forceOpen){
+const form = domEl('gemini-key-form');
+if (!form)
+return;
+const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen :form.classList.contains('hidden');
+form.classList.toggle('hidden',!shouldOpen);
+const editBtn = domEl('gemini-edit-btn');
+if (editBtn && typeof editBtn.setAttribute === 'function'){
+editBtn.setAttribute('aria-expanded',shouldOpen ? 'true' :'false');
+}
+if (shouldOpen){
+toggleGeminiKeyVisibility(false);
+const input = domEl('settings-gemini-key');
+if (input && typeof input.focus === 'function')
+input.focus();
+}
+}
 function refreshGeminiStatus(){
 const badge = domEl('gemini-status-badge');
-const fromDevice = Boolean(safeStorageGet(GEMINI_KEY_STORAGE));
+const savedOnDevice = String(safeStorageGet(GEMINI_KEY_STORAGE) || '').trim();
+const fromDevice = Boolean(savedOnDevice);
 const active = syncAiFeatureVisibility();
+const effectiveKey = getGeminiKey();
 if (badge){
 badge.innerText = active
 ? fromDevice
-? 'Key saved on this device'
-:'Key from config.js'
+? 'Key saved'
+:'Config key'
 :'Not set up';
-badge.className = `status-pill ${active ? 'on' :'off'}`;
+badge.className = `status-pill ${active ? 'on' :'off'} shrink-0`;
 }
+const guide = domEl('gemini-setup-guide');
+if (guide)
+guide.classList.toggle('hidden',active);
+const activeCard = domEl('gemini-active-card');
+if (activeCard)
+activeCard.classList.toggle('hidden',!active);
+const maskedEl = domEl('gemini-key-masked');
+if (maskedEl)
+maskedEl.innerText = active ? maskApiKey(effectiveKey) :'';
+const modelPill = domEl('gemini-active-model-pill');
+if (modelPill){
+const modelName = typeof getActiveGeminiModel === 'function'
+? getActiveGeminiModel()
+:'gemini-flash-lite-latest';
+modelPill.innerText = `Auto · ${modelName}`;
+}
+const form = domEl('gemini-key-form');
+if (form)
+form.classList.toggle('hidden',active);
+const actions = domEl('gemini-key-actions');
+if (actions)
+actions.classList.toggle('hidden',!active);
+const removeGeminiBtn = domEl('gemini-remove-btn');
+if (removeGeminiBtn)
+removeGeminiBtn.classList.toggle('hidden',!fromDevice);
 const usda = domEl('usda-status-badge');
 const usdaKey = getUsdaKey();
 if (usda){
@@ -38595,7 +38791,7 @@ removeBtn.classList.toggle('hidden',!usdaOnDevice);
 }
 function saveGeminiKeyFromSettings(){
 const input = domEl('settings-gemini-key');
-const key = String(input?.value || '').trim();
+const key = cleanPastedApiKey(input?.value || '');
 if (!key){
 showToast('Paste your Gemini API key first.',true);
 return;
@@ -38607,15 +38803,16 @@ return;
 }
 if (input)
 input.value = '';
+toggleGeminiKeyVisibility(false);
 resetGeminiModelSelection();
 refreshGeminiStatus();
 showToast(res.sandboxed
 ? 'Gemini key saved for this preview session.'
-:'Gemini key saved on this device. Tap Test to check it.');
+:'Gemini AI unlocked! Tap Test anytime to verify.');
 }
 function saveUsdaKeyFromSettings(){
 const input = domEl('settings-usda-key');
-const key = String(input?.value || '').trim();
+const key = cleanPastedApiKey(input?.value || '');
 if (!key){
 showToast('Paste your USDA API key first.',true);
 return;
@@ -38637,11 +38834,12 @@ showToast('USDA key removed from this device.');
 }
 function removeGeminiKey(){
 safeStorageRemove(GEMINI_KEY_STORAGE);
+toggleGeminiKeyVisibility(false);
 resetGeminiModelSelection();
 refreshGeminiStatus();
 showToast(CONFIG.geminiApiKey
 ? 'Device key removed (config.js key still applies).'
-:'Gemini key removed from this device.');
+:'Gemini key removed. AI features are now hidden.');
 }
 async function testGeminiKey(){
 if (!requireGemini())
@@ -38656,6 +38854,7 @@ try{
 await callGemini([{text:'Reply with the JSON object {"ok": true}.'}],{
 timeoutMs:20000
 });
+refreshGeminiStatus();
 showToast(`Gemini is working (${getActiveGeminiModel()}).`);
 }
 catch (e){

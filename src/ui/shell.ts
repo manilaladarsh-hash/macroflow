@@ -1541,8 +1541,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     </span>
                 </span>
                 <div class="log-water-btns">
-                    <button type="button" class="chip" onclick="addWater(250); closeLogSheet()">+250</button>
-                    <button type="button" class="chip" onclick="addWater(500); closeLogSheet()">+500</button>
+                    <button type="button" id="log-water-minus" class="chip log-water-minus hidden" onclick="addWater(-250)" aria-label="Remove 250 ml water" title="Remove 250 ml">−</button>
+                    <button type="button" class="chip" onclick="addWater(250)">+250</button>
+                    <button type="button" class="chip" onclick="addWater(500)">+500</button>
                 </div>
             </div>
             <div id="log-sheet-recent"></div>
@@ -1668,6 +1669,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div id="multi-add-floating-bar" class="multi-bar hidden">
                 <span>${svgIcon('list-check', 'mr-2')}<span id="multi-add-count-badge">0</span> selected</span>
                 <button type="button" onclick="executeMultiAddLog()" class="btn btn-sm">Log selected</button>
+            </div>
+            <div id="search-quick-done-bar" class="search-done-bar hidden" role="status" aria-live="polite">
+                <span class="search-done-info">${svgIcon('circle-check')}<span id="search-quick-done-text">1 added</span></span>
+                <button type="button" class="btn btn-sm search-done-btn" onclick="closeFoodSearchModal()">Done</button>
             </div>
         </div>
     </div>
@@ -2039,7 +2044,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <nav class="prof-section-bar" id="settings-section-bar" role="tablist" aria-label="Profile sections">
                 <button type="button" role="tab" aria-selected="true" class="is-active" data-sec="goals" onclick="setSettingsSection('goals')">Goals</button>
                 <button type="button" role="tab" aria-selected="false" data-sec="app" onclick="setSettingsSection('app')">App</button>
-                <button type="button" role="tab" aria-selected="false" data-sec="sync" onclick="setSettingsSection('sync')">Sync</button>
+                <button type="button" role="tab" aria-selected="false" data-sec="sync" onclick="setSettingsSection('sync')">Sync &amp; AI</button>
                 <button type="button" role="tab" aria-selected="false" data-sec="data" onclick="setSettingsSection('data')">Data</button>
             </nav>
 
@@ -2303,17 +2308,39 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <h3><span>AI Photo &amp; Meal Scan</span></h3>
                             <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
                         </div>
-                        <p class="tiny muted">Optional Google Gemini API key · auto-uses latest low-cost Flash-Lite model</p>
+                        <p class="tiny muted">Optional Google Gemini key · auto-picks latest low-cost Flash-Lite</p>
                     </div>
                 </div>
-                <p class="tiny muted">Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to unlock Snap a Photo, AI nutrition label scanning, and AI meal estimates. MacroFlow automatically uses Google’s latest low-cost Gemini Flash-Lite model. AI options stay hidden until you save a key, and your key stays on this device only.</p>
-                <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
-                    <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
-                    <button class="btn btn-soft" type="submit">Save</button>
+                <div id="gemini-setup-guide" class="gemini-guide">
+                    <ol class="gemini-steps">
+                        <li><span class="gemini-step-num">1</span><span>Open Google AI Studio and tap <b>Create API key</b> (free tier available)</span></li>
+                        <li><span class="gemini-step-num">2</span><span>Copy the key, then tap <b>Paste</b> and <b>Save key</b> below</span></li>
+                        <li><span class="gemini-step-num">3</span><span>Snap a Photo, label scan &amp; AI estimates unlock automatically</span></li>
+                    </ol>
+                    <a class="btn btn-soft btn-sm gemini-get-key-btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
+                        <span>Get free Gemini key</span>${svgIcon('arrow-up-right')}
+                    </a>
+                    <p class="tiny muted">AI options stay hidden until you add a key. Stored on this device only.</p>
+                </div>
+                <div id="gemini-active-card" class="gemini-active-card hidden">
+                    <div class="gemini-active-row">
+                        <span id="gemini-key-masked" class="gemini-key-masked mono"></span>
+                        <span id="gemini-active-model-pill" class="gemini-model-pill mono">Auto · gemini-flash-lite-latest</span>
+                    </div>
+                    <p class="tiny muted">Snap a Photo, label scan &amp; AI meal estimates are active in <b>+ Log</b>. Stays on this device only.</p>
+                </div>
+                <form id="gemini-key-form" class="gemini-key-form" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
+                    <div class="gemini-input-wrap">
+                        <input type="password" id="settings-gemini-key" class="input mono" placeholder="Paste Gemini key (AIza…)" autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+                        <button type="button" id="gemini-eye-btn" class="gemini-ico-btn" onclick="toggleGeminiKeyVisibility()" aria-label="Show API key" aria-pressed="false">${svgIcon('eye')}</button>
+                        <button type="button" id="gemini-paste-btn" class="gemini-paste-btn" onclick="pasteGeminiKeyFromClipboard()" aria-label="Paste API key from clipboard">${svgIcon('clipboard')}<span>Paste</span></button>
+                    </div>
+                    <button class="btn btn-primary btn-sm btn-block gemini-save-btn" type="submit">Save key</button>
                 </form>
-                <div class="flex gap-2">
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="testGeminiKey()" id="gemini-test-btn">${svgIcon('plug')}<span>Test</span></button>
-                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="removeGeminiKey()">${svgIcon('trash-can')}<span>Remove</span></button>
+                <div id="gemini-key-actions" class="gemini-key-actions hidden">
+                    <button type="button" class="btn btn-soft btn-sm" onclick="testGeminiKey()" id="gemini-test-btn">${svgIcon('plug')}<span>Test</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="toggleGeminiKeyEditor()" id="gemini-edit-btn" aria-expanded="false">${svgIcon('pen')}<span>Change</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="removeGeminiKey()" id="gemini-remove-btn">${svgIcon('trash-can')}<span>Remove</span></button>
                 </div>
             </section>
 
@@ -3877,13 +3904,22 @@ function showToast(
         }
     }
 
-    container.appendChild(toast);
-    const live: Element[] = container.children ? Array.from(container.children) : [];
-    if (live.length > 3) {
-        live.slice(0, live.length - 3).forEach((t: Element): void => {
-            if (typeof (t as HTMLElement).remove === 'function') (t as HTMLElement).remove();
-        });
+    while (container.children && container.children.length > 0) {
+        const prev = container.children[0] as HTMLElement;
+        if (typeof prev.remove === 'function') {
+            prev.remove();
+        } else if (typeof container.removeChild === 'function') {
+            container.removeChild(prev);
+        } else {
+            container.innerHTML = '';
+            break;
+        }
+        if (container.children[0] === prev) {
+            container.innerHTML = '';
+            break;
+        }
     }
+    container.appendChild(toast);
 
     const ttl: number = resolvedDuration || (action ? 6000 : isError ? 5000 : 3200);
     setTimeout((): void => {

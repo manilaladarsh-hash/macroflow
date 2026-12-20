@@ -1049,6 +1049,138 @@ test('v3.55.0 decluttered + Quick-Log Hub & global API-key-gated AI features: hi
     assert.doesNotMatch(a.document.getElementById('describe-subtitle').innerText, /Gemini AI/);
 });
 
+test('v3.65.0 user-friendliness: guided Gemini AI setup (Sync & AI tab, auto-clean paste, masked preview, Show/Hide), 1-tap collapsed meal +, live Food Search budget + Done bar & stay-in-sheet water logging', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // 1. Static markup & CSS contracts
+    assert.match(html, /data-sec="sync"[^>]*>Sync &amp; AI</);
+    assert.match(html, /id="gemini-setup-guide"/);
+    assert.match(html, /aistudio\.google\.com\/apikey/);
+    assert.match(html, /id="gemini-active-card"/);
+    assert.match(html, /id="gemini-active-model-pill"/);
+    assert.match(html, /id="gemini-eye-btn"/);
+    assert.match(html, /id="gemini-paste-btn"/);
+    assert.match(html, /id="search-quick-done-bar"/);
+    assert.match(html, /id="log-water-minus"/);
+
+    // Stay-in-sheet water buttons do not call closeLogSheet()
+    const waterBlockStart = html.indexOf('class="log-water-btns"');
+    const waterBlock = html.slice(waterBlockStart, waterBlockStart + 500);
+    assert.match(waterBlock, /onclick="addWater\(250\)"/);
+    assert.match(waterBlock, /onclick="addWater\(500\)"/);
+    assert.doesNotMatch(waterBlock, /closeLogSheet/);
+
+    // Collapsed logged meals keep .meal-plus visible as a compact 32px circular icon button
+    assert.doesNotMatch(
+        css,
+        /#tab-content-nutrition \.meal\.has-entries:not\(\.is-open\) \.meal-plus\s*,\s*[\s\S]{0,160}display:\s*none/
+    );
+    assert.match(
+        css,
+        /#tab-content-nutrition \.meal\.has-entries:not\(\.is-open\) \.meal-plus\s*\{[\s\S]*width:\s*32px/
+    );
+    assert.match(
+        css,
+        /#tab-content-nutrition \.meal\.has-entries:not\(\.is-open\) \.meal-plus \.meal-action-label\s*\{\s*display:\s*none/
+    );
+
+    const a = app();
+    a.document.documentElement = a.document.createElement();
+    a.document.documentElement.classList.remove('hidden');
+    a.context.localStorage.removeItem = (k) => a.storage.delete(k);
+
+    // 2. Guided Gemini AI Setup lifecycle
+    a.run("safeStorageRemove('macroflow_gemini_key'); refreshGeminiStatus();");
+    assert.equal(a.document.getElementById('gemini-setup-guide').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('gemini-key-form').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('gemini-active-card').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('gemini-key-actions').classList.contains('hidden'), true);
+
+    // Eye toggle switches password <-> text
+    a.run('toggleGeminiKeyVisibility();');
+    assert.equal(a.document.getElementById('settings-gemini-key').type, 'text');
+    a.run('toggleGeminiKeyVisibility();');
+    assert.equal(a.document.getElementById('settings-gemini-key').type, 'password');
+
+    // Auto-cleans pasted env var prefix & quotes, masks preview, shows active Flash-Lite model pill
+    a.run(`document.getElementById('settings-gemini-key').value = '  export GEMINI_API_KEY="AIzaTestCleanedKey9876"  '; saveGeminiKeyFromSettings();`);
+    assert.equal(a.storage.get('macroflow_gemini_key'), 'AIzaTestCleanedKey9876');
+    assert.equal(a.document.getElementById('gemini-setup-guide').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('gemini-key-form').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('gemini-active-card').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('gemini-key-actions').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('gemini-key-masked').innerText, 'AIza••••9876');
+    assert.match(a.document.getElementById('gemini-active-model-pill').innerText, /Auto · gemini-flash-lite-latest/);
+
+    // Change button opens editor without deleting key
+    a.run('toggleGeminiKeyEditor();');
+    assert.equal(a.document.getElementById('gemini-key-form').classList.contains('hidden'), false);
+
+    // Removing restores initial setup guide and hides actions
+    a.run('removeGeminiKey();');
+    assert.equal(a.document.getElementById('gemini-setup-guide').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('gemini-active-card').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('gemini-key-actions').classList.contains('hidden'), true);
+
+    // 3. Stay-in-sheet water logging updates #log-water-live & #log-water-minus live without closing #modal-log
+    a.run('openLogSheet();');
+    assert.equal(a.document.getElementById('modal-log').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('log-water-minus').classList.contains('hidden'), true);
+    a.run('addWater(250);');
+    assert.equal(a.document.getElementById('modal-log').classList.contains('hidden'), false, 'Log sheet stays open after +250 water');
+    assert.match(a.document.getElementById('log-water-live').innerText, /^250 \/ [\d,]+ ml$/);
+    assert.equal(a.document.getElementById('log-water-minus').classList.contains('hidden'), false, 'Minus water chip appears once water > 0');
+    a.run('addWater(-250);');
+    assert.match(a.document.getElementById('log-water-live').innerText, /^0 \/ [\d,]+ ml$/);
+    assert.equal(a.document.getElementById('log-water-minus').classList.contains('hidden'), true, 'Minus water chip hides again at 0 ml');
+
+    // 4. Food Search quick-add refreshes budget pill live & shows Quick-Done summary bar
+    a.run('openFoodSearchModal("lunch");');
+    assert.equal(a.document.getElementById('search-quick-done-bar').classList.contains('hidden'), true);
+    const beforePill = a.document.getElementById('search-budget-pill').innerText;
+    const beforeRem = parseInt(beforePill.replace(/[^\d]/g, ''), 10);
+
+    a.run(`
+        const box = document.getElementById('search-results-container');
+        box.innerHTML = '';
+        renderFoodResultRow({ name: 'Plain Cooked White Rice', calories: 205, protein: 4.3, carbs: 44.5, fats: 0.4, servingSize: 1, unit: 'cup' }, box);
+        renderFoodResultRow({ name: 'Grilled Chicken Breast', calories: 165, protein: 31, carbs: 0, fats: 3.6, servingSize: 100, unit: 'g' }, box);
+        box.children[0].querySelector('.result-add').onclick({ stopPropagation() {} });
+    `);
+    const afterOnePill = a.document.getElementById('search-budget-pill').innerText;
+    const afterOneRem = parseInt(afterOnePill.replace(/[^\d]/g, ''), 10);
+    assert.ok(afterOneRem < beforeRem, `Expected search budget pill to decrement live (${beforePill} -> ${afterOnePill})`);
+    assert.equal(a.document.getElementById('search-quick-done-bar').classList.contains('hidden'), false);
+    assert.match(a.document.getElementById('search-quick-done-text').innerText, /1 added · \+205 kcal/);
+
+    a.run(`document.getElementById('search-results-container').children[1].querySelector('.result-add').onclick({ stopPropagation() {} });`);
+    assert.match(a.document.getElementById('search-quick-done-text').innerText, /2 added · \+370 kcal/);
+
+    // Rapid toasts replace cleanly instead of piling up across the screen
+    const tc = a.document.getElementById('toast-container');
+    let removedCount = 0;
+    const origAppend = tc.appendChild.bind(tc);
+    tc.appendChild = (el) => {
+        el.remove = () => {
+            removedCount++;
+            const idx = tc.children.indexOf(el);
+            if (idx >= 0) tc.children.splice(idx, 1);
+        };
+        return origAppend(el);
+    };
+    tc.children = [];
+    a.run(`showToast('First toast'); showToast('Second toast');`);
+    assert.equal(tc.children.length, 1, 'Toast stack caps to 1 active toast');
+    assert.equal(removedCount, 1, 'Prior toast was dismissed before appending the new toast');
+    assert.match(css, /html body #toast-container \.toast \.toast-action[\s\S]*color:\s*var\(--text\)/);
+
+    // Closing Food Search resets quick-done bar
+    a.run('closeFoodSearchModal();');
+    assert.equal(a.document.getElementById('search-quick-done-bar').classList.contains('hidden'), true);
+});
+
+
 
 
 
