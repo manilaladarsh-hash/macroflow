@@ -3,7 +3,9 @@ use crate::json::{Map, Value};
 use crate::types::{LabelCheckOutput, LabelPrefill, PortionOption, TargetInput, TargetOutput};
 use std::collections::BTreeMap;
 
-pub const LB_PER_KG: f64 = 2.20462;
+/// Exact 1959 International Yard and Pound Agreement (NIST SP 811): 1 lb = 0.45359237 kg.
+pub const KG_PER_LB: f64 = 0.45359237;
+pub const LB_PER_KG: f64 = 1.0 / KG_PER_LB;
 
 pub const MICRO_SPECS: &[(&str, &str)] = &[
     ("vita", "mcg"),
@@ -36,10 +38,16 @@ pub const MICRO_SPECS: &[(&str, &str)] = &[
 
 #[inline]
 pub fn js_round(x: f64) -> f64 {
-    if !x.is_finite() {
+    if !x.is_finite() || x == 0.0 || x.abs() >= 4503599627370496.0 {
         return x;
     }
-    (x + 0.5).floor()
+    if x > 0.0 {
+        let f = x.floor();
+        if x - f >= 0.5 { f + 1.0 } else { f }
+    } else {
+        let c = x.ceil();
+        if c - x > 0.5 { c - 1.0 } else { c }
+    }
 }
 
 pub fn escape_html(value: &str) -> String {
@@ -150,18 +158,27 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
                 micros_clone.insert(k.clone(), v.clone());
             }
         }
-        json!({
-            "servingSize": obj.get("servingSize").cloned().unwrap_or(Value::Null),
-            "calories": obj.get("calories").cloned().unwrap_or(Value::Null),
-            "protein": obj.get("protein").cloned().unwrap_or(Value::Null),
-            "carbs": obj.get("carbs").cloned().unwrap_or(Value::Null),
-            "fats": obj.get("fats").cloned().unwrap_or(Value::Null),
-            "fiber": obj.get("fiber").cloned().unwrap_or(Value::Null),
-            "sugar": obj.get("sugar").cloned().unwrap_or(Value::Null),
-            "addedSugar": obj.get("addedSugar").cloned().unwrap_or(Value::Null),
-            "saturatedFat": obj.get("saturatedFat").cloned().unwrap_or(Value::Null),
-            "micros": Value::Object(micros_clone)
-        })
+        let mut pb = Map::new();
+        for key in [
+            "servingSize",
+            "calories",
+            "protein",
+            "carbs",
+            "fats",
+            "fiber",
+            "sugar",
+            "addedSugar",
+            "saturatedFat",
+        ] {
+            pb.insert(key.to_string(), obj.get(key).cloned().unwrap_or(Value::Null));
+        }
+        for opt_key in ["transFat", "cholesterol", "alcohol"] {
+            if let Some(v) = obj.get(opt_key).filter(|v| !v.is_null()) {
+                pb.insert(opt_key.to_string(), v.clone());
+            }
+        }
+        pb.insert("micros".to_string(), Value::Object(micros_clone));
+        Value::Object(pb)
     };
 
     let base_size = val_to_f64(base_val.get("servingSize")).unwrap_or(0.0);
@@ -185,7 +202,7 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
         "addedSugar",
         "saturatedFat",
     ] {
-        let base_num = val_to_f64(base_val.get(key)).unwrap_or(0.0);
+        let base_num = val_to_f64(base_val.get(key)).unwrap_or(0.0).max(0.0);
         let value = base_num * factor;
         if !value.is_finite() {
             return Err("Amount is too large.".to_string());
@@ -205,6 +222,20 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
         }
     }
 
+    for opt_key in ["transFat", "cholesterol", "alcohol"] {
+        if let Some(raw_v) = base_val.get(opt_key).and_then(|v| val_to_f64(Some(v))) {
+            let value = raw_v.max(0.0) * factor;
+            if !value.is_finite() {
+                return Err("Amount is too large.".to_string());
+            }
+            let rounded = round1(value);
+            if !rounded.is_finite() || rounded.abs() > MAX_SCALED_VAL {
+                return Err("Amount is too large.".to_string());
+            }
+            scaled.insert(opt_key.to_string(), json!(rounded));
+        }
+    }
+
     let scaled_carbs = val_to_f64(scaled.get("carbs")).unwrap_or(0.0);
     let scaled_fiber = val_to_f64(scaled.get("fiber")).unwrap_or(0.0);
     scaled.insert(
@@ -215,7 +246,7 @@ pub fn scale_food_portion(food: &Value, amount: f64) -> Result<Value, String> {
     let mut scaled_micros = Map::new();
     if let Some(Value::Object(base_micros)) = base_val.get("micros") {
         for (k, v) in base_micros {
-            let num = val_to_f64(Some(v)).unwrap_or(0.0) * factor;
+            let num = val_to_f64(Some(v)).unwrap_or(0.0).max(0.0) * factor;
             if !num.is_finite() || num.abs() > MAX_SCALED_VAL {
                 return Err("Amount is too large.".to_string());
             }
@@ -761,10 +792,10 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
         0.0
     };
 
-    let calories = js_round(val_to_f64(lookup_ci(src_map, &["calories", "kcal", "energy"])).unwrap_or(0.0)) as i64;
-    let protein = round1(val_to_f64(lookup_ci(src_map, &["protein", "proteins"])).unwrap_or(0.0));
-    let carbs = round1(val_to_f64(lookup_ci(src_map, &["carbs", "carbohydrates", "total carbohydrate", "total carbs"])).unwrap_or(0.0));
-    let fats = round1(val_to_f64(lookup_ci(src_map, &["fats", "fat", "total fat"])).unwrap_or(0.0));
+    let calories = js_round(val_to_f64(lookup_ci(src_map, &["calories", "kcal", "energy"])).unwrap_or(0.0).max(0.0)) as i64;
+    let protein = round1(val_to_f64(lookup_ci(src_map, &["protein", "proteins"])).unwrap_or(0.0).max(0.0));
+    let carbs = round1(val_to_f64(lookup_ci(src_map, &["carbs", "carbohydrates", "total carbohydrate", "total carbs"])).unwrap_or(0.0).max(0.0));
+    let fats = round1(val_to_f64(lookup_ci(src_map, &["fats", "fat", "total fat"])).unwrap_or(0.0).max(0.0));
 
     let fiber = round1(find_secondary(&[
         "fiber",
@@ -868,7 +899,7 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
 
         for &(key, aliases) in alias_map {
             if let Some(v) = lookup_ci(s_micros, aliases) {
-                let parsed = val_to_f64(Some(v)).unwrap_or(0.0);
+                let parsed = val_to_f64(Some(v)).unwrap_or(0.0).max(0.0);
                 micros.insert(key.to_string(), json!(parsed));
             }
         }
@@ -929,19 +960,43 @@ fn convert_explicit_serving_unit(qty: f64, raw_unit: &str) -> Option<(f64, &'sta
         .collect();
     match cleaned.as_str() {
         "g" | "gm" | "gms" | "gram" | "grams" | "grm" => Some((qty, "g", false)),
+        "kg" | "kgs" | "kilogram" | "kilograms" => Some((round1(qty * 1000.0), "g", true)),
         "ml" | "mls" | "mlt" | "millilitre" | "millilitres" | "milliliter" | "milliliters" => {
             Some((qty, "ml", false))
         }
         "cl" => Some((round1(qty * 10.0), "ml", true)),
+        "dl" | "deciliter" | "deciliters" | "decilitre" | "decilitres" => {
+            Some((round1(qty * 100.0), "ml", true))
+        }
         "l" | "liter" | "liters" | "litre" | "litres" => Some((round1(qty * 1000.0), "ml", true)),
-        "oz" | "ounce" | "ounces" | "onz" => Some((round1(qty * 28.3495), "g", true)),
-        "floz" | "fluidounce" | "fluidounces" | "foz" => Some((round1(qty * 29.5735), "ml", true)),
-        "lb" | "lbs" | "pound" | "pounds" => Some((round1(qty * 453.592), "g", true)),
+        "oz" | "ounce" | "ounces" | "onz" => Some((round1(qty * 28.349523125), "g", true)),
+        "floz" | "fluidounce" | "fluidounces" | "foz" => {
+            Some((round1(qty * 29.5735295625), "ml", true))
+        }
+        "lb" | "lbs" | "pound" | "pounds" => Some((round1(qty * 453.59237), "g", true)),
         "tbsp" | "tbs" | "tablespoon" | "tablespoons" => Some((round1(qty * 15.0), "g", true)),
         "tsp" | "teaspoon" | "teaspoons" => Some((round1(qty * 5.0), "g", true)),
         "cup" | "cups" => Some((round1(qty * 240.0), "ml", true)),
         _ => None,
     }
+}
+
+fn is_plant_carotenoid_food(desc_lower: &str) -> bool {
+    const ANIMAL_OR_FORTIFIED: &[&str] = &[
+        "milk", "cheese", "butter", "cream", "egg", "beef", "pork", "chicken", "turkey", "fish",
+        "salmon", "tuna", "liver", "yogurt", "whey", "cereal", "fortified", "margarine",
+    ];
+    if ANIMAL_OR_FORTIFIED.iter().any(|w| desc_lower.contains(w)) {
+        return false;
+    }
+    const PLANT_PRODUCE: &[&str] = &[
+        "carrot", "spinach", "kale", "sweet potato", "pumpkin", "squash", "yam", "broccoli",
+        "lettuce", "greens", "chard", "collard", "apricot", "mango", "papaya", "cantaloupe",
+        "melon", "tomato", "red pepper", "bell pepper", "pea", "lentil", "bean", "corn",
+        "avocado", "banana", "apple", "orange", "berry", "peach", "plum", "parsley", "cilantro",
+        "basil", "beet", "cabbage", "cauliflower", "zucchini", "cucumber",
+    ];
+    PLANT_PRODUCE.iter().any(|w| desc_lower.contains(w))
 }
 
 pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
@@ -1018,28 +1073,61 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
         }
     };
 
-    // Vitamin A: prefer 1106 (RAE µg) directly; ONLY if 1106 is absent, convert 1104 (IU) * 0.3.
+    let desc_lower = val_to_str(fdc_food.get("description")).to_ascii_lowercase();
+
+    // Vitamin A (NASEM RAE µg): prefer 1106 (RAE µg); else compute from retinol (1105) +
+    // provitamin-A carotenoids (β-carotene 1107 / 12 + (α-carotene 1108 + β-cryptoxanthin 1120) / 24);
+    // else convert 1104 (IU) using 0.05 for plant-only produce or 0.3 for preformed retinol/mixed.
     let vita = if let Some(rae) = lookup_nutrient(1106) {
-        rae * scale
-    } else if let Some(iu) = lookup_nutrient(1104) {
-        iu * 0.3 * scale
+        rae.max(0.0) * scale
     } else {
-        0.0
+        let ret = lookup_nutrient(1105);
+        let bcar = lookup_nutrient(1107);
+        let acar = lookup_nutrient(1108);
+        let bcryp = lookup_nutrient(1120);
+        if ret.is_some() || bcar.is_some() || acar.is_some() || bcryp.is_some() {
+            let rae_calc = ret.unwrap_or(0.0).max(0.0)
+                + bcar.unwrap_or(0.0).max(0.0) / 12.0
+                + (acar.unwrap_or(0.0).max(0.0) + bcryp.unwrap_or(0.0).max(0.0)) / 24.0;
+            rae_calc * scale
+        } else if let Some(iu) = lookup_nutrient(1104) {
+            let factor = if is_plant_carotenoid_food(&desc_lower) { 0.05 } else { 0.3 };
+            iu.max(0.0) * factor * scale
+        } else {
+            0.0
+        }
     };
 
     // Vitamin D: prefer 1114 (µg) directly; ONLY multiply by 0.025 when falling back to 1110 (IU).
     let vitd = if let Some(mcg) = lookup_nutrient(1114) {
-        mcg * scale
+        mcg.max(0.0) * scale
     } else if let Some(iu) = lookup_nutrient(1110) {
-        iu * 0.025 * scale
+        iu.max(0.0) * 0.025 * scale
     } else {
         0.0
+    };
+
+    // Folate (NIH µg DFE): prefer 1190 (Folate, DFE); else compute 1.7 * folic_acid(1186) +
+    // food_folate(1187) when non-zero; else fall back to 1177 (Folate, total).
+    let folate = if let Some(dfe) = lookup_nutrient(1190) {
+        dfe.max(0.0) * scale
+    } else {
+        let fa = lookup_nutrient(1186).unwrap_or(0.0).max(0.0);
+        let ff = lookup_nutrient(1187).unwrap_or(0.0).max(0.0);
+        if fa > 0.0 || ff > 0.0 {
+            (1.7 * fa + ff) * scale
+        } else if let Some(tot) = lookup_nutrient(1177) {
+            tot.max(0.0) * scale
+        } else {
+            0.0
+        }
     };
 
     let p_100 = find_nutrient(&[1003]).max(0.0);
     let c_100 = find_nutrient(&[1005]).max(0.0);
     let f_100 = find_nutrient(&[1004]).max(0.0);
     let fib_100 = find_nutrient(&[1079]).max(0.0);
+    let alc_100 = find_nutrient(&[1018]).max(0.0);
     let raw_sug_100 = find_nutrient(&[2000, 1063]).max(0.0);
     let sug_100 = if raw_sug_100 > c_100 + 0.5 { c_100 } else { raw_sug_100 };
     let add_sug_cap = if sug_100 > 0.0 { sug_100 } else { c_100 };
@@ -1047,19 +1135,33 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
     let add_sug_100 = if raw_add_sug_100 > add_sug_cap + 0.5 { add_sug_cap } else { raw_add_sug_100 };
     let raw_sat_100 = find_nutrient(&[1258]).max(0.0);
     let sat_100 = if raw_sat_100 > f_100 + 0.5 { f_100 } else { raw_sat_100 };
-    let desc_lower = val_to_str(fdc_food.get("description")).to_ascii_lowercase();
     let na_100 = sanitize_sodium_per_100(&desc_lower, find_nutrient(&[1093]).max(0.0));
-    let mut kcal_serving = find_nutrient(&[1008, 2047, 2048]) * scale;
-    if kcal_serving <= 0.5 && (p_100 > 0.0 || c_100 > 0.0 || f_100 > 0.0) {
-        let label_cal = fdc_food
-            .get("labelNutrients")
-            .and_then(|ln| ln.get("calories"))
-            .and_then(|c| val_to_f64(c.get("value")))
-            .filter(|&v| v > 0.5);
+    // Energy: prefer 1008 (kcal), then 2048 (Atwater Specific), then 2047 (Atwater General), then 1062 (kJ / 4.184).
+    let kcal_100_direct = find_nutrient(&[1008, 2048, 2047]).max(0.0);
+    let kcal_100_kj = if kcal_100_direct <= 0.5 {
+        lookup_nutrient(1062).filter(|&v| v > 0.0).map(|kj| kj / 4.184).unwrap_or(0.0)
+    } else {
+        0.0
+    };
+    let mut kcal_serving = (if kcal_100_direct > 0.5 { kcal_100_direct } else { kcal_100_kj }) * scale;
+    if kcal_serving <= 0.5 && (p_100 > 0.0 || c_100 > 0.0 || f_100 > 0.0 || alc_100 > 0.0) {
+        let label_cal = if raw_size > 0.0 {
+            fdc_food
+                .get("labelNutrients")
+                .and_then(|ln| ln.get("calories"))
+                .and_then(|c| val_to_f64(c.get("value")))
+                .filter(|&v| v > 0.5)
+        } else {
+            None
+        };
         if let Some(lc) = label_cal {
             kcal_serving = lc;
         } else {
-            let atw_100 = 4.0 * p_100 + 4.0 * (c_100 - fib_100).max(0.0) + 2.0 * fib_100 + 9.0 * f_100;
+            let atw_100 = 4.0 * p_100
+                + 4.0 * (c_100 - fib_100).max(0.0)
+                + 2.0 * fib_100
+                + 9.0 * f_100
+                + 7.0 * alc_100;
             if atw_100 >= 15.0 {
                 kcal_serving = atw_100 * scale;
             }
@@ -1068,7 +1170,7 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
 
     let item = json!({
         "name": fdc_food.get("description").cloned().unwrap_or(Value::Null),
-        "calories": js_round(kcal_serving) as i64,
+        "calories": js_round(kcal_serving.max(0.0)) as i64,
         "protein": round1(p_100 * scale),
         "carbs": round1(c_100 * scale),
         "fats": round1(f_100 * scale),
@@ -1083,31 +1185,31 @@ pub fn normalize_usda_nutrients(fdc_food: &Value, fallback_id: &str) -> Value {
         "barcode": val_to_str(fdc_food.get("gtinUpc")),
         "micros": {
             "vita": vita,
-            "vitc": find_nutrient(&[1162]) * scale,
+            "vitc": find_nutrient(&[1162]).max(0.0) * scale,
             "vitd": vitd,
-            "vite": find_nutrient(&[1109]) * scale,
-            "vitk": find_nutrient(&[1185]) * scale,
-            "thiamin": find_nutrient(&[1165]) * scale,
-            "riboflavin": find_nutrient(&[1166]) * scale,
-            "niacin": find_nutrient(&[1167]) * scale,
-            "pantothenic": find_nutrient(&[1170]) * scale,
-            "vitb6": find_nutrient(&[1175]) * scale,
-            "biotin": find_nutrient(&[1176]) * scale,
-            "folate": find_nutrient(&[1186, 1187]) * scale,
-            "vitb12": find_nutrient(&[1178]) * scale,
-            "calcium": find_nutrient(&[1087]) * scale,
-            "iron": find_nutrient(&[1089]) * scale,
-            "magnesium": find_nutrient(&[1090]) * scale,
-            "phosphorus": find_nutrient(&[1091]) * scale,
-            "potassium": find_nutrient(&[1092]) * scale,
-            "sodium": na_100 * scale,
-            "zinc": find_nutrient(&[1095]) * scale,
-            "selenium": find_nutrient(&[1103]) * scale,
-            "copper": find_nutrient(&[1098]) * scale,
-            "manganese": find_nutrient(&[1101]) * scale,
-            "iodine": find_nutrient(&[1100]) * scale,
-            "chromium": find_nutrient(&[1096]) * scale,
-            "molybdenum": find_nutrient(&[1102]) * scale
+            "vite": find_nutrient(&[1109]).max(0.0) * scale,
+            "vitk": find_nutrient(&[1185]).max(0.0) * scale,
+            "thiamin": find_nutrient(&[1165]).max(0.0) * scale,
+            "riboflavin": find_nutrient(&[1166]).max(0.0) * scale,
+            "niacin": find_nutrient(&[1167]).max(0.0) * scale,
+            "pantothenic": find_nutrient(&[1170]).max(0.0) * scale,
+            "vitb6": find_nutrient(&[1175]).max(0.0) * scale,
+            "biotin": find_nutrient(&[1176]).max(0.0) * scale,
+            "folate": folate,
+            "vitb12": find_nutrient(&[1178]).max(0.0) * scale,
+            "calcium": find_nutrient(&[1087]).max(0.0) * scale,
+            "iron": find_nutrient(&[1089]).max(0.0) * scale,
+            "magnesium": find_nutrient(&[1090]).max(0.0) * scale,
+            "phosphorus": find_nutrient(&[1091]).max(0.0) * scale,
+            "potassium": find_nutrient(&[1092]).max(0.0) * scale,
+            "sodium": na_100.max(0.0) * scale,
+            "zinc": find_nutrient(&[1095]).max(0.0) * scale,
+            "selenium": find_nutrient(&[1103]).max(0.0) * scale,
+            "copper": find_nutrient(&[1098]).max(0.0) * scale,
+            "manganese": find_nutrient(&[1101]).max(0.0) * scale,
+            "iodine": find_nutrient(&[1100]).max(0.0) * scale,
+            "chromium": find_nutrient(&[1096]).max(0.0) * scale,
+            "molybdenum": find_nutrient(&[1102]).max(0.0) * scale
         }
     });
     normalize_nutrition_object(&item, fallback_id)
@@ -1222,18 +1324,24 @@ pub fn off_number(nutriments: &Value, key: &str) -> Option<f64> {
 }
 
 fn convert_off_micro_unit(raw: f64, off_unit: &str, target_is_mcg: bool, m_id: &str) -> f64 {
+    let raw = raw.max(0.0);
     let u = off_unit.trim().to_lowercase();
+    if u.contains('%') || u.contains("dv") {
+        // Never multiply raw % DV by 1e6/1e3!
+        return 0.0;
+    }
     let is_mcg_src = matches!(
         u.as_str(),
-        "µg" | "\u{03bc}g" | "mcg" | "ug" | "µg dfe" | "mcg dfe"
+        "µg" | "\u{03bc}g" | "mcg" | "ug" | "µg dfe" | "mcg dfe" | "µg rae" | "mcg rae" | "ug rae" | "µg re" | "mcg re"
     );
+    let is_mg_src = matches!(u.as_str(), "mg" | "mg ne" | "mg ate");
     if is_mcg_src {
         if target_is_mcg {
             raw
         } else {
             raw * 1e-3
         }
-    } else if u == "mg" {
+    } else if is_mg_src {
         if target_is_mcg {
             raw * 1e3
         } else {
@@ -1256,7 +1364,69 @@ fn convert_off_micro_unit(raw: f64, off_unit: &str, target_is_mcg: bool, m_id: &
     }
 }
 
-pub fn off_micros_per_100(nutriments: &Value) -> Value {
+fn resolve_off_micro_entry(
+    nutriments: &Value,
+    key: &str,
+    serving_qty: f64,
+    mult: f64,
+    scale_100g: f64,
+) -> Option<(f64, String)> {
+    let raw_100 = off_number(nutriments, &format!("{}_100g", key));
+    let raw_srv = off_number(nutriments, &format!("{}_serving", key));
+    let raw_val = off_number(nutriments, &format!("{}_value", key));
+    let raw_unit = val_to_str(nutriments.get(&format!("{}_unit", key)));
+
+    let (val_per_100, base_for_ratio) = if let Some(v100) = raw_100 {
+        let base = v100.max(0.0);
+        (base * scale_100g, base)
+    } else if serving_qty > 0.0 {
+        let vs = raw_srv?.max(0.0);
+        (vs * 100.0 / serving_qty, vs)
+    } else {
+        return None;
+    };
+
+    // Real Open Food Facts v2 API stores `*_100g` and `*_serving` normalized to GRAMS even when
+    // `*_unit` is `"mg"` / `"µg"` / `"%"` (which describes `*_value`). Disambiguate against
+    // `*_value` so both real OFF gram-normalized payloads and unit-labeled payloads convert accurately.
+    let u = raw_unit.trim().to_lowercase();
+    let is_mcg_u = matches!(
+        u.as_str(),
+        "µg" | "\u{03bc}g" | "mcg" | "ug" | "µg dfe" | "mcg dfe" | "µg rae" | "mcg rae" | "ug rae" | "µg re" | "mcg re"
+    );
+    let is_mg_u = matches!(u.as_str(), "mg" | "mg ne" | "mg ate");
+
+    let mut effective_unit = raw_unit;
+    if let Some(rv) = raw_val.filter(|&v| v > 0.0) {
+        let ratio_100 = if base_for_ratio > 0.0 { rv / base_for_ratio } else { 0.0 };
+        let ratio_srv = raw_srv
+            .filter(|&v| v > 0.0)
+            .map(|vs| rv / vs)
+            .unwrap_or(0.0);
+        if is_mg_u
+            && ((500.0..=2000.0).contains(&ratio_100) || (500.0..=2000.0).contains(&ratio_srv))
+        {
+            effective_unit = "g".to_string();
+        } else if is_mcg_u
+            && ((5e5..=2e6).contains(&ratio_100) || (5e5..=2e6).contains(&ratio_srv))
+        {
+            effective_unit = "g".to_string();
+        } else if (u.contains('%') || u.contains("dv"))
+            && ((base_for_ratio > 0.0 && base_for_ratio / rv < 0.01)
+                || raw_srv.map(|vs| vs > 0.0 && vs / rv < 0.01).unwrap_or(false))
+        {
+            // OFF backend already converted % DV into grams in `*_100g`.
+            effective_unit = "g".to_string();
+        }
+    } else if is_mcg_u && base_for_ratio > 0.0 && base_for_ratio < 1e-4 {
+        // Real OFF `*_100g` in grams (e.g. 2.5e-6 g = 2.5 µg) with `*_value` omitted.
+        effective_unit = "g".to_string();
+    }
+
+    Some((val_per_100 * mult, effective_unit))
+}
+
+pub fn off_micros_per_100_with_serving(nutriments: &Value, serving_qty: f64, scale_100g: f64) -> Value {
     let mut micros = Map::new();
     for &(m_id, unit) in MICRO_SPECS {
         let target_is_mcg = unit.starts_with("mcg");
@@ -1265,30 +1435,35 @@ pub fn off_micros_per_100(nutriments: &Value) -> Value {
             .find(|&&(id, _)| id == m_id)
             .map(|&(_, k)| k);
 
-        let mut resolved: Option<(f64, String)> = off_key.and_then(|k| {
-            off_number(nutriments, &format!("{}_100g", k))
-                .map(|v| (v, val_to_str(nutriments.get(&format!("{}_unit", k)))))
-        });
+        let mut resolved =
+            off_key.and_then(|k| resolve_off_micro_entry(nutriments, k, serving_qty, 1.0, scale_100g));
 
         if resolved.is_none() && m_id == "niacin" {
-            resolved = off_number(nutriments, "vitamin-b3_100g")
-                .map(|v| (v, val_to_str(nutriments.get("vitamin-b3_unit"))));
+            resolved = resolve_off_micro_entry(nutriments, "vitamin-b3", serving_qty, 1.0, scale_100g);
+        }
+
+        if resolved.is_none() && m_id == "folate" {
+            resolved = resolve_off_micro_entry(nutriments, "folates", serving_qty, 1.0, scale_100g)
+                .or_else(|| resolve_off_micro_entry(nutriments, "folic-acid", serving_qty, 1.7, scale_100g));
         }
 
         if resolved.is_none() && m_id == "sodium" {
-            resolved = off_number(nutriments, "salt_100g")
-                .map(|v| (v * 0.4, val_to_str(nutriments.get("salt_unit"))));
+            resolved = resolve_off_micro_entry(nutriments, "salt", serving_qty, 0.4, scale_100g);
         }
 
         if let Some((raw_val, src_unit)) = resolved {
             let scaled = convert_off_micro_unit(raw_val, &src_unit, target_is_mcg, m_id);
             let converted = js_round(scaled * 1000.0) / 1000.0;
-            micros.insert(m_id.to_string(), json!(converted));
+            micros.insert(m_id.to_string(), json!(converted.max(0.0)));
         } else {
             micros.insert(m_id.to_string(), json!(0));
         }
     }
     Value::Object(micros)
+}
+
+pub fn off_micros_per_100(nutriments: &Value) -> Value {
+    off_micros_per_100_with_serving(nutriments, 0.0, 1.0)
 }
 
 fn parse_metric_weight_in_slice(slice: &str) -> Option<(f64, &'static str)> {
@@ -1333,13 +1508,17 @@ fn parse_metric_weight_in_slice(slice: &str) -> Option<(f64, &'static str)> {
                 let unit_word = slice[u_start..u_end].to_ascii_lowercase();
                 let mut conv: Option<(f64, &'static str, bool)> = match unit_word.as_str() {
                     "g" | "gm" | "gms" | "gram" | "grams" => Some((1.0, "g", false)),
+                    "kg" | "kgs" | "kilogram" | "kilograms" => Some((1000.0, "g", true)),
                     "ml" | "mls" | "millilitre" | "millilitres" | "milliliter" | "milliliters" => {
                         Some((1.0, "ml", false))
                     }
                     "cl" => Some((10.0, "ml", true)),
+                    "dl" | "deciliter" | "deciliters" | "decilitre" | "decilitres" => {
+                        Some((100.0, "ml", true))
+                    }
                     "l" | "liter" | "liters" | "litre" | "litres" => Some((1000.0, "ml", true)),
-                    "oz" | "ounce" | "ounces" => Some((28.3495, "g", true)),
-                    "floz" => Some((29.5735, "ml", true)),
+                    "oz" | "ounce" | "ounces" => Some((28.349523125, "g", true)),
+                    "floz" => Some((29.5735295625, "ml", true)),
                     _ => None,
                 };
                 if conv.is_none() && (unit_word == "fl" || unit_word == "fluid") {
@@ -1357,7 +1536,7 @@ fn parse_metric_weight_in_slice(slice: &str) -> Option<(f64, &'static str)> {
                     if p > w2_start {
                         let w2 = slice[w2_start..p].to_ascii_lowercase();
                         if matches!(w2.as_str(), "oz" | "ounce" | "ounces") {
-                            conv = Some((29.5735, "ml", true));
+                            conv = Some((29.5735295625, "ml", true));
                         }
                     }
                 }
@@ -1998,17 +2177,41 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     let raw_sugar = per_100("sugars");
     let raw_added_sugar = per_100("added-sugars");
     let raw_sat_fat = per_100("saturated-fat");
+    let raw_alcohol = per_100("alcohol");
 
-    let kcal_100_direct = off_number(n, "energy-kcal_100g");
-    let kcal_srv_direct = off_number(n, "energy-kcal_serving");
+    let energy_unit_is_kcal = val_to_str(n.get("energy_unit"))
+        .trim()
+        .eq_ignore_ascii_case("kcal");
+    let energy_to_kcal = |val: f64| -> f64 {
+        if energy_unit_is_kcal { val } else { val / 4.184 }
+    };
+
+    let kcal_100_direct = off_number(n, "energy-kcal_100g").filter(|&v| v >= 0.0);
+    let kcal_srv_direct = off_number(n, "energy-kcal_serving").filter(|&v| v >= 0.0);
+    let kj_100_kcal = off_number(n, "energy-kj_100g")
+        .filter(|&v| v > 0.0)
+        .map(|kj| kj / 4.184);
+    let energy_100_kcal = off_number(n, "energy_100g")
+        .filter(|&v| v >= 0.0)
+        .map(energy_to_kcal);
 
     let mut kcal = kcal_100_direct
-        .or_else(|| off_number(n, "energy-kj_100g").map(|kj| kj / 4.184))
-        .or_else(|| off_number(n, "energy_100g").map(|kj| kj / 4.184));
+        .filter(|&v| v > 0.0)
+        .or(kj_100_kcal)
+        .or(kcal_100_direct)
+        .or(energy_100_kcal);
     if kcal.is_none() && serving_qty > 0.0 {
+        let kj_srv_kcal = off_number(n, "energy-kj_serving")
+            .filter(|&v| v > 0.0)
+            .map(|kj| kj / 4.184);
+        let energy_srv_kcal = off_number(n, "energy_serving")
+            .filter(|&v| v >= 0.0)
+            .map(energy_to_kcal);
         kcal = kcal_srv_direct
-            .or_else(|| off_number(n, "energy-kj_serving").map(|kj| kj / 4.184))
-            .or_else(|| off_number(n, "energy_serving").map(|kj| kj / 4.184))
+            .filter(|&v| v > 0.0)
+            .or(kj_srv_kcal)
+            .or(kcal_srv_direct)
+            .or(energy_srv_kcal)
             .map(|k| k * 100.0 / serving_qty);
     }
 
@@ -2019,37 +2222,46 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     let mut sug_val = raw_sugar.unwrap_or(0.0).max(0.0);
     let mut add_sug_val = raw_added_sugar.unwrap_or(0.0).max(0.0);
     let mut sat_val = raw_sat_fat.unwrap_or(0.0).max(0.0);
+    let alc_val = raw_alcohol.unwrap_or(0.0).max(0.0);
+    // In OFF, alcohol_100g is % vol (mL ethanol / 100 mL); ethanol density = 0.789 g/mL @ 7 kcal/g.
+    let alc_kcal = alc_val * 0.789 * 7.0;
+    let mut micro_scale = 1.0_f64;
 
     // Missing energy -> compute Atwater directly from macros (preserving Pintola 4P+4C+9F contract)
     let had_explicit_kcal = kcal.is_some();
-    if kcal.is_none() && (p_val > 0.0 || c_val > 0.0 || f_val > 0.0) {
-        kcal = Some(4.0 * p_val + 4.0 * c_val + 9.0 * f_val);
+    if kcal.is_none() && (p_val > 0.0 || c_val > 0.0 || f_val > 0.0 || alc_val > 0.0) {
+        kcal = Some(4.0 * p_val + 4.0 * c_val + 9.0 * f_val + alc_kcal);
     }
 
     // Runtime nutrition-integrity guards (prevent crowdsourced OFF garbage from reaching the diary)
     if let Some(mut k) = kcal {
-        let is_alc = is_alcohol_product_name(&name_lower);
+        let is_alc = is_alcohol_product_name(&name_lower) || alc_val > 0.0;
         let is_poly = is_polyol_or_sweetener_name(&name_lower);
+        let max_mass_soft = if unit == "ml" { 145.0 } else { 103.0 };
+        let max_mass_hard = if unit == "ml" { 155.0 } else { 110.0 };
 
-        // Guard A: Impossible macro mass (> 103 g / 100 g)
+        // Guard A: Impossible macro mass (> 103 g / 100 g, or > 145 g / 100 ml for syrups/honey)
         let mut mass = p_val + c_val + f_val;
-        if mass > 103.0 && fib_val > 0.0 && (p_val + (c_val - fib_val).max(0.0) + f_val) <= 102.0 {
-            let reduce = (mass - 100.0).min(fib_val);
+        if mass > max_mass_soft && fib_val > 0.0 && (p_val + (c_val - fib_val).max(0.0) + f_val) <= (max_mass_soft - 1.0) {
+            let reduce = (mass - if unit == "ml" { 140.0 } else { 100.0 }).min(fib_val);
             c_val = (c_val - reduce).max(fib_val);
             sug_val = sug_val.min(c_val);
             mass = p_val + c_val + f_val;
         }
-        if mass > 110.0 {
+        if mass > max_mass_hard {
             kcal = None;
         } else {
-            if mass > 103.0 {
-                let scale_m = 100.0 / mass;
+            if mass > max_mass_soft {
+                let target_mass = if unit == "ml" { 140.0 } else { 100.0 };
+                let scale_m = target_mass / mass;
                 p_val *= scale_m;
                 c_val *= scale_m;
                 f_val *= scale_m;
-                fib_val = fib_val.min(c_val);
-                sug_val = sug_val.min(c_val);
-                sat_val = sat_val.min(f_val);
+                fib_val *= scale_m;
+                sug_val = (sug_val * scale_m).min(c_val);
+                add_sug_val *= scale_m;
+                sat_val = (sat_val * scale_m).min(f_val);
+                micro_scale *= scale_m;
                 mass = p_val + c_val + f_val;
             }
 
@@ -2060,7 +2272,7 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
                 && k > 20.0
                 && ((k - kcal_srv_direct.unwrap()).abs() <= (k * 0.02).max(1.5))
                 && (k * 100.0 / serving_qty) <= 910.0
-                && (mass * 100.0 / serving_qty) <= 104.0;
+                && (mass * 100.0 / serving_qty) <= (max_mass_soft + 1.0);
             let dry_per_serving_sig = if !serving_matches_100
                 && unit == "g"
                 && (5.0..=70.0).contains(&serving_qty)
@@ -2093,28 +2305,41 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
                 sug_val *= factor;
                 add_sug_val *= factor;
                 sat_val *= factor;
+                micro_scale *= factor;
                 mass = p_val + c_val + f_val;
-                if mass > 100.0 {
-                    let sm = 100.0 / mass;
+                if mass > max_mass_soft {
+                    let target_mass = if unit == "ml" { 140.0 } else { 100.0 };
+                    let sm = target_mass / mass;
                     p_val *= sm;
                     c_val *= sm;
                     f_val *= sm;
-                    mass = 100.0;
+                    fib_val *= sm;
+                    sug_val *= sm;
+                    add_sug_val *= sm;
+                    sat_val *= sm;
+                    micro_scale *= sm;
+                    mass = target_mass;
                 }
-                fib_val = fib_val.min(c_val);
+                // Preserve EU/UK available-carb fiber when fiber > carbs fits EU Atwater better
+                let atw_us_chk = 4.0 * p_val + 4.0 * (c_val - fib_val).max(0.0) + 2.0 * fib_val + 9.0 * f_val;
+                let atw_eu_chk = 4.0 * p_val + 4.0 * c_val + 2.0 * fib_val + 9.0 * f_val;
+                if fib_val > c_val && (k - atw_us_chk).abs() <= (k - atw_eu_chk).abs() {
+                    fib_val = c_val;
+                }
                 sug_val = sug_val.min(c_val);
                 sat_val = sat_val.min(f_val);
             }
 
             let atw_g = 4.0 * p_val + 4.0 * c_val + 9.0 * f_val;
+            let atw_insol = 4.0 * p_val + 4.0 * (c_val - fib_val).max(0.0) + 9.0 * f_val;
             let atw_us = 4.0 * p_val + 4.0 * (c_val - fib_val).max(0.0) + 2.0 * fib_val + 9.0 * f_val;
             let atw_eu = 4.0 * p_val + 4.0 * c_val + 2.0 * fib_val + 9.0 * f_val;
-            let atw_lo = atw_us.min(atw_g);
-            let atw_hi = atw_eu.max(atw_g);
+            let atw_lo = atw_insol.min(atw_us).min(atw_g);
+            let atw_hi = atw_eu.max(atw_g) + alc_kcal;
 
             // Guard C: energy-kcal_100g == 0 despite substantial macros
             if had_explicit_kcal && k <= 0.5 && atw_lo >= 20.0 && !is_poly {
-                k = atw_us;
+                k = atw_us + alc_kcal;
             }
 
             // Guard D: kJ accidentally stored in energy-kcal_100g
@@ -2161,21 +2386,26 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
                     let mut fixed_mixed = false;
                     if (10.0..=80.0).contains(&serving_qty) && mass >= 2.0 {
                         let factor = 100.0 / serving_qty;
-                        if mass * factor <= 102.0 {
+                        if mass * factor <= (max_mass_soft + 1.0) {
                             let sp = p_val * factor;
                             let sc = c_val * factor;
                             let sf = f_val * factor;
                             let sfib = fib_val * factor;
-                            let slo = 4.0 * sp + 4.0 * (sc - sfib).max(0.0) + 2.0 * sfib + 9.0 * sf;
+                            let slo = 4.0 * sp + 4.0 * (sc - sfib).max(0.0) + 9.0 * sf;
                             let shi = 4.0 * sp + 4.0 * sc + 2.0 * sfib + 9.0 * sf;
                             if k >= slo * 0.85 && k <= shi * 1.15 {
                                 p_val = sp;
                                 c_val = sc;
                                 f_val = sf;
-                                fib_val = sfib.min(c_val);
+                                fib_val = if sfib > c_val && (k - (slo + 2.0 * sfib)).abs() <= (k - shi).abs() {
+                                    c_val
+                                } else {
+                                    sfib
+                                };
                                 sug_val = (sug_val * factor).min(c_val);
                                 add_sug_val *= factor;
                                 sat_val = (sat_val * factor).min(f_val);
+                                micro_scale *= factor;
                                 fixed_mixed = true;
                             }
                         }
@@ -2238,7 +2468,7 @@ pub fn food_from_open_food_facts_product(product: &Value, scanned_code: &str) ->
     let net_carbs = round1((carbs - fiber).max(0.0));
 
     // Guard G: Sanitize impossible mg-entered-as-g sodium in live OFF payloads
-    let mut micros = off_micros_per_100(n);
+    let mut micros = off_micros_per_100_with_serving(n, serving_qty, micro_scale);
     if let Some(m_obj) = micros.as_object_mut() {
         if let Some(raw_na) = m_obj.get("sodium").and_then(|v| v.as_f64()) {
             let safe_na = sanitize_sodium_per_100(&name_lower, raw_na);
@@ -2331,19 +2561,31 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
     let size = if raw_size > 0.0 { raw_size } else { 100.0 };
 
     let mut warnings = Vec::new();
+    let fib_v = fiber.unwrap_or(0.0);
     let from_macros = 4.0 * protein + 4.0 * carbs + 9.0 * fats;
+    let atw_insol = 4.0 * protein + 4.0 * (carbs - fib_v).max(0.0) + 9.0 * fats;
+    let atw_eu = 4.0 * protein + 4.0 * carbs + 2.0 * fib_v + 9.0 * fats;
+    let atw_lo = atw_insol.min(from_macros);
+    let atw_hi = atw_eu.max(from_macros);
+    let kcal_tol = (20.0_f64).max(kcal * 0.25);
     if kcal == 0.0 && from_macros == 0.0 {
         warnings.push("The label reads 0 kcal \u{2014} check that this is right.".to_string());
-    } else if (kcal - from_macros).abs() > (20.0_f64).max(kcal * 0.25) {
+    } else if kcal < atw_lo - kcal_tol || kcal > atw_hi + kcal_tol {
+        let closest = if kcal < atw_lo { atw_lo } else { atw_hi };
         warnings.push(format!(
             "{} kcal doesn't match protein, carbs and fat (about {} kcal) \u{2014} compare with the label.",
             js_round(kcal) as i64,
-            js_round(from_macros) as i64
+            js_round(closest) as i64
         ));
     }
     if unit == "g" && protein + carbs + fats > size * 1.05 {
         warnings.push(format!(
             "Protein, carbs and fat add up to more than {} g \u{2014} check the serving size.",
+            format_amount(size)
+        ));
+    } else if unit == "ml" && protein + carbs + fats > size * 1.45 {
+        warnings.push(format!(
+            "Protein, carbs and fat add up to more than {} ml can hold \u{2014} check the serving size.",
             format_amount(size)
         ));
     }
@@ -2353,12 +2595,44 @@ pub fn check_label_reading(r: &Value) -> Result<LabelCheckOutput, String> {
             js_round(kcal) as i64,
             format_amount(size)
         ));
+    } else if unit == "ml" && kcal > size * 9.5 {
+        warnings.push(format!(
+            "{} kcal is more than {} ml of beverage can hold \u{2014} check the serving size.",
+            js_round(kcal) as i64,
+            format_amount(size)
+        ));
     }
     if let Some(fib) = fiber {
         if fib > carbs + 0.5 {
             warnings.push(format!(
                 "Dietary fiber ({} g) exceeds total carbs ({} g) \u{2014} check the label (on EU/UK/ANZ labels, fiber is listed separately from available carbs).",
                 format_amount(fib),
+                format_amount(carbs)
+            ));
+        }
+    }
+    if let Some(sug) = sugar {
+        if sug > carbs + 0.5 {
+            warnings.push(format!(
+                "Total sugars ({} g) exceed total carbs ({} g) \u{2014} check the label.",
+                format_amount(sug),
+                format_amount(carbs)
+            ));
+        }
+    }
+    if let Some(asug) = added_sugar {
+        if let Some(sug) = sugar {
+            if asug > sug + 0.5 {
+                warnings.push(format!(
+                    "Added sugars ({} g) exceed total sugars ({} g) \u{2014} check the label.",
+                    format_amount(asug),
+                    format_amount(sug)
+                ));
+            }
+        } else if asug > carbs + 0.5 {
+            warnings.push(format!(
+                "Added sugars ({} g) exceed total carbs ({} g) \u{2014} check the label.",
+                format_amount(asug),
                 format_amount(carbs)
             ));
         }
@@ -2465,11 +2739,16 @@ pub fn compute_macros_for_calories(
 ) -> MacroTargets {
     let calories = calories.max(0);
     let cal_f = calories as f64;
-    let w_lbs = weight_lbs.max(0.0);
+    let w_lbs = if weight_lbs.is_finite() {
+        weight_lbs.max(0.0)
+    } else {
+        0.0
+    };
+    let h_cm = if height_cm.is_finite() { height_cm } else { 0.0 };
     let style = normalize_diet_style(diet_style);
 
-    let ref_lbs = if height_cm > 0.0 {
-        ((height_cm / 100.0).powi(2) * 23.5) * LB_PER_KG
+    let ref_lbs = if h_cm > 0.0 {
+        ((h_cm / 100.0).powi(2) * 23.5) * LB_PER_KG
     } else {
         w_lbs
     };
@@ -2535,7 +2814,8 @@ pub fn compute_macros_for_calories(
         carbs = ((calories - 4 * protein - 9 * fats).max(0)) / 4;
     }
 
-    let fiber = js_round((cal_f / 1000.0) * 14.0) as i64;
+    // Physical invariant: dietary fiber is a subset of total carbs (cannot exceed carb target).
+    let fiber = (js_round((cal_f / 1000.0) * 14.0) as i64).min(carbs).max(0);
     let net_carbs = (carbs - fiber).max(0);
     let sugar_max = js_round((cal_f * 0.10) / 4.0) as i64;
     let saturated_fat_max = js_round((cal_f * 0.10) / 9.0) as i64;
@@ -2554,10 +2834,17 @@ pub fn compute_macros_for_calories(
 }
 
 pub fn compute_targets(input: &TargetInput) -> TargetOutput {
-    let weight_kg = input.weight_lbs / LB_PER_KG;
-    let sex_offset = if input.sex == "male" { 5.0 } else { -161.0 };
-    let bmr = 10.0 * weight_kg + 6.25 * input.height_cm - 5.0 * input.age + sex_offset;
-    let activity_factor = match input.activity.as_str() {
+    let w_lbs = if input.weight_lbs.is_finite() { input.weight_lbs.max(0.0) } else { 0.0 };
+    let h_cm = if input.height_cm.is_finite() { input.height_cm.max(0.0) } else { 0.0 };
+    let age = if input.age.is_finite() { input.age.max(0.0) } else { 0.0 };
+    let weight_kg = w_lbs / LB_PER_KG;
+    let sex_offset = if input.sex.trim().eq_ignore_ascii_case("male") {
+        5.0
+    } else {
+        -161.0
+    };
+    let bmr = (10.0 * weight_kg + 6.25 * h_cm - 5.0 * age + sex_offset).max(0.0);
+    let activity_factor = match input.activity.trim().to_ascii_lowercase().as_str() {
         "sedentary" => 1.2,
         "light" => 1.375,
         "moderate" => 1.55,
@@ -2568,7 +2855,7 @@ pub fn compute_targets(input: &TargetInput) -> TargetOutput {
     let tdee = bmr * activity_factor;
     let goal_modifier = goal_calorie_multiplier(&input.goal);
     let calories = js_round(tdee * goal_modifier) as i64;
-    let m = compute_macros_for_calories(calories, input.weight_lbs, input.height_cm, &input.diet_style);
+    let m = compute_macros_for_calories(calories, w_lbs, h_cm, &input.diet_style);
 
     TargetOutput {
         bmr: js_round(bmr) as i64,
@@ -2586,13 +2873,25 @@ pub fn compute_targets(input: &TargetInput) -> TargetOutput {
 }
 
 pub fn estimate_bmr(sex: &str, age: f64, height_ft: f64, height_in: f64, weight_kg: f64) -> f64 {
-    let height_cm = (height_ft * 12.0 + height_in) * 2.54;
-    let sex_offset = if sex == "male" { 5.0 } else { -161.0 };
-    10.0 * weight_kg + 6.25 * height_cm - 5.0 * age + sex_offset
+    let h_ft = if height_ft.is_finite() { height_ft } else { 0.0 };
+    let h_in = if height_in.is_finite() { height_in } else { 0.0 };
+    let w_kg = if weight_kg.is_finite() { weight_kg.max(0.0) } else { 0.0 };
+    let a = if age.is_finite() { age.max(0.0) } else { 0.0 };
+    let height_cm = (h_ft * 12.0 + h_in) * 2.54;
+    let sex_offset = if sex.trim().eq_ignore_ascii_case("male") {
+        5.0
+    } else {
+        -161.0
+    };
+    (10.0 * w_kg + 6.25 * height_cm - 5.0 * a + sex_offset).max(0.0)
 }
 
 pub fn estimate_exercise_kcal(exercise_type: &str, minutes: f64, weight_kg: f64) -> i64 {
-    let met = match exercise_type {
+    if !minutes.is_finite() || !weight_kg.is_finite() || minutes <= 0.0 || weight_kg <= 0.0 {
+        return 0;
+    }
+    // 2024 Adult Compendium of Physical Activities (Herrmann et al., JSHS 2024)
+    let met: f64 = match exercise_type {
         // Walking & Running / Cardio & Machines
         "Walking" => 3.5,
         "Brisk walking" => 4.3,
@@ -2607,10 +2906,10 @@ pub fn estimate_exercise_kcal(exercise_type: &str, minutes: f64, weight_kg: f64)
         "Elliptical" => 5.0,
         "Stair climber" => 8.8,
         "Rowing machine" => 7.0,
-        "Jump rope" => 11.0,
+        "Jump rope" => 11.8,
         "Hiking" => 6.0,
         // Strength & Conditioning
-        "Strength training" => 5.0,
+        "Strength training" => 3.5,
         "Heavy weightlifting" => 6.0,
         "HIIT" => 8.0,
         "Circuit training" => 7.5,
@@ -2648,7 +2947,10 @@ pub fn estimate_exercise_kcal(exercise_type: &str, minutes: f64, weight_kg: f64)
         "Housework / Cleaning" => 3.3,
         _ => 5.0,
     };
-    js_round(met * weight_kg * (minutes / 60.0)) as i64
+    // ACSM Net Active Energy Expenditure: (MET - 1.0) * 3.5 * kg / 200 * minutes
+    // Subtracts resting 1.0 MET (already accounted for in TDEE) so adding workout burn
+    // to the daily calorie budget never double-counts BMR and matches Apple Health / Health Connect.
+    js_round((met - 1.0).max(0.0) * 3.5 * weight_kg / 200.0 * minutes) as i64
 }
 
 pub fn is_ai_food(food: &Value) -> bool {

@@ -272,17 +272,18 @@ pub fn micronutrient_definitions_value() -> Value {
 }
 
 pub fn upper_limits_value() -> Value {
+    // NASEM / NIH DRI Tolerable Upper Intake Levels (ULs) applicable to total dietary intake.
+    // Magnesium (350 mg), niacin (35 mg), and folate (1000 mcg) ULs apply strictly to
+    // pharmacological/synthetic supplements, not naturally occurring food intake (in fact
+    // male 31+ magnesium RDA is 420 mg/day), so they are intentionally excluded here.
     let mut m = Map::new();
     m.insert("vita".to_string(), Value::Number(Number(3000.0)));
     m.insert("vitc".to_string(), Value::Number(Number(2000.0)));
     m.insert("vitd".to_string(), Value::Number(Number(100.0)));
     m.insert("vite".to_string(), Value::Number(Number(1000.0)));
-    m.insert("niacin".to_string(), Value::Number(Number(35.0)));
     m.insert("vitb6".to_string(), Value::Number(Number(100.0)));
-    m.insert("folate".to_string(), Value::Number(Number(1000.0)));
     m.insert("calcium".to_string(), Value::Number(Number(2500.0)));
     m.insert("iron".to_string(), Value::Number(Number(45.0)));
-    m.insert("magnesium".to_string(), Value::Number(Number(400.0)));
     m.insert("phosphorus".to_string(), Value::Number(Number(4000.0)));
     m.insert("zinc".to_string(), Value::Number(Number(40.0)));
     m.insert("copper".to_string(), Value::Number(Number(10.0)));

@@ -388,7 +388,13 @@ function compactBuiltJs(code) {
             .replace(/[ \t]+\n/g, '\n')
             .replace(/\n[ \t]+/g, '\n')
             .replace(/\n{2,}/g, '\n')
-            .replace(/[ \t]{2,}/g, ' ');
+            .replace(/[ \t]{2,}/g, ' ')
+            .replace(/([,;:]) /g, '$1')
+            .replace(/ \{/g, '{')
+            .replace(/\{ /g, '{')
+            .replace(/ \}/g, '}')
+            .replace(/\( /g, '(')
+            .replace(/ \)/g, ')');
         if (isStart) out = out.replace(/^[ \t]+/, '');
         return out;
     };

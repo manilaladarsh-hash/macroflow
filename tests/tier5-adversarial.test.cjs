@@ -1596,10 +1596,12 @@ test('T5-C1-R4-02: Strict-CSP exact parity for estimateExerciseKcal (all 12 type
     })()`)));
 
     assert.deepStrictEqual(fb, w, 'Strict-CSP Fallback must match WASM bit-for-bit for exercise, BMR, rings & streaks');
-    assert.equal(w.ex['Brisk walking'][0], 161);
-    assert.equal(w.ex['Yoga'][0], 94);
-    assert.equal(w.ex['Hiking'][0], 225);
-    assert.equal(w.ex['HIIT'][0], 300);
+    // ACSM Net Active kcal: (MET - 1.0) * 3.5 * weight_kg / 200 * minutes
+    // 30 min @ 75 kg: Brisk walking (4.3 MET)=130, Yoga (2.5 MET)=59, Hiking (6.0 MET)=197, HIIT (8.0 MET)=276
+    assert.equal(w.ex['Brisk walking'][0], 130);
+    assert.equal(w.ex['Yoga'][0], 59);
+    assert.equal(w.ex['Hiking'][0], 197);
+    assert.equal(w.ex['HIIT'][0], 276);
     assert.equal(w.bmr[0], 1746.25);
     assert.equal(w.bmr[2], 1478.5);
     assert.equal(w.rings[1].dasharray, '546.64 546.64');

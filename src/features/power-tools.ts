@@ -26,15 +26,23 @@ function activeTargetsForDate(dateKey: string = appState.currentDate): MacroTarg
             ? activeMaintenanceTdee()
             : undefined;
 
+    const numOr = (v: unknown, fallback: number, allowZero: boolean = true): number => {
+        const n = Number(v);
+        if (v !== undefined && v !== null && v !== '' && Number.isFinite(n)) {
+            if (allowZero ? n >= 0 : n > 0) return n;
+        }
+        return fallback;
+    };
+
     const cycled: CycledTargetsOutput = computeCycledTargets({
         baseTargets: {
-            calories: Number(base.calories) || 2000,
-            protein: Number(base.protein) || 150,
-            carbs: Number(base.carbs) || 200,
-            fats: Number(base.fats) || 65,
-            fiber: Number(base.fiber) || 28,
-            sugarMax: Number(base.sugarMax) || 50,
-            saturatedFatMax: Number(base.saturatedFatMax) || 22
+            calories: numOr(base.calories, 2000, false),
+            protein: numOr(base.protein, 150, true),
+            carbs: numOr(base.carbs, 200, true),
+            fats: numOr(base.fats, 65, true),
+            fiber: numOr(base.fiber, 28, true),
+            sugarMax: numOr(base.sugarMax, 50, true),
+            saturatedFatMax: numOr(base.saturatedFatMax, 22, true)
         },
         dayType: dt,
         trainingDaysPerWeek: 4,
@@ -893,7 +901,7 @@ function renderSavedRecipesInStudio(): void {
         const perF: number = Math.round(totals.f / srv);
         const perFib: number = Math.round(totals.fib / srv);
         const cookedG: number = Number(meal.cookedWeightG) || 0;
-        const defaultBowlG: number = cookedG > 0 ? Math.max(10, Math.round(cookedG / srv)) : 0;
+        const defaultBowlG: number = cookedG > 0 ? Math.max(1, Math.round(cookedG / srv)) : 0;
 
         const card: any = document.createElement('div');
         card.className = 'recipe-saved-card';
@@ -1419,18 +1427,18 @@ function renderMicronutrientAdvisor(): void {
         const isOverUl: boolean = Boolean(ulVal && avgVal > ulVal);
         let status: 'ul' | 'low' | 'mid' | 'ok' = 'mid';
         if (isOverUl) {
-            overUlCount++;
             status = 'ul';
-        } else if (m.id !== 'sodium' && tgtVal > 0 && pct >= 80) {
-            metCount++;
-            status = 'ok';
-        } else if (m.id !== 'sodium' && tgtVal > 0 && pct < 70) {
-            lowCount++;
-            status = 'low';
         } else if (m.id === 'sodium') {
-            status = avgVal > tgtVal ? 'ul' : 'ok';
+            status = tgtVal > 0 && avgVal > tgtVal ? 'ul' : 'ok';
+        } else if (tgtVal > 0 && pct >= 80) {
+            status = 'ok';
+        } else if (tgtVal > 0 && pct < 70) {
+            status = 'low';
         }
         if (tgtVal > 0) {
+            if (status === 'ul') overUlCount++;
+            else if (status === 'ok') metCount++;
+            else if (status === 'low') lowCount++;
             barRows.push({
                 id: m.id,
                 name: m.name,
@@ -1690,10 +1698,14 @@ function toCmFromTape(val: number, unit: 'cm' | 'in'): number {
 
 function computeNavyFromValues(waistCm: number, neckCm?: number, hipCm?: number): BodyCompositionOutput {
     const profile: BodyProfile = appState.bodyProfile;
+    const heightInVal: number =
+        profile.heightIn !== undefined && profile.heightIn !== null && Number.isFinite(Number(profile.heightIn))
+            ? Number(profile.heightIn)
+            : 9;
     const heightCm: number =
         profile.heightCm && profile.heightCm > 0
             ? profile.heightCm
-            : ftInToCm(profile.heightFt || 5, profile.heightIn || 9);
+            : ftInToCm(profile.heightFt || 5, heightInVal);
     const weightKg: number = currentWeightKg();
     return computeBodyComposition({
         sex: profile.sex || 'male',
@@ -2313,7 +2325,9 @@ function saveCurrentDayAsTemplate(explicitName?: string): DayTemplate | null {
             ? 'Training Day Plan'
             : dt === 'rest'
               ? 'Rest Day Plan'
-              : `Day Plan (${formatDateShort(dateKey)})`;
+              : dt === 'refeed'
+                ? 'Refeed Day Plan'
+                : `Day Plan (${formatDateShort(dateKey)})`;
     const name: string = rawName || fallbackName;
 
     const clonedMeals: DayMeals = {
@@ -2375,7 +2389,7 @@ function applyDayTemplate(
     if (resolvedMode === 'replace') {
         targetLog.meals = { breakfast: [], lunch: [], dinner: [], snacks: [] };
     }
-    if (tpl.dayType === 'training' || tpl.dayType === 'rest') {
+    if (tpl.dayType === 'training' || tpl.dayType === 'rest' || tpl.dayType === 'refeed') {
         targetLog.dayType = tpl.dayType;
     }
 
@@ -2508,7 +2522,9 @@ function renderMealPlannerModal(): void {
                 ? '<span class="badge">Training</span>'
                 : tpl.dayType === 'rest'
                   ? '<span class="badge">Rest</span>'
-                  : '';
+                  : tpl.dayType === 'refeed'
+                    ? '<span class="badge">Refeed</span>'
+                    : '';
         const mealNames: string = MEAL_KEYS.map((m: MealSlot): string => {
             const count: number = (tpl.meals?.[m] || []).length;
             return count > 0 ? `${MEAL_LABELS[m]} (${count})` : '';

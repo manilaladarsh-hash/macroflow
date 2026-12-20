@@ -161,7 +161,7 @@ const EXERCISE_CATEGORIES: readonly ExerciseCategoryGroup[] = [
             ['Elliptical', 5.0],
             ['Stair climber', 8.8],
             ['Rowing machine', 7.0],
-            ['Jump rope', 11.0],
+            ['Jump rope', 11.8],
             ['Hiking', 6.0]
         ]
     },
@@ -170,7 +170,7 @@ const EXERCISE_CATEGORIES: readonly ExerciseCategoryGroup[] = [
         label: 'Strength & Conditioning',
         shortLabel: 'Strength',
         items: [
-            ['Strength training', 5.0],
+            ['Strength training', 3.5],
             ['Heavy weightlifting', 6.0],
             ['HIIT', 8.0],
             ['Circuit training', 7.5],
@@ -375,11 +375,14 @@ function dayGoal(dateKey: string = appState.currentDate): number {
 
 function estimateBmr(): number {
     const p: Partial<BodyProfile> = appState.bodyProfile || {};
+    const hasExactCm = Number.isFinite(Number(p.heightCm)) && Number(p.heightCm) > 0;
+    const hFt = hasExactCm ? 0 : (Number.isFinite(Number(p.heightFt)) && Number(p.heightFt) > 0 ? Number(p.heightFt) : 5);
+    const hIn = hasExactCm ? Number(p.heightCm) / 2.54 : (Number.isFinite(Number(p.heightIn)) ? Number(p.heightIn) : 10);
     return rustWasm.estimateBmr(
         p.sex || 'male',
         p.age || 25,
-        p.heightFt || 5,
-        p.heightIn ?? 10,
+        hFt,
+        hIn,
         currentWeightKg()
     );
 }

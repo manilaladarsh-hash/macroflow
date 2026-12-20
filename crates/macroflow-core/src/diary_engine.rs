@@ -117,9 +117,37 @@ pub fn compute_caffeine_summary(input: &Value) -> Value {
         parsed.push((mins, mg));
     }
 
+    let late_night_bed = bedtime_min < 360.0;
+    let eff_bed = if late_night_bed {
+        bedtime_min + 1440.0
+    } else {
+        bedtime_min
+    };
+    let eff_now = if late_night_bed && now_min < 240.0 {
+        now_min + 1440.0
+    } else {
+        now_min
+    };
+
+    let mut max_eff_entry = f64::NEG_INFINITY;
+    let eff_parsed: Vec<(f64, f64)> = parsed
+        .into_iter()
+        .map(|(t_min, mg)| {
+            let eff_t = if late_night_bed && t_min < 240.0 {
+                t_min + 1440.0
+            } else {
+                t_min
+            };
+            if eff_t > max_eff_entry {
+                max_eff_entry = eff_t;
+            }
+            (eff_t, mg)
+        })
+        .collect();
+
     let remaining_at = |target_min: f64| -> f64 {
         let mut sum = 0.0_f64;
-        for &(t_min, mg) in &parsed {
+        for &(t_min, mg) in &eff_parsed {
             let delta_h = (target_min - t_min) / 60.0;
             if delta_h >= 0.0 {
                 sum += mg * 0.5_f64.powf(delta_h / CAFFEINE_HALF_LIFE_HOURS);
@@ -128,13 +156,13 @@ pub fn compute_caffeine_summary(input: &Value) -> Value {
         sum
     };
 
-    let eff_bed = if bedtime_min < now_min {
-        bedtime_min + 1440.0
+    let eval_bed = if max_eff_entry.is_finite() {
+        eff_bed.max(max_eff_entry)
     } else {
-        bedtime_min
+        eff_bed
     };
-    let active_now = remaining_at(now_min);
-    let at_bedtime = remaining_at(eff_bed);
+    let active_now = remaining_at(eff_now);
+    let at_bedtime = remaining_at(eval_bed);
     let sleep_alert = at_bedtime >= sleep_threshold;
     let over_limit = total_mg > limit_mg;
 

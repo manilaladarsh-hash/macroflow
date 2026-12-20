@@ -276,8 +276,9 @@ function nutNiceScale(maxData: number, goalVal?: number | null): { yMax: number;
     const exp: number = Math.pow(10, Math.floor(Math.log10(padded)));
     const frac: number = padded / exp;
     const niceFrac: number = frac <= 1.2 ? 1.2 : frac <= 1.5 ? 1.5 : frac <= 2 ? 2 : frac <= 2.5 ? 2.5 : frac <= 3 ? 3 : frac <= 4 ? 4 : frac <= 5 ? 5 : frac <= 6 ? 6 : frac <= 8 ? 8 : 10;
-    const yMax: number = Math.max(2, Math.round(niceFrac * exp));
-    return { yMax, mid: Math.round(yMax / 2) };
+    const rawYMax: number = Math.max(2, Math.round(niceFrac * exp));
+    const yMax: number = rawYMax < 100 && rawYMax % 2 !== 0 ? rawYMax + 1 : rawYMax;
+    return { yMax, mid: yMax / 2 };
 }
 
 function nutPickLabelIndices(count: number, selectedIdx: number = -1): Set<number> {
@@ -475,6 +476,7 @@ function nutStackedCaloriesSvg(
         <linearGradient id="nc-cal-pro" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></linearGradient>
         <linearGradient id="nc-cal-carb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
         <linearGradient id="nc-cal-fat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+        <linearGradient id="nc-cal-other" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/></linearGradient>
         <linearGradient id="nc-cal-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(52,211,153,0.16)"/><stop offset="100%" stop-color="rgba(52,211,153,0.02)"/></linearGradient>
     </defs>`;
 
@@ -496,10 +498,12 @@ function nutStackedCaloriesSvg(
         const cx = padL + slotW * (i + 0.5);
         const bx = cx - barW / 2;
         const safeKey = escapeHTML(d.key);
+        const rowTitle = d.title || d.label || d.key || '';
+        const rowGoal = Number.isFinite(Number(d.goal)) && Number(d.goal) > 0 ? Number(d.goal) : Math.max(0, Number(goal) || 0);
         const title =
             d.kcal > 0
-                ? `${d.title} · ${Math.round(d.kcal).toLocaleString('en-US')} / ${Math.round(d.goal).toLocaleString('en-US')} kcal · ${Math.round(d.protein)}g P · ${Math.round(d.carbs)}g C · ${Math.round(d.fats)}g F`
-                : `${d.title} · No meals logged`;
+                ? `${rowTitle} · ${Math.round(d.kcal).toLocaleString('en-US')} / ${Math.round(rowGoal).toLocaleString('en-US')} kcal · ${Math.round(Number(d.protein) || 0)}g P · ${Math.round(Number(d.carbs) || 0)}g C · ${Math.round(Number(d.fats) || 0)}g F`
+                : `${rowTitle} · No meals logged`;
 
         const spotlight = d.selected
             ? `<rect x="${(cx - Math.min(slotW * 0.44, barW * 0.85)).toFixed(1)}" y="${padT}" width="${(Math.min(slotW * 0.44, barW * 0.85) * 2).toFixed(1)}" height="${plotH.toFixed(1)}" rx="9" fill="url(#nc-cal-spot)"/>`
@@ -519,17 +523,26 @@ function nutStackedCaloriesSvg(
                           { val: (rawC / rawSum) * totalKcal, fill: 'url(#nc-cal-carb)' },
                           { val: (rawF / rawSum) * totalKcal, fill: 'url(#nc-cal-fat)' }
                       ].filter((s) => s.val > 0.5)
-                    : [{ val: totalKcal, fill: 'url(#nc-cal-carb)' }]
+                    : [{ val: totalKcal, fill: 'url(#nc-cal-other)' }]
                 : [];
 
         const segPaths: string[] = [];
         let topY = baseY;
         if (segVals.length > 0) {
             const totalH = Math.max(4, baseY - yOf(totalKcal));
-            const usableH = Math.max(3, totalH - segGap * Math.max(0, segVals.length - 1));
+            const effGap =
+                segVals.length > 1 ? Math.min(segGap, Math.max(0, (totalH / segVals.length) * 0.25)) : 0;
+            const usableH = Math.max(2, totalH - effGap * Math.max(0, segVals.length - 1));
+            const minSegH = Math.min(1.5, usableH / segVals.length);
+            const segHeights = segVals.map((seg) => Math.max(minSegH, (seg.val / totalKcal) * usableH));
+            const sumH = segHeights.reduce((acc, v) => acc + v, 0);
+            if (sumH > usableH && sumH > 0) {
+                const scaleH = usableH / sumH;
+                for (let sIdx = 0; sIdx < segHeights.length; sIdx++) segHeights[sIdx] *= scaleH;
+            }
             let curBottom = baseY;
             segVals.forEach((seg, sIdx) => {
-                const segH = Math.max(2, (seg.val / totalKcal) * usableH);
+                const segH = segHeights[sIdx];
                 const segTop = curBottom - segH;
                 const isBot = sIdx === 0;
                 const isTop = sIdx === segVals.length - 1;
@@ -549,7 +562,7 @@ function nutStackedCaloriesSvg(
                     );
                     topY = segTop;
                 }
-                curBottom = segTop - segGap;
+                curBottom = segTop - effGap;
             });
             barTops.push({ xCenter: cx, topY });
             if (d.selected && n <= 14) {
@@ -694,8 +707,8 @@ function nutSingleMetricBarSvg(opts: {
 
         let barEl = '';
         if (item.value > 0) {
-            const topY = yOf(item.value);
-            const bh = Math.max(4, baseY - topY);
+            const bh = Math.max(4, baseY - yOf(item.value));
+            const topY = baseY - bh;
             const pathD = nutRoundedBarPath(bx, topY, barW, bh, barR, Math.min(3, barR));
             const fillRef = item.hitGoal ? `url(#${px}-hit)` : `url(#${px}-low)`;
             const rimStroke = item.hitGoal ? 'rgba(255,255,255,0.42)' : lowRim;
@@ -823,9 +836,11 @@ function nutAdaptiveBurnSplineSvg(
         );
     }
 
-    const burnCoords = points.map((p, i) => ({ x: xOf(i), y: yOf(p.burn) }));
+    const burnCoords = points
+        .map((p, i) => (p.burn > 0 ? { x: xOf(i), y: yOf(p.burn) } : null))
+        .filter((v): v is { x: number; y: number } => v !== null);
     const intakeCoords = points
-        .map((p, i) => (p.intake !== null ? { x: xOf(i), y: yOf(p.intake), i } : null))
+        .map((p, i) => (p.intake !== null && p.intake > 0 ? { x: xOf(i), y: yOf(p.intake), i } : null))
         .filter((v): v is { x: number; y: number; i: number } => v !== null);
 
     const burnCurveD = nutMonotoneSplinePath(burnCoords);
@@ -845,9 +860,10 @@ function nutAdaptiveBurnSplineSvg(
     points.forEach((p, i) => {
         const cx = xOf(i);
         const by = yOf(p.burn);
-        const iy = p.intake !== null ? yOf(p.intake) : null;
+        const validIntake = p.intake !== null && Number.isFinite(p.intake) && p.intake > 0 ? p.intake : null;
+        const iy = validIntake !== null ? yOf(validIntake) : null;
         const safeKey = escapeHTML(p.key);
-        const title = `${p.fullDate} · Burn ${p.burn.toLocaleString('en-US')} kcal${p.intake !== null ? ` · Eaten ${p.intake.toLocaleString('en-US')} kcal` : ''}`;
+        const title = `${p.fullDate} · Burn ${p.burn.toLocaleString('en-US')} kcal${validIntake !== null ? ` · Eaten ${validIntake.toLocaleString('en-US')} kcal` : ''}`;
 
         if (p.selected) {
             stemParts.push(
@@ -856,17 +872,19 @@ function nutAdaptiveBurnSplineSvg(
             );
         }
 
-        if (iy !== null) {
-            const isDef = (p.intake || 0) <= p.burn;
-            stemParts.push(
-                `<line x1="${cx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${iy.toFixed(1)}" stroke="${isDef ? 'rgba(52,211,153,0.34)' : 'rgba(251,113,133,0.38)'}" stroke-width="${p.selected ? '2' : '1.25'}" stroke-linecap="round"/>`
-            );
+        if (iy !== null && validIntake !== null) {
+            const isDef = validIntake <= p.burn;
+            if (p.burn > 0) {
+                stemParts.push(
+                    `<line x1="${cx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${iy.toFixed(1)}" stroke="${isDef ? 'rgba(52,211,153,0.34)' : 'rgba(251,113,133,0.38)'}" stroke-width="${p.selected ? '2' : '1.25'}" stroke-linecap="round"/>`
+                );
+            }
             dotParts.push(
                 `<circle cx="${cx.toFixed(1)}" cy="${iy.toFixed(1)}" r="${p.selected ? '4.8' : '3.6'}" class="nc-dot-core" stroke="#34d399" stroke-width="${p.selected ? '2.4' : '1.9'}"/>`
             );
         }
 
-        if (p.selected || n <= 10) {
+        if (p.burn > 0 && (p.selected || n <= 10)) {
             dotParts.push(
                 `<circle cx="${cx.toFixed(1)}" cy="${by.toFixed(1)}" r="${p.selected ? '4.5' : '2.6'}" fill="#fbbf24" stroke="${p.selected ? '#ffffff' : 'rgba(15,23,42,0.7)'}" stroke-width="${p.selected ? '1.8' : '1'}"/>`
             );
@@ -942,10 +960,12 @@ function nutPairedBalanceSvg(
 
     let maxVal = 0;
     const rows = series.map((d) => {
-        const isTodayPending = d.key >= todayKey;
-        const eaten = !isTodayPending && d.burned ? Math.round(d.kcal) : 0;
-        const burned = !isTodayPending && d.burned ? Math.round(d.burned) : 0;
-        maxVal = Math.max(maxVal, eaten, burned);
+        const isTodayPending = Boolean(todayKey) && d.key >= todayKey;
+        const eaten = !isTodayPending && d.burned ? Math.round(Math.max(0, Number(d.kcal) || 0)) : 0;
+        const burned = !isTodayPending && d.burned ? Math.round(Math.max(0, Number(d.burned) || 0)) : 0;
+        if (eaten > 0 && burned > 0) {
+            maxVal = Math.max(maxVal, eaten, burned);
+        }
         return { d, eaten, burned, isTodayPending };
     });
 
@@ -983,12 +1003,15 @@ function nutPairedBalanceSvg(
         const x2 = x1 + singleW + pairGap;
         const safeKey = escapeHTML(d.key);
         const diff = eaten - burned;
+        const netStr = diff === 0 ? '0' : `${diff > 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('en-US')}`;
         const title =
             eaten > 0 && burned > 0
-                ? `${d.title} · Eaten ${eaten.toLocaleString('en-US')} kcal · Burned ${burned.toLocaleString('en-US')} kcal · Net ${diff >= 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('en-US')} kcal`
+                ? `${d.title} · Eaten ${eaten.toLocaleString('en-US')} kcal · Burned ${burned.toLocaleString('en-US')} kcal · Net ${netStr} kcal`
                 : isTodayPending
                   ? `${d.title} · Today in progress`
-                  : `${d.title} · No burn data`;
+                  : burned > 0 && eaten === 0
+                    ? `${d.title} · No meals logged`
+                    : `${d.title} · No burn data`;
 
         const spotlight = d.selected
             ? `<rect x="${(cx - Math.min(slotW * 0.46, totalPairW * 0.66)).toFixed(1)}" y="${padT}" width="${(Math.min(slotW * 0.46, totalPairW * 0.66) * 2).toFixed(1)}" height="${plotH.toFixed(1)}" rx="9" fill="url(#nc-bal-spot)"/>`
@@ -996,10 +1019,10 @@ function nutPairedBalanceSvg(
 
         let innerBars = '';
         if (eaten > 0 && burned > 0) {
-            const y1 = yOf(eaten);
-            const y2 = yOf(burned);
-            const h1 = Math.max(4, baseY - y1);
-            const h2 = Math.max(4, baseY - y2);
+            const h1 = Math.max(4, baseY - yOf(eaten));
+            const y1 = baseY - h1;
+            const h2 = Math.max(4, baseY - yOf(burned));
+            const y2 = baseY - h2;
             innerBars =
                 `<path d="${nutRoundedBarPath(x1, y1, singleW, h1, barR, 2)}" fill="url(#nc-bal-eat)"/>` +
                 `<line x1="${(x1 + 1.5).toFixed(1)}" y1="${(y1 + 1).toFixed(1)}" x2="${(x1 + singleW - 1.5).toFixed(1)}" y2="${(y1 + 1).toFixed(1)}" stroke="rgba(255,255,255,0.4)" stroke-width="0.9" stroke-linecap="round"/>` +
@@ -1008,7 +1031,10 @@ function nutPairedBalanceSvg(
 
             if (n <= 8) {
                 const topY = Math.min(y1, y2);
-                const deltaStr = `${diff > 0 ? '+' : '−'}${Math.abs(diff) >= 1000 ? nutFmtCompact(Math.abs(diff)) : Math.abs(diff)}`;
+                const deltaStr =
+                    diff === 0
+                        ? '0'
+                        : `${diff > 0 ? '+' : '−'}${Math.abs(diff) >= 1000 ? nutFmtCompact(Math.abs(diff)) : Math.abs(diff)}`;
                 innerBars += `<text class="nc-delta-txt ${diff <= 0 ? 'is-def' : 'is-sur'}" x="${cx.toFixed(1)}" y="${Math.max(12, topY - 6).toFixed(1)}" text-anchor="middle">${deltaStr}</text>`;
             }
         } else if (isTodayPending) {
@@ -1067,15 +1093,16 @@ function nutMacroDonutSvg(kcalP: number, kcalC: number, kcalF: number, avgDailyK
             { val: kcalC, stroke: 'url(#nc-dn-carb)' },
             { val: kcalF, stroke: 'url(#nc-dn-fat)' }
         ].filter((p) => p.val > 0);
-        const gapPx = parts.length > 1 ? 15 : 0;
+        const minArc = parts.reduce((m, p) => Math.min(m, (p.val / total) * circ), Infinity);
+        const gapPx = parts.length > 1 ? Math.min(15, Math.max(0, minArc * 0.65)) : 0;
         let offsetPx = 0;
         parts.forEach((part) => {
-            const frac = part.val / total;
-            const segLen = Math.max(3, frac * circ - gapPx);
+            const rawArc = (part.val / total) * circ;
+            const segLen = Math.min(Math.max(1, rawArc - 0.5), Math.max(1.5, rawArc - gapPx));
             arcs.push(
-                `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${part.stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${(circ - segLen).toFixed(2)}" stroke-dashoffset="${(-offsetPx).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`
+                `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${part.stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${Math.max(0, circ - segLen).toFixed(2)}" stroke-dashoffset="${(-offsetPx).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`
             );
-            offsetPx += frac * circ;
+            offsetPx += rawArc;
         });
     }
 
@@ -1141,7 +1168,7 @@ function getAdaptiveCoachingReport(): AdaptiveExpenditureOutput {
     const todayDate: Date = parseLocalDate(todayKey);
     const intakeDays: CoachingIntakeDayPayload[] = [];
     let intakeSig = '';
-    for (let i: number = 41; i >= 0; i--) {
+    for (let i: number = 59; i >= 0; i--) {
         const d: Date = localDayOffset(-i, todayDate);
         const date: string = localDateKey(d);
         const log: DayLog | undefined = appState.dailyLogs?.[date];
@@ -1177,21 +1204,6 @@ function getAdaptiveCoachingReport(): AdaptiveExpenditureOutput {
         if (w) whSig += `,${w.date}:${w.value}:${w.unit || ''}`;
     }
 
-    const cacheKey = `${profile.sex || 'male'}|${Number(profile.age) || 30}|${heightCm}|${Number(profile.weight) || 165}|${profile.activityLevel || 'moderate'}|${profile.goal || 'recomp'}|${profile.dietStyle || 'balanced'}|${todayKey}|${lastCheckIn || ''}|${bfVal ?? ''}|${whSig}|${intakeSig}`;
-    if (cacheKey === _adaptiveCoachingCacheKey && _adaptiveCoachingCacheVal) {
-        return _adaptiveCoachingCacheVal;
-    }
-
-    const base: TargetCalculationOutput = computeTargets({
-        sex: profile.sex || 'male',
-        age: Number(profile.age) || 30,
-        heightCm,
-        weightLbs: Number(profile.weight) || 165,
-        activity: profile.activityLevel || 'moderate',
-        goal: profile.goal || 'recomp',
-        dietStyle: profile.dietStyle || 'balanced'
-    });
-
     const weightsKg: { date: string; value: number }[] = weightPointsInUnit(
         appState.weightHistory,
         'kg'
@@ -1204,6 +1216,21 @@ function getAdaptiveCoachingReport(): AdaptiveExpenditureOutput {
         weightsKg.length > 0
             ? weightsKg[weightsKg.length - 1].value * LB_PER_KG
             : Number(profile.weight) || 165;
+
+    const cacheKey = `${profile.sex || 'male'}|${Number(profile.age) || 30}|${heightCm}|${Math.round(weightLbs * 10)}|${profile.activityLevel || 'moderate'}|${profile.goal || 'recomp'}|${profile.dietStyle || 'balanced'}|${todayKey}|${lastCheckIn || ''}|${bfVal ?? ''}|${whSig}|${intakeSig}`;
+    if (cacheKey === _adaptiveCoachingCacheKey && _adaptiveCoachingCacheVal) {
+        return _adaptiveCoachingCacheVal;
+    }
+
+    const base: TargetCalculationOutput = computeTargets({
+        sex: profile.sex || 'male',
+        age: Number(profile.age) || 30,
+        heightCm,
+        weightLbs,
+        activity: profile.activityLevel || 'moderate',
+        goal: profile.goal || 'recomp',
+        dietStyle: profile.dietStyle || 'balanced'
+    });
 
     const payload: CoachingEngineRequest = {
         baselineTdee: base.tdee,
@@ -1376,7 +1403,7 @@ function renderAdaptiveInsightsCard(): void {
     const calloutEl: HTMLElement | null = byId('ins-tdee-callout');
     const legendEl: HTMLElement | null = byId('ins-tdee-legend');
     if (chartEl) {
-        if (report.loggedDays < 4 || report.weighInCount < 2 || report.series.length < 2) {
+        if (report.loggedDays < 4 || report.weighInCount < 2 || report.spanDays < 4 || report.series.length < 2) {
             const msg: string = `Still learning (${Math.min(report.loggedDays, 4)}/4 food days, ${Math.min(report.weighInCount, 2)}/2 weigh-ins). Keep logging meals and weight to unlock your personal burn chart.`;
             chartEl.innerHTML = chartEmpty('activity', msg);
             calloutEl?.classList.add('hidden');
@@ -2228,14 +2255,7 @@ function renderInsightsCharts(): void {
 
     const t: MacroTargets = appState.targets;
     const targetKcal: number = (t.protein || 0) * 4 + (t.carbs || 0) * 4 + (t.fats || 0) * 9;
-    const pct = (p: number, c: number, f: number): number[] => {
-        const total: number = p * 4 + c * 4 + f * 9;
-        if (!total) return [0, 0, 0];
-        const pPct = Math.round(((p * 4) / total) * 100);
-        const cPct = Math.round(((c * 4) / total) * 100);
-        const fPct = Math.max(0, 100 - pPct - cPct);
-        return [pPct, cPct, fPct];
-    };
+    const pct = (p: number, c: number, f: number): number[] => splitMacroPercentages(p, c, f);
     const barClasses = ['is-seg-pro', 'is-seg-carb', 'is-seg-fat'];
     const bar = (vals: number[]): string =>
         `<div class="split-bar">${vals
@@ -2324,19 +2344,38 @@ function renderInsightsCharts(): void {
     }
 }
 
+function splitMacroPercentages(pGrams: number, cGrams: number, fGrams: number): [number, number, number] {
+    const kcals: [number, number, number] = [
+        Math.max(0, Number(pGrams) || 0) * 4,
+        Math.max(0, Number(cGrams) || 0) * 4,
+        Math.max(0, Number(fGrams) || 0) * 9
+    ];
+    const total: number = kcals[0] + kcals[1] + kcals[2];
+    if (!(total > 0)) return [0, 0, 0];
+    const exact: number[] = kcals.map((k: number): number => (k / total) * 100);
+    const floors: number[] = exact.map((e: number): number => Math.floor(e));
+    let remainder: number = 100 - (floors[0] + floors[1] + floors[2]);
+    const order: number[] = [0, 1, 2].sort((a: number, b: number): number => {
+        const diff: number = (exact[b] - floors[b]) - (exact[a] - floors[a]);
+        return Math.abs(diff) > 1e-12 ? diff : a - b;
+    });
+    for (let i = 0; i < remainder && i < order.length; i++) {
+        floors[order[i]] += 1;
+    }
+    return [floors[0], floors[1], floors[2]];
+}
+
 function renderMacroPieChart(
     pGrams: number,
     cGrams: number,
     fGrams: number,
     avgDailyKcal?: number
 ): void {
-    const kcalP: number = pGrams * 4;
-    const kcalC: number = cGrams * 4;
-    const kcalF: number = fGrams * 9;
+    const kcalP: number = Math.max(0, pGrams) * 4;
+    const kcalC: number = Math.max(0, cGrams) * 4;
+    const kcalF: number = Math.max(0, fGrams) * 9;
     const total: number = kcalP + kcalC + kcalF;
-    const pctP: number = total > 0 ? Math.round((kcalP / total) * 100) : 0;
-    const pctC: number = total > 0 ? Math.round((kcalC / total) * 100) : 0;
-    const pctF: number = total > 0 ? Math.max(0, 100 - pctP - pctC) : 0;
+    const [pctP, pctC, pctF] = splitMacroPercentages(pGrams, cGrams, fGrams);
 
     const pEl = domEl('pie-protein-pct');
     if (pEl) pEl.innerText = pctP;
@@ -2347,9 +2386,7 @@ function renderMacroPieChart(
 
     const t: MacroTargets = appState.targets || ({ protein: 150, carbs: 200, fats: 65 } as MacroTargets);
     const tTotal = (t.protein || 0) * 4 + (t.carbs || 0) * 4 + (t.fats || 0) * 9;
-    const tPctP = tTotal > 0 ? Math.round(((t.protein * 4) / tTotal) * 100) : 0;
-    const tPctC = tTotal > 0 ? Math.round(((t.carbs * 4) / tTotal) * 100) : 0;
-    const tPctF = tTotal > 0 ? Math.max(0, 100 - tPctP - tPctC) : 0;
+    const [tPctP, tPctC, tPctF] = splitMacroPercentages(t.protein, t.carbs, t.fats);
 
     const setGrams = (id: string, cur: number, tgt: number): void => {
         const el = byId(id);
@@ -2575,7 +2612,7 @@ function renderFastingHistoryList(): void {
             const rawTgt: number = Number(rec.targetHours);
             const compH: number = Number.isFinite(rawComp) && rawComp >= 0 ? rawComp : 0;
             const tgtH: number = Number.isFinite(rawTgt) && rawTgt > 0 ? rawTgt : 16;
-            const reached: boolean = compH >= tgtH;
+            const reached: boolean = typeof rec.goalReached === 'boolean' ? rec.goalReached : compH >= tgtH;
             return `<div class="row"><span>${escapeHTML(formatDateShort(endKey))}</span><span><b style="color:${reached ? 'var(--brand)' : 'var(--text)'}">${compH.toFixed(1)} h</b> <span class="faint">/ ${tgtH} h</span></span></div>`;
         })
         .join('');
@@ -2602,7 +2639,7 @@ function renderFastingUI(): void {
     const insEditBtn = byId('fasting-edit-start-btn');
     const compactSub = byId('fasting-compact-summary');
     const quickBtn = byId('fasting-quick-btn');
-    const protoLabel = targetHours === 24 ? '24h' : `${targetHours}:${24 - targetHours}`;
+    const protoLabel = targetHours >= 24 ? `${targetHours}h` : `${targetHours}:${24 - targetHours}`;
 
     const todayBadge = byId('today-fasting-badge');
     const todayTime = byId('today-fasting-time');
@@ -2681,11 +2718,13 @@ function toggleFastingState(): void {
                 new Date(endIso).getTime() - new Date(appState.fasting.startDate).getTime();
             const completedHours: number = elapsedMs / 3600000;
             if (Number.isFinite(completedHours) && completedHours >= 0.5) {
+                const targetHrs: number = Number(appState.fasting.targetHours) || 16;
                 const rec: FastRecord = {
                     startDate: appState.fasting.startDate,
                     endDate: endIso,
-                    targetHours: Number(appState.fasting.targetHours) || 16,
-                    completedHours: Math.round(completedHours * 10) / 10
+                    targetHours: targetHrs,
+                    completedHours: Math.round(completedHours * 10) / 10,
+                    goalReached: completedHours >= targetHrs
                 };
                 const existing: FastRecord[] = Array.isArray(appState.fasting.history)
                     ? appState.fasting.history.slice()
@@ -2749,7 +2788,7 @@ function updateFastingTime(): void {
     const ss: string = pad2(totalSec % 60);
 
     const pct: number = Math.min(100, (totalSec / (targetHours * 3600)) * 100);
-    const pctRounded: number = Math.round(pct);
+    const pctRounded: number = pct >= 100 ? 100 : Math.min(99, Math.round(pct));
     const activeTab: string = String(appState.activeTab || 'nutrition');
     const isBrowser: boolean = typeof window !== 'undefined' && typeof requestAnimationFrame === 'function';
 
@@ -2828,7 +2867,11 @@ function parseFastingStartInput(rawAnswer: string, nowMs: number = Date.now()): 
     }
 
     const parsed: Date = new Date(trimmed);
-    if (!Number.isNaN(parsed.getTime()) && parsed.getTime() <= nowMs) {
+    if (
+        !Number.isNaN(parsed.getTime()) &&
+        parsed.getTime() <= nowMs &&
+        nowMs - parsed.getTime() <= 168 * 3600000
+    ) {
         return parsed.getTime();
     }
     return null;

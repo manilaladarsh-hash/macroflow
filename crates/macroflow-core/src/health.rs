@@ -162,6 +162,12 @@ fn month_from_name(name: &str) -> Option<u32> {
     if w.chars().count() < 3 || !w.chars().all(|c| c.is_alphabetic()) {
         return None;
     }
+    if w.starts_with("juin") {
+        return Some(6);
+    }
+    if w.starts_with("juil") {
+        return Some(7);
+    }
     let p: String = w.chars().take(3).collect();
     // English first, then common European spellings iPhones print.
     Some(match p.as_str() {
@@ -265,6 +271,9 @@ fn parse_iso_like(s: &str) -> Option<((i64, u32, u32), Option<(i64, i64)>, Optio
     {
         let h: i64 = rest[1..3].parse().ok()?;
         let mi: i64 = rest[4..6].parse().ok()?;
+        if h > 23 || mi > 59 {
+            return None;
+        }
         let mut tail = &rest[6..];
         if tail.len() >= 3
             && tail.as_bytes()[0] == b':'
@@ -308,13 +317,18 @@ pub fn parse_health_date_opts(raw: &str, opts: &DateOptions) -> Option<String> {
         return ymd_key(s[0..4].parse().ok()?, s[4..6].parse().ok()?, s[6..8].parse().ok()?);
     }
 
-    // ISO 8601 and friends. A zoned timestamp becomes the device's local day;
-    // a naive one keeps the date it shows.
+    // ISO 8601 and friends. UTC timestamps (`Z` / `+00:00`) shift to the device's local day;
+    // timestamps with an explicit non-zero local recording offset (e.g. `-04:00` during summer DST)
+    // already carry their local civil date and must NOT be re-shifted by today's offset (prevents
+    // cross-DST -1 day drift when importing summer records in winter!).
     if let Some(((y, m, d), time, zone)) = parse_iso_like(s) {
         if let (Some((h, mi)), Some(z), Some(local)) = (time, zone, opts.tz_offset_min) {
             ymd_key(y, m, d)?;
-            let minutes = days_from_civil(y, m, d) * 1440 + h * 60 + mi - z as i64 + local as i64;
-            return key_from_epoch_minutes(minutes);
+            if z == 0 {
+                let minutes = days_from_civil(y, m, d) * 1440 + h * 60 + mi + local as i64;
+                return key_from_epoch_minutes(minutes);
+            }
+            return ymd_key(y, m, d);
         }
         return ymd_key(y, m, d);
     }
@@ -408,8 +422,22 @@ pub fn health_number(value: &Value) -> Option<f64> {
             if trimmed.is_empty() {
                 return None;
             }
-            let no_commas = trimmed.replace(',', "");
-            no_commas.parse::<f64>().ok().filter(|x| x.is_finite())
+            let commas = trimmed.bytes().filter(|&b| b == b',').count();
+            let dots = trimmed.bytes().filter(|&b| b == b'.').count();
+            let normalized = if commas > 0 && dots > 0 {
+                if trimmed.rfind(',') > trimmed.rfind('.') {
+                    trimmed.replace('.', "").replace(',', ".")
+                } else {
+                    trimmed.replace(',', "")
+                }
+            } else if commas == 1 && !is_thousands_grouped(trimmed, ',', true) {
+                trimmed.replace(',', ".")
+            } else if commas > 0 {
+                trimmed.replace(',', "")
+            } else {
+                trimmed.to_string()
+            };
+            normalized.parse::<f64>().ok().filter(|x| x.is_finite())
         }
         _ => None,
     }
@@ -470,7 +498,12 @@ pub fn classify_health_field(name: &str, file_name: &str) -> Option<HealthFieldC
         });
     }
 
-    let has_cal_word = n.contains("calor") || n.contains("kcal") || n.contains("energy");
+    let words: Vec<&str> = n
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let has_cal_word = n.contains("calor") || n.contains("kcal") || n.contains("energy") || words.contains(&"kj") || n.contains("kilojoule");
     let has_intake_word = n.contains("intake")
         || n.contains("consum")
         || n.contains("eaten")
@@ -478,8 +511,7 @@ pub fn classify_health_field(name: &str, file_name: &str) -> Option<HealthFieldC
         || n.contains("bmr")
         || n.contains("basal")
         || n.contains("resting")
-        || n.split(|c: char| !c.is_ascii_alphanumeric())
-            .any(|w| w == "in");
+        || words.contains(&"in");
     if has_cal_word && !has_intake_word {
         let kind = if n.contains("active")
             || n.contains("exercise")
@@ -492,10 +524,15 @@ pub fn classify_health_field(name: &str, file_name: &str) -> Option<HealthFieldC
         } else {
             None
         };
+        let unit = if words.contains(&"kj") || n.contains("kilojoule") {
+            Some("kj".to_string())
+        } else {
+            None
+        };
         return Some(HealthFieldClassification {
             metric: "calories".to_string(),
             kind,
-            unit: None,
+            unit,
         });
     }
 
@@ -503,14 +540,14 @@ pub fn classify_health_field(name: &str, file_name: &str) -> Option<HealthFieldC
     let is_excluded_weight =
         n.contains("max") || n.contains("min") || n.contains("goal") || n.contains("lean");
     if is_weight && !is_excluded_weight {
-        let words: Vec<&str> = n
-            .split(|c: char| !c.is_ascii_alphanumeric())
-            .filter(|s| !s.is_empty())
-            .collect();
         let unit = if words.contains(&"kg") || n.contains("kilo") || n.contains("(kg)") {
             Some("kg".to_string())
         } else if words.contains(&"lb") || words.contains(&"lbs") || n.contains("pound") {
             Some("lbs".to_string())
+        } else if words.contains(&"st") || n.contains("stone") {
+            Some("st".to_string())
+        } else if words.contains(&"oz") || n.contains("ounce") {
+            Some("oz".to_string())
         } else {
             None
         };
@@ -787,10 +824,12 @@ pub fn parse_shortcut_line_opts(line: &str, opts: &ShortcutOptions) -> Result<Sh
         let default_lb = matches!(opts.weight_unit.as_deref(), Some("lbs") | Some("lb"));
         let is_lb = matches!(unit, "lb" | "lbs" | "pound" | "pounds")
             || (unit.is_empty() && (named_lb || (!named_kg && default_lb)));
-        if unit == "st" {
-            value *= 6.35029;
+        if unit == "st" || unit == "stone" || unit == "stones" {
+            value *= 6.35029318;
         } else if is_lb {
             value /= LB_PER_KG;
+        } else if unit == "oz" || unit == "ounce" || unit == "ounces" {
+            value *= 0.028349523125;
         } else if unit == "g" {
             value /= 1000.0;
         }
@@ -1154,8 +1193,34 @@ fn extract_xml_attr<'a>(tag: &'a str, target_attr: &str) -> Option<&'a str> {
     None
 }
 
+fn pick_deduped_xml_source_total(by_source: &BTreeMap<String, f64>) -> Option<f64> {
+    if by_source.is_empty() {
+        return None;
+    }
+    if by_source.len() == 1 {
+        return by_source.values().next().copied();
+    }
+    // Apple Health prioritizes wearable Watch samples over overlapping iPhone/third-party samples
+    // so concurrent Watch + iPhone pedometer/energy records are never double-counted.
+    let watch_best = by_source
+        .iter()
+        .filter(|(src, _)| src.to_ascii_lowercase().contains("watch"))
+        .map(|(_, &v)| v)
+        .fold(None::<f64>, |acc, v| Some(acc.map_or(v, |a| a.max(v))));
+    if watch_best.is_some() {
+        return watch_best;
+    }
+    by_source
+        .values()
+        .copied()
+        .fold(None::<f64>, |acc, v| Some(acc.map_or(v, |a| a.max(v))))
+}
+
 fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
-    let mut raw_days: BTreeMap<String, BTreeMap<&'static str, f64>> = BTreeMap::new();
+    // Per-date per-sourceName accumulators for cumulative metrics prevent Apple Watch + iPhone 2x double-counting
+    let mut cum_by_day: BTreeMap<String, BTreeMap<&'static str, BTreeMap<String, f64>>> = BTreeMap::new();
+    let mut point_by_day: BTreeMap<String, BTreeMap<&'static str, f64>> = BTreeMap::new();
+    let mut all_dates: BTreeSet<String> = BTreeSet::new();
     let mut metrics: BTreeSet<String> = BTreeSet::new();
     let mut row_count: usize = 0;
     let mut has_weight = false;
@@ -1229,12 +1294,20 @@ fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
             continue;
         };
         let unit = extract_xml_attr(attr_slice, "unit").unwrap_or("").trim();
+        let source_name = extract_xml_attr(attr_slice, "sourceName")
+            .unwrap_or("")
+            .trim()
+            .to_string();
 
         match rec_type {
             "HKQuantityTypeIdentifierStepCount" => {
-                let day = raw_days.entry(date_key).or_default();
-                let prev = day.get("steps").copied().unwrap_or(0.0);
-                day.insert("steps", prev + v);
+                all_dates.insert(date_key.clone());
+                let src_map = cum_by_day
+                    .entry(date_key)
+                    .or_default()
+                    .entry("steps")
+                    .or_default();
+                *src_map.entry(source_name).or_insert(0.0) += v;
                 metrics.insert("steps".to_string());
                 row_count += 1;
             }
@@ -1242,9 +1315,13 @@ fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
                 if unit.eq_ignore_ascii_case("kj") || unit.eq_ignore_ascii_case("kilojoules") {
                     v /= 4.184;
                 }
-                let day = raw_days.entry(date_key).or_default();
-                let prev = day.get("active").copied().unwrap_or(0.0);
-                day.insert("active", prev + v);
+                all_dates.insert(date_key.clone());
+                let src_map = cum_by_day
+                    .entry(date_key)
+                    .or_default()
+                    .entry("active")
+                    .or_default();
+                *src_map.entry(source_name).or_insert(0.0) += v;
                 metrics.insert("active".to_string());
                 row_count += 1;
             }
@@ -1252,9 +1329,13 @@ fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
                 if unit.eq_ignore_ascii_case("kj") || unit.eq_ignore_ascii_case("kilojoules") {
                     v /= 4.184;
                 }
-                let day = raw_days.entry(date_key).or_default();
-                let prev = day.get("resting").copied().unwrap_or(0.0);
-                day.insert("resting", prev + v);
+                all_dates.insert(date_key.clone());
+                let src_map = cum_by_day
+                    .entry(date_key)
+                    .or_default()
+                    .entry("resting")
+                    .or_default();
+                *src_map.entry(source_name).or_insert(0.0) += v;
                 metrics.insert("resting".to_string());
                 row_count += 1;
             }
@@ -1265,12 +1346,15 @@ fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
                 let u_low = unit.to_ascii_lowercase();
                 if matches!(u_low.as_str(), "lb" | "lbs" | "pound" | "pounds") {
                     v /= LB_PER_KG;
-                } else if u_low == "st" {
-                    v *= 6.35029;
+                } else if u_low == "st" || u_low == "stone" || u_low == "stones" {
+                    v *= 6.35029318;
+                } else if u_low == "oz" || u_low == "ounce" || u_low == "ounces" {
+                    v *= 0.028349523125;
                 } else if u_low == "g" {
                     v /= 1000.0;
                 }
-                let day = raw_days.entry(date_key).or_default();
+                all_dates.insert(date_key.clone());
+                let day = point_by_day.entry(date_key).or_default();
                 day.insert("weight", js_round(v * 100.0) / 100.0);
                 metrics.insert("weight".to_string());
                 has_weight = true;
@@ -1280,7 +1364,8 @@ fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
                 let Some(bf) = normalize_body_fat_value(v) else {
                     continue;
                 };
-                let day = raw_days.entry(date_key).or_default();
+                all_dates.insert(date_key.clone());
+                let day = point_by_day.entry(date_key).or_default();
                 day.insert("bodyFat", bf);
                 metrics.insert("bodyFat".to_string());
                 row_count += 1;
@@ -1290,26 +1375,36 @@ fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
     }
 
     let mut days_map = Map::new();
-    for (date, d) in raw_days {
+    for date in all_dates {
         let mut day_obj = Map::new();
-        if let Some(&steps) = d.get("steps") {
+        let cum_day = cum_by_day.get(&date);
+        let pt_day = point_by_day.get(&date);
+
+        if let Some(steps) = cum_day
+            .and_then(|m| m.get("steps"))
+            .and_then(pick_deduped_xml_source_total)
+        {
             day_obj.insert("steps".to_string(), json!(js_round(steps) as i64));
         }
-        let active_opt = d.get("active").copied();
-        let resting_opt = d.get("resting").copied();
+        let active_opt = cum_day
+            .and_then(|m| m.get("active"))
+            .and_then(pick_deduped_xml_source_total);
+        let resting_opt = cum_day
+            .and_then(|m| m.get("resting"))
+            .and_then(pick_deduped_xml_source_total);
         if let Some(a) = active_opt {
             day_obj.insert("active".to_string(), json!(js_round(a) as i64));
         }
         if let Some(r) = resting_opt {
             day_obj.insert("resting".to_string(), json!(js_round(r) as i64));
+            if r > 0.0 {
+                day_obj.insert("total".to_string(), json!(js_round(r + active_opt.unwrap_or(0.0)) as i64));
+            }
         }
-        if let (Some(a), Some(r)) = (active_opt, resting_opt) {
-            day_obj.insert("total".to_string(), json!(js_round(a + r) as i64));
-        }
-        if let Some(&w) = d.get("weight") {
+        if let Some(&w) = pt_day.and_then(|m| m.get("weight")) {
             day_obj.insert("weight".to_string(), json!(w));
         }
-        if let Some(&bf) = d.get("bodyFat") {
+        if let Some(&bf) = pt_day.and_then(|m| m.get("bodyFat")) {
             day_obj.insert("bodyFat".to_string(), json!(bf));
         }
         if !day_obj.is_empty() {
@@ -1326,6 +1421,15 @@ fn parse_apple_health_xml(file_name: &str, text: &str) -> Value {
         "file": file_name,
         "origin": "apple-health"
     })
+}
+
+fn convert_classified_metric_value(v: f64, c: &HealthFieldClassification) -> (f64, Option<&'static str>) {
+    match (c.metric.as_str(), c.unit.as_deref()) {
+        ("calories", Some("kj")) => (v / 4.184, None),
+        ("weight", Some("st")) => (js_round(v * 6.35029318 * 100.0) / 100.0, Some("kg")),
+        ("weight", Some("oz")) => (js_round(v * 0.028349523125 * 100.0) / 100.0, Some("kg")),
+        _ => (v, None),
+    }
 }
 
 pub fn parse_health_file(file_name: &str, text: &str) -> Value {
@@ -1370,7 +1474,7 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
 
     let mut add = |date: Option<String>, metric: &str, value: Option<f64>, last_wins: bool| {
         if let (Some(d), Some(v)) = (date, value) {
-            if v < 0.0 {
+            if v < 0.0 || (metric == "weight" && v <= 0.0) {
                 return;
             }
             let day = days.entry(d).or_default();
@@ -1408,10 +1512,29 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
                 if let Some(first_obj) = list.first().and_then(|v| v.as_object()) {
                     let keys: Vec<String> = first_obj.keys().cloned().collect();
                     let date_key = pick_date_field(&keys);
-                    let fields: Vec<(String, HealthFieldClassification)> = keys
+                    let all_fields: Vec<(String, HealthFieldClassification)> = keys
                         .iter()
                         .filter_map(|k| {
                             classify_health_field(k, file_name).map(|c| (k.clone(), c))
+                        })
+                        .collect();
+
+                    // Deduplicate calorie keys (prefer active > total > first) so activeCalories + totalCalories never sum together
+                    let cal_fields: Vec<&(String, HealthFieldClassification)> = all_fields
+                        .iter()
+                        .filter(|(_, c)| c.metric == "calories")
+                        .collect();
+                    let chosen_cal_key = cal_fields
+                        .iter()
+                        .find(|(_, c)| c.kind.as_deref() == Some("active"))
+                        .or_else(|| cal_fields.iter().find(|(_, c)| c.kind.as_deref() == Some("total")))
+                        .or_else(|| cal_fields.first())
+                        .map(|(k, _)| k.clone());
+
+                    let fields: Vec<(String, HealthFieldClassification)> = all_fields
+                        .into_iter()
+                        .filter(|(k, c)| {
+                            c.metric != "calories" || chosen_cal_key.as_deref() == Some(k.as_str())
                         })
                         .collect();
 
@@ -1420,7 +1543,10 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
                             calories_kind = c.kind.clone();
                         }
                         if c.metric == "weight" && c.unit.is_some() {
-                            weight_unit = c.unit.clone();
+                            weight_unit = match c.unit.as_deref() {
+                                Some("st") | Some("oz") => Some("kg".to_string()),
+                                _ => c.unit.clone(),
+                            };
                         }
                     }
 
@@ -1439,7 +1565,10 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
                                 .get(k)
                                 .and_then(|v| v.get("value").or(Some(v)))
                                 .unwrap_or(&Value::Null);
-                            let v = health_metric_number(raw_v, &c.metric);
+                            let v = health_metric_number(raw_v, &c.metric).map(|val| {
+                                let (conv, _) = convert_classified_metric_value(val, c);
+                                conv
+                            });
                             let last_wins = c.metric == "weight" || c.metric == "bodyFat";
                             add(date_str.clone(), &c.metric, v, last_wins);
                         }
@@ -1491,7 +1620,10 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
                             calories_kind = c.kind.clone();
                         }
                         if c.metric == "weight" && c.unit.is_some() {
-                            weight_unit = c.unit.clone();
+                            weight_unit = match c.unit.as_deref() {
+                                Some("st") | Some("oz") => Some("kg".to_string()),
+                                _ => c.unit.clone(),
+                            };
                         }
                     }
 
@@ -1527,9 +1659,13 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
                     for r in &rows[header_index + 1..] {
                         let date_str = r.get(date_col).and_then(|s| parse_health_date_str(s));
                         for (i, c) in &final_cols {
-                            let v = r.get(*i).and_then(|s| {
-                                health_metric_number(&Value::String(s.clone()), &c.metric)
-                            });
+                            let v = r
+                                .get(*i)
+                                .and_then(|s| health_metric_number(&Value::String(s.clone()), &c.metric))
+                                .map(|val| {
+                                    let (conv, _) = convert_classified_metric_value(val, c);
+                                    conv
+                                });
                             let last_wins = c.metric == "weight" || c.metric == "bodyFat";
                             add(date_str.clone(), &c.metric, v, last_wins);
                         }
@@ -1549,12 +1685,53 @@ pub fn parse_health_file(file_name: &str, text: &str) -> Value {
     })
 }
 
+fn infer_result_weight_unit(r: &Value, user_unit: &str) -> Option<String> {
+    if let Some(u) = r.get("weightUnit").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+        return Some(u.to_string());
+    }
+    let mut vals: Vec<f64> = Vec::new();
+    if let Some(r_days) = r.get("days").and_then(|v| v.as_object()) {
+        for v in r_days.values() {
+            if let Some(w) = v.get("weight").and_then(|x| x.as_f64()).filter(|&x| x > 0.0) {
+                vals.push(w);
+            }
+        }
+    }
+    if vals.is_empty() {
+        return None;
+    }
+    let avg = vals.iter().sum::<f64>() / (vals.len() as f64);
+    Some(if avg > 140.0 {
+        "lbs".to_string()
+    } else if user_unit == "kg" || avg < 90.0 {
+        "kg".to_string()
+    } else {
+        "lbs".to_string()
+    })
+}
+
 pub fn merge_health_results(results: &[Value], user_unit: &str) -> Value {
     let mut days: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
     let mut calories_kind: Option<String> = None;
     let mut weight_unit: Option<String> = None;
     let mut files: Vec<String> = Vec::new();
     let mut origin: Option<String> = None;
+
+    // Detect mixed weight units across files so e.g. a kg file + lbs file never mix raw scales.
+    let mut seen_units: BTreeSet<String> = BTreeSet::new();
+    for r in results {
+        let rows = r.get("rows").and_then(|v| v.as_u64()).unwrap_or(0);
+        if rows == 0 {
+            continue;
+        }
+        if let Some(u) = infer_result_weight_unit(r, user_unit) {
+            seen_units.insert(u);
+        }
+    }
+    let normalize_weights_to_kg = seen_units.len() > 1;
+    if normalize_weights_to_kg {
+        weight_unit = Some("kg".to_string());
+    }
 
     for r in results {
         let rows = r.get("rows").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -1570,6 +1747,7 @@ pub fn merge_health_results(results: &[Value], user_unit: &str) -> Value {
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
         }
+        let file_weight_unit = infer_result_weight_unit(r, user_unit);
         if weight_unit.is_none() {
             weight_unit = r
                 .get("weightUnit")
@@ -1587,8 +1765,18 @@ pub fn merge_health_results(results: &[Value], user_unit: &str) -> Value {
                 if let Some(v_obj) = values.as_object() {
                     let day = days.entry(date.clone()).or_default();
                     for (metric, val) in v_obj {
-                        if let Some(num) = val.as_f64() {
-                            if metric == "weight" || metric == "bodyFat" {
+                        if let Some(mut num) = val.as_f64() {
+                            if metric == "weight" {
+                                if num <= 0.0 {
+                                    continue;
+                                }
+                                if normalize_weights_to_kg
+                                    && matches!(file_weight_unit.as_deref(), Some("lbs") | Some("lb"))
+                                {
+                                    num = js_round((num / LB_PER_KG) * 100.0) / 100.0;
+                                }
+                                day.insert(metric.clone(), num);
+                            } else if metric == "bodyFat" {
                                 day.insert(metric.clone(), num);
                             } else {
                                 let prev = day.get(metric).copied().unwrap_or(0.0);

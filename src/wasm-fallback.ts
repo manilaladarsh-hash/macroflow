@@ -95,7 +95,8 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return Math.abs(n) >= 1000 ? shortNum(n) : String(Math.round(n));
     };
 
-    const LB_PER_KG = 2.20462;
+    const KG_PER_LB = 0.45359237;
+    const LB_PER_KG = 1 / KG_PER_LB;
     const asObj = <T extends Record<string, any> = Record<string, any>>(v: unknown): T =>
         v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : ({} as T);
 
@@ -346,28 +347,37 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 : null;
         const baseObj: Record<string, unknown> = existingBase
             ? clone(existingBase as unknown as Record<string, unknown>)
-            : {
-                  servingSize: food?.servingSize ?? null,
-                  calories: food?.calories ?? null,
-                  protein: food?.protein ?? null,
-                  carbs: food?.carbs ?? null,
-                  fats: food?.fats ?? null,
-                  fiber: food?.fiber ?? null,
-                  sugar: food?.sugar ?? null,
-                  addedSugar: food?.addedSugar ?? null,
-                  saturatedFat: food?.saturatedFat ?? null,
-                  micros:
+            : (() => {
+                  const pb: Record<string, unknown> = {
+                      servingSize: food?.servingSize ?? null,
+                      calories: food?.calories ?? null,
+                      protein: food?.protein ?? null,
+                      carbs: food?.carbs ?? null,
+                      fats: food?.fats ?? null,
+                      fiber: food?.fiber ?? null,
+                      sugar: food?.sugar ?? null,
+                      addedSugar: food?.addedSugar ?? null,
+                      saturatedFat: food?.saturatedFat ?? null
+                  };
+                  const rawFood = food as unknown as Record<string, unknown>;
+                  for (const optKey of ['transFat', 'cholesterol', 'alcohol']) {
+                      if (rawFood[optKey] !== undefined && rawFood[optKey] !== null) {
+                          pb[optKey] = rawFood[optKey];
+                      }
+                  }
+                  pb.micros =
                       food?.micros && typeof food.micros === 'object' && !Array.isArray(food.micros)
                           ? clone(food.micros)
-                          : {}
-              };
+                          : {};
+                  return pb;
+              })();
         const baseSize = valToF64(baseObj.servingSize) ?? NaN;
         if (!Number.isFinite(amt) || amt < 0.01 || !Number.isFinite(baseSize) || baseSize <= 0) {
             throw new Error('Enter an amount of at least 0.01.');
         }
         const factor = amt / baseSize;
         const scaleMacro = (raw: unknown, isCal: boolean): number => {
-            const baseNum = valToF64(raw) ?? 0;
+            const baseNum = Math.max(0, valToF64(raw) ?? 0);
             const value = baseNum * factor;
             if (!Number.isFinite(value)) throw new Error('Amount is too large.');
             const rounded = isCal ? Math.round(value) : round1(value);
@@ -385,12 +395,23 @@ function createMacroFlowJsFallback(): RustWasmApi {
         next.sugar = scaleMacro(baseObj.sugar, false);
         next.addedSugar = scaleMacro(baseObj.addedSugar, false);
         next.saturatedFat = scaleMacro(baseObj.saturatedFat, false);
+        const nextRec = next as unknown as Record<string, unknown>;
+        for (const optKey of ['transFat', 'cholesterol', 'alcohol']) {
+            const rawV = valToF64(baseObj[optKey]);
+            if (rawV !== null) {
+                const value = Math.max(0, rawV) * factor;
+                if (!Number.isFinite(value)) throw new Error('Amount is too large.');
+                const rounded = round1(value);
+                if (!Number.isFinite(rounded) || Math.abs(rounded) > 1e12) throw new Error('Amount is too large.');
+                nextRec[optKey] = rounded;
+            }
+        }
         next.netCarbs = round1(Math.max(0, (Number(next.carbs) || 0) - (Number(next.fiber) || 0)));
         const scaledMicros: MicronutrientMap = {};
         const baseMicros = baseObj.micros as Record<string, unknown> | undefined;
         if (baseMicros && typeof baseMicros === 'object' && !Array.isArray(baseMicros)) {
             for (const [k, v] of Object.entries(baseMicros)) {
-                const baseNum = valToF64(v) ?? 0;
+                const baseNum = Math.max(0, valToF64(v) ?? 0);
                 const scaledVal = baseNum * factor;
                 if (!Number.isFinite(scaledVal) || Math.abs(scaledVal) > 1e12) throw new Error('Amount is too large.');
                 scaledMicros[k] = scaledVal;
@@ -2310,12 +2331,15 @@ function createMacroFlowJsFallback(): RustWasmApi {
             switch (u) {
                 case 'g': case 'gm': case 'gms': case 'gram': case 'grams': return { kind: 'weight', mult: 1 };
                 case 'kg': case 'kgs': case 'kilogram': case 'kilograms': return { kind: 'weight', mult: 1000 };
-                case 'oz': case 'ounce': case 'ounces': return { kind: 'weight', mult: 28.3495 };
-                case 'lb': case 'lbs': case 'pound': case 'pounds': return { kind: 'weight', mult: 453.592 };
+                case 'oz': case 'ounce': case 'ounces': return { kind: 'weight', mult: 28.349523125 };
+                case 'lb': case 'lbs': case 'pound': case 'pounds': return { kind: 'weight', mult: 453.59237 };
                 case 'ml': case 'mls': case 'milliliter': case 'milliliters': case 'millilitre': case 'millilitres':
                     return { kind: 'volume', mult: 1 };
+                case 'cl': return { kind: 'volume', mult: 10 };
+                case 'dl': case 'deciliter': case 'deciliters': case 'decilitre': case 'decilitres':
+                    return { kind: 'volume', mult: 100 };
                 case 'l': case 'liter': case 'liters': case 'litre': case 'litres': return { kind: 'volume', mult: 1000 };
-                case 'floz': return { kind: 'volume', mult: 29.5735 };
+                case 'floz': return { kind: 'volume', mult: 29.5735295625 };
                 case 'tbsp': case 'tbsps': case 'tbs': case 'tablespoon': case 'tablespoons': return { kind: 'tbsp' };
                 case 'tsp': case 'tsps': case 'teaspoon': case 'teaspoons': return { kind: 'tsp' };
                 case 'cup': case 'cups': return { kind: 'cup' };
@@ -2348,7 +2372,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const t = s.trimStart();
             const flMatch = /^(?:fluid\s+ounces?|fluid\s+oz|fl\.?\s*oz\.?)(?![\p{Alphabetic}])/iu.exec(t);
             if (flMatch) {
-                return { unit: { kind: 'volume', mult: 29.5735 }, rem: t.slice(flMatch[0].length).replace(/^\.+/, '') };
+                return { unit: { kind: 'volume', mult: 29.5735295625 }, rem: t.slice(flMatch[0].length).replace(/^\.+/, '') };
             }
             const m = /^([\p{Alphabetic}]+)([\s\S]*)$/u.exec(t);
             if (!m) return null;
@@ -2746,14 +2770,36 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const kind = String(food.type || '').toLowerCase();
             const u = String(food.servingUnit || 'g').toLowerCase();
             if (u === 'ml') return 240;
+            if ((name.includes('steel-cut') || name.includes('steel cut')) && name.includes('oat') && !name.includes('cooked')) {
+                return 160;
+            }
             if ((name.includes('oat') || name.includes('granola') || name.includes('cereal')) && !name.includes('cooked') && !name.includes('milk')) return 80;
-            if (/spinach|kale|lettuce|arugula/.test(name)) return 30;
+            if (
+                /spinach|kale|lettuce|arugula/.test(name) &&
+                !name.includes('dip') &&
+                !name.includes('cream') &&
+                !name.includes('soup') &&
+                !name.includes('sauce') &&
+                !name.includes('cooked')
+            ) {
+                return 30;
+            }
             if (/berr|grape|cherr/.test(name)) return 150;
             if (/rice|quinoa|lentil|bean|chickpea|pasta|noodle|poha|upma|pulao|biryani|khichdi|pongal/.test(name) && !name.includes('dry') && !name.includes('cake')) return 185;
             if (/dal|sambar|rasam|rajma|chole|curry/.test(name)) return 210;
             if (/rice|quinoa|lentil/.test(name)) return 180;
             if (kind === 'vegetable' || /broccoli|cauliflower|carrot/.test(name)) return 100;
-            if (kind === 'nuts/seeds' || /almond|walnut|whey/.test(name)) return 120;
+            if (name.includes('butter') && /almond|peanut|cashew|sunflower|tahini/.test(name)) {
+                return 250;
+            }
+            if (
+                (kind === 'nuts/seeds' || /almond|walnut|whey/.test(name)) &&
+                !name.includes('milk') &&
+                !name.includes('butter') &&
+                !name.includes('flour')
+            ) {
+                return 120;
+            }
             if (kind === 'meat' || kind === 'seafood' || /chicken|tofu/.test(name)) return 140;
             return 240;
         };
@@ -2761,18 +2807,52 @@ function createMacroFlowJsFallback(): RustWasmApi {
         const smartPieceGrams = (food: FoodItem): number | null => {
             const n = String(food.name || '').toLowerCase();
             if (n.includes('egg white')) return 31;
-            if (n.includes('egg') && !n.includes('noodle') && !n.includes('plant')) return 50;
-            if (n.includes('banana')) return 118;
-            if (n.includes('apple') || n.split(/[^\p{Alphabetic}\p{N}]+/u).some(w => w === 'pear' || w === 'pears')) return 182;
-            if (n.includes('avocado')) return 136;
-            if (n.includes('orange') || n.includes('peach')) return 145;
+            if (
+                n.includes('egg') &&
+                !n.includes('noodle') &&
+                !n.includes('plant') &&
+                !n.includes('roll') &&
+                !n.includes('nog') &&
+                !n.includes('salad') &&
+                !n.includes('fried rice')
+            ) {
+                return 50;
+            }
+            if (n.includes('banana') && !n.includes('bread') && !n.includes('chip')) return 118;
+            if (
+                (n.includes('apple') &&
+                    !n.includes('pineapple') &&
+                    !n.includes('sauce') &&
+                    !n.includes('pie') &&
+                    !n.includes('juice') &&
+                    !n.includes('cider') &&
+                    !n.includes('butter') &&
+                    !n.includes('vinegar') &&
+                    !n.includes('crisp') &&
+                    !n.includes('strudel')) ||
+                n.split(/[^\p{Alphabetic}\p{N}]+/u).some(w => w === 'pear' || w === 'pears')
+            ) {
+                return 182;
+            }
+            if (n.includes('avocado') && !n.includes('oil')) return 136;
+            if (
+                (n.includes('orange') || n.includes('peach')) &&
+                !n.includes('juice') &&
+                !n.includes('marmalade') &&
+                !n.includes('soda') &&
+                !n.includes('chicken') &&
+                !n.includes('cobbler') &&
+                !n.includes('jam')
+            ) {
+                return 145;
+            }
             if (n.includes('kiwi')) return 69;
             if (n.includes('date')) return 24;
             if (n.includes('chicken breast')) return 170;
             if (n.includes('chicken thigh')) return 115;
             if (n.includes('tortilla') || n.includes('wrap')) return 45;
             if (n.includes('bread') || n.includes('toast')) return 38;
-            if (n.includes('almond') && !n.includes('milk') && !n.includes('butter')) return 1.2;
+            if (n.includes('almond') && !n.includes('milk') && !n.includes('butter') && !n.includes('flour')) return 1.2;
             return null;
         };
 
@@ -2815,10 +2895,17 @@ function createMacroFlowJsFallback(): RustWasmApi {
             let amt: number;
             let unitLabel: string;
             if (!isMetric) {
-                const mult = Math.max(0.01, parsed.qty ?? 1);
-                amt = round1(mult * (servingSize > 0 ? servingSize : 1));
+                const baseSrv = servingSize > 0 ? servingSize : 1;
+                const u = parsed.unit;
+                const mult = Math.max(
+                    0.01,
+                    u && (u.kind === 'weight' || u.kind === 'volume') && servingQty > 0
+                        ? ((parsed.qty ?? 1) * u.mult) / servingQty
+                        : parsed.qty ?? 1
+                );
+                amt = Math.max(0.01, Math.round(mult * baseSrv * 100) / 100);
                 unitLabel =
-                    amt === 1 && servingUnit === 'serving'
+                    Math.abs(amt - 1) < Number.EPSILON && servingUnit === 'serving'
                         ? '1 serving'
                         : servingUnit === 'serving'
                           ? `${formatAmount(amt)} servings`
@@ -2837,8 +2924,39 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     }
                     return fallback;
                 };
-                if (u && (u.kind === 'weight' || u.kind === 'volume')) {
+                if (u && u.kind === 'weight') {
                     grams = qty * u.mult;
+                } else if (u && u.kind === 'volume') {
+                    const ml = qty * u.mult;
+                    if (servingUnit.toLowerCase() === 'ml') {
+                        grams = ml;
+                    } else {
+                        const nm = String(matchedFood.name || '').toLowerCase();
+                        const density =
+                            (nm.includes('oil') || nm.includes('ghee')) &&
+                            !nm.includes('boiled') &&
+                            !nm.includes('broiled') &&
+                            !nm.includes('oily')
+                                ? 0.916
+                                : nm.includes('honey') ||
+                                    nm.includes('syrup') ||
+                                    nm.includes('molasses') ||
+                                    nm.includes('condensed milk')
+                                  ? 1.4
+                                  : nm.includes('flour') ||
+                                      nm.includes('oat') ||
+                                      nm.includes('sugar') ||
+                                      nm.includes('cocoa') ||
+                                      nm.includes('whey') ||
+                                      nm.includes('protein powder') ||
+                                      nm.includes('peanut butter') ||
+                                      nm.includes('almond butter') ||
+                                      nm.includes('nut butter') ||
+                                      nm.includes('tahini')
+                                    ? smartCupGrams(matchedFood) / 240
+                                    : 1;
+                        grams = ml * density;
+                    }
                 } else if (u && u.kind === 'tbsp') {
                     grams = qty * fromLabel(['tbsp', 'tbs', 'tablespoon', 'tablespoons'], 15);
                 } else if (u && u.kind === 'tsp') {
@@ -2917,8 +3035,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
     };
 
     const estimateBmr = (sex: string, age: number, heightFt: number, heightIn: number, weightKg: number): number => {
-        const cm = (Number(heightFt) * 12 + Number(heightIn)) * 2.54;
-        return 10 * Number(weightKg) + 6.25 * cm - 5 * Number(age) + (String(sex ?? 'male') === 'male' ? 5 : -161);
+        const hFt = Number.isFinite(Number(heightFt)) ? Number(heightFt) : 0;
+        const hIn = Number.isFinite(Number(heightIn)) ? Number(heightIn) : 0;
+        const wKg = Number.isFinite(Number(weightKg)) ? Math.max(0, Number(weightKg)) : 0;
+        const a = Number.isFinite(Number(age)) ? Math.max(0, Number(age)) : 0;
+        const cm = (hFt * 12 + hIn) * 2.54;
+        const sexOff = String(sex ?? 'male').trim().toLowerCase() === 'male' ? 5 : -161;
+        return Math.max(0, 10 * wKg + 6.25 * cm - 5 * a + sexOff);
     };
 
     const EX_METS: Record<string, number> = {
@@ -2935,9 +3058,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
         Elliptical: 5.0,
         'Stair climber': 8.8,
         'Rowing machine': 7.0,
-        'Jump rope': 11.0,
+        'Jump rope': 11.8,
         Hiking: 6.0,
-        'Strength training': 5.0,
+        'Strength training': 3.5,
         'Heavy weightlifting': 6.0,
         HIIT: 8.0,
         'Circuit training': 7.5,
@@ -2972,9 +3095,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
         'Housework / Cleaning': 3.3
     };
     const estimateExerciseKcal = (type: string, minutes: number, weightKg: number): number => {
+        const mins = Number(minutes);
+        const wKg = Number(weightKg);
+        if (!Number.isFinite(mins) || !Number.isFinite(wKg) || mins <= 0 || wKg <= 0) return 0;
         const t = String(type ?? '');
-        const met = Object.prototype.hasOwnProperty.call(EX_METS, t) ? EX_METS[t] : 5;
-        const v = met * Number(weightKg) * (Number(minutes) / 60);
+        const met = Object.prototype.hasOwnProperty.call(EX_METS, t) ? EX_METS[t] : 5.0;
+        // ACSM Net Active Energy Expenditure: (MET - 1.0) * 3.5 * kg / 200 * minutes
+        const v = Math.max(0, met - 1.0) * 3.5 * wKg / 200.0 * mins;
         return Number.isFinite(v) ? Math.round(v) : 0;
     };
 
@@ -3004,11 +3131,12 @@ function createMacroFlowJsFallback(): RustWasmApi {
     };
 
     const computeMacrosForCaloriesJs = (caloriesIn: number, weightLbsIn: number, heightCmIn: number, dietStyleRaw: unknown) => {
-        const calories = Math.max(0, Math.trunc(caloriesIn));
+        const calories = Math.max(0, Math.trunc(Number.isFinite(caloriesIn) ? caloriesIn : 0));
         const calF = calories;
-        const wLbs = Math.max(0, weightLbsIn);
+        const wLbs = Number.isFinite(weightLbsIn) ? Math.max(0, weightLbsIn) : 0;
+        const hCm = Number.isFinite(heightCmIn) ? heightCmIn : 0;
         const style = normalizeDietStyleJs(dietStyleRaw);
-        const refLbs = heightCmIn > 0 ? Math.pow(heightCmIn / 100, 2) * 23.5 * LB_PER_KG : wLbs;
+        const refLbs = hCm > 0 ? Math.pow(hCm / 100, 2) * 23.5 * LB_PER_KG : wLbs;
         let protein = 0, fats = 0, carbs = 0;
         if (style === 'balanced') {
             protein = Math.round(wLbs * 1.0);
@@ -3054,7 +3182,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
             }
             carbs = Math.floor(Math.max(0, calories - 4 * protein - 9 * fats) / 4);
         }
-        const fiber = Math.round((calF / 1000) * 14);
+        const fiber = Math.max(0, Math.min(carbs, Math.round((calF / 1000) * 14)));
         return {
             calories,
             protein,
@@ -3071,14 +3199,14 @@ function createMacroFlowJsFallback(): RustWasmApi {
     const computeTargets = (input: TargetCalculationInput): TargetCalculationOutput => {
         const inp = asObj(input);
         const sex = typeof inp.sex === 'string' ? inp.sex : 'male';
-        const age = valToF64(inp.age) ?? 30;
-        const heightCm = valToF64(inp.heightCm) ?? 178;
-        const weightLbs = valToF64(inp.weightLbs) ?? 175;
-        const activity = typeof inp.activity === 'string' ? inp.activity : 'moderate';
+        const age = Math.max(0, valToF64(inp.age) ?? 30);
+        const heightCm = Math.max(0, valToF64(inp.heightCm) ?? 178);
+        const weightLbs = Math.max(0, valToF64(inp.weightLbs) ?? 175);
+        const activity = typeof inp.activity === 'string' ? inp.activity.trim().toLowerCase() : 'moderate';
         const goal = typeof inp.goal === 'string' ? inp.goal : 'maintenance';
         const dietStyle = typeof inp.dietStyle === 'string' ? inp.dietStyle : 'balanced';
         const weightKg = weightLbs / LB_PER_KG;
-        const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161);
+        const bmr = Math.max(0, 10 * weightKg + 6.25 * heightCm - 5 * age + (sex.trim().toLowerCase() === 'male' ? 5 : -161));
         const actMap: Record<string, number> = { sedentary: 1.2, light: 1.375, moderate: 1.55, very: 1.725, extreme: 1.9 };
         const tdee = bmr * (actMap[activity] ?? 1.55);
         const calories = Math.round(tdee * goalCalorieMultiplierJs(goal));
@@ -3712,14 +3840,14 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const maintIn = valToF64(inp.maintenanceCalories);
             const fallbackRefeed = Math.round(baseCal * 1.2);
             const targetCal = Math.max(baseCal, maintIn !== null && maintIn > 0 ? Math.max(baseCal, Math.round(maintIn)) : fallbackRefeed);
-            const protein = baseP;
+            const protein = Math.min(baseP, Math.max(0, Math.floor(targetCal / 4)));
             const minSafeFat = Math.min(baseF, 35);
             let fats = Math.min(baseF, Math.max(minSafeFat, Math.round(baseF * 0.88)));
             if (4 * protein + 9 * fats > targetCal) {
                 fats = Math.max(0, Math.floor(Math.max(0, targetCal - 4 * protein) / 9));
             }
             const carbs = Math.max(0, Math.round((targetCal - protein * 4 - fats * 9) / 4));
-            const fiber = baseCal > 0 ? Math.round(baseFib * (targetCal / baseCal)) : baseFib;
+            const fiber = Math.max(0, Math.min(carbs, baseCal > 0 ? Math.round(baseFib * (targetCal / baseCal)) : baseFib));
             return {
                 dayType: 'refeed',
                 trainingDaysPerWeek: tDays,
@@ -3766,14 +3894,18 @@ function createMacroFlowJsFallback(): RustWasmApi {
         }
 
         const targetCal = dayType === 'training' ? trainCal : restCal;
-        const protein = baseP;
+        const protein = Math.min(baseP, Math.max(0, Math.floor(targetCal / 4)));
         const minSafeFat = Math.min(baseF, 20);
-        let fats = Math.max(minSafeFat, Math.round(baseF * 0.94));
+        const trainF = Math.max(minSafeFat, Math.round(baseF * 0.94));
+        let fats =
+            dayType === 'training'
+                ? trainF
+                : Math.max(minSafeFat, Math.round((7 * baseF - tDays * trainF) / rDays));
         if (4 * protein + 9 * fats > targetCal) {
             fats = Math.max(0, Math.floor(Math.max(0, targetCal - 4 * protein) / 9));
         }
         const carbs = Math.max(0, Math.round((targetCal - protein * 4 - fats * 9) / 4));
-        const fiber = baseCal > 0 ? Math.round(baseFib * (targetCal / baseCal)) : baseFib;
+        const fiber = Math.max(0, Math.min(carbs, baseCal > 0 ? Math.round(baseFib * (targetCal / baseCal)) : baseFib));
         return {
             dayType,
             trainingDaysPerWeek: tDays,
@@ -3813,6 +3945,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
         const isBulking = diffKg > 0.05;
 
         const tdStr = typeof inp.targetDate === 'string' ? inp.targetDate.trim() : '';
+        const alignedFallbackWeeklyKg = (): number => {
+            const pctIn = valToF64(inp.weeklyRatePct) ?? (isCutting ? -0.5 : 0.25);
+            const aligned = isCutting
+                ? -Math.max(0.1, Math.min(1.25, Math.abs(pctIn)))
+                : Math.max(0.1, Math.min(0.75, Math.abs(pctIn)));
+            return curKg * (aligned / 100);
+        };
         let rawWeeklyKg = 0;
         if (isCutting || isBulking) {
             if (tdStr) {
@@ -3821,15 +3960,10 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     const spanDays = Math.max(7, tdDays - todayDays);
                     rawWeeklyKg = diffKg / (spanDays / 7);
                 } else {
-                    const pct = valToF64(inp.weeklyRatePct) ?? (isCutting ? -0.5 : 0.25);
-                    rawWeeklyKg = curKg * (pct / 100);
+                    rawWeeklyKg = alignedFallbackWeeklyKg();
                 }
             } else {
-                const pctIn = valToF64(inp.weeklyRatePct) ?? (isCutting ? -0.5 : 0.25);
-                const aligned = isCutting
-                    ? -Math.max(0.1, Math.min(1.25, Math.abs(pctIn)))
-                    : Math.max(0.1, Math.min(0.75, Math.abs(pctIn)));
-                rawWeeklyKg = curKg * (aligned / 100);
+                rawWeeklyKg = alignedFallbackWeeklyKg();
             }
         }
 
@@ -3838,7 +3972,10 @@ function createMacroFlowJsFallback(): RustWasmApi {
         const activeRefeedDays = isCutting ? refeedDays : 0;
         const dietDays = Math.max(1, 7 - activeRefeedDays);
         let dietDayCalF = activeRefeedDays > 0 ? tdee + (rawDailyDelta * 7) / dietDays : tdee + rawDailyDelta;
-        if (dietDayCalF < floorKcal) {
+        if (isCutting && tdee <= floorKcal) {
+            dietDayCalF = tdee;
+            warning = `Estimated TDEE (${Math.round(tdee)} kcal/day) is at or below the safe minimum (${floorKcal} kcal/day) — maintain intake and build activity instead of cutting deeper.`;
+        } else if (dietDayCalF < floorKcal) {
             dietDayCalF = floorKcal;
             warning = `Clamped at safe minimum (${floorKcal} kcal/day) — consider a longer timeline or fewer refeed days.`;
         }
@@ -3903,6 +4040,8 @@ function createMacroFlowJsFallback(): RustWasmApi {
             carbs: macros.carbs,
             fats: macros.fats,
             fiber: macros.fiber,
+            sugarMax: macros.sugarMax,
+            saturatedFatMax: macros.saturatedFatMax,
             weeklyRateKg: round2(rawWeeklyKg),
             weeklyRatePct: round2(effectiveRatePct),
             totalWeeks,
@@ -4308,9 +4447,9 @@ function createMacroFlowJsFallback(): RustWasmApi {
             if (k === 'steps') { days[dk].steps = Math.round(val); }
             else if (k === 'active') { days[dk].active = Math.round(val); days[dk].calories = Math.round(val); }
             else if (k === 'resting') { days[dk].resting = Math.round(val); }
-            else if (k === 'weight') { days[dk].weight = (/lb/i.test(rawVal) || secLb) ? round1(val / 2.20462) : round1(val); }
+            else if (k === 'weight') { days[dk].weight = (/lb/i.test(rawVal) || secLb) ? round1(val / LB_PER_KG) : round1(val); }
             else if (k === 'bodyfat') { days[dk].bodyFat = val <= 1 ? round1(val * 100) : round1(val); }
-            else if (k === 'water') { days[dk].waterMl = Math.round(/oz/i.test(rawVal) ? val * 29.5735 : /\bl\b/i.test(rawVal) ? val * 1000 : val); }
+            else if (k === 'water') { days[dk].waterMl = Math.round(/oz/i.test(rawVal) ? val * 29.5735295625 : /\bl\b/i.test(rawVal) ? val * 1000 : val); }
             else return false;
             parsed++;
             return true;
@@ -4397,46 +4536,109 @@ function createMacroFlowJsFallback(): RustWasmApi {
         return null;
     };
 
-    const computeOffMicrosFallback = (nutriments: Record<string, unknown> | null | undefined): MicronutrientMap => {
+    const OFF_MCG_UNITS = new Set([
+        'µg', '\u03bcg', 'mcg', 'ug', 'µg dfe', 'mcg dfe', 'µg rae', 'mcg rae', 'ug rae', 'µg re', 'mcg re'
+    ]);
+    const OFF_MG_UNITS = new Set(['mg', 'mg ne', 'mg ate']);
+
+    const resolveOffMicroEntryFallback = (
+        n: Record<string, unknown>,
+        key: string,
+        servingQty: number,
+        mult: number,
+        scale100g: number
+    ): [number, string] | null => {
+        const raw100 = parseOffNum(n[`${key}_100g`]);
+        const rawSrv = parseOffNum(n[`${key}_serving`]);
+        const rawVal = parseOffNum(n[`${key}_value`]);
+        const rawUnit = valToStr(n[`${key}_unit`]);
+
+        let valPer100: number;
+        let baseForRatio: number;
+        if (raw100 !== null) {
+            baseForRatio = Math.max(0, raw100);
+            valPer100 = baseForRatio * scale100g;
+        } else if (servingQty > 0 && rawSrv !== null) {
+            baseForRatio = Math.max(0, rawSrv);
+            valPer100 = (baseForRatio * 100) / servingQty;
+        } else {
+            return null;
+        }
+
+        const u = rawUnit.trim().toLowerCase();
+        const isMcgU = OFF_MCG_UNITS.has(u);
+        const isMgU = OFF_MG_UNITS.has(u);
+
+        let effectiveUnit = rawUnit;
+        if (rawVal !== null && rawVal > 0) {
+            const ratio100 = baseForRatio > 0 ? rawVal / baseForRatio : 0;
+            const ratioSrv = rawSrv !== null && rawSrv > 0 ? rawVal / rawSrv : 0;
+            if (isMgU && ((ratio100 >= 500 && ratio100 <= 2000) || (ratioSrv >= 500 && ratioSrv <= 2000))) {
+                effectiveUnit = 'g';
+            } else if (isMcgU && ((ratio100 >= 5e5 && ratio100 <= 2e6) || (ratioSrv >= 5e5 && ratioSrv <= 2e6))) {
+                effectiveUnit = 'g';
+            } else if (
+                (u.includes('%') || u.includes('dv')) &&
+                ((baseForRatio > 0 && baseForRatio / rawVal < 0.01) || (rawSrv !== null && rawSrv > 0 && rawSrv / rawVal < 0.01))
+            ) {
+                effectiveUnit = 'g';
+            }
+        } else if (isMcgU && baseForRatio > 0 && baseForRatio < 1e-4) {
+            effectiveUnit = 'g';
+        }
+
+        return [valPer100 * mult, effectiveUnit];
+    };
+
+    const computeOffMicrosWithServingFallback = (
+        nutriments: Record<string, unknown> | null | undefined,
+        servingQty = 0,
+        scale100g = 1
+    ): MicronutrientMap => {
         const n = asObj(nutriments);
-        const offNum = (k: string): number | null => parseOffNum(n[k]);
         const micros: MicronutrientMap = {};
         for (const spec of MACROFLOW_FALLBACK_DATA.micronutrients || []) {
             const mId = spec.id;
             const targetMcg = String(spec.unit || '').startsWith('mcg');
             const ok = OFF_MICRO_KEYS_FB[mId];
-            let rawVal: number | null = ok ? offNum(`${ok}_100g`) : null;
-            let srcUnit = ok ? valToStr(n[`${ok}_unit`]) : '';
-            if (rawVal === null && mId === 'niacin') {
-                rawVal = offNum('vitamin-b3_100g');
-                srcUnit = valToStr(n['vitamin-b3_unit']);
+            let resolved = ok ? resolveOffMicroEntryFallback(n, ok, servingQty, 1, scale100g) : null;
+            if (!resolved && mId === 'niacin') {
+                resolved = resolveOffMicroEntryFallback(n, 'vitamin-b3', servingQty, 1, scale100g);
             }
-            if (rawVal === null && mId === 'sodium') {
-                const salt = offNum('salt_100g');
-                if (salt !== null) {
-                    rawVal = salt * 0.4;
-                    srcUnit = valToStr(n.salt_unit);
-                }
+            if (!resolved && mId === 'folate') {
+                resolved =
+                    resolveOffMicroEntryFallback(n, 'folates', servingQty, 1, scale100g) ||
+                    resolveOffMicroEntryFallback(n, 'folic-acid', servingQty, 1.7, scale100g);
             }
-            if (rawVal !== null) {
+            if (!resolved && mId === 'sodium') {
+                resolved = resolveOffMicroEntryFallback(n, 'salt', servingQty, 0.4, scale100g);
+            }
+            if (resolved) {
+                const [rawVal, srcUnit] = resolved;
+                const cleanRaw = Math.max(0, rawVal);
                 const u = srcUnit.trim().toLowerCase();
                 let scaled: number;
-                if (['µg', '\u03bcg', 'mcg', 'ug', 'µg dfe', 'mcg dfe'].includes(u)) {
-                    scaled = targetMcg ? rawVal : rawVal * 1e-3;
-                } else if (u === 'mg') {
-                    scaled = targetMcg ? rawVal * 1e3 : rawVal;
+                if (u.includes('%') || u.includes('dv')) {
+                    scaled = 0;
+                } else if (OFF_MCG_UNITS.has(u)) {
+                    scaled = targetMcg ? cleanRaw : cleanRaw * 1e-3;
+                } else if (OFF_MG_UNITS.has(u)) {
+                    scaled = targetMcg ? cleanRaw * 1e3 : cleanRaw;
                 } else if (u === 'iu') {
-                    scaled = mId === 'vitd' ? rawVal * 0.025 : mId === 'vita' ? rawVal * 0.3 : mId === 'vite' ? rawVal * 0.67 : rawVal;
+                    scaled = mId === 'vitd' ? cleanRaw * 0.025 : mId === 'vita' ? cleanRaw * 0.3 : mId === 'vite' ? cleanRaw * 0.67 : cleanRaw;
                 } else {
-                    scaled = targetMcg ? rawVal * 1e6 : rawVal * 1e3;
+                    scaled = targetMcg ? cleanRaw * 1e6 : cleanRaw * 1e3;
                 }
-                micros[mId] = Math.round(scaled * 1000) / 1000;
+                micros[mId] = Math.max(0, Math.round(scaled * 1000) / 1000);
             } else {
                 micros[mId] = 0;
             }
         }
         return micros;
     };
+
+    const computeOffMicrosFallback = (nutriments: Record<string, unknown> | null | undefined): MicronutrientMap =>
+        computeOffMicrosWithServingFallback(nutriments, 0, 1);
 
     const convertExplicitServingUnitFallback = (
         qty: number,
@@ -4445,14 +4647,16 @@ function createMacroFlowJsFallback(): RustWasmApi {
         if (!Number.isFinite(qty) || qty <= 0) return null;
         const cleaned = rawUnit.trim().toLowerCase().replace(/[^a-z]+/g, '');
         if (['g', 'gm', 'gms', 'gram', 'grams', 'grm'].includes(cleaned)) return [qty, 'g', false];
+        if (['kg', 'kgs', 'kilogram', 'kilograms'].includes(cleaned)) return [round1(qty * 1000), 'g', true];
         if (['ml', 'mls', 'mlt', 'millilitre', 'millilitres', 'milliliter', 'milliliters'].includes(cleaned)) {
             return [qty, 'ml', false];
         }
         if (cleaned === 'cl') return [round1(qty * 10), 'ml', true];
+        if (['dl', 'deciliter', 'deciliters', 'decilitre', 'decilitres'].includes(cleaned)) return [round1(qty * 100), 'ml', true];
         if (['l', 'liter', 'liters', 'litre', 'litres'].includes(cleaned)) return [round1(qty * 1000), 'ml', true];
-        if (['oz', 'ounce', 'ounces', 'onz'].includes(cleaned)) return [round1(qty * 28.3495), 'g', true];
-        if (['floz', 'fluidounce', 'fluidounces', 'foz'].includes(cleaned)) return [round1(qty * 29.5735), 'ml', true];
-        if (['lb', 'lbs', 'pound', 'pounds'].includes(cleaned)) return [round1(qty * 453.592), 'g', true];
+        if (['oz', 'ounce', 'ounces', 'onz'].includes(cleaned)) return [round1(qty * 28.349523125), 'g', true];
+        if (['floz', 'fluidounce', 'fluidounces', 'foz'].includes(cleaned)) return [round1(qty * 29.5735295625), 'ml', true];
+        if (['lb', 'lbs', 'pound', 'pounds'].includes(cleaned)) return [round1(qty * 453.59237), 'g', true];
         if (['tbsp', 'tbs', 'tablespoon', 'tablespoons'].includes(cleaned)) return [round1(qty * 15), 'g', true];
         if (['tsp', 'teaspoon', 'teaspoons'].includes(cleaned)) return [round1(qty * 5), 'g', true];
         if (['cup', 'cups'].includes(cleaned)) return [round1(qty * 240), 'ml', true];
@@ -4767,12 +4971,12 @@ function createMacroFlowJsFallback(): RustWasmApi {
 
             const id = toStr(srcMap.id) || String(fallbackId || '');
             const name = toStr(srcMap.name) || 'Custom Food';
-            const calories = Math.round(valToF64(lookupCi(srcMap, ['calories', 'kcal', 'energy'])) ?? 0);
-            const protein = round1(valToF64(lookupCi(srcMap, ['protein', 'proteins'])) ?? 0);
+            const calories = Math.round(Math.max(0, valToF64(lookupCi(srcMap, ['calories', 'kcal', 'energy'])) ?? 0));
+            const protein = round1(Math.max(0, valToF64(lookupCi(srcMap, ['protein', 'proteins'])) ?? 0));
             const carbs = round1(
-                valToF64(lookupCi(srcMap, ['carbs', 'carbohydrates', 'total carbohydrate', 'total carbs'])) ?? 0
+                Math.max(0, valToF64(lookupCi(srcMap, ['carbs', 'carbohydrates', 'total carbohydrate', 'total carbs'])) ?? 0)
             );
-            const fats = round1(valToF64(lookupCi(srcMap, ['fats', 'fat', 'total fat'])) ?? 0);
+            const fats = round1(Math.max(0, valToF64(lookupCi(srcMap, ['fats', 'fat', 'total fat'])) ?? 0));
             const fiber = round1(
                 findSecondary(['fiber', 'dietary fiber', 'dietary_fiber', 'dietary-fiber', 'fibre', 'fiberg'])
             );
@@ -4838,7 +5042,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 for (const [key, aliases] of microAliasMap) {
                     const rawVal = lookupCi(sMicros, aliases);
                     if (rawVal !== undefined) {
-                        micros[key] = valToF64(rawVal) ?? 0;
+                        micros[key] = Math.max(0, valToF64(rawVal) ?? 0);
                     }
                 }
             }
@@ -4916,16 +5120,71 @@ function createMacroFlowJsFallback(): RustWasmApi {
             }
             const scale = size / 100;
             const store = valToStr(obj.brandOwner) || 'USDA FDC';
+            const descLower = valToStr(obj.description).toLowerCase();
+            const isPlantCarotenoid = (): boolean => {
+                const animalOrFortified = [
+                    'milk', 'cheese', 'butter', 'cream', 'egg', 'beef', 'pork', 'chicken', 'turkey', 'fish',
+                    'salmon', 'tuna', 'liver', 'yogurt', 'whey', 'cereal', 'fortified', 'margarine'
+                ];
+                if (animalOrFortified.some(w => descLower.includes(w))) return false;
+                const plantProduce = [
+                    'carrot', 'spinach', 'kale', 'sweet potato', 'pumpkin', 'squash', 'yam', 'broccoli',
+                    'lettuce', 'greens', 'chard', 'collard', 'apricot', 'mango', 'papaya', 'cantaloupe',
+                    'melon', 'tomato', 'red pepper', 'bell pepper', 'pea', 'lentil', 'bean', 'corn',
+                    'avocado', 'banana', 'apple', 'orange', 'berry', 'peach', 'plum', 'parsley', 'cilantro',
+                    'basil', 'beet', 'cabbage', 'cauliflower', 'zucchini', 'cucumber'
+                ];
+                return plantProduce.some(w => descLower.includes(w));
+            };
             const vitaRae = lookupNutrient(1106);
-            const vitaIu = lookupNutrient(1104);
-            const vita = vitaRae !== null ? vitaRae * scale : vitaIu !== null ? vitaIu * 0.3 * scale : 0;
+            let vita = 0;
+            if (vitaRae !== null) {
+                vita = Math.max(0, vitaRae) * scale;
+            } else {
+                const ret = lookupNutrient(1105);
+                const bcar = lookupNutrient(1107);
+                const acar = lookupNutrient(1108);
+                const bcryp = lookupNutrient(1120);
+                if (ret !== null || bcar !== null || acar !== null || bcryp !== null) {
+                    const raeCalc =
+                        Math.max(0, ret ?? 0) +
+                        Math.max(0, bcar ?? 0) / 12 +
+                        (Math.max(0, acar ?? 0) + Math.max(0, bcryp ?? 0)) / 24;
+                    vita = raeCalc * scale;
+                } else {
+                    const vitaIu = lookupNutrient(1104);
+                    if (vitaIu !== null) {
+                        vita = Math.max(0, vitaIu) * (isPlantCarotenoid() ? 0.05 : 0.3) * scale;
+                    }
+                }
+            }
             const vitdMcg = lookupNutrient(1114);
             const vitdIu = lookupNutrient(1110);
-            const vitd = vitdMcg !== null ? vitdMcg * scale : vitdIu !== null ? vitdIu * 0.025 * scale : 0;
+            const vitd =
+                vitdMcg !== null
+                    ? Math.max(0, vitdMcg) * scale
+                    : vitdIu !== null
+                      ? Math.max(0, vitdIu) * 0.025 * scale
+                      : 0;
+            const folateDfe = lookupNutrient(1190);
+            let folate = 0;
+            if (folateDfe !== null) {
+                folate = Math.max(0, folateDfe) * scale;
+            } else {
+                const fa = Math.max(0, lookupNutrient(1186) ?? 0);
+                const ff = Math.max(0, lookupNutrient(1187) ?? 0);
+                if (fa > 0 || ff > 0) {
+                    folate = (1.7 * fa + ff) * scale;
+                } else {
+                    const totF = lookupNutrient(1177);
+                    if (totF !== null) folate = Math.max(0, totF) * scale;
+                }
+            }
             const p100 = Math.max(0, findNutrient([1003]));
             const c100 = Math.max(0, findNutrient([1005]));
             const f100 = Math.max(0, findNutrient([1004]));
             const fib100 = Math.max(0, findNutrient([1079]));
+            const alc100 = Math.max(0, findNutrient([1018]));
             const rawSug100 = Math.max(0, findNutrient([2000, 1063]));
             const sug100 = rawSug100 > c100 + 0.5 ? c100 : rawSug100;
             const addSugCap = sug100 > 0 ? sug100 : c100;
@@ -4933,23 +5192,25 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const addSug100 = rawAddSug100 > addSugCap + 0.5 ? addSugCap : rawAddSug100;
             const rawSat100 = Math.max(0, findNutrient([1258]));
             const sat100 = rawSat100 > f100 + 0.5 ? f100 : rawSat100;
-            const descLower = valToStr(obj.description).toLowerCase();
             const na100 = sanitizeSodiumPer100Fallback(descLower, Math.max(0, findNutrient([1093])));
-            let kcalServing = findNutrient([1008, 2047, 2048]) * scale;
-            if (kcalServing <= 0.5 && (p100 > 0 || c100 > 0 || f100 > 0)) {
+            const kcal100Direct = Math.max(0, findNutrient([1008, 2048, 2047]));
+            const kjRaw = kcal100Direct <= 0.5 ? lookupNutrient(1062) : null;
+            const kcal100Kj = kjRaw !== null && kjRaw > 0 ? kjRaw / 4.184 : 0;
+            let kcalServing = (kcal100Direct > 0.5 ? kcal100Direct : kcal100Kj) * scale;
+            if (kcalServing <= 0.5 && (p100 > 0 || c100 > 0 || f100 > 0 || alc100 > 0)) {
                 const ln = asObj(obj.labelNutrients);
-                const lnCal = valToF64(asObj(ln.calories).value);
+                const lnCal = rawSize > 0 ? valToF64(asObj(ln.calories).value) : null;
                 if (lnCal !== null && lnCal > 0.5) {
                     kcalServing = lnCal;
                 } else {
-                    const atw100 = 4 * p100 + 4 * Math.max(0, c100 - fib100) + 2 * fib100 + 9 * f100;
+                    const atw100 = 4 * p100 + 4 * Math.max(0, c100 - fib100) + 2 * fib100 + 9 * f100 + 7 * alc100;
                     if (atw100 >= 15) kcalServing = atw100 * scale;
                 }
             }
             return api.normalizeNutritionObject(
                 {
                     name: obj.description ?? null,
-                    calories: Math.round(kcalServing),
+                    calories: Math.round(Math.max(0, kcalServing)),
                     protein: round1(p100 * scale),
                     carbs: round1(c100 * scale),
                     fats: round1(f100 * scale),
@@ -4964,31 +5225,31 @@ function createMacroFlowJsFallback(): RustWasmApi {
                     barcode: valToStr(obj.gtinUpc),
                     micros: {
                         vita,
-                        vitc: findNutrient([1162]) * scale,
+                        vitc: Math.max(0, findNutrient([1162])) * scale,
                         vitd,
-                        vite: findNutrient([1109]) * scale,
-                        vitk: findNutrient([1185]) * scale,
-                        thiamin: findNutrient([1165]) * scale,
-                        riboflavin: findNutrient([1166]) * scale,
-                        niacin: findNutrient([1167]) * scale,
-                        pantothenic: findNutrient([1170]) * scale,
-                        vitb6: findNutrient([1175]) * scale,
-                        biotin: findNutrient([1176]) * scale,
-                        folate: findNutrient([1186, 1187]) * scale,
-                        vitb12: findNutrient([1178]) * scale,
-                        calcium: findNutrient([1087]) * scale,
-                        iron: findNutrient([1089]) * scale,
-                        magnesium: findNutrient([1090]) * scale,
-                        phosphorus: findNutrient([1091]) * scale,
-                        potassium: findNutrient([1092]) * scale,
-                        sodium: na100 * scale,
-                        zinc: findNutrient([1095]) * scale,
-                        selenium: findNutrient([1103]) * scale,
-                        copper: findNutrient([1098]) * scale,
-                        manganese: findNutrient([1101]) * scale,
-                        iodine: findNutrient([1100]) * scale,
-                        chromium: findNutrient([1096]) * scale,
-                        molybdenum: findNutrient([1102]) * scale
+                        vite: Math.max(0, findNutrient([1109])) * scale,
+                        vitk: Math.max(0, findNutrient([1185])) * scale,
+                        thiamin: Math.max(0, findNutrient([1165])) * scale,
+                        riboflavin: Math.max(0, findNutrient([1166])) * scale,
+                        niacin: Math.max(0, findNutrient([1167])) * scale,
+                        pantothenic: Math.max(0, findNutrient([1170])) * scale,
+                        vitb6: Math.max(0, findNutrient([1175])) * scale,
+                        biotin: Math.max(0, findNutrient([1176])) * scale,
+                        folate,
+                        vitb12: Math.max(0, findNutrient([1178])) * scale,
+                        calcium: Math.max(0, findNutrient([1087])) * scale,
+                        iron: Math.max(0, findNutrient([1089])) * scale,
+                        magnesium: Math.max(0, findNutrient([1090])) * scale,
+                        phosphorus: Math.max(0, findNutrient([1091])) * scale,
+                        potassium: Math.max(0, findNutrient([1092])) * scale,
+                        sodium: Math.max(0, na100) * scale,
+                        zinc: Math.max(0, findNutrient([1095])) * scale,
+                        selenium: Math.max(0, findNutrient([1103])) * scale,
+                        copper: Math.max(0, findNutrient([1098])) * scale,
+                        manganese: Math.max(0, findNutrient([1101])) * scale,
+                        iodine: Math.max(0, findNutrient([1100])) * scale,
+                        chromium: Math.max(0, findNutrient([1096])) * scale,
+                        molybdenum: Math.max(0, findNutrient([1102])) * scale
                     }
                 },
                 id
@@ -5039,7 +5300,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 if (oi >= 0 && ci > oi + 1) slices.push(tr.slice(oi + 1, ci));
                 slices.push(tr);
                 for (const sl of slices) {
-                    const re = /(?:^|[^a-zA-Z])(\d+(?:[.,]\d+)?)\s*(fl\.?\s*(?:oz|ounces?)|fluid\s+(?:oz|ounces?)|floz|ml|mls|millilitres?|milliliters?|cl|litres?|liters?|l|gms?|grams?|g|ounces?|oz)(?![a-zA-Z])/gi;
+                    const re = /(?:^|[^a-zA-Z])(\d+(?:[.,]\d+)?)\s*(fl\.?\s*(?:oz|ounces?)|fluid\s+(?:oz|ounces?)|floz|ml|mls|millilitres?|milliliters?|cl|dl|decilitres?|deciliters?|litres?|liters?|l|kg|kgs|kilograms?|gms?|grams?|g|ounces?|oz)(?![a-zA-Z])/gi;
                     let m: RegExpExecArray | null;
                     while ((m = re.exec(sl)) !== null) {
                         const rawVal = Number(m[1].replace(',', '.'));
@@ -5047,16 +5308,20 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         let mult = 1;
                         let u: 'g' | 'ml' = 'g';
                         let shouldRound = false;
-                        if (uw === 'ml' || uw === 'mls' || uw.startsWith('millil')) {
+                        if (uw === 'kg' || uw === 'kgs' || uw.startsWith('kilogram')) {
+                            mult = 1000; u = 'g'; shouldRound = true;
+                        } else if (uw === 'ml' || uw === 'mls' || uw.startsWith('millil')) {
                             u = 'ml';
                         } else if (uw === 'cl') {
                             mult = 10; u = 'ml'; shouldRound = true;
+                        } else if (uw === 'dl' || uw.startsWith('decil')) {
+                            mult = 100; u = 'ml'; shouldRound = true;
                         } else if (uw === 'l' || uw.startsWith('liter') || uw.startsWith('litre')) {
                             mult = 1000; u = 'ml'; shouldRound = true;
                         } else if (uw.startsWith('fl') || uw.startsWith('fluid')) {
-                            mult = 29.5735; u = 'ml'; shouldRound = true;
+                            mult = 29.5735295625; u = 'ml'; shouldRound = true;
                         } else if (uw === 'oz' || uw.startsWith('ounce')) {
-                            mult = 28.3495; u = 'g'; shouldRound = true;
+                            mult = 28.349523125; u = 'g'; shouldRound = true;
                         }
                         const v = shouldRound ? round1(rawVal * mult) : rawVal * mult;
                         if (Number.isFinite(v) && v >= 1 && v <= 1000) {
@@ -5191,19 +5456,35 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const rawSug = per100('sugars');
             const rawAddSug = per100('added-sugars');
             const rawSat = per100('saturated-fat');
+            const rawAlc = per100('alcohol');
 
-            const kcal100Direct = offNum('energy-kcal_100g');
-            const kcalSrvDirect = offNum('energy-kcal_serving');
+            const energyUnitIsKcal = valToStr(n.energy_unit).trim().toLowerCase() === 'kcal';
+            const energyToKcal = (val: number): number => (energyUnitIsKcal ? val : val / 4.184);
+
+            const rawKcal100 = offNum('energy-kcal_100g');
+            const kcal100Direct = rawKcal100 !== null && rawKcal100 >= 0 ? rawKcal100 : null;
+            const rawKcalSrv = offNum('energy-kcal_serving');
+            const kcalSrvDirect = rawKcalSrv !== null && rawKcalSrv >= 0 ? rawKcalSrv : null;
+            const rawKj100 = offNum('energy-kj_100g');
+            const kj100Kcal = rawKj100 !== null && rawKj100 > 0 ? rawKj100 / 4.184 : null;
+            const rawEnergy100 = offNum('energy_100g');
+            const energy100Kcal = rawEnergy100 !== null && rawEnergy100 >= 0 ? energyToKcal(rawEnergy100) : null;
 
             let kcal: number | null =
+                (kcal100Direct !== null && kcal100Direct > 0 ? kcal100Direct : null) ??
+                kj100Kcal ??
                 kcal100Direct ??
-                (offNum('energy-kj_100g') !== null ? offNum('energy-kj_100g')! / 4.184 : null) ??
-                (offNum('energy_100g') !== null ? offNum('energy_100g')! / 4.184 : null);
+                energy100Kcal;
             if (kcal === null && servingQty > 0) {
+                const rawKjSrv = offNum('energy-kj_serving');
+                const kjSrvKcal = rawKjSrv !== null && rawKjSrv > 0 ? rawKjSrv / 4.184 : null;
+                const rawEnergySrv = offNum('energy_serving');
+                const energySrvKcal = rawEnergySrv !== null && rawEnergySrv >= 0 ? energyToKcal(rawEnergySrv) : null;
                 const sk =
+                    (kcalSrvDirect !== null && kcalSrvDirect > 0 ? kcalSrvDirect : null) ??
+                    kjSrvKcal ??
                     kcalSrvDirect ??
-                    (offNum('energy-kj_serving') !== null ? offNum('energy-kj_serving')! / 4.184 : null) ??
-                    (offNum('energy_serving') !== null ? offNum('energy_serving')! / 4.184 : null);
+                    energySrvKcal;
                 if (sk !== null) kcal = (sk * 100) / servingQty;
             }
 
@@ -5214,35 +5495,43 @@ function createMacroFlowJsFallback(): RustWasmApi {
             let sugVal = Math.max(0, rawSug ?? 0);
             let addSugVal = Math.max(0, rawAddSug ?? 0);
             let satVal = Math.max(0, rawSat ?? 0);
+            const alcVal = Math.max(0, rawAlc ?? 0);
+            const alcKcal = alcVal * 0.789 * 7;
+            let microScale = 1;
 
             const hadExplicitKcal = kcal !== null;
-            if (kcal === null && (pVal > 0 || cVal > 0 || fVal > 0)) {
-                kcal = 4 * pVal + 4 * cVal + 9 * fVal;
+            if (kcal === null && (pVal > 0 || cVal > 0 || fVal > 0 || alcVal > 0)) {
+                kcal = 4 * pVal + 4 * cVal + 9 * fVal + alcKcal;
             }
 
             if (kcal !== null) {
                 let k = kcal;
-                const isAlc = isAlcoholProductNameFallback(nameLower);
+                const isAlc = isAlcoholProductNameFallback(nameLower) || alcVal > 0;
                 const isPoly = isPolyolOrSweetenerNameFallback(nameLower);
+                const maxMassSoft = unit === 'ml' ? 145 : 103;
+                const maxMassHard = unit === 'ml' ? 155 : 110;
 
                 let mass = pVal + cVal + fVal;
-                if (mass > 103 && fibVal > 0 && pVal + Math.max(0, cVal - fibVal) + fVal <= 102) {
-                    const reduce = Math.min(mass - 100, fibVal);
+                if (mass > maxMassSoft && fibVal > 0 && pVal + Math.max(0, cVal - fibVal) + fVal <= maxMassSoft - 1) {
+                    const reduce = Math.min(mass - (unit === 'ml' ? 140 : 100), fibVal);
                     cVal = Math.max(fibVal, cVal - reduce);
                     sugVal = Math.min(sugVal, cVal);
                     mass = pVal + cVal + fVal;
                 }
-                if (mass > 110) {
+                if (mass > maxMassHard) {
                     kcal = null;
                 } else {
-                    if (mass > 103) {
-                        const scaleM = 100 / mass;
+                    if (mass > maxMassSoft) {
+                        const targetMass = unit === 'ml' ? 140 : 100;
+                        const scaleM = targetMass / mass;
                         pVal *= scaleM;
                         cVal *= scaleM;
                         fVal *= scaleM;
-                        fibVal = Math.min(fibVal, cVal);
-                        sugVal = Math.min(sugVal, cVal);
-                        satVal = Math.min(satVal, fVal);
+                        fibVal *= scaleM;
+                        sugVal = Math.min(sugVal * scaleM, cVal);
+                        addSugVal *= scaleM;
+                        satVal = Math.min(satVal * scaleM, fVal);
+                        microScale *= scaleM;
                         mass = pVal + cVal + fVal;
                     }
 
@@ -5254,7 +5543,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         k > 20 &&
                         Math.abs(k - kcalSrvDirect) <= Math.max(k * 0.02, 1.5) &&
                         (k * 100) / servingQty <= 910 &&
-                        (mass * 100) / servingQty <= 104;
+                        (mass * 100) / servingQty <= maxMassSoft + 1;
 
                     let dryPerServingSig = false;
                     if (
@@ -5288,27 +5577,39 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         sugVal *= factor;
                         addSugVal *= factor;
                         satVal *= factor;
+                        microScale *= factor;
                         mass = pVal + cVal + fVal;
-                        if (mass > 100) {
-                            const sm = 100 / mass;
+                        if (mass > maxMassSoft) {
+                            const targetMass = unit === 'ml' ? 140 : 100;
+                            const sm = targetMass / mass;
                             pVal *= sm;
                             cVal *= sm;
                             fVal *= sm;
-                            mass = 100;
+                            fibVal *= sm;
+                            sugVal *= sm;
+                            addSugVal *= sm;
+                            satVal *= sm;
+                            microScale *= sm;
+                            mass = targetMass;
                         }
-                        fibVal = Math.min(fibVal, cVal);
+                        const atwUsChk = 4 * pVal + 4 * Math.max(0, cVal - fibVal) + 2 * fibVal + 9 * fVal;
+                        const atwEuChk = 4 * pVal + 4 * cVal + 2 * fibVal + 9 * fVal;
+                        if (fibVal > cVal && Math.abs(k - atwUsChk) <= Math.abs(k - atwEuChk)) {
+                            fibVal = cVal;
+                        }
                         sugVal = Math.min(sugVal, cVal);
                         satVal = Math.min(satVal, fVal);
                     }
 
                     const atwG = 4 * pVal + 4 * cVal + 9 * fVal;
+                    const atwInsol = 4 * pVal + 4 * Math.max(0, cVal - fibVal) + 9 * fVal;
                     const atwUs = 4 * pVal + 4 * Math.max(0, cVal - fibVal) + 2 * fibVal + 9 * fVal;
                     const atwEu = 4 * pVal + 4 * cVal + 2 * fibVal + 9 * fVal;
-                    const atwLo = Math.min(atwUs, atwG);
-                    const atwHi = Math.max(atwEu, atwG);
+                    const atwLo = Math.min(atwInsol, atwUs, atwG);
+                    const atwHi = Math.max(atwEu, atwG) + alcKcal;
 
                     if (hadExplicitKcal && k <= 0.5 && atwLo >= 20 && !isPoly) {
-                        k = atwUs;
+                        k = atwUs + alcKcal;
                     }
 
                     if (k > 905) {
@@ -5340,21 +5641,25 @@ function createMacroFlowJsFallback(): RustWasmApi {
                             let fixedMixed = false;
                             if (servingQty >= 10 && servingQty <= 80 && mass >= 2) {
                                 const factor = 100 / servingQty;
-                                if (mass * factor <= 102) {
+                                if (mass * factor <= maxMassSoft + 1) {
                                     const sp = pVal * factor;
                                     const sc = cVal * factor;
                                     const sf = fVal * factor;
                                     const sfib = fibVal * factor;
-                                    const slo = 4 * sp + 4 * Math.max(0, sc - sfib) + 2 * sfib + 9 * sf;
+                                    const slo = 4 * sp + 4 * Math.max(0, sc - sfib) + 9 * sf;
                                     const shi = 4 * sp + 4 * sc + 2 * sfib + 9 * sf;
                                     if (k >= slo * 0.85 && k <= shi * 1.15) {
                                         pVal = sp;
                                         cVal = sc;
                                         fVal = sf;
-                                        fibVal = Math.min(sfib, cVal);
+                                        fibVal =
+                                            sfib > cVal && Math.abs(k - (slo + 2 * sfib)) <= Math.abs(k - shi)
+                                                ? cVal
+                                                : sfib;
                                         sugVal = Math.min(sugVal * factor, cVal);
                                         addSugVal *= factor;
                                         satVal = Math.min(satVal * factor, fVal);
+                                        microScale *= factor;
                                         fixedMixed = true;
                                     }
                                 }
@@ -5422,7 +5727,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const addedSugar = round1(addSugVal);
             const saturatedFat = round1(satVal);
             const netCarbs = round1(Math.max(0, carbs - fiber));
-            const micros = computeOffMicrosFallback(n);
+            const micros = computeOffMicrosWithServingFallback(n, servingQty, microScale);
             if (typeof micros.sodium === 'number') {
                 const safeNa = sanitizeSodiumPer100Fallback(nameLower, micros.sodium);
                 if (Math.abs(safeNa - micros.sodium) > 1e-6) {
@@ -5498,22 +5803,45 @@ function createMacroFlowJsFallback(): RustWasmApi {
             const rawSize = num(r.servingSize);
             const size = rawSize > 0 ? rawSize : 100;
             const warnings: string[] = [];
+            const fibV = fiber ?? 0;
             const fromMacros = 4 * protein + 4 * carbs + 9 * fats;
+            const atwInsol = 4 * protein + 4 * Math.max(0, carbs - fibV) + 9 * fats;
+            const atwEu = 4 * protein + 4 * carbs + 2 * fibV + 9 * fats;
+            const atwLo = Math.min(atwInsol, fromMacros);
+            const atwHi = Math.max(atwEu, fromMacros);
+            const kcalTol = Math.max(20, kcal * 0.25);
             if (kcal === 0 && fromMacros === 0) {
                 warnings.push('The label reads 0 kcal \u2014 check that this is right.');
-            } else if (Math.abs(kcal - fromMacros) > Math.max(20, kcal * 0.25)) {
+            } else if (kcal < atwLo - kcalTol || kcal > atwHi + kcalTol) {
+                const closest = kcal < atwLo ? atwLo : atwHi;
                 warnings.push(
-                    `${Math.round(kcal)} kcal doesn't match protein, carbs and fat (about ${Math.round(fromMacros)} kcal) \u2014 compare with the label.`
+                    `${Math.round(kcal)} kcal doesn't match protein, carbs and fat (about ${Math.round(closest)} kcal) \u2014 compare with the label.`
                 );
             }
             if (unit === 'g' && protein + carbs + fats > size * 1.05) {
                 warnings.push(`Protein, carbs and fat add up to more than ${formatAmount(size)} g \u2014 check the serving size.`);
+            } else if (unit === 'ml' && protein + carbs + fats > size * 1.45) {
+                warnings.push(`Protein, carbs and fat add up to more than ${formatAmount(size)} ml can hold \u2014 check the serving size.`);
             }
             if (unit === 'g' && kcal > size * 9.2) {
                 warnings.push(`${Math.round(kcal)} kcal is more than ${formatAmount(size)} g of food can hold \u2014 check the serving size.`);
+            } else if (unit === 'ml' && kcal > size * 9.5) {
+                warnings.push(`${Math.round(kcal)} kcal is more than ${formatAmount(size)} ml of beverage can hold \u2014 check the serving size.`);
             }
             if (fiber !== undefined && fiber > carbs + 0.5) {
                 warnings.push(`Dietary fiber (${formatAmount(fiber)} g) exceeds total carbs (${formatAmount(carbs)} g) \u2014 check the label (on EU/UK/ANZ labels, fiber is listed separately from available carbs).`);
+            }
+            if (sugar !== undefined && sugar > carbs + 0.5) {
+                warnings.push(`Total sugars (${formatAmount(sugar)} g) exceed total carbs (${formatAmount(carbs)} g) \u2014 check the label.`);
+            }
+            if (addedSugar !== undefined) {
+                if (sugar !== undefined) {
+                    if (addedSugar > sugar + 0.5) {
+                        warnings.push(`Added sugars (${formatAmount(addedSugar)} g) exceed total sugars (${formatAmount(sugar)} g) \u2014 check the label.`);
+                    }
+                } else if (addedSugar > carbs + 0.5) {
+                    warnings.push(`Added sugars (${formatAmount(addedSugar)} g) exceed total carbs (${formatAmount(carbs)} g) \u2014 check the label.`);
+                }
             }
             if (saturatedFat !== undefined && saturatedFat > fats + 0.5) {
                 warnings.push(`Saturated fat (${formatAmount(saturatedFat)} g) exceeds total fat (${formatAmount(fats)} g) \u2014 check the label.`);
@@ -5540,7 +5868,10 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 fats: round1(fats),
                 micros
             };
-            if (fiber !== undefined) prefill.fiber = fiber;
+            if (fiber !== undefined) {
+                prefill.fiber = fiber;
+                prefill.netCarbs = round1(Math.max(0, prefill.carbs - fiber));
+            }
             if (sugar !== undefined) prefill.sugar = sugar;
             if (addedSugar !== undefined) prefill.addedSugar = addedSugar;
             if (saturatedFat !== undefined) prefill.saturatedFat = saturatedFat;
@@ -5674,7 +6005,39 @@ function createMacroFlowJsFallback(): RustWasmApi {
         },
         parseHealthDateStr,
         healthNumber: (v: unknown): number | null => {
-            const n = parseFloat(String(v ?? '').replace(/,/g, ''));
+            if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+            if (typeof v !== 'string') return null;
+            const trimmed = v.trim();
+            if (!trimmed) return null;
+            const isThousandsGrouped = (s: string, sep: string): boolean => {
+                const rest = s.startsWith('-') ? s.slice(1) : s;
+                const parts = rest.split(sep);
+                return (
+                    parts.length === 2 &&
+                    /^\d{1,3}$/.test(parts[0]) &&
+                    /^\d{3}$/.test(parts[1])
+                );
+            };
+            let commas = 0;
+            let dots = 0;
+            for (let i = 0; i < trimmed.length; i++) {
+                if (trimmed[i] === ',') commas++;
+                else if (trimmed[i] === '.') dots++;
+            }
+            let normalized = trimmed;
+            if (commas > 0 && dots > 0) {
+                if (trimmed.lastIndexOf(',') > trimmed.lastIndexOf('.')) {
+                    normalized = trimmed.replace(/\./g, '').replace(/,/g, '.');
+                } else {
+                    normalized = trimmed.replace(/,/g, '');
+                }
+            } else if (commas === 1 && !isThousandsGrouped(trimmed, ',')) {
+                normalized = trimmed.replace(',', '.');
+            } else if (commas > 0) {
+                normalized = trimmed.replace(/,/g, '');
+            }
+            if (!normalized || /\s/.test(normalized)) return null;
+            const n = Number(normalized);
             return Number.isFinite(n) ? n : null;
         },
         classifyHealthField: (): HealthFieldClassification | null => null,
@@ -5696,32 +6059,128 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 origin: 'shortcut'
             };
         },
-        mergeHealthResults: (results: HealthFileParseResult[]): MergedHealthSummary => {
+        mergeHealthResults: (results: HealthFileParseResult[], userUnit = 'lbs'): MergedHealthSummary => {
             const days: Record<string, HealthDayData> = {};
             const files: string[] = [];
+            let caloriesKind: string | null = null;
+            let weightUnit: string | null = null;
+            let origin: string | null = null;
+
             const validResults = (Array.isArray(results) ? results : []).filter(
                 (r): r is HealthFileParseResult => Boolean(r && typeof r === 'object')
             );
+
+            const inferResultWeightUnit = (r: HealthFileParseResult): string | null => {
+                if (typeof r.weightUnit === 'string' && r.weightUnit.length > 0) {
+                    return r.weightUnit;
+                }
+                const vals: number[] = [];
+                if (r.days && typeof r.days === 'object') {
+                    for (const v of Object.values(r.days)) {
+                        const w = Number((v as Record<string, unknown>)?.weight);
+                        if (Number.isFinite(w) && w > 0) vals.push(w);
+                    }
+                }
+                if (!vals.length) return null;
+                const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+                return avg > 140 ? 'lbs' : userUnit === 'kg' || avg < 90 ? 'kg' : 'lbs';
+            };
+
+            const seenUnits = new Set<string>();
             for (const r of validResults) {
-                if (r.file) files.push(r.file);
-                if (r.days && typeof r.days === 'object') Object.assign(days, r.days);
+                const rows = Number(r.rows) || 0;
+                if (rows <= 0) continue;
+                const u = inferResultWeightUnit(r);
+                if (u) seenUnits.add(u);
             }
+            const normalizeWeightsToKg = seenUnits.size > 1;
+            if (normalizeWeightsToKg) weightUnit = 'kg';
+
+            for (const r of validResults) {
+                const rows = Number(r.rows) || 0;
+                if (rows <= 0) continue;
+                if (typeof r.file === 'string') files.push(r.file);
+                if (caloriesKind === null && typeof r.caloriesKind === 'string' && r.caloriesKind.length > 0) {
+                    caloriesKind = r.caloriesKind;
+                }
+                const fileWeightUnit = inferResultWeightUnit(r);
+                if (weightUnit === null && typeof r.weightUnit === 'string' && r.weightUnit.length > 0) {
+                    weightUnit = r.weightUnit;
+                }
+                if (origin === null && typeof r.origin === 'string' && r.origin.length > 0) {
+                    origin = r.origin;
+                }
+                if (r.days && typeof r.days === 'object') {
+                    for (const [date, values] of Object.entries(r.days)) {
+                        if (!values || typeof values !== 'object') continue;
+                        if (!days[date]) days[date] = {};
+                        const day = days[date] as Record<string, number>;
+                        for (const [metric, val] of Object.entries(values)) {
+                            let num = typeof val === 'number' && Number.isFinite(val) ? val : null;
+                            if (num === null) continue;
+                            if (metric === 'weight') {
+                                if (num <= 0) continue;
+                                if (normalizeWeightsToKg && (fileWeightUnit === 'lbs' || fileWeightUnit === 'lb')) {
+                                    num = Math.round((num / LB_PER_KG) * 100) / 100;
+                                }
+                                day[metric] = num;
+                            } else if (metric === 'bodyFat') {
+                                day[metric] = num;
+                            } else {
+                                const prev = Number.isFinite(day[metric]) ? day[metric] : 0;
+                                day[metric] = Math.max(prev, num);
+                            }
+                        }
+                    }
+                }
+            }
+
             const keys = Object.keys(days).sort();
-            return {
+            const bodyFatCount = keys.filter(k => days[k].bodyFat !== undefined).length;
+            const counts: HealthCounts = {
+                steps: keys.filter(k => days[k].steps !== undefined).length,
+                calories: keys.filter(
+                    k =>
+                        days[k].calories !== undefined ||
+                        days[k].active !== undefined ||
+                        days[k].total !== undefined ||
+                        days[k].resting !== undefined
+                ).length,
+                weight: keys.filter(k => days[k].weight !== undefined).length
+            };
+            if (bodyFatCount > 0) counts.bodyFat = bodyFatCount;
+
+            if (caloriesKind === null && keys.some(k => days[k].calories !== undefined)) {
+                const calVals = keys
+                    .map(k => Number(days[k].calories))
+                    .filter(v => Number.isFinite(v) && v > 0)
+                    .sort((a, b) => a - b);
+                const median = calVals[Math.floor(calVals.length / 2)] || 0;
+                caloriesKind = median > 1200 ? 'total' : 'active';
+            }
+
+            if (weightUnit === null && counts.weight > 0) {
+                const wVals = keys
+                    .map(k => Number(days[k].weight))
+                    .filter(v => Number.isFinite(v) && v > 0);
+                const avg = wVals.length ? wVals.reduce((a, b) => a + b, 0) / wVals.length : 0;
+                weightUnit = avg > 140 ? 'lbs' : userUnit === 'kg' || avg < 90 ? 'kg' : 'lbs';
+            }
+
+            const out: MergedHealthSummary = {
                 days,
-                counts: {
-                    steps: keys.filter(k => days[k].steps !== undefined).length,
-                    calories: keys.filter(k => days[k].active !== undefined || days[k].resting !== undefined || days[k].calories !== undefined).length,
-                    weight: keys.filter(k => days[k].weight !== undefined).length,
-                    bodyFat: keys.filter(k => days[k].bodyFat !== undefined).length
-                },
-                caloriesKind: validResults[0]?.caloriesKind || 'active',
-                weightUnit: validResults[0]?.weightUnit || 'kg',
+                counts,
+                caloriesKind: caloriesKind as unknown as string,
+                weightUnit: weightUnit as unknown as string,
                 from: keys[0] || null,
                 to: keys[keys.length - 1] || null,
                 files,
-                origin: validResults[0]?.origin || null
+                origin
             };
+            if (origin === null) {
+                delete (out as unknown as Record<string, unknown>).origin;
+            }
+            return out;
         },
         micronutrientDefinitions: (): MicronutrientDefinition[] => clone(MACROFLOW_FALLBACK_DATA.micronutrients || []),
         upperLimits: (): Record<string, number> => clone(MACROFLOW_FALLBACK_DATA.upperLimits || {}),
@@ -5808,24 +6267,48 @@ function createMacroFlowJsFallback(): RustWasmApi {
         },
         computeCaffeineSummary: (input: Record<string, unknown>): CaffeineSummaryOutput => {
             const entries = Array.isArray(input?.entries) ? (input.entries as any[]) : [];
-            const nowMin = Number.isFinite(Number(input?.nowMinutes)) ? Number(input.nowMinutes) : 720;
-            const bedMin = Number.isFinite(Number(input?.bedtimeMinutes)) ? Number(input.bedtimeMinutes) : 1380;
-            const limitMg = Number(input?.dailyLimitMg) > 0 ? Number(input.dailyLimitMg) : 400;
-            const sleepThr = Number(input?.sleepThresholdMg) > 0 ? Number(input.sleepThresholdMg) : 50;
+            const numOr = (v: unknown, fallback: number): number =>
+                typeof v === 'number' && Number.isFinite(v)
+                    ? v
+                    : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))
+                      ? Number(v)
+                      : fallback;
+            const nowMin = numOr(input?.nowMinutes, 720);
+            const bedMin = numOr(input?.bedtimeMinutes, 1380);
+            const rawLimit = numOr(input?.dailyLimitMg, 400);
+            const limitMg = rawLimit > 0 ? rawLimit : 400;
+            const rawSleep = numOr(input?.sleepThresholdMg, 50);
+            const sleepThr = rawSleep > 0 ? rawSleep : 50;
+
+            const lateNightBed = bedMin < 360;
+            const effBed = lateNightBed ? bedMin + 1440 : bedMin;
+            const effNow = lateNightBed && nowMin < 240 ? nowMin + 1440 : nowMin;
+
             let totalMg = 0;
-            const effBed = bedMin < nowMin ? bedMin + 1440 : bedMin;
-            let activeNow = 0;
-            let atBed = 0;
+            let maxEffEntry = -Infinity;
+            const effParsed: Array<[number, number]> = [];
             for (const e of entries) {
-                const mg = Number(e?.mg) || 0;
+                const mg = numOr(e?.mg, 0);
                 if (mg <= 0) continue;
-                const m = Number.isFinite(Number(e?.minutes)) ? Number(e.minutes) : nowMin;
+                const m = numOr(e?.minutes, nowMin);
                 totalMg += mg;
-                const dNow = (nowMin - m) / 60;
-                if (dNow >= 0) activeNow += mg * Math.pow(0.5, dNow / 5);
-                const dBed = (effBed - m) / 60;
-                if (dBed >= 0) atBed += mg * Math.pow(0.5, dBed / 5);
+                const effT = lateNightBed && m < 240 ? m + 1440 : m;
+                if (effT > maxEffEntry) maxEffEntry = effT;
+                effParsed.push([effT, mg]);
             }
+
+            const remainingAt = (targetMin: number): number => {
+                let sum = 0;
+                for (const [tMin, mg] of effParsed) {
+                    const deltaH = (targetMin - tMin) / 60;
+                    if (deltaH >= 0) sum += mg * Math.pow(0.5, deltaH / 5);
+                }
+                return sum;
+            };
+
+            const evalBed = Number.isFinite(maxEffEntry) ? Math.max(effBed, maxEffEntry) : effBed;
+            const activeNow = remainingAt(effNow);
+            const atBed = remainingAt(evalBed);
             return {
                 totalMg: Math.round(totalMg),
                 activeNowMg: Math.round(activeNow * 100) / 100,

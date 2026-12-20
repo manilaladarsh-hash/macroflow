@@ -59,8 +59,13 @@ pub fn nut_nice_scale(max_data: f64, goal_val: f64) -> (f64, f64) {
     } else {
         10.0
     };
-    let y_max = js_round(nice_frac * exp).max(2.0);
-    (y_max, js_round(y_max / 2.0))
+    let raw_y_max = js_round(nice_frac * exp).max(2.0);
+    let y_max = if raw_y_max < 100.0 && (raw_y_max as i64) % 2 != 0 {
+        raw_y_max + 1.0
+    } else {
+        raw_y_max
+    };
+    (y_max, y_max / 2.0)
 }
 
 fn nut_pick_label_indices(count: usize, selected_idx: Option<usize>) -> HashSet<usize> {
@@ -303,13 +308,13 @@ pub fn nut_stacked_calories_svg(cfg: &Value) -> String {
     let bar_w = (slot_w * if n <= 7 { 0.54 } else if n <= 14 { 0.62 } else { 0.72 }).clamp(5.0, 28.0);
     let sel_idx = series.iter().position(|d| val_bool(d, "selected"));
     let label_idx = nut_pick_label_indices(n, sel_idx);
-    let seg_gap = if n <= 14 { 1.5 } else { 0.8 };
+    let seg_gap: f64 = if n <= 14 { 1.5 } else { 0.8 };
     let bar_r = (bar_w / 2.2).min(6.0);
 
     let mut out = String::with_capacity(n * 520 + 1200);
     let _ = write!(
         out,
-        r##"<svg class="nut-svg" viewBox="0 0 {} {}" role="img" aria-label="Daily calories stacked bar chart"><defs><linearGradient id="nc-cal-pro" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></linearGradient><linearGradient id="nc-cal-carb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient><linearGradient id="nc-cal-fat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#d97706"/></linearGradient><linearGradient id="nc-cal-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(52,211,153,0.16)"/><stop offset="100%" stop-color="rgba(52,211,153,0.02)"/></linearGradient></defs>"##,
+        r##"<svg class="nut-svg" viewBox="0 0 {} {}" role="img" aria-label="Daily calories stacked bar chart"><defs><linearGradient id="nc-cal-pro" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></linearGradient><linearGradient id="nc-cal-carb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient><linearGradient id="nc-cal-fat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#d97706"/></linearGradient><linearGradient id="nc-cal-other" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/></linearGradient><linearGradient id="nc-cal-spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(52,211,153,0.16)"/><stop offset="100%" stop-color="rgba(52,211,153,0.02)"/></linearGradient></defs>"##,
         w as i64, h as i64
     );
 
@@ -402,19 +407,37 @@ pub fn nut_stacked_calories_svg(cfg: &Value) -> String {
                     }
                 }
             } else {
-                segs[0] = ("url(#nc-cal-carb)", kcal);
+                segs[0] = ("url(#nc-cal-other)", kcal);
                 seg_len = 1;
             }
         }
 
         if seg_len > 0 {
             let total_h = (base_y - y_of(kcal)).max(4.0);
-            let usable_h = (total_h - seg_gap * ((seg_len - 1) as f64)).max(3.0);
+            let eff_gap = if seg_len > 1 {
+                seg_gap.min((total_h / (seg_len as f64) * 0.25).max(0.0))
+            } else {
+                0.0
+            };
+            let usable_h = (total_h - eff_gap * ((seg_len - 1) as f64)).max(2.0);
+            let mut seg_heights = [0.0_f64; 3];
+            let mut sum_h = 0.0_f64;
+            for s_idx in 0..seg_len {
+                let h_raw = ((segs[s_idx].1 / kcal) * usable_h).max(1.5_f64.min(usable_h / (seg_len as f64)));
+                seg_heights[s_idx] = h_raw;
+                sum_h += h_raw;
+            }
+            if sum_h > usable_h && sum_h > 0.0 {
+                let scale_h = usable_h / sum_h;
+                for h_slot in seg_heights.iter_mut().take(seg_len) {
+                    *h_slot *= scale_h;
+                }
+            }
             let mut cur_bottom = base_y;
             let mut top_y = base_y;
             for s_idx in 0..seg_len {
-                let (fill, val) = segs[s_idx];
-                let seg_h = ((val / kcal) * usable_h).max(2.0);
+                let fill = segs[s_idx].0;
+                let seg_h = seg_heights[s_idx];
                 let seg_top = cur_bottom - seg_h;
                 let is_bot = s_idx == 0;
                 let is_top = s_idx == seg_len - 1;
@@ -440,7 +463,7 @@ pub fn nut_stacked_calories_svg(cfg: &Value) -> String {
                     );
                     top_y = seg_top;
                 }
-                cur_bottom = seg_top - seg_gap;
+                cur_bottom = seg_top - eff_gap;
             }
             bar_tops.push((cx, top_y));
             if selected && n <= 14 {
@@ -629,8 +652,8 @@ pub fn nut_single_metric_bar_svg(cfg: &Value) -> String {
         }
 
         if val > 0.0 {
-            let top_y = y_of(val);
-            let bh = (base_y - top_y).max(4.0);
+            let bh = (base_y - y_of(val)).max(4.0);
+            let top_y = base_y - bh;
             out.push_str(r##"<path d=""##);
             write_rounded_bar_path(&mut out, bx, top_y, bar_w, bh, bar_r, bar_r.min(3.0));
             if hit_goal {
@@ -804,9 +827,12 @@ pub fn nut_adaptive_burn_spline_svg(cfg: &Value) -> String {
     let mut intake_coords: Vec<(f64, f64)> = Vec::with_capacity(points.len());
     for (i, p) in points.iter().enumerate() {
         let cx = x_of(i);
-        burn_coords.push((cx, y_of(val_f64(p, "burn", 0.0))));
+        let burn = val_f64(p, "burn", 0.0);
+        if burn > 0.0 {
+            burn_coords.push((cx, y_of(burn)));
+        }
         if let Some(iv) = p.get("intake").and_then(|x| x.as_f64()) {
-            if iv.is_finite() {
+            if iv.is_finite() && iv > 0.0 {
                 intake_coords.push((cx, y_of(iv)));
             }
         }
@@ -891,7 +917,10 @@ pub fn nut_adaptive_burn_spline_svg(cfg: &Value) -> String {
         let cx = x_of(i);
         let burn = val_f64(p, "burn", 0.0);
         let by = y_of(burn);
-        let intake_opt = p.get("intake").and_then(|x| x.as_f64()).filter(|x| x.is_finite());
+        let intake_opt = p
+            .get("intake")
+            .and_then(|x| x.as_f64())
+            .filter(|&x| x.is_finite() && x > 0.0);
         let selected = val_bool(p, "selected");
         let safe_key = escape_html(val_str(p, "key"));
         let full_date = val_str(p, "fullDate");
@@ -926,16 +955,18 @@ pub fn nut_adaptive_burn_spline_svg(cfg: &Value) -> String {
         if let Some(iv) = intake_opt {
             let iy = y_of(iv);
             let is_def = iv <= burn;
-            let _ = write!(
-                stems,
-                r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="{}" stroke-linecap="round"/>"##,
-                cx,
-                by,
-                cx,
-                iy,
-                if is_def { "rgba(52,211,153,0.34)" } else { "rgba(251,113,133,0.38)" },
-                if selected { "2" } else { "1.25" }
-            );
+            if burn > 0.0 {
+                let _ = write!(
+                    stems,
+                    r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="{}" stroke-linecap="round"/>"##,
+                    cx,
+                    by,
+                    cx,
+                    iy,
+                    if is_def { "rgba(52,211,153,0.34)" } else { "rgba(251,113,133,0.38)" },
+                    if selected { "2" } else { "1.25" }
+                );
+            }
             let _ = write!(
                 dots,
                 r##"<circle cx="{:.1}" cy="{:.1}" r="{}" class="nc-dot-core" stroke="#34d399" stroke-width="{}"/>"##,
@@ -946,7 +977,7 @@ pub fn nut_adaptive_burn_spline_svg(cfg: &Value) -> String {
             );
         }
 
-        if selected || n <= 10 {
+        if burn > 0.0 && (selected || n <= 10) {
             let _ = write!(
                 dots,
                 r##"<circle cx="{:.1}" cy="{:.1}" r="{}" fill="#fbbf24" stroke="{}" stroke-width="{}"/>"##,
@@ -1023,10 +1054,10 @@ pub fn nut_paired_balance_svg(cfg: &Value) -> String {
     let mut rows: Vec<(i64, i64, bool)> = Vec::with_capacity(series.len());
     for d in series {
         let key = val_str(d, "key");
-        let pending = key >= today_key;
+        let pending = !today_key.is_empty() && key >= today_key;
         let burned_raw = val_f64(d, "burned", 0.0);
         let eaten = if !pending && burned_raw > 0.0 {
-            js_round(val_f64(d, "kcal", 0.0)) as i64
+            js_round(val_f64(d, "kcal", 0.0).max(0.0)) as i64
         } else {
             0
         };
@@ -1035,7 +1066,9 @@ pub fn nut_paired_balance_svg(cfg: &Value) -> String {
         } else {
             0
         };
-        max_val = max_val.max(eaten as f64).max(burned as f64);
+        if eaten > 0 && burned > 0 {
+            max_val = max_val.max(eaten as f64).max(burned as f64);
+        }
         rows.push((eaten, burned, pending));
     }
 
@@ -1088,16 +1121,22 @@ pub fn nut_paired_balance_svg(cfg: &Value) -> String {
         let diff = eaten - burned;
 
         let title = if eaten > 0 && burned > 0 {
+            let net_str = if diff == 0 {
+                "0".to_string()
+            } else {
+                format!("{}{}", if diff > 0 { "+" } else { "−" }, fmt_us_int(diff.abs()))
+            };
             format!(
-                "{} · Eaten {} kcal · Burned {} kcal · Net {}{} kcal",
+                "{} · Eaten {} kcal · Burned {} kcal · Net {} kcal",
                 d_title,
                 fmt_us_int(eaten),
                 fmt_us_int(burned),
-                if diff >= 0 { "+" } else { "−" },
-                fmt_us_int(diff.abs())
+                net_str
             )
         } else if pending {
             format!("{} · Today in progress", d_title)
+        } else if burned > 0 && eaten == 0 {
+            format!("{} · No meals logged", d_title)
         } else {
             format!("{} · No burn data", d_title)
         };
@@ -1122,10 +1161,10 @@ pub fn nut_paired_balance_svg(cfg: &Value) -> String {
         }
 
         if eaten > 0 && burned > 0 {
-            let y1 = y_of(eaten as f64);
-            let y2 = y_of(burned as f64);
-            let h1 = (base_y - y1).max(4.0);
-            let h2 = (base_y - y2).max(4.0);
+            let h1 = (base_y - y_of(eaten as f64)).max(4.0);
+            let y1 = base_y - h1;
+            let h2 = (base_y - y_of(burned as f64)).max(4.0);
+            let y2 = base_y - h2;
             out.push_str(r##"<path d=""##);
             write_rounded_bar_path(&mut out, x1, y1, single_w, h1, bar_r, 2.0);
             let _ = write!(
@@ -1148,7 +1187,9 @@ pub fn nut_paired_balance_svg(cfg: &Value) -> String {
             if n <= 8 {
                 let top_y = y1.min(y2);
                 let abs_d = diff.abs();
-                let delta_str = if abs_d >= 1000 {
+                let delta_str = if diff == 0 {
+                    "0".to_string()
+                } else if abs_d >= 1000 {
                     format!("{}{}", if diff > 0 { "+" } else { "−" }, nut_fmt_compact(abs_d as f64))
                 } else {
                     format!("{}{}", if diff > 0 { "+" } else { "−" }, abs_d)
@@ -1240,12 +1281,21 @@ pub fn nut_macro_donut_svg(kcal_p: f64, kcal_c: f64, kcal_f: f64, avg_daily_kcal
                 plen += 1;
             }
         }
-        let gap_px = if plen > 1 { 15.0 } else { 0.0 };
+        let min_arc = parts[..plen]
+            .iter()
+            .map(|&(_, v)| (v / total) * circ)
+            .fold(f64::INFINITY, f64::min);
+        let gap_px = if plen > 1 {
+            15.0_f64.min((min_arc * 0.65).max(0.0))
+        } else {
+            0.0
+        };
         let mut offset_px = 0.0_f64;
         for i in 0..plen {
             let (stroke, val) = parts[i];
             let frac = val / total;
-            let seg_len = (frac * circ - gap_px).max(3.0);
+            let raw_arc = frac * circ;
+            let seg_len = (raw_arc - gap_px).max(1.5).min((raw_arc - 0.5).max(1.0));
             let _ = write!(
                 out,
                 r##"<circle cx="{}" cy="{}" r="{}" fill="none" stroke="{}" stroke-width="{}" stroke-linecap="round" stroke-dasharray="{:.2} {:.2}" stroke-dashoffset="{:.2}" transform="rotate(-90 {} {})"/>"##,
@@ -1255,12 +1305,12 @@ pub fn nut_macro_donut_svg(kcal_p: f64, kcal_c: f64, kcal_f: f64, avg_daily_kcal
                 stroke,
                 sw,
                 seg_len,
-                circ - seg_len,
+                (circ - seg_len).max(0.0),
                 -offset_px,
                 cx,
                 cy
             );
-            offset_px += frac * circ;
+            offset_px += raw_arc;
         }
     }
 

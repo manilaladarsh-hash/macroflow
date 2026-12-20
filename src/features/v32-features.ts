@@ -200,12 +200,32 @@ function nowTimeHHMM(): string {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-function caffeineRemainingAtMinutes(entries: CaffeineEntry[], targetMin: number): number {
+function normalizeTimeHHMM(hhmm: string | undefined): string | null {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (!Number.isInteger(h) || !Number.isInteger(min) || h < 0 || h > 23 || min < 0 || min > 59) {
+        return null;
+    }
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+function caffeineEntryEffectiveMinutes(timeStr: string | undefined, lateNightBed: boolean): number {
+    const raw = parseTimeToMinutes(timeStr, 9 * 60);
+    return lateNightBed && raw < 4 * 60 ? raw + 1440 : raw;
+}
+
+function caffeineRemainingAtMinutes(
+    entries: CaffeineEntry[],
+    targetMin: number,
+    lateNightBed: boolean = targetMin >= 1440
+): number {
     let total = 0;
     for (const e of entries || []) {
         const mg = Number(e?.mg) || 0;
         if (mg <= 0) continue;
-        const tMin = parseTimeToMinutes(e.time, 9 * 60);
+        const tMin = caffeineEntryEffectiveMinutes(e.time, lateNightBed);
         if (targetMin < tMin) continue;
         const elapsedHours = (targetMin - tMin) / 60;
         total += mg * Math.pow(0.5, elapsedHours / CAFFEINE_HALF_LIFE_HOURS);
@@ -230,9 +250,12 @@ function projectedBedtimeCaffeineMg(
 ): number {
     const entries = dailyCaffeineEntries(dateKey);
     if (!entries.length) return 0;
-    let bedMin = parseTimeToMinutes(bedtimeStr, 22 * 60 + 30);
-    if (bedMin < 6 * 60) bedMin += 1440; // Support past-midnight bedtimes like 00:30
-    return Math.round(caffeineRemainingAtMinutes(entries, bedMin));
+    const rawBed = parseTimeToMinutes(bedtimeStr, 22 * 60 + 30);
+    const lateNightBed = rawBed < 6 * 60;
+    const bedMin = lateNightBed ? rawBed + 1440 : rawBed;
+    const maxEntryMin = Math.max(...entries.map(e => caffeineEntryEffectiveMinutes(e.time, lateNightBed)));
+    const evalMin = Math.max(bedMin, maxEntryMin);
+    return Math.round(caffeineRemainingAtMinutes(entries, evalMin, lateNightBed));
 }
 
 function recommendedCaffeineCutoffMinutes(bedtimeStr: string = appState.settings?.bedtime || '22:30'): number {
@@ -245,8 +268,7 @@ function recommendedCaffeineCutoffMinutes(bedtimeStr: string = appState.settings
 function quickAddCaffeine(name: string, mg: number, timeStr?: string): CaffeineEntry {
     const cleanMg = Math.max(5, Math.min(1000, Math.round(Number(mg) || 0)));
     const cleanName = String(name || 'Caffeine').trim().slice(0, 40) || 'Caffeine';
-    const cleanTime =
-        timeStr && /^\d{2}:\d{2}$/.test(timeStr.trim()) ? timeStr.trim() : nowTimeHHMM();
+    const cleanTime = normalizeTimeHHMM(timeStr) || nowTimeHHMM();
     const log = ensureDayLog(appState.currentDate);
     if (!Array.isArray(log.caffeine)) log.caffeine = [];
 
@@ -307,8 +329,8 @@ function submitCustomCaffeine(): void {
 }
 
 function setCaffeineBedtime(hhmm: string): void {
-    const val = String(hhmm || '').trim();
-    if (!/^\d{2}:\d{2}$/.test(val)) return;
+    const val = normalizeTimeHHMM(hhmm);
+    if (!val) return;
     appState.settings = {
         ...(appState.settings || {}),
         bedtime: val
@@ -327,18 +349,33 @@ function buildCaffeineDecaySvg(entries: CaffeineEntry[], bedtimeStr: string): st
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
 
-    const firstMin = Math.min(...entries.map(e => parseTimeToMinutes(e.time, 8 * 60)));
-    const startMin = Math.max(5 * 60, Math.floor(firstMin / 60) * 60);
-    let bedMin = parseTimeToMinutes(bedtimeStr, 22 * 60 + 30);
-    if (bedMin < 6 * 60) bedMin += 1440;
-    const endMin = Math.max(bedMin + 60, startMin + 120);
+    const rawBed = parseTimeToMinutes(bedtimeStr, 22 * 60 + 30);
+    const lateNightBed = rawBed < 6 * 60;
+    const bedMin = lateNightBed ? rawBed + 1440 : rawBed;
+    const doseMins = entries.map(e => caffeineEntryEffectiveMinutes(e.time, lateNightBed));
+    const firstMin = Math.min(...doseMins);
+    const maxDoseMin = Math.max(...doseMins);
+    const startMin = Math.max(0, Math.floor(firstMin / 60) * 60);
+    const endMin = Math.max(bedMin + 60, maxDoseMin + 60, startMin + 120);
+
+    // Combine uniform grid samples with exact dose timestamps (before & at bolus) and bedtime
+    // so exponential spikes and bedtime markers are plotted with zero aliasing error.
+    const gridSet = new Set<number>();
+    const steps = 28;
+    for (let i = 0; i <= steps; i++) {
+        gridSet.add(startMin + ((endMin - startMin) * i) / steps);
+    }
+    for (const dm of doseMins) {
+        if (dm > startMin + 0.5) gridSet.add(dm - 0.5);
+        gridSet.add(dm);
+    }
+    gridSet.add(bedMin);
+    const sortedMins = Array.from(gridSet).sort((a, b) => a - b);
 
     const samples: Array<{ min: number; mg: number }> = [];
-    const steps = 28;
     let peak = 100;
-    for (let i = 0; i <= steps; i++) {
-        const m = startMin + ((endMin - startMin) * i) / steps;
-        const val = caffeineRemainingAtMinutes(entries, m);
+    for (const m of sortedMins) {
+        const val = caffeineRemainingAtMinutes(entries, m, lateNightBed);
         if (val > peak) peak = val;
         samples.push({ min: m, mg: val });
     }
@@ -351,8 +388,9 @@ function buildCaffeineDecaySvg(entries: CaffeineEntry[], bedtimeStr: string): st
         .join(' ');
     const areaD = `${pathD} L${sx(endMin).toFixed(1)},${(padT + plotH).toFixed(1)} L${sx(startMin).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
     const safeY = sy(50);
-    const bedX = sx(bedMin);
-    const bedMg = caffeineRemainingAtMinutes(entries, bedMin);
+    const evalBedMin = Math.max(bedMin, maxDoseMin);
+    const bedX = sx(evalBedMin);
+    const bedMg = caffeineRemainingAtMinutes(entries, evalBedMin, lateNightBed);
     const bedY = sy(bedMg);
     const bedColor = bedMg <= 50 ? 'var(--ink-kcal)' : bedMg <= 100 ? 'var(--warn)' : 'var(--danger)';
 
@@ -479,7 +517,7 @@ function liftEntryWeightInUnit(entry: LiftEntry, targetUnit: WeightUnit): number
 }
 
 function liftEntry1RMInUnit(entry: LiftEntry, targetUnit: WeightUnit): number {
-    return computeEpley1RM(liftEntryWeightInUnit(entry, targetUnit), entry.reps);
+    return computeEpley1RM(weightToUnit(entry.weight, entry.unit, targetUnit), entry.reps);
 }
 
 interface LiftCategoryGroup {
@@ -708,8 +746,9 @@ function logLiftEntry(): LiftEntry | null {
     const date = appState.currentDate || localDateKey();
 
     if (!Array.isArray(appState.liftHistory)) appState.liftHistory = [];
+    const liftNorm = liftName.trim().toLowerCase();
     const prevBest1RM = appState.liftHistory
-        .filter((l: LiftEntry): boolean => l.lift.toLowerCase() === liftName.toLowerCase())
+        .filter((l: LiftEntry): boolean => String(l.lift || '').trim().toLowerCase() === liftNorm)
         .reduce((mx: number, l: LiftEntry): number => Math.max(mx, liftEntry1RMInUnit(l, unit)), 0);
 
     const entry: LiftEntry = {
@@ -770,48 +809,57 @@ function renderLiftTracker(): void {
     const chartTitleEl: any = domEl('lift-chart-title');
     const bwRatioEl: any = domEl('lift-chart-bw-ratio');
 
-    // Compute per-lift PR map & detect which historical entries were PRs
+    // Compute per-lift PR map & detect which historical entries beat a prior baseline PR
     const sorted = allLifts.slice().sort((a, b) => a.date.localeCompare(b.date));
-    const prByLift: Record<string, { best1RM: number; entry: LiftEntry; count: number }> = Object.create(null);
+    const prByLift: Record<string, { displayName: string; best1RM: number; entry: LiftEntry; count: number }> =
+        Object.create(null);
     const prEntryIds = new Set<string>();
     const runningMax: Record<string, number> = Object.create(null);
 
     for (const item of sorted) {
-        const key = item.lift;
+        const displayName = String(item.lift || '').trim();
+        const key = displayName.toLowerCase();
+        if (!key) continue;
         const est = liftEntry1RMInUnit(item, unit);
         const prev = runningMax[key] || 0;
         if (est > prev) {
+            if (prev > 0) {
+                prEntryIds.add(item.id);
+            }
             runningMax[key] = est;
-            prEntryIds.add(item.id);
         }
         if (!prByLift[key]) {
-            prByLift[key] = { best1RM: est, entry: item, count: 1 };
+            prByLift[key] = { displayName, best1RM: est, entry: item, count: 1 };
         } else {
             prByLift[key].count++;
             if (est >= prByLift[key].best1RM) {
                 prByLift[key].best1RM = est;
                 prByLift[key].entry = item;
+                prByLift[key].displayName = displayName;
             }
         }
     }
 
-    const liftNames = Object.keys(prByLift);
-    if (!selectedLiftFilter || !prByLift[selectedLiftFilter]) {
-        selectedLiftFilter = liftNames[0] || '';
+    const liftKeys = Object.keys(prByLift);
+    let selectedKey = String(selectedLiftFilter || '').trim().toLowerCase();
+    if (!selectedKey || !prByLift[selectedKey]) {
+        selectedKey = liftKeys[0] || '';
     }
+    selectedLiftFilter = selectedKey && prByLift[selectedKey] ? prByLift[selectedKey].displayName : '';
 
     const bwInUnit = weightToUnit(currentWeightKg(), 'kg', unit);
 
     if (prGrid) {
-        if (liftNames.length === 0) {
+        if (liftKeys.length === 0) {
             prGrid.innerHTML =
                 '<p class="tiny muted" style="grid-column:1/-1">Log a lift below to track your personal bests and strength progress.</p>';
         } else {
-            prGrid.innerHTML = liftNames
-                .map((name: string, idx: number): string => {
-                    const rec = prByLift[name];
+            prGrid.innerHTML = liftKeys
+                .map((key: string, idx: number): string => {
+                    const rec = prByLift[key];
+                    const name = rec.displayName;
                     const ratio = bwInUnit > 0 ? (rec.best1RM / bwInUnit).toFixed(2) : '--';
-                    const active = name === selectedLiftFilter ? ' is-active' : '';
+                    const active = key === selectedKey ? ' is-active' : '';
                     const wDisp = liftEntryWeightInUnit(rec.entry, unit);
                     return `<button type="button" class="lift-pr-tile${active}" data-lift-idx="${idx}">
                         <div class="lift-pr-name">${escapeHTML(name)}</div>
@@ -823,9 +871,9 @@ function renderLiftTracker(): void {
             if (typeof prGrid.querySelectorAll === 'function') {
                 prGrid.querySelectorAll('.lift-pr-tile').forEach((btn: any): void => {
                     const idx: number = Number(btn.getAttribute?.('data-lift-idx') ?? btn.dataset?.liftIdx);
-                    const liftName: string | undefined = Number.isInteger(idx) ? liftNames[idx] : undefined;
-                    if (liftName !== undefined) {
-                        btn.onclick = (): void => selectLiftChartFilter(liftName);
+                    const liftKey: string | undefined = Number.isInteger(idx) ? liftKeys[idx] : undefined;
+                    if (liftKey !== undefined && prByLift[liftKey]) {
+                        btn.onclick = (): void => selectLiftChartFilter(prByLift[liftKey].displayName);
                     }
                 });
             }
@@ -834,14 +882,16 @@ function renderLiftTracker(): void {
 
     if (chartEl) {
         const chartWrap: any = domEl('lift-chart-wrap');
-        const liftRows = sorted.filter((l: LiftEntry): boolean => l.lift === selectedLiftFilter);
+        const liftRows = sorted.filter(
+            (l: LiftEntry): boolean => String(l.lift || '').trim().toLowerCase() === selectedKey
+        );
         if (chartTitleEl) {
             chartTitleEl.innerText = selectedLiftFilter
                 ? `${selectedLiftFilter} · Est. max`
                 : 'Estimated max';
         }
         if (bwRatioEl) {
-            const best = selectedLiftFilter && prByLift[selectedLiftFilter] ? prByLift[selectedLiftFilter].best1RM : 0;
+            const best = selectedKey && prByLift[selectedKey] ? prByLift[selectedKey].best1RM : 0;
             bwRatioEl.innerText =
                 best > 0 && bwInUnit > 0 ? `${best.toFixed(1)} ${unit} · ${(best / bwInUnit).toFixed(2)}× BW` : '';
         }
@@ -936,7 +986,10 @@ function activeMaintenanceTdee(): number {
         }
     } catch (_e) {}
     const profile: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
-    const heightInVal = Number.isFinite(Number(profile.heightIn)) ? Number(profile.heightIn) : 10;
+    const heightInVal =
+        profile.heightIn !== undefined && profile.heightIn !== null && Number.isFinite(Number(profile.heightIn))
+            ? Number(profile.heightIn)
+            : 10;
     const heightCm =
         profile.heightCm && Number(profile.heightCm) > 0
             ? Number(profile.heightCm)
@@ -980,11 +1033,14 @@ function setGoalSimPacePreset(absPct: number): void {
 
 function onGoalSimPaceInput(val: string | number): void {
     const absPct = Math.max(0.1, Math.min(1.25, Number(val) || 0.5));
+    const slider: any = domEl('goal-sim-pace-slider');
+    if (slider) slider.value = absPct.toFixed(2);
     appState.settings = {
         ...(appState.settings || {}),
         goalPacePct: absPct,
         goalTargetDate: null
     };
+    saveStateToLocalStorage();
     renderGoalSimulator();
     if (typeof drawWeightChart === 'function') drawWeightChart();
 }
@@ -1021,15 +1077,15 @@ function runGoalSimulationForInput(): GoalSimulationOutput | null {
     const curKg = currentWeightKg();
     const goalKg = weightToUnit(rawGoal, unit, 'kg');
     const isCutting = goalKg < curKg - 0.05;
-    const paceSliderVal = Number(domEl('goal-sim-pace-slider')?.value);
     const storedPace = Number(appState.settings?.goalPacePct);
-    const absPace = Number.isFinite(paceSliderVal) && paceSliderVal > 0
-        ? paceSliderVal
-        : Number.isFinite(storedPace) && storedPace !== 0
-          ? Math.abs(storedPace)
-          : isCutting
-            ? 0.5
-            : 0.25;
+    const absPace =
+        Number.isFinite(storedPace) && storedPace > 0
+            ? Math.max(0.1, Math.min(1.25, Math.abs(storedPace)))
+            : isCutting
+              ? 0.5
+              : 0.25;
+    const slider: any = domEl('goal-sim-pace-slider');
+    if (slider) slider.value = absPace.toFixed(2);
     const signedPace = isCutting ? -absPace : absPace;
 
     const targetDate =
@@ -1037,7 +1093,10 @@ function runGoalSimulationForInput(): GoalSimulationOutput | null {
             ? String(domEl('goal-sim-date-input')?.value || appState.settings?.goalTargetDate || '').trim() || null
             : null;
     const profile: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
-    const heightInVal = Number.isFinite(Number(profile.heightIn)) ? Number(profile.heightIn) : 10;
+    const heightInVal =
+        profile.heightIn !== undefined && profile.heightIn !== null && Number.isFinite(Number(profile.heightIn))
+            ? Number(profile.heightIn)
+            : 10;
     const heightCm =
         profile.heightCm && Number(profile.heightCm) > 0
             ? Number(profile.heightCm)
@@ -1211,7 +1270,9 @@ function applyGoalSimulationTargets(): void {
         protein: sim.protein,
         carbs: sim.carbs,
         fats: sim.fats,
-        fiber: sim.fiber
+        fiber: sim.fiber,
+        ...(sim.sugarMax !== undefined ? { sugarMax: sim.sugarMax } : {}),
+        ...(sim.saturatedFatMax !== undefined ? { saturatedFatMax: sim.saturatedFatMax } : {})
     };
     saveStateToLocalStorage();
     renderAll();
@@ -1311,7 +1372,8 @@ function autoScaleReviewPortion(mode: 'protein' | 'calories'): void {
     const rawMultiplier = targetRem / perDefault;
     const clampedMult = Math.max(0.25, Math.min(6.0, rawMultiplier));
     const rawAmount = option.defaultAmount * clampedMult;
-    const friendlyAmount = roundToFriendlyAmount(rawAmount, option.id === 'serving' ? 'serving' : reviewState.food.servingUnit || option.label);
+    const friendlyUnit = option.id === 'unit' ? reviewState.food.servingUnit || option.label : option.id;
+    const friendlyAmount = roundToFriendlyAmount(rawAmount, friendlyUnit);
 
     const input: any = domEl('review-amount');
     if (input) {
@@ -1358,8 +1420,28 @@ function buildFeelingPatternInsights(daysWindow: number = 30): ActionableInsight
     const endDate = parseLocalDate(appState.currentDate || localDateKey());
     const bedtimeStr = appState.settings?.bedtime || '22:30';
 
-    const POSITIVE_TAGS = new Set(['high energy', 'great workout', 'well rested', 'focused', 'strong', 'energized', 'satisfied']);
-    const STRAIN_TAGS = new Set(['low energy', 'fatigued', 'hungry', 'poor sleep', 'bloated', 'sluggish', 'tired', 'sore']);
+    const POSITIVE_TAGS = new Set([
+        'high energy',
+        'great workout',
+        'well rested',
+        'focused',
+        'strong',
+        'energized',
+        'satisfied',
+        'low hunger',
+        'recovered'
+    ]);
+    const STRAIN_TAGS = new Set([
+        'low energy',
+        'fatigued',
+        'hungry',
+        'high hunger',
+        'poor sleep',
+        'bloated',
+        'sluggish',
+        'tired',
+        'sore'
+    ]);
 
     interface TaggedDayMetrics {
         date: string;
@@ -1400,8 +1482,14 @@ function buildFeelingPatternInsights(daysWindow: number = 30): ActionableInsight
         const hasStrain = normTags.some((t: string): boolean => STRAIN_TAGS.has(t));
         if (hasPos && !hasStrain && totals.itemCount > 0) posDays.push(metric);
         if (hasStrain && !hasPos && totals.itemCount > 0) strainDays.push(metric);
-        if (normTags.includes('poor sleep')) poorSleepDays.push(metric);
-        if (normTags.includes('well rested') || normTags.includes('high energy')) goodSleepDays.push(metric);
+        const hasPoorSleep = normTags.includes('poor sleep');
+        if (hasPoorSleep) poorSleepDays.push(metric);
+        if (
+            !hasPoorSleep &&
+            (normTags.includes('well rested') || normTags.includes('high energy') || normTags.includes('recovered'))
+        ) {
+            goodSleepDays.push(metric);
+        }
     }
 
     const avgOf = (arr: TaggedDayMetrics[], fn: (m: TaggedDayMetrics) => number): number =>

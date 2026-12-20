@@ -743,10 +743,14 @@ function calculateStrengthStats(): void {
             let bestLift: LiftEntry = lifts[0];
             let best1RM: number = 0;
             lifts.forEach((entry: LiftEntry): void => {
+                const wInUnit: number = weightToUnit(entry.weight, entry.unit || unit, unit);
+                const reps: number = Math.max(1, entry.reps || 1);
                 const est: number =
                     typeof liftEntry1RMInUnit === 'function'
                         ? liftEntry1RMInUnit(entry, unit)
-                        : weightToUnit(entry.weight, entry.unit || unit, unit) * (1 + Math.max(1, entry.reps || 1) / 30);
+                        : reps <= 1
+                          ? Math.round(wInUnit * 10) / 10
+                          : Math.round(wInUnit * (1 + Math.min(36, reps) / 30) * 10) / 10;
                 if (est > best1RM) {
                     best1RM = est;
                     bestLift = entry;
@@ -888,8 +892,12 @@ function renderProgressTab(force = false): void {
     }
 
     const goalInput = domEl('goal-weight-input') as HTMLInputElement | null;
-    if (goalInput && appState.goalWeight && !goalInput.value) {
-        goalInput.value = String(appState.goalWeight);
+    if (goalInput) {
+        const prevInputUnit = goalInput.dataset?.unit || '';
+        if (appState.goalWeight && (!goalInput.value || (prevInputUnit && prevInputUnit !== unit))) {
+            goalInput.value = String(appState.goalWeight);
+        }
+        if (goalInput.dataset) goalInput.dataset.unit = unit;
     }
 
     if (typeof renderGoalSimulator === 'function') {
@@ -926,8 +934,10 @@ function calculateGoalEstimate(): void {
     const currentWeight: number = points.length > 0 ? points[points.length - 1].value : fallbackInUnit;
     const diff: number = currentWeight - targetVal;
     const diffAbs: number = Math.abs(diff);
+    const diffAbsKg: number = weightToUnit(diffAbs, unit, 'kg');
 
     appState.goalWeight = targetVal;
+    if (input.dataset) input.dataset.unit = unit;
     saveStateToLocalStorage();
     if (typeof renderGoalSimulator === 'function') {
         renderGoalSimulator();
@@ -941,7 +951,7 @@ function calculateGoalEstimate(): void {
     const diffEl: HTMLElement | null = byId('goal-weight-diff');
     if (diffEl) {
         diffEl.innerText =
-            diffAbs < 0.05
+            diffAbsKg < 0.05
                 ? 'Goal reached!'
                 : `${diffAbs.toFixed(1)} ${unit} to ${diff > 0 ? 'lose' : 'gain'}`;
     }
@@ -965,34 +975,34 @@ function calculateGoalEstimate(): void {
     });
     const dailyDelta: number = baseTargets.tdee - (appState.targets.calories || 2000);
 
-    let ratePerWeek: number = 0;
+    let ratePerWeekKg: number = 0;
     if (points.length >= 2) {
         const recent = points.slice(-14);
-        const daysSpan: number =
+        const daysSpan: number = Math.round(
             (new Date(recent[recent.length - 1].date + 'T12:00:00').getTime() -
                 new Date(recent[0].date + 'T12:00:00').getTime()) /
-            86400000;
+                86400000
+        );
         const change: number = recent[recent.length - 1].value - recent[0].value;
         // Only use observed rate when it moves toward the goal.
         if (daysSpan >= 7 && Math.sign(change) === -Math.sign(diff)) {
-            ratePerWeek = Math.abs(change) / (daysSpan / 7);
+            ratePerWeekKg = weightToUnit(Math.abs(change), unit, 'kg') / (daysSpan / 7);
         }
     }
-    if (ratePerWeek <= 0.05 && Math.sign(dailyDelta) === Math.sign(diff)) {
-        const lbsPerWeek: number = (Math.abs(dailyDelta) * 7) / 3500;
-        ratePerWeek = unit === 'kg' ? lbsPerWeek / LB_PER_KG : lbsPerWeek;
+    if (ratePerWeekKg <= 0.025 && Math.sign(dailyDelta) === Math.sign(diff)) {
+        ratePerWeekKg = (Math.abs(dailyDelta) * 7) / 7700;
     }
 
     let etaText: string;
-    if (diffAbs < 0.05) {
+    if (diffAbsKg < 0.05) {
         etaText = 'Achieved';
-    } else if (ratePerWeek <= 0.05) {
+    } else if (ratePerWeekKg <= 0.025) {
         etaText =
             diff > 0
                 ? 'Not on track — your target is at or above maintenance'
                 : 'Not on track — your target is at or below maintenance';
     } else {
-        const totalDays: number = Math.round((diffAbs / ratePerWeek) * 7);
+        const totalDays: number = Math.round((diffAbsKg / ratePerWeekKg) * 7);
         const targetDate: Date = new Date();
         targetDate.setDate(targetDate.getDate() + totalDays);
         const formatted: string = targetDate.toLocaleDateString('en-US', {
@@ -1405,9 +1415,9 @@ function parseHealthAutoExportJson(text: string): ShortcutPayloadSummary | null 
         /lb|pound/i.test(unit) ? qty / LB_PER_KG : qty;
     const toMl = (qty: number, unit: string): number => {
         const u = unit.toLowerCase();
-        if (u.includes('fl') || u.includes('oz')) return qty * 29.5735;
+        if (u.includes('fl') || u.includes('oz')) return qty * 29.5735295625;
         if (u === 'l' || u === 'liter' || u === 'liters' || u === 'litre' || u === 'litres') return qty * 1000;
-        if (u === 'cup' || u === 'cups') return qty * 236.588;
+        if (u === 'cup' || u === 'cups') return qty * 236.5882365;
         return qty < 25 && !u.includes('ml') ? qty * 1000 : qty;
     };
 
@@ -1468,7 +1478,8 @@ function parseHealthAutoExportJson(text: string): ShortcutPayloadSummary | null 
         const total = Number(row.total ?? row.caloriesOut ?? row.burned);
         const weight = Number(row.weight);
         const bf = Number(row.bodyFat ?? row.bf);
-        const water = Number(row.waterMl ?? row.water);
+        const hasExplicitWaterMl = row.waterMl !== undefined && row.waterMl !== null && String(row.waterMl) !== '';
+        const water = Number(hasExplicitWaterMl ? row.waterMl : row.water);
 
         if (Number.isFinite(steps) && steps > 0) day.steps = steps;
         if (Number.isFinite(active) && active > 0) day.active = active;
@@ -1476,7 +1487,9 @@ function parseHealthAutoExportJson(text: string): ShortcutPayloadSummary | null 
         if (Number.isFinite(total) && total > 0) day.total = total;
         if (Number.isFinite(weight) && weight > 0) day.weight = toKg(weight, unitStr);
         if (Number.isFinite(bf) && bf > 0) day.bodyFat = bf <= 1 ? bf * 100 : bf;
-        if (Number.isFinite(water) && water > 0) day.waterMl = water < 25 ? water * 1000 : water;
+        if (Number.isFinite(water) && water > 0) {
+            day.waterMl = !hasExplicitWaterMl && water < 25 ? water * 1000 : water;
+        }
     }
 
     return finalizeHealthDaysSummary(days, 'apple-health', 'kg');
@@ -1607,7 +1620,8 @@ function parseHealthSyncQueryString(query: string): ShortcutPayloadSummary | nul
     const total = numParam('total', 'burned');
     const weight = numParam('weight', 'wt');
     const bf = numParam('bf', 'bodyfat', 'body_fat');
-    const water = numParam('water', 'waterml', 'water_ml');
+    const waterExplicitMl = numParam('waterml', 'water_ml');
+    const waterAmbiguous = waterExplicitMl === null ? numParam('water') : null;
 
     if (steps !== null) day.steps = Math.round(steps);
     if (active !== null) day.active = Math.round(active);
@@ -1619,8 +1633,10 @@ function parseHealthSyncQueryString(query: string): ShortcutPayloadSummary | nul
     if (bf !== null && bf > 0) {
         day.bodyFat = bf <= 1 ? bf * 100 : bf;
     }
-    if (water !== null && water > 0) {
-        day.waterMl = water < 25 ? water * 1000 : water;
+    if (waterExplicitMl !== null && waterExplicitMl > 0) {
+        day.waterMl = waterExplicitMl;
+    } else if (waterAmbiguous !== null && waterAmbiguous > 0) {
+        day.waterMl = waterAmbiguous < 25 ? waterAmbiguous * 1000 : waterAmbiguous;
     }
 
     return finalizeHealthDaysSummary({ [dateKey]: day }, 'apple-health', 'kg');
@@ -1834,8 +1850,7 @@ function parseSamsungHealthCsv(fileName: string, text: string): HealthFileParseR
 
         const water = numVal(cols, waterCol);
         if (water !== null && water > 0) {
-            const ml: number = water < 25 ? water * 1000 : water;
-            day.waterMl = Math.round((day.waterMl || 0) + ml);
+            day.waterMl = Math.round((day.waterMl || 0) + water);
             touched = true;
         }
 

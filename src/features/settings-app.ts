@@ -1852,7 +1852,11 @@ function updateSettingsProfileSummary(): void {
         if (Number(p.age) > 0) parts.push(`${Math.round(Number(p.age))}y`);
         const unit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
         if (unit === 'kg') {
-            const cm = Number(p.heightCm) || Math.round(ftInToCm(Number(p.heightFt) || 5, Number(p.heightIn) || 10));
+            const heightInVal =
+                p.heightIn !== undefined && p.heightIn !== null && Number.isFinite(Number(p.heightIn))
+                    ? Number(p.heightIn)
+                    : 10;
+            const cm = Number(p.heightCm) || Math.round(ftInToCm(Number(p.heightFt) || 5, heightInVal));
             if (cm > 0) parts.push(`${Math.round(cm)} cm`);
         } else if (Number(p.heightFt) > 0) {
             parts.push(`${Number(p.heightFt)}'${Number(p.heightIn) || 0}"`);
@@ -2033,8 +2037,17 @@ function closeSettingsModal(): void {
     });
 
     const p: BodyProfile = appState.bodyProfile;
+    const prevUnit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
     const unit: WeightUnit = settingsWeightUnit();
     p.unit = unit;
+    if (
+        unit !== prevUnit &&
+        typeof appState.goalWeight === 'number' &&
+        Number.isFinite(appState.goalWeight) &&
+        appState.goalWeight > 0
+    ) {
+        appState.goalWeight = Math.round(weightToUnit(appState.goalWeight, prevUnit, unit) * 10) / 10;
+    }
     p.sex = domEl('settings-profile-sex')?.value === 'female' ? 'female' : 'male';
     p.age = readNumber('settings-profile-age', p.age || 25, { min: 13, max: 100, integer: true });
 
@@ -2120,6 +2133,7 @@ function applyRDAProfilePreset(): void {
 }
 
 function calculateTDEETargets(): void {
+    const prevUnit: WeightUnit = appState.bodyProfile?.unit === 'kg' ? 'kg' : 'lbs';
     const unit: WeightUnit = settingsWeightUnit();
     const sex: Sex = domEl('settings-profile-sex')?.value === 'female' ? 'female' : 'male';
     const age: number = readNumber('settings-profile-age', 25, {
@@ -2147,7 +2161,7 @@ function calculateTDEETargets(): void {
         if (inNode) inNode.value = heightIn;
     } else {
         heightFt = readNumber('settings-profile-height-ft', 5, { min: 3, max: 8, integer: true });
-        heightIn = readNumber('settings-profile-height-in', 10, { min: 0, max: 11, integer: true });
+        heightIn = readNumber('settings-profile-height-in', 0, { min: 0, max: 11, integer: true });
         heightCm = ftInToCm(heightFt, heightIn);
         const cmNode = domEl('settings-profile-height-cm');
         if (cmNode) cmNode.value = Math.round(heightCm);
@@ -2178,6 +2192,15 @@ function calculateTDEETargets(): void {
     if (r.fiber !== undefined) appState.targets.fiber = r.fiber;
     if (r.sugarMax !== undefined) appState.targets.sugarMax = r.sugarMax;
     if (r.saturatedFatMax !== undefined) appState.targets.saturatedFatMax = r.saturatedFatMax;
+
+    if (
+        unit !== prevUnit &&
+        typeof appState.goalWeight === 'number' &&
+        Number.isFinite(appState.goalWeight) &&
+        appState.goalWeight > 0
+    ) {
+        appState.goalWeight = Math.round(weightToUnit(appState.goalWeight, prevUnit, unit) * 10) / 10;
+    }
 
     Object.assign(appState.bodyProfile, {
         sex,
@@ -2328,15 +2351,21 @@ function readWelcome(): WelcomeProfileAnswers | null {
     const age: number | null = num('welcome-age');
     let heightCm: number | null;
     let weightLbs: number | null;
+    let weightValid = false;
 
     if (welcomeUnits === 'metric') {
         heightCm = num('welcome-height-cm');
         const kg: number | null = num('welcome-weight-kg');
-        weightLbs = kg ? kg * LB_PER_KG : null;
+        weightValid = kg !== null && kg >= 27 && kg <= 320;
+        weightLbs = weightValid && kg !== null ? kg * LB_PER_KG : null;
     } else {
         const ft: number | null = num('welcome-height-ft');
-        heightCm = ft ? (ft * 12 + (num('welcome-height-in') || 0)) * 2.54 : null;
+        const rawInStr: string = String(domEl('welcome-height-in')?.value ?? '').trim();
+        const inches: number | null = rawInStr === '' ? 0 : num('welcome-height-in');
+        if (inches === null || inches < 0 || inches >= 12) return null;
+        heightCm = ft !== null && ft > 0 ? (ft * 12 + inches) * 2.54 : null;
         weightLbs = num('welcome-weight-lb');
+        weightValid = weightLbs !== null && weightLbs >= 60 && weightLbs <= 700;
     }
 
     if (
@@ -2345,7 +2374,7 @@ function readWelcome(): WelcomeProfileAnswers | null {
         heightCm === null ||
         !(heightCm >= 120 && heightCm <= 230) ||
         weightLbs === null ||
-        !(weightLbs >= 60 && weightLbs <= 700)
+        !weightValid
     ) {
         return null;
     }
@@ -2539,11 +2568,12 @@ function csvEscapeCell(val: unknown): string {
     return str;
 }
 
-function buildNutritionCsv(): string {
+function buildNutritionCsvRows(): string[] {
     const dateSet = new Set<string>([
         ...Object.keys(appState.dailyLogs || {}),
         ...Object.keys(appState.activity || {}),
-        ...(appState.weightHistory || []).map((w: WeightRecord): string => w.date)
+        ...(appState.weightHistory || []).map((w: WeightRecord): string => w.date),
+        ...(appState.measurementHistory || []).map((m: BodyMeasurementRecord): string => m.date)
     ]);
     const dates: string[] = Array.from(dateSet)
         .filter((d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d))
@@ -2552,6 +2582,10 @@ function buildNutritionCsv(): string {
     const weightByDate: Record<string, WeightRecord> = {};
     (appState.weightHistory || []).forEach((w: WeightRecord): void => {
         weightByDate[w.date] = w;
+    });
+    const measByDate: Record<string, BodyMeasurementRecord> = {};
+    (appState.measurementHistory || []).forEach((m: BodyMeasurementRecord): void => {
+        if (m && m.date) measByDate[m.date] = m;
     });
 
     const header: string[] = [
@@ -2582,6 +2616,13 @@ function buildNutritionCsv(): string {
         const totals: DayTotalsSummary = dayTotals(date);
         const act: ActivityRecord | undefined = appState.activity?.[date];
         const wt: WeightRecord | undefined = weightByDate[date];
+        const meas: BodyMeasurementRecord | undefined = measByDate[date];
+        const bodyFatVal: number | '' =
+            typeof act?.bodyFat === 'number' && Number.isFinite(act.bodyFat)
+                ? act.bodyFat
+                : typeof meas?.bodyFatPct === 'number' && Number.isFinite(meas.bodyFatPct)
+                  ? meas.bodyFatPct
+                  : '';
         const waterMl: number =
             typeof dayWaterMl === 'function'
                 ? dayWaterMl(date)
@@ -2594,6 +2635,7 @@ function buildNutritionCsv(): string {
             cafMg > 0 ||
             Boolean(act) ||
             Boolean(wt) ||
+            bodyFatVal !== '' ||
             Boolean(log?.notes && log.notes.trim()) ||
             Boolean(log?.feelingTags && log.feelingTags.length);
         if (!hasAnyData) continue;
@@ -2616,19 +2658,24 @@ function buildNutritionCsv(): string {
             act?.caloriesOut !== undefined ? Math.round(act.caloriesOut) : '',
             wt ? wt.value : '',
             wt ? wt.unit : '',
-            act?.bodyFat !== undefined ? act.bodyFat : '',
+            bodyFatVal,
             Array.isArray(log?.feelingTags) ? log.feelingTags.join('; ') : '',
             log?.notes ? log.notes.trim() : ''
         ];
         rows.push(row.map(csvEscapeCell).join(','));
     }
 
-    return rows.join('\n');
+    return rows;
+}
+
+function buildNutritionCsv(): string {
+    return buildNutritionCsvRows().join('\n');
 }
 
 function exportNutritionCsv(): void {
-    const csv: string = buildNutritionCsv();
-    const rowCount: number = Math.max(0, csv.split('\n').length - 1);
+    const rows: string[] = buildNutritionCsvRows();
+    const csv: string = rows.join('\n');
+    const rowCount: number = Math.max(0, rows.length - 1);
     if (rowCount === 0) {
         showToast('Log at least one meal, weight, or activity day before exporting CSV.', true);
         return;

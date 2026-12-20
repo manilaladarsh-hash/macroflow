@@ -101,6 +101,7 @@ interface FastRecord {
     endDate: string;
     targetHours: number;
     completedHours: number;
+    goalReached?: boolean;
 }
 
 interface FastingState {
@@ -1016,6 +1017,8 @@ interface GoalSimulationOutput {
     carbs: number;
     fats: number;
     fiber: number;
+    sugarMax?: number;
+    saturatedFatMax?: number;
     weeklyRateKg: number;
     weeklyRatePct: number;
     totalWeeks: number;

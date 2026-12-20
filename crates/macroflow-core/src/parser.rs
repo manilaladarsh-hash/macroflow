@@ -706,13 +706,17 @@ fn classify_unit_word(u: &str) -> Option<ParsedUnit> {
     match u {
         "g" | "gm" | "gms" | "gram" | "grams" => Some(ParsedUnit::MetricWeight(1.0)),
         "kg" | "kgs" | "kilogram" | "kilograms" => Some(ParsedUnit::MetricWeight(1000.0)),
-        "oz" | "ounce" | "ounces" => Some(ParsedUnit::MetricWeight(28.3495)),
-        "lb" | "lbs" | "pound" | "pounds" => Some(ParsedUnit::MetricWeight(453.592)),
+        "oz" | "ounce" | "ounces" => Some(ParsedUnit::MetricWeight(28.349523125)),
+        "lb" | "lbs" | "pound" | "pounds" => Some(ParsedUnit::MetricWeight(453.59237)),
         "ml" | "mls" | "milliliter" | "milliliters" | "millilitre" | "millilitres" => {
             Some(ParsedUnit::MetricVolume(1.0))
         }
+        "cl" => Some(ParsedUnit::MetricVolume(10.0)),
+        "dl" | "deciliter" | "deciliters" | "decilitre" | "decilitres" => {
+            Some(ParsedUnit::MetricVolume(100.0))
+        }
         "l" | "liter" | "liters" | "litre" | "litres" => Some(ParsedUnit::MetricVolume(1000.0)),
-        "floz" => Some(ParsedUnit::MetricVolume(29.5735)),
+        "floz" => Some(ParsedUnit::MetricVolume(29.5735295625)),
         "tbsp" | "tbsps" | "tbs" | "tablespoon" | "tablespoons" => Some(ParsedUnit::Tbsp),
         "tsp" | "tsps" | "teaspoon" | "teaspoons" => Some(ParsedUnit::Tsp),
         "cup" | "cups" => Some(ParsedUnit::Cup),
@@ -787,7 +791,7 @@ fn parse_leading_unit(input: &str) -> Option<(ParsedUnit, &str)> {
 
     // Multi-word / flexible fluid ounce units first ("fl oz", "fl.oz", "fl  oz", "fluid oz", "fluid ounces")
     if let Some(rem) = match_fl_oz_prefix(s) {
-        return Some((ParsedUnit::MetricVolume(29.5735), rem));
+        return Some((ParsedUnit::MetricVolume(29.5735295625), rem));
     }
 
     let word_len: usize = s
@@ -1713,13 +1717,25 @@ fn smart_cup_density_grams(food: &Value) -> f64 {
     if unit == "ml" {
         return 240.0;
     }
+    if (name.contains("steel-cut") || name.contains("steel cut"))
+        && name.contains("oat")
+        && !name.contains("cooked")
+    {
+        return 160.0;
+    }
     if (name.contains("oat") || name.contains("granola") || name.contains("cereal"))
         && !name.contains("cooked")
         && !name.contains("milk")
     {
         return 80.0;
     }
-    if name.contains("spinach") || name.contains("kale") || name.contains("lettuce") || name.contains("arugula") {
+    if (name.contains("spinach") || name.contains("kale") || name.contains("lettuce") || name.contains("arugula"))
+        && !name.contains("dip")
+        && !name.contains("cream")
+        && !name.contains("soup")
+        && !name.contains("sauce")
+        && !name.contains("cooked")
+    {
         return 30.0;
     }
     if name.contains("berry")
@@ -1767,7 +1783,14 @@ fn smart_cup_density_grams(food: &Value) -> f64 {
     if kind == "vegetable" || name.contains("broccoli") || name.contains("cauliflower") || name.contains("carrot") {
         return 100.0;
     }
-    if kind == "nuts/seeds" || name.contains("almond") || name.contains("walnut") || name.contains("whey") {
+    if name.contains("butter") && (name.contains("almond") || name.contains("peanut") || name.contains("cashew") || name.contains("sunflower") || name.contains("tahini")) {
+        return 250.0;
+    }
+    if (kind == "nuts/seeds" || name.contains("almond") || name.contains("walnut") || name.contains("whey"))
+        && !name.contains("milk")
+        && !name.contains("butter")
+        && !name.contains("flour")
+    {
         return 120.0;
     }
     if kind == "meat" || kind == "seafood" || name.contains("chicken") || name.contains("tofu") {
@@ -1785,19 +1808,42 @@ fn smart_piece_grams(food: &Value) -> Option<f64> {
 
     if name.contains("egg white") {
         Some(31.0)
-    } else if name.contains("egg") && !name.contains("noodle") && !name.contains("plant") {
+    } else if name.contains("egg")
+        && !name.contains("noodle")
+        && !name.contains("plant")
+        && !name.contains("roll")
+        && !name.contains("nog")
+        && !name.contains("salad")
+        && !name.contains("fried rice")
+    {
         Some(50.0)
-    } else if name.contains("banana") {
+    } else if name.contains("banana") && !name.contains("bread") && !name.contains("chip") {
         Some(118.0)
-    } else if name.contains("apple")
+    } else if (name.contains("apple")
+        && !name.contains("pineapple")
+        && !name.contains("sauce")
+        && !name.contains("pie")
+        && !name.contains("juice")
+        && !name.contains("cider")
+        && !name.contains("butter")
+        && !name.contains("vinegar")
+        && !name.contains("crisp")
+        && !name.contains("strudel"))
         || name
             .split(|c: char| !c.is_alphanumeric())
             .any(|w| w == "pear" || w == "pears")
     {
         Some(182.0)
-    } else if name.contains("avocado") {
+    } else if name.contains("avocado") && !name.contains("oil") {
         Some(136.0)
-    } else if name.contains("orange") || name.contains("peach") {
+    } else if (name.contains("orange") || name.contains("peach"))
+        && !name.contains("juice")
+        && !name.contains("marmalade")
+        && !name.contains("soda")
+        && !name.contains("chicken")
+        && !name.contains("cobbler")
+        && !name.contains("jam")
+    {
         Some(145.0)
     } else if name.contains("kiwi") {
         Some(69.0)
@@ -1811,7 +1857,7 @@ fn smart_piece_grams(food: &Value) -> Option<f64> {
         Some(45.0)
     } else if name.contains("bread") || name.contains("toast") {
         Some(38.0)
-    } else if name.contains("almond") && !name.contains("milk") && !name.contains("butter") {
+    } else if name.contains("almond") && !name.contains("milk") && !name.contains("butter") && !name.contains("flour") {
         Some(1.2)
     } else {
         None
@@ -1904,8 +1950,15 @@ fn resolve_portion_amount(parsed: &ClauseParsed, food: &Value) -> (f64, String) 
 
     // If food uses non-metric serving unit (e.g. savedMeal with servingUnit="serving", servingSize=1)
     if !is_metric {
-        let mult = parsed.qty.unwrap_or(1.0).max(0.01);
-        let amt = round1(mult * (if serving_size > 0.0 { serving_size } else { 1.0 }));
+        let base_srv = if serving_size > 0.0 { serving_size } else { 1.0 };
+        let mult = match parsed.unit {
+            Some(ParsedUnit::MetricWeight(m)) | Some(ParsedUnit::MetricVolume(m)) if serving_qty > 0.0 => {
+                (parsed.qty.unwrap_or(1.0) * m) / serving_qty
+            }
+            _ => parsed.qty.unwrap_or(1.0),
+        }
+        .max(0.01);
+        let amt = (crate::nutrition::js_round(mult * base_srv * 100.0) / 100.0).max(0.01);
         let u_lbl = if (amt - 1.0).abs() < f64::EPSILON && serving_unit == "serving" {
             "1 serving".to_string()
         } else if serving_unit == "serving" {
@@ -1923,7 +1976,47 @@ fn resolve_portion_amount(parsed: &ClauseParsed, food: &Value) -> (f64, String) 
     };
 
     let computed_grams = match parsed.unit {
-        Some(ParsedUnit::MetricWeight(mult)) | Some(ParsedUnit::MetricVolume(mult)) => qty * mult,
+        Some(ParsedUnit::MetricWeight(mult)) => qty * mult,
+        Some(ParsedUnit::MetricVolume(mult)) => {
+            let ml = qty * mult;
+            if serving_unit.eq_ignore_ascii_case("ml") {
+                ml
+            } else {
+                let nm = food
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                let density = if (nm.contains("oil") || nm.contains("ghee"))
+                    && !nm.contains("boiled")
+                    && !nm.contains("broiled")
+                    && !nm.contains("oily")
+                {
+                    0.916
+                } else if nm.contains("honey")
+                    || nm.contains("syrup")
+                    || nm.contains("molasses")
+                    || nm.contains("condensed milk")
+                {
+                    1.40
+                } else if nm.contains("flour")
+                    || nm.contains("oat")
+                    || nm.contains("sugar")
+                    || nm.contains("cocoa")
+                    || nm.contains("whey")
+                    || nm.contains("protein powder")
+                    || nm.contains("peanut butter")
+                    || nm.contains("almond butter")
+                    || nm.contains("nut butter")
+                    || nm.contains("tahini")
+                {
+                    smart_cup_density_grams(food) / 240.0
+                } else {
+                    1.0
+                };
+                ml * density
+            }
+        }
         Some(ParsedUnit::Tbsp) => {
             let per_tbsp = if serving_qty > 0.0 {
                 extract_label_unit_multiplier(serving_label, &["tbsp", "tbs", "tablespoon", "tablespoons"])

@@ -1221,7 +1221,7 @@ pub fn compute_cycled_targets(input: &Value) -> Value {
             .map(|m| m.max(base_cal))
             .unwrap_or(fallback_refeed)
             .max(base_cal);
-        let protein = base_p;
+        let protein = base_p.min((target_cal / 4).max(0));
         let min_safe_fat = base_f.min(35);
         let mut fats = (js_round(base_f as f64 * 0.88) as i64)
             .max(min_safe_fat)
@@ -1232,11 +1232,13 @@ pub fn compute_cycled_targets(input: &Value) -> Value {
         let carbs = (js_round((target_cal as f64 - protein as f64 * 4.0 - fats as f64 * 9.0) / 4.0)
             as i64)
             .max(0);
-        let fiber = if base_cal > 0 {
+        let fiber = (if base_cal > 0 {
             js_round(base_fib as f64 * (target_cal as f64 / base_cal as f64)) as i64
         } else {
             base_fib
-        };
+        })
+        .min(carbs)
+        .max(0);
         let net_carbs = (carbs - fiber).max(0);
         let sugar_max = js_round((target_cal as f64 * 0.10) / 4.0) as i64;
         let sat_max = js_round((target_cal as f64 * 0.10) / 9.0) as i64;
@@ -1306,10 +1308,18 @@ pub fn compute_cycled_targets(input: &Value) -> Value {
         rest_cal
     };
 
-    // Protein is 100% protected (>= baseTargets.protein) on both training and rest days!
-    let protein = base_p;
+    // Protein is protected on both training & rest days while strictly respecting 4*P <= target_cal.
+    // Training days shift slightly lower fat (-6%) to prioritize glycogen carbs, while rest days
+    // receive the weekly fat offset so 7-day average fat stays conserved!
+    let protein = base_p.min((target_cal / 4).max(0));
     let min_safe_fat = base_f.min(20);
-    let mut fats = (js_round(base_f as f64 * 0.94) as i64).max(min_safe_fat);
+    let train_f = (js_round(base_f as f64 * 0.94) as i64).max(min_safe_fat);
+    let mut fats = if day_type == "training" {
+        train_f
+    } else {
+        let rem_fat = 7 * base_f - t_days * train_f;
+        (js_round(rem_fat as f64 / (r_days as f64)) as i64).max(min_safe_fat)
+    };
     if 4 * protein + 9 * fats > target_cal {
         fats = ((target_cal - 4 * protein).max(0) / 9).max(0);
     }
@@ -1317,11 +1327,13 @@ pub fn compute_cycled_targets(input: &Value) -> Value {
         as i64)
         .max(0);
 
-    let fiber = if base_cal > 0 {
+    let fiber = (if base_cal > 0 {
         js_round(base_fib as f64 * (target_cal as f64 / base_cal as f64)) as i64
     } else {
         base_fib
-    };
+    })
+    .min(carbs)
+    .max(0);
     let net_carbs = (carbs - fiber).max(0);
     let sugar_max = js_round((target_cal as f64 * 0.10) / 4.0) as i64;
     let sat_max = js_round((target_cal as f64 * 0.10) / 9.0) as i64;
@@ -1380,17 +1392,7 @@ pub fn compute_goal_simulation(input: &Value) -> Value {
         .map(|s| s.trim())
         .filter(|s| !s.is_empty());
 
-    let mut raw_weekly_kg: f64 = if !is_cutting && !is_bulking {
-        0.0
-    } else if let Some(td_str) = target_date_str {
-        if let Some(td_days) = parse_ymd_strict(td_str) {
-            let span_days = (td_days - today_days).max(7) as f64;
-            diff_kg / (span_days / 7.0)
-        } else {
-            let pct = v_opt_f64(input.get("weeklyRatePct")).unwrap_or(if is_cutting { -0.5 } else { 0.25 });
-            cur_kg * (pct / 100.0)
-        }
-    } else {
+    let aligned_fallback_weekly_kg = || -> f64 {
         let default_pct = if is_cutting { -0.5 } else { 0.25 };
         let pct_in = v_opt_f64(input.get("weeklyRatePct")).unwrap_or(default_pct);
         let pct_aligned = if is_cutting {
@@ -1399,6 +1401,19 @@ pub fn compute_goal_simulation(input: &Value) -> Value {
             pct_in.abs().clamp(0.1, 0.75)
         };
         cur_kg * (pct_aligned / 100.0)
+    };
+
+    let mut raw_weekly_kg: f64 = if !is_cutting && !is_bulking {
+        0.0
+    } else if let Some(td_str) = target_date_str {
+        if let Some(td_days) = parse_ymd_strict(td_str) {
+            let span_days = (td_days - today_days).max(7) as f64;
+            diff_kg / (span_days / 7.0)
+        } else {
+            aligned_fallback_weekly_kg()
+        }
+    } else {
+        aligned_fallback_weekly_kg()
     };
 
     // Convert weekly weight change into average daily calorie delta (7700 kcal/kg)
@@ -1415,7 +1430,15 @@ pub fn compute_goal_simulation(input: &Value) -> Value {
         tdee + raw_daily_delta
     };
 
-    if diet_day_cal_f < floor_kcal {
+    // Guard cutting users whose TDEE is already <= clinical floor so cutting never flips positive into a surplus!
+    if is_cutting && tdee <= floor_kcal {
+        diet_day_cal_f = tdee;
+        warning = Some(format!(
+            "Estimated TDEE ({} kcal/day) is at or below the safe minimum ({} kcal/day) — maintain intake and build activity instead of cutting deeper.",
+            js_round(tdee) as i64,
+            floor_kcal as i64
+        ));
+    } else if diet_day_cal_f < floor_kcal {
         diet_day_cal_f = floor_kcal;
         warning = Some(format!(
             "Clamped at safe minimum ({} kcal/day) — consider a longer timeline or fewer refeed days.",
@@ -1534,6 +1557,8 @@ pub fn compute_goal_simulation(input: &Value) -> Value {
         "carbs": macros.carbs,
         "fats": macros.fats,
         "fiber": macros.fiber,
+        "sugarMax": macros.sugar_max,
+        "saturatedFatMax": macros.saturated_fat_max,
         "weeklyRateKg": round2(raw_weekly_kg),
         "weeklyRatePct": round2(effective_rate_pct),
         "totalWeeks": total_weeks,

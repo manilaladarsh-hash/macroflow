@@ -28,7 +28,7 @@ function el(id: string): any {
 // Constants, API Keys & Date/ID Utilities
 // ============================================================================
 
-const LB_PER_KG = 2.20462;
+const LB_PER_KG = 1 / 0.45359237;
 
 const CONFIG: MacroFlowConfig =
     typeof window !== 'undefined' && window.MACROFLOW_CONFIG ? window.MACROFLOW_CONFIG : {};
@@ -637,8 +637,8 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                 ? rawSettings.bedtime
                 : '22:30',
         goalPacePct:
-            Number.isFinite(Number(rawSettings.goalPacePct))
-                ? Math.max(-1.25, Math.min(0.75, Number(rawSettings.goalPacePct)))
+            Number.isFinite(Number(rawSettings.goalPacePct)) && Number(rawSettings.goalPacePct) !== 0
+                ? Math.max(0.1, Math.min(1.25, Math.abs(Number(rawSettings.goalPacePct))))
                 : undefined,
         goalTargetDate: isValidDateKey(rawSettings.goalTargetDate) ? rawSettings.goalTargetDate : null,
         goalRefeedDays:
