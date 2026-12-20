@@ -2303,10 +2303,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <h3><span>AI Photo &amp; Meal Scan</span></h3>
                             <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
                         </div>
-                        <p class="tiny muted">Optional Google Gemini API key (unlocks AI features)</p>
+                        <p class="tiny muted">Optional Google Gemini API key · auto-uses latest low-cost Flash-Lite model</p>
                     </div>
                 </div>
-                <p class="tiny muted">Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to unlock Snap a Photo, AI nutrition label scanning, and AI meal estimates. AI options stay hidden across the app until you save a key. Your key stays on this device only.</p>
+                <p class="tiny muted">Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to unlock Snap a Photo, AI nutrition label scanning, and AI meal estimates. MacroFlow automatically uses Google’s latest low-cost Gemini Flash-Lite model. AI options stay hidden until you save a key, and your key stays on this device only.</p>
                 <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
                     <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
                     <button class="btn btn-soft" type="submit">Save</button>

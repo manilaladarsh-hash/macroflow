@@ -10329,10 +10329,10 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                             <h3><span>AI Photo &amp; Meal Scan</span></h3>
                             <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
                         </div>
-                        <p class="tiny muted">Optional Google Gemini API key (unlocks AI features)</p>
+                        <p class="tiny muted">Optional Google Gemini API key · auto-uses latest low-cost Flash-Lite model</p>
                     </div>
                 </div>
-                <p class="tiny muted">Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to unlock Snap a Photo, AI nutrition label scanning, and AI meal estimates. AI options stay hidden across the app until you save a key. Your key stays on this device only.</p>
+                <p class="tiny muted">Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> to unlock Snap a Photo, AI nutrition label scanning, and AI meal estimates. MacroFlow automatically uses Google’s latest low-cost Gemini Flash-Lite model. AI options stay hidden until you save a key, and your key stays on this device only.</p>
                 <form class="flex gap-2" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
                     <input type="password" id="settings-gemini-key" class="input flex-1 mono" placeholder="Paste API key" autocomplete="off" aria-label="Gemini API key">
                     <button class="btn btn-soft" type="submit">Save</button>
@@ -12523,10 +12523,27 @@ const IDB_NAME = 'macroflow_db';
 const IDB_STORE = 'kv';
 const IDB_STATE_KEY = 'state_v3';
 const FOOD_FREQUENCY_MAX = 300;
+const GEMINI_DEFAULT_MODELS = [
+'gemini-flash-lite-latest',
+'gemini-3.5-flash-lite',
+'gemini-3.1-flash-lite',
+'gemini-2.5-flash-lite',
+'gemini-flash-latest'
+];
 const GEMINI_MODELS = CONFIG.geminiModel
 ? [CONFIG.geminiModel]
-:['gemini-flash-latest','gemini-3.8-flash','gemini-2.5-flash'];
+:GEMINI_DEFAULT_MODELS.slice();
 let geminiModelIndex = 0;
+let geminiModelDiscoveryAttempted = false;
+function getActiveGeminiModel(){
+return GEMINI_MODELS[geminiModelIndex] || GEMINI_MODELS[0] || 'gemini-flash-lite-latest';
+}
+function resetGeminiModelSelection(){
+const base = CONFIG.geminiModel ? [CONFIG.geminiModel] :GEMINI_DEFAULT_MODELS;
+GEMINI_MODELS.splice(0,GEMINI_MODELS.length,...base);
+geminiModelIndex = 0;
+geminiModelDiscoveryAttempted = false;
+}
 const memoryFallbackStorage ={};
 function isStorageSecurityError(err){
 if (!err || typeof err !== 'object')
@@ -19226,6 +19243,82 @@ const cleaned = String(text)
 .replace(/```\s*$/,'');
 return JSON.parse(cleaned);
 }
+function pickLatestCheapGeminiModels(models){
+if (!Array.isArray(models))
+return [];
+const seen = new Set();
+const ranked = [];
+for (const raw of models){
+if (!raw || typeof raw !== 'object')
+continue;
+const entry = raw;
+const methods = Array.isArray(entry.supportedGenerationMethods)
+? entry.supportedGenerationMethods
+:[];
+if (methods.length > 0 && !methods.includes('generateContent'))
+continue;
+const id = String(entry.name || '')
+.replace(/^models\//i,'')
+.trim();
+if (!id || seen.has(id))
+continue;
+const lower = id.toLowerCase();
+if (!lower.startsWith('gemini-'))
+continue;
+if (/(?:^|-)(?:tts|audio|live|image|imagen|veo|embedding|embed|aqa|robotics|computer-use|deep-research|nano-banana|vision|bisociative|thinking|learnlm|pro|ultra|argon|carbon|neon)(?:-|$)/i.test(lower)){
+continue;
+}
+let tier = 0;
+if (lower.includes('flash-lite'))
+tier = 3;
+else if (/(?:^|-)(?:lite|nano|mini)(?:-|$)/.test(lower))
+tier = 2;
+else if (/(?:^|-)(?:flash|hydrogen)(?:-|$)/.test(lower))
+tier = 1;
+if (tier === 0)
+continue;
+const ver = /^gemini-(\d+)(?:\.(\d+))?/i.exec(lower);
+const major = ver ? Number(ver[1]) || 0 :0;
+const minor = ver && ver[2] !== undefined ? Number(ver[2]) || 0 :0;
+const isLatestAlias = /-latest$/i.test(lower) ? 1 :0;
+const isStable = !/(?:^|-)(?:preview|exp|experimental|beta|alpha)(?:-|$)/i.test(lower) &&
+!/-\d{2}-\d{4}$/.test(lower) &&
+!/-\d{3}$/.test(lower)
+? 1
+:0;
+seen.add(id);
+ranked.push({id,tier,isLatestAlias,major,minor,isStable});
+}
+ranked.sort((a,b) =>{
+if (b.tier !== a.tier)
+return b.tier - a.tier;
+if (b.isLatestAlias !== a.isLatestAlias)
+return b.isLatestAlias - a.isLatestAlias;
+if (b.major !== a.major)
+return b.major - a.major;
+if (b.minor !== a.minor)
+return b.minor - a.minor;
+if (b.isStable !== a.isStable)
+return b.isStable - a.isStable;
+return a.id.length - b.id.length;
+});
+return ranked.map(r => r.id);
+}
+async function discoverLatestCheapGeminiModels(key){
+try{
+const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',{
+method:'GET',
+headers:{'x-goog-api-key':key}
+},6000);
+if (!res.ok)
+return [];
+const data = (await res.json());
+return pickLatestCheapGeminiModels(data?.models);
+}
+catch (_e){
+return [];
+}
+}
 async function callGemini(parts,{timeoutMs = 45000,schema = null} ={}){
 const key = getGeminiKey();
 if (!key)
@@ -19266,9 +19359,21 @@ const errMsg = String(data?.error?.message || '');
 const unavailable = res.status === 404 ||
 (res.status === 400 &&
 /model.*(not found|not supported|unsupported)|no longer available/i.test(errMsg));
-if (unavailable && geminiModelIndex < GEMINI_MODELS.length - 1){
+if (unavailable){
+if (geminiModelIndex < GEMINI_MODELS.length - 1){
 geminiModelIndex++;
 continue;
+}
+if (!CONFIG.geminiModel && !geminiModelDiscoveryAttempted){
+geminiModelDiscoveryAttempted = true;
+const discovered = await discoverLatestCheapGeminiModels(key);
+const fresh = discovered.filter(m => !GEMINI_MODELS.includes(m));
+if (fresh.length > 0){
+GEMINI_MODELS.push(...fresh);
+geminiModelIndex++;
+continue;
+}
+}
 }
 break;
 }
@@ -38502,6 +38607,7 @@ return;
 }
 if (input)
 input.value = '';
+resetGeminiModelSelection();
 refreshGeminiStatus();
 showToast(res.sandboxed
 ? 'Gemini key saved for this preview session.'
@@ -38531,6 +38637,7 @@ showToast('USDA key removed from this device.');
 }
 function removeGeminiKey(){
 safeStorageRemove(GEMINI_KEY_STORAGE);
+resetGeminiModelSelection();
 refreshGeminiStatus();
 showToast(CONFIG.geminiApiKey
 ? 'Device key removed (config.js key still applies).'
@@ -38549,7 +38656,7 @@ try{
 await callGemini([{text:'Reply with the JSON object {"ok": true}.'}],{
 timeoutMs:20000
 });
-showToast('Gemini is working.');
+showToast(`Gemini is working (${getActiveGeminiModel()}).`);
 }
 catch (e){
 const msg = e instanceof Error && e.message ? e.message :'Gemini test failed.';

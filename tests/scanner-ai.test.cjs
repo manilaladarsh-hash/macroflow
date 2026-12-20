@@ -112,7 +112,7 @@ test('the label reading prefills the Create food form and keeps the household se
     assert.equal(plain(a.run(`buildPortionOptions(appState.customPacks[0])`))[0].label, 'serving · 1 bar (40g)');
 });
 
-test('Gemini falls back to an older model when the newest is unavailable to the key', async () => {
+test('Gemini automatically uses the latest cheap Flash-Lite model and falls back across cheap models', async () => {
     const a = app();
     a.run("localStorage.setItem(GEMINI_KEY_STORAGE, 'test-key')");
     const models = [];
@@ -123,10 +123,50 @@ test('Gemini falls back to an older model when the newest is unavailable to the 
             : response(200, { candidates: [{ content: { parts: [{ text: '{"digits":"036000291452","readable":true}' }] } }] });
     };
     const r = plain(await a.run("queryGeminiBarcodeDigits({ base64: 'x', mimeType: 'image/jpeg' })"));
-    assert.deepEqual(models, ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash']);
+    assert.deepEqual(models, ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
     assert.deepEqual(r, { digits: '036000291452', readable: true });
     await a.run("queryGeminiBarcodeDigits({ base64: 'x', mimeType: 'image/jpeg' })");
-    assert.equal(models.at(-1), 'gemini-2.5-flash'); // remembered for the session
+    assert.equal(models.at(-1), 'gemini-3.1-flash-lite'); // remembered for the session
+});
+
+test('Gemini dynamically discovers the newest cheap model via /v1beta/models when defaults retire and resets on new key', async () => {
+    const a = app();
+    a.run("localStorage.setItem(GEMINI_KEY_STORAGE, 'test-key')");
+    const tried = [];
+    let discoveredListCalls = 0;
+    a.context.fetch = async url => {
+        if (url.includes('/v1beta/models?')) {
+            discoveredListCalls++;
+            return response(200, {
+                models: [
+                    { name: 'models/gemini-4.5-pro', supportedGenerationMethods: ['generateContent'] },
+                    { name: 'models/gemini-4.5-flash', supportedGenerationMethods: ['generateContent'] },
+                    { name: 'models/gemini-4.5-flash-lite-tts', supportedGenerationMethods: ['generateContent'] },
+                    { name: 'models/gemini-4.5-flash-lite-image', supportedGenerationMethods: ['generateContent'] },
+                    { name: 'models/gemini-4.5-flash-lite-preview', supportedGenerationMethods: ['generateContent'] },
+                    { name: 'models/gemini-4.0-flash-lite', supportedGenerationMethods: ['generateContent'] },
+                    { name: 'models/gemini-4.5-flash-lite', supportedGenerationMethods: ['generateContent'] },
+                    { name: 'models/gemini-embedding-001', supportedGenerationMethods: ['embedContent'] }
+                ]
+            });
+        }
+        const m = url.match(/models\/([^:]+)/)[1];
+        tried.push(m);
+        if (m === 'gemini-4.5-flash-lite') {
+            return response(200, { candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] });
+        }
+        return response(404, { error: { message: `models/${m} is not found for API version v1beta` } });
+    };
+
+    const out = plain(await a.run("callGemini([{ text: 'hi' }])"));
+    assert.deepEqual(out, { ok: true });
+    assert.equal(discoveredListCalls, 1, 'Should query /v1beta/models once when default chain is unavailable');
+    assert.equal(tried.at(-1), 'gemini-4.5-flash-lite', 'Must pick newest stable cheap Flash-Lite model (skipping Pro/Flash/TTS/Image/Preview)');
+    assert.equal(a.run('getActiveGeminiModel()'), 'gemini-4.5-flash-lite');
+
+    // Saving a new API key in Settings must reset back to gemini-flash-lite-latest
+    a.run(`document.getElementById('settings-gemini-key').value = 'AIzaBrandNewKey999'; saveGeminiKeyFromSettings();`);
+    assert.equal(a.run('getActiveGeminiModel()'), 'gemini-flash-lite-latest');
 });
 
 test('batch scanning ignores the product just handled, then accepts it again', () => {

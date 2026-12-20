@@ -136,6 +136,91 @@ function parseModelJson(text: string): any {
     return JSON.parse(cleaned);
 }
 
+function pickLatestCheapGeminiModels(models: unknown): string[] {
+    if (!Array.isArray(models)) return [];
+    const seen = new Set<string>();
+    const ranked: {
+        id: string;
+        tier: number;
+        isLatestAlias: number;
+        major: number;
+        minor: number;
+        isStable: number;
+    }[] = [];
+
+    for (const raw of models) {
+        if (!raw || typeof raw !== 'object') continue;
+        const entry = raw as { name?: unknown; supportedGenerationMethods?: unknown };
+        const methods = Array.isArray(entry.supportedGenerationMethods)
+            ? entry.supportedGenerationMethods
+            : [];
+        if (methods.length > 0 && !methods.includes('generateContent')) continue;
+
+        const id = String(entry.name || '')
+            .replace(/^models\//i, '')
+            .trim();
+        if (!id || seen.has(id)) continue;
+        const lower = id.toLowerCase();
+        if (!lower.startsWith('gemini-')) continue;
+        // Skip specialized media/audio/embedding/tool models and expensive flagship tiers
+        if (
+            /(?:^|-)(?:tts|audio|live|image|imagen|veo|embedding|embed|aqa|robotics|computer-use|deep-research|nano-banana|vision|bisociative|thinking|learnlm|pro|ultra|argon|carbon|neon)(?:-|$)/i.test(
+                lower
+            )
+        ) {
+            continue;
+        }
+
+        let tier = 0;
+        if (lower.includes('flash-lite')) tier = 3;
+        else if (/(?:^|-)(?:lite|nano|mini)(?:-|$)/.test(lower)) tier = 2;
+        else if (/(?:^|-)(?:flash|hydrogen)(?:-|$)/.test(lower)) tier = 1;
+        if (tier === 0) continue;
+
+        const ver = /^gemini-(\d+)(?:\.(\d+))?/i.exec(lower);
+        const major = ver ? Number(ver[1]) || 0 : 0;
+        const minor = ver && ver[2] !== undefined ? Number(ver[2]) || 0 : 0;
+        const isLatestAlias = /-latest$/i.test(lower) ? 1 : 0;
+        const isStable =
+            !/(?:^|-)(?:preview|exp|experimental|beta|alpha)(?:-|$)/i.test(lower) &&
+            !/-\d{2}-\d{4}$/.test(lower) &&
+            !/-\d{3}$/.test(lower)
+                ? 1
+                : 0;
+
+        seen.add(id);
+        ranked.push({ id, tier, isLatestAlias, major, minor, isStable });
+    }
+
+    ranked.sort((a, b) => {
+        if (b.tier !== a.tier) return b.tier - a.tier;
+        if (b.isLatestAlias !== a.isLatestAlias) return b.isLatestAlias - a.isLatestAlias;
+        if (b.major !== a.major) return b.major - a.major;
+        if (b.minor !== a.minor) return b.minor - a.minor;
+        if (b.isStable !== a.isStable) return b.isStable - a.isStable;
+        return a.id.length - b.id.length;
+    });
+    return ranked.map(r => r.id);
+}
+
+async function discoverLatestCheapGeminiModels(key: string): Promise<string[]> {
+    try {
+        const res = await fetchWithTimeout(
+            'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',
+            {
+                method: 'GET',
+                headers: { 'x-goog-api-key': key }
+            },
+            6000
+        );
+        if (!res.ok) return [];
+        const data = (await res.json()) as { models?: unknown };
+        return pickLatestCheapGeminiModels(data?.models);
+    } catch (_e) {
+        return [];
+    }
+}
+
 async function callGemini(
     parts: Record<string, unknown>[],
     {
@@ -188,9 +273,21 @@ async function callGemini(
             res.status === 404 ||
             (res.status === 400 &&
                 /model.*(not found|not supported|unsupported)|no longer available/i.test(errMsg));
-        if (unavailable && geminiModelIndex < GEMINI_MODELS.length - 1) {
-            geminiModelIndex++;
-            continue;
+        if (unavailable) {
+            if (geminiModelIndex < GEMINI_MODELS.length - 1) {
+                geminiModelIndex++;
+                continue;
+            }
+            if (!CONFIG.geminiModel && !geminiModelDiscoveryAttempted) {
+                geminiModelDiscoveryAttempted = true;
+                const discovered = await discoverLatestCheapGeminiModels(key);
+                const fresh = discovered.filter(m => !GEMINI_MODELS.includes(m));
+                if (fresh.length > 0) {
+                    GEMINI_MODELS.push(...fresh);
+                    geminiModelIndex++;
+                    continue;
+                }
+            }
         }
         break;
     }

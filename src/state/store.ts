@@ -41,10 +41,29 @@ const IDB_STORE = 'kv';
 const IDB_STATE_KEY = 'state_v3';
 const FOOD_FREQUENCY_MAX = 300;
 
+const GEMINI_DEFAULT_MODELS: readonly string[] = [
+    'gemini-flash-lite-latest',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-2.5-flash-lite',
+    'gemini-flash-latest'
+];
 const GEMINI_MODELS: string[] = CONFIG.geminiModel
     ? [CONFIG.geminiModel]
-    : ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+    : GEMINI_DEFAULT_MODELS.slice();
 let geminiModelIndex = 0;
+let geminiModelDiscoveryAttempted = false;
+
+function getActiveGeminiModel(): string {
+    return GEMINI_MODELS[geminiModelIndex] || GEMINI_MODELS[0] || 'gemini-flash-lite-latest';
+}
+
+function resetGeminiModelSelection(): void {
+    const base = CONFIG.geminiModel ? [CONFIG.geminiModel] : GEMINI_DEFAULT_MODELS;
+    GEMINI_MODELS.splice(0, GEMINI_MODELS.length, ...base);
+    geminiModelIndex = 0;
+    geminiModelDiscoveryAttempted = false;
+}
 
 const memoryFallbackStorage: Record<string, string> = {};
 

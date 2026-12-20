@@ -1482,6 +1482,7 @@ function saveGeminiKeyFromSettings(): void {
         return;
     }
     if (input) input.value = '';
+    resetGeminiModelSelection();
     refreshGeminiStatus();
     showToast(
         res.sandboxed
@@ -1515,6 +1516,7 @@ function removeUsdaKey(): void {
 
 function removeGeminiKey(): void {
     safeStorageRemove(GEMINI_KEY_STORAGE);
+    resetGeminiModelSelection();
     refreshGeminiStatus();
     showToast(
         CONFIG.geminiApiKey
@@ -1535,7 +1537,7 @@ async function testGeminiKey(): Promise<void> {
         await callGemini([{ text: 'Reply with the JSON object {"ok": true}.' }], {
             timeoutMs: 20000
         });
-        showToast('Gemini is working.');
+        showToast(`Gemini is working (${getActiveGeminiModel()}).`);
     } catch (e: unknown) {
         const msg = e instanceof Error && e.message ? e.message : 'Gemini test failed.';
         showToast(msg, true);
