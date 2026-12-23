@@ -24707,5 +24707,134 @@ html body #toast-container .toast .toast-action {
     color: var(--danger, #e11d48);
 }
 
+/* ==========================================================================
+   v3.66.0: Effortless Entry Removal (Cart-Style [Trash/- | +] Stepper,
+   GPU Swipe-Left-to-Remove Pill & Exercise 1-Tap Delete — Zero Extra Blur)
+   ========================================================================== */
+#tab-content-nutrition .meal.has-entries .meal-toggle {
+    opacity: 0.78 !important;
+}
+
+#tab-content-nutrition .meal .meal-content {
+    overflow-x: clip;
+}
+
+#tab-content-nutrition .meal .entry {
+    position: relative;
+    touch-action: pan-y;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#tab-content-nutrition .meal .entry.is-swiping {
+    transition: none;
+    will-change: transform;
+}
+
+#tab-content-nutrition .meal .entry::after {
+    content: attr(data-swipe-label);
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: calc(100% + 6px);
+    width: 82px;
+    border-radius: 12px;
+    background: rgba(225, 29, 72, 0.86);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: background 0.14s ease, opacity 0.12s ease;
+}
+
+#tab-content-nutrition .meal .entry.is-swiping::after {
+    opacity: 1;
+}
+
+#tab-content-nutrition .meal .entry.is-swipe-armed::after {
+    background: #dc2626;
+}
+
+#tab-content-nutrition .meal .entry-steppers {
+    height: 32px !important;
+    gap: 2px !important;
+    padding: 2px 3px !important;
+}
+
+#tab-content-nutrition .meal .entry-step {
+    width: 28px !important;
+    height: 26px !important;
+    min-width: 28px !important;
+    min-height: 26px !important;
+    font-size: 15px !important;
+}
+
+#tab-content-nutrition .meal .entry-step-minus.is-remove,
+#exercise-list .exercise-del-btn {
+    color: var(--danger, #e11d48) !important;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .meal .entry-step-minus.is-remove,
+:root[data-theme="dark"] #exercise-list .exercise-del-btn {
+    color: #fb7185 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .meal .entry-step-minus.is-remove,
+    :root:not([data-theme="light"]) #exercise-list .exercise-del-btn {
+        color: #fb7185 !important;
+    }
+}
+
+#tab-content-nutrition .meal .entry-step-minus.is-remove svg,
+#exercise-list .exercise-del-btn svg {
+    width: 13.5px !important;
+    height: 13.5px !important;
+}
+
+#tab-content-nutrition .meal .entry-step-minus.is-remove:active,
+#exercise-list .exercise-del-btn:active {
+    background: color-mix(in srgb, var(--danger, #e11d48) 18%, transparent) !important;
+}
+
+#exercise-list .exercise-del-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: transform 0.14s ease, background 0.14s ease;
+}
+
+#label-entry-actions .btn-danger,
+#exercise-remove-btn {
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 13px;
+}
+
+@media (max-width: 359px) {
+    #tab-content-nutrition .meal .entry-step {
+        width: 24px !important;
+        min-width: 24px !important;
+    }
+    #label-entry-actions .btn-danger {
+        padding-left: 10px;
+        padding-right: 10px;
+        font-size: 13px;
+    }
+}
+
+
 
 

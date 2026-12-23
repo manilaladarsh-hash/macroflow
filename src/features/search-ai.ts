@@ -695,6 +695,20 @@ function recordSearchQuickAdd(loggedFood: FoodItem | null | undefined): void {
     updateSearchQuickDoneBar();
 }
 
+function onSearchQuickAddUndone(removedFood: FoodItem | null | undefined): void {
+    if (!isOverlayOpen('modal-food-search')) return;
+    if (searchSessionAddedCount > 0) {
+        searchSessionAddedCount = Math.max(0, searchSessionAddedCount - 1);
+        searchSessionAddedKcal = Math.max(
+            0,
+            searchSessionAddedKcal - Math.max(0, Number(removedFood?.calories) || 0)
+        );
+    }
+    updateSearchBudgetPill();
+    renderSearchMacroHint();
+    updateSearchQuickDoneBar();
+}
+
 function updateSearchBudgetPill(): void {
     const pill: any = domEl('search-budget-pill');
     if (!pill) return;

@@ -10504,7 +10504,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
         </div>
 
         <div id="label-entry-actions" class="sheet-actions sheet-sticky-bottom hidden">
-            <button type="button" class="btn btn-danger" style="flex:0 0 auto" onclick="removeActiveDiaryEntry()" aria-label="Remove entry">${svgIcon('trash-can')}</button>
+            <button type="button" id="label-entry-remove-btn" class="btn btn-danger" style="flex:0 0 auto" onclick="removeActiveDiaryEntry()" aria-label="Remove entry">${svgIcon('trash-can')}<span id="label-entry-remove-text">Remove</span></button>
             <button type="button" class="btn btn-soft" style="flex:0 0 auto" onclick="duplicateActiveDiaryEntry()">${svgIcon('clone')}<span>Log again</span></button>
             <button type="button" id="label-portion-save" class="btn btn-primary" onclick="saveDiaryPortion()">Save</button>
         </div>
@@ -10549,7 +10549,7 @@ const APP_SHELL_HTML = `<div class="app-workspace" id="app-workspace">
                 <button type="button" class="chip" data-min="60" onclick="setQuickExerciseMinutes(60)">60m</button>
             </div>
             <div class="sheet-actions">
-                <button type="button" id="exercise-remove-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="removeExercise()" aria-label="Remove exercise">${svgIcon('trash-can')}</button>
+                <button type="button" id="exercise-remove-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="removeExercise()" aria-label="Remove exercise">${svgIcon('trash-can')}<span>Remove</span></button>
                 <button type="submit" class="btn btn-primary">Save</button>
             </div>
         </form>
@@ -14985,6 +14985,9 @@ const mealCardEl = domEl(`meal-${meal}`);
 if (mealCardEl && mealCardEl.classList){
 mealCardEl.classList.toggle('is-empty',foods.length === 0);
 mealCardEl.classList.toggle('has-entries',foods.length > 0);
+if (foods.length === 0){
+mealCardEl.classList.remove('is-open');
+}
 }
 const listContainer = domEl(`logged-list-${meal}`);
 let mealSig = `${dateKey}|${meal}|${foods.length}`;
@@ -15042,6 +15045,16 @@ const food = group.food;
 const count = group.count;
 const item = document.createElement('div');
 item.className = 'entry';
+if (typeof item.setAttribute === 'function'){
+item.setAttribute('data-entry-id',String(food.id || ''));
+item.setAttribute('data-entry-meal',meal);
+item.setAttribute('data-entry-date',dateKey);
+item.setAttribute('data-entry-count',String(count));
+if (count > 1){
+item.setAttribute('data-entry-group-ids',group.ids.join(','));
+}
+item.setAttribute('data-swipe-label',count > 1 ? `Remove ×${count}` :'Remove');
+}
 const storePart = getDisplayBrand(food);
 const unitStr = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
 const portionPart = count > 1
@@ -15063,14 +15076,16 @@ const kcalVal = Math.round(group.totalCalories);
 const nameHtml = count > 1
 ? `<p class="entry-name has-qty"><span class="entry-name-text">${escapeHTML(food.name)}</span><span class="entry-qty-badge" aria-label="${count} times">×${count}</span></p>`
 :`<p class="entry-name">${escapeHTML(food.name)}</p>`;
+const minusBtnClass = count > 1 ? 'entry-step entry-step-minus' :'entry-step entry-step-minus is-remove';
+const minusContent = count > 1 ? '−' :svgIcon('trash-can');
 item.innerHTML = `
                             <button type="button" class="diary-details entry-main" aria-label="Edit ${escapeHTML(food.name)}${count > 1 ? ` ×${count}` :''}">
                                 ${nameHtml}
                                 <p class="entry-meta">${meta}</p>
                             </button>
-                            <div class="entry-steppers" aria-label="${count > 1 ? 'Quick adjust count' :'Quick adjust portion'}">
-                                <button type="button" class="entry-step entry-step-minus" title="${count > 1 ? 'Remove one' :'Decrease portion'}" aria-label="${count > 1 ? 'Remove one' :'Decrease'} ${escapeHTML(food.name)}">−</button>
-                                <button type="button" class="entry-step entry-step-plus" title="${count > 1 ? 'Add one more' :'Increase portion'}" aria-label="${count > 1 ? 'Add one more' :'Increase'} ${escapeHTML(food.name)}">+</button>
+                            <div class="entry-steppers" aria-label="${count > 1 ? 'Remove one or add another' :'Remove or double item'}">
+                                <button type="button" class="${minusBtnClass}" title="${count > 1 ? 'Remove one' :'Remove item'}" aria-label="${count > 1 ? 'Remove one' :'Remove'} ${escapeHTML(food.name)}">${minusContent}</button>
+                                <button type="button" class="entry-step entry-step-plus" title="${count > 1 ? 'Add one more' :'Add another (×2)'}" aria-label="${count > 1 ? 'Add one more' :'Add another'} ${escapeHTML(food.name)}">+</button>
                             </div>
                             <div class="entry-macros-cols">
                                 <span class="em-col em-p" title="Protein">${pVal}<small>P</small></span>
@@ -15094,25 +15109,14 @@ const entryId = food.id;
 const lastId = group.ids[group.ids.length - 1] || entryId;
 minusBtn.onclick = (ev) =>{
 ev.stopPropagation();
-if (count > 1){
-removeFood(lastId,meal,dateKey);
-}
-else{
-stepLoggedEntryPortion(dateKey,meal,entryId,-1);
-}
+removeFood(count > 1 ? lastId :entryId,meal,dateKey);
 };
 }
 const plusBtn = item.querySelector('.entry-step-plus');
 if (plusBtn && food.id){
-const entryId = food.id;
 plusBtn.onclick = (ev) =>{
 ev.stopPropagation();
-if (count > 1){
 addOneCopyToMeal(food,meal,dateKey);
-}
-else{
-stepLoggedEntryPortion(dateKey,meal,entryId,1);
-}
 };
 }
 item.onclick = (e) =>{
@@ -15124,6 +15128,7 @@ targetParent.appendChild(item);
 });
 if (frag)
 listContainer.appendChild(frag);
+bindMealRowSwipeToRemove();
 }
 }
 }
@@ -16251,20 +16256,46 @@ if (prevTotal < target && newTotal >= target && newTotal <= target * 1.15){
 triggerConfetti();
 }
 if (!silent){
-showToast(`Added ${normalized.name} to ${MEAL_LABELS[resolvedMeal].toLowerCase()} · ${normalized.calories} kcal`);
+toggleMealCard(resolvedMeal,true);
+showToast(`Added ${normalized.name} to ${MEAL_LABELS[resolvedMeal].toLowerCase()} · ${normalized.calories} kcal`,false,{
+label:'Undo',
+onClick:() =>{
+undoJustLoggedFood(normalized,resolvedMeal,dateKey);
+}
+});
 }
 renderAll();
 saveStateToLocalStorage();
 return normalized;
 }
+function undoJustLoggedFood(entry,meal,dateKey = appState.currentDate){
+const entries = appState.dailyLogs[dateKey]?.meals?.[meal];
+if (!entries || !entry?.id)
+return;
+const beforeLen = entries.length;
+appState.dailyLogs[dateKey].meals[meal] = entries.filter((x) => x.id !== entry.id);
+if (appState.dailyLogs[dateKey].meals[meal].length === beforeLen)
+return;
+renderAll();
+saveStateToLocalStorage();
+if (typeof onSearchQuickAddUndone === 'function'){
+onSearchQuickAddUndone(entry);
+}
+showToast(`Undid ${entry.name}.`);
+}
 let lastRemovedEntry = null;
 function removeFood(id,meal,dateKey = appState.currentDate){
 const entries = appState.dailyLogs[dateKey]?.meals?.[meal];
 let skippedRecurring = false;
+let removedName = '';
+let hadSiblingCopy = false;
 if (entries && id){
 const index = entries.findIndex((x) => x.id === id);
 if (index >= 0){
 const targetEntry = entries[index];
+removedName = String(targetEntry.name || '').trim();
+const targetKey = mealEntryGroupKey(targetEntry);
+hadSiblingCopy = entries.some((x) => x.id !== id && mealEntryGroupKey(x) === targetKey);
 lastRemovedEntry ={dateKey,meal,index,entry:targetEntry};
 if (targetEntry.recurringId){
 const log = ensureDayLog(dateKey);
@@ -16278,9 +16309,111 @@ skippedRecurring = true;
 }
 appState.dailyLogs[dateKey].meals[meal] = entries.filter((x) => x.id !== id);
 }
-showToast(skippedRecurring ? 'Skipped for this day (still repeats automatically).' :'Entry removed.',false,lastRemovedEntry ?{label:'Undo',onClick:undoRemoveFood} :null);
+const toastMsg = skippedRecurring
+? 'Skipped for this day (still repeats automatically).'
+:removedName
+? hadSiblingCopy
+? `Removed 1 × ${removedName}.`
+:`Removed ${removedName}.`
+:'Entry removed.';
+showToast(toastMsg,false,lastRemovedEntry ?{label:'Undo',onClick:undoRemoveFood} :null);
 renderAll();
 saveStateToLocalStorage();
+}
+let mealRowSwipeBound = false;
+function bindMealRowSwipeToRemove(){
+if (mealRowSwipeBound || typeof document === 'undefined')
+return;
+const host = domEl('meal-cards');
+if (!host || typeof host.addEventListener !== 'function')
+return;
+mealRowSwipeBound = true;
+let activeRow = null;
+let startX = 0;
+let startY = 0;
+let startT = 0;
+let locked = null;
+let dx = 0;
+const resetRow = (row) =>{
+if (!row)
+return;
+row.classList.remove('is-swiping','is-swipe-armed');
+row.style.transform = '';
+};
+host.addEventListener('touchstart',(ev) =>{
+if (!ev.touches || ev.touches.length !== 1)
+return;
+const target = ev.target;
+if (!target || typeof target.closest !== 'function')
+return;
+if (target.closest('.entry-steppers, button.entry-step'))
+return;
+const row = target.closest('.entry[data-entry-id]');
+if (!row)
+return;
+activeRow = row;
+startX = ev.touches[0].clientX;
+startY = ev.touches[0].clientY;
+startT = Date.now();
+locked = null;
+dx = 0;
+},{passive:true});
+host.addEventListener('touchmove',(ev) =>{
+if (!activeRow || !ev.touches || ev.touches.length !== 1)
+return;
+const rawDx = ev.touches[0].clientX - startX;
+const rawDy = ev.touches[0].clientY - startY;
+if (!locked){
+if (Math.abs(rawDy) > 10 && Math.abs(rawDy) >= Math.abs(rawDx)){
+locked = 'v';
+return;
+}
+if (rawDx < -12 && Math.abs(rawDx) > Math.abs(rawDy) * 1.35){
+locked = 'h';
+activeRow.classList.add('is-swiping');
+}
+else{
+return;
+}
+}
+if (locked !== 'h')
+return;
+if (ev.cancelable)
+ev.preventDefault();
+dx = Math.max(-132,Math.min(0,rawDx));
+activeRow.style.transform = `translate3d(${dx}px, 0, 0)`;
+activeRow.classList.toggle('is-swipe-armed',dx <= -72);
+},{passive:false});
+const finishSwipe = (cancelled) =>{
+if (!activeRow)
+return;
+const row = activeRow;
+const wasHorizontal = locked === 'h';
+const finalDx = dx;
+const elapsed = Date.now() - startT;
+activeRow = null;
+locked = null;
+dx = 0;
+if (!wasHorizontal)
+return;
+const shouldRemove = !cancelled && (finalDx <= -72 || (finalDx <= -42 && elapsed < 220));
+resetRow(row);
+if (!shouldRemove)
+return;
+const entryId = row.getAttribute('data-entry-id') || '';
+const meal = (row.getAttribute('data-entry-meal') || 'breakfast');
+const dateKey = row.getAttribute('data-entry-date') || appState.currentDate;
+const groupRaw = row.getAttribute('data-entry-group-ids') || '';
+const groupIds = groupRaw ? groupRaw.split(',').filter(Boolean) :[];
+if (groupIds.length > 1){
+removeFoodGroup(groupIds,meal,dateKey);
+}
+else if (entryId){
+removeFood(entryId,meal,dateKey);
+}
+};
+host.addEventListener('touchend',() => finishSwipe(false),{passive:true});
+host.addEventListener('touchcancel',() => finishSwipe(true),{passive:true});
 }
 function addOneCopyToMeal(food,meal,dateKey = appState.currentDate,silent = false){
 const copy = JSON.parse(JSON.stringify(food));
@@ -16329,7 +16462,7 @@ const label = batch.length > 1
 ? `Removed ${batch.length} × ${batch[0].entry.name}.`
 :skippedRecurring
 ? 'Skipped for this day (still repeats automatically).'
-:'Entry removed.';
+:`Removed ${batch[0].entry.name}.`;
 showToast(label,false,{label:'Undo',onClick:undoRemoveFood});
 renderAll();
 saveStateToLocalStorage();
@@ -16348,6 +16481,7 @@ log.skippedRecurringIds = log.skippedRecurringIds.filter((sid) => sid !== item.e
 arr.splice(Math.min(item.index,arr.length),0,item.entry);
 });
 lastRemovedEntry = null;
+toggleMealCard(meal,true);
 renderAll();
 saveStateToLocalStorage();
 }
@@ -16867,15 +17001,43 @@ saveStateToLocalStorage();
 renderAll();
 showToast(`${name} · ${calories} kcal ${appState.settings?.exerciseAddsToGoal ? 'added to your goal' :'logged'}.`);
 }
+let lastRemovedExercise = null;
+function removeExerciseById(id,dateKey = appState.currentDate){
+if (!id)
+return;
+const log = ensureDayLog(dateKey);
+const list = log.exercise || [];
+const idx = list.findIndex((e) => e.id === id);
+if (idx < 0)
+return;
+const target = list[idx];
+lastRemovedExercise ={dateKey,index:idx,entry:target};
+log.exercise = list.filter((e) => e.id !== id);
+saveStateToLocalStorage();
+renderAll();
+showToast(`Removed ${target.name || 'exercise'}.`,false,{
+label:'Undo',
+onClick:undoRemoveExercise
+});
+}
+function undoRemoveExercise(){
+if (!lastRemovedExercise)
+return;
+const{dateKey,index,entry} = lastRemovedExercise;
+const log = ensureDayLog(dateKey);
+if (!Array.isArray(log.exercise))
+log.exercise = [];
+log.exercise.splice(Math.min(index,log.exercise.length),0,entry);
+lastRemovedExercise = null;
+saveStateToLocalStorage();
+renderAll();
+}
 function removeExercise(){
 if (!exerciseEditing)
 return;
-const log = ensureDayLog();
-log.exercise = (log.exercise || []).filter((e) => e.id !== exerciseEditing.id);
+const id = exerciseEditing.id;
 closeExerciseModal();
-saveStateToLocalStorage();
-renderAll();
-showToast('Exercise removed.');
+removeExerciseById(id);
 }
 function renderExerciseSection(){
 const list = domEl('exercise-list');
@@ -16893,7 +17055,16 @@ row.innerHTML = `
                 <p class="entry-name">${escapeHTML(e.name)}</p>
                 <p class="entry-meta">${[e.minutes ? `${e.minutes} min` :'',isImport ? (/Apple Health|Health Connect/.test(e.name) ? 'Synced' :'Imported') :''].filter(Boolean).join(' · ')}</p>
             </button>
+            <button type="button" class="exercise-del-btn" title="Remove exercise" aria-label="Remove ${escapeHTML(e.name)}">${svgIcon('trash-can')}</button>
             <span class="entry-kcal">−${Number(e.calories || 0).toLocaleString('en-US')}</span>`;
+const delBtn = row.querySelector('.exercise-del-btn');
+if (delBtn && e.id){
+const targetId = e.id;
+delBtn.onclick = (ev) =>{
+ev.stopPropagation();
+removeExerciseById(targetId);
+};
+}
 row.onclick = () => openExerciseModal(e.id);
 list.appendChild(row);
 });
@@ -17178,11 +17349,18 @@ previewDiaryPortion();
 }
 function syncLabelGroupBar(singleFood){
 const bar = domEl('label-group-bar');
-if (!bar)
-return;
 const count = activeDiaryPortion?.groupIds && activeDiaryPortion.groupIds.length > 1
 ? activeDiaryPortion.groupIds.length
 :0;
+const remTxt = domEl('label-entry-remove-text');
+if (remTxt)
+remTxt.innerText = count > 1 ? `Remove ×${count}` :'Remove';
+const remBtn = domEl('label-entry-remove-btn');
+if (remBtn && typeof remBtn.setAttribute === 'function'){
+remBtn.setAttribute('aria-label',count > 1 ? `Remove all ${count} entries` :'Remove entry');
+}
+if (!bar)
+return;
 bar.classList.toggle('hidden',count <= 1);
 if (count <= 1)
 return;
@@ -19771,6 +19949,17 @@ kcal > 0
 function recordSearchQuickAdd(loggedFood){
 searchSessionAddedCount += 1;
 searchSessionAddedKcal += Math.max(0,Number(loggedFood?.calories) || 0);
+updateSearchBudgetPill();
+renderSearchMacroHint();
+updateSearchQuickDoneBar();
+}
+function onSearchQuickAddUndone(removedFood){
+if (!isOverlayOpen('modal-food-search'))
+return;
+if (searchSessionAddedCount > 0){
+searchSessionAddedCount = Math.max(0,searchSessionAddedCount - 1);
+searchSessionAddedKcal = Math.max(0,searchSessionAddedKcal - Math.max(0,Number(removedFood?.calories) || 0));
+}
 updateSearchBudgetPill();
 renderSearchMacroHint();
 updateSearchQuickDoneBar();

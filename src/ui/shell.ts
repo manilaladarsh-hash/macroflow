@@ -2475,7 +2475,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         </div>
 
         <div id="label-entry-actions" class="sheet-actions sheet-sticky-bottom hidden">
-            <button type="button" class="btn btn-danger" style="flex:0 0 auto" onclick="removeActiveDiaryEntry()" aria-label="Remove entry">${svgIcon('trash-can')}</button>
+            <button type="button" id="label-entry-remove-btn" class="btn btn-danger" style="flex:0 0 auto" onclick="removeActiveDiaryEntry()" aria-label="Remove entry">${svgIcon('trash-can')}<span id="label-entry-remove-text">Remove</span></button>
             <button type="button" class="btn btn-soft" style="flex:0 0 auto" onclick="duplicateActiveDiaryEntry()">${svgIcon('clone')}<span>Log again</span></button>
             <button type="button" id="label-portion-save" class="btn btn-primary" onclick="saveDiaryPortion()">Save</button>
         </div>
@@ -2520,7 +2520,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" class="chip" data-min="60" onclick="setQuickExerciseMinutes(60)">60m</button>
             </div>
             <div class="sheet-actions">
-                <button type="button" id="exercise-remove-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="removeExercise()" aria-label="Remove exercise">${svgIcon('trash-can')}</button>
+                <button type="button" id="exercise-remove-btn" class="btn btn-danger hidden" style="flex:0 0 auto" onclick="removeExercise()" aria-label="Remove exercise">${svgIcon('trash-can')}<span>Remove</span></button>
                 <button type="submit" class="btn btn-primary">Save</button>
             </div>
         </form>

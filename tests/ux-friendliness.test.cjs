@@ -1180,6 +1180,95 @@ test('v3.65.0 user-friendliness: guided Gemini AI setup (Sync & AI tab, auto-cle
     assert.equal(a.document.getElementById('search-quick-done-bar').classList.contains('hidden'), true);
 });
 
+test('v3.66.0 effortless entry removal: cart-style [trash/- | +] stepper doubles or removes in 1 tap, instant logFood Undo, labeled Remove buttons, swipe-left CSS cue & 1-tap exercise remove with Undo', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // 1. Static markup & CSS contracts
+    assert.match(html, /id="label-entry-remove-btn"[\s\S]*id="label-entry-remove-text">Remove</);
+    assert.match(html, /id="exercise-remove-btn"[\s\S]*>Remove</);
+    assert.match(css, /#tab-content-nutrition \.meal \.entry::after[\s\S]*content:\s*attr\(data-swipe-label\)/);
+    assert.match(css, /#tab-content-nutrition \.meal \.entry-step-minus\.is-remove/);
+    assert.match(css, /#exercise-list \.exercise-del-btn/);
+
+    const a = app();
+    const freshList = (meal) => {
+        const el = a.document.getElementById(`logged-list-${meal}`);
+        el.children.length = 0;
+        a.run('renderAll();');
+        return el;
+    };
+
+    // 2. Logging a food auto-expands that meal card & shows an instant Undo toast
+    const oats = { name: 'Rolled Oats', calories: 150, protein: 5, carbs: 27, fats: 3, servingSize: 40, servingUnit: 'g' };
+    const tc = a.document.getElementById('toast-container');
+    tc.children = [];
+    a.run(`logFood(${JSON.stringify(oats)}, 'breakfast');`);
+    assert.equal(a.document.getElementById('meal-breakfast').classList.contains('is-open'), true, 'Logging food opens its meal card');
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 1);
+
+    // Undo right on the "Added ..." toast removes the entry immediately
+    const logToast = tc.children[tc.children.length - 1];
+    const logUndoBtn = logToast.querySelector('.toast-action');
+    assert.equal(logUndoBtn.textContent, 'Undo');
+    logUndoBtn.onclick();
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 0, 'Toast Undo removes just-logged item');
+
+    // 3. Cart-style [trash/- | +] on a single item:
+    //    - single item shows trash icon (.is-remove) on left button
+    //    - tapping + doubles it (x1 -> x2) and switches left button from trash to minus
+    //    - tapping - decrements x2 -> x1 (switches back to trash)
+    //    - tapping trash removes the item completely in 1 tap, and Undo restores it!
+    a.run(`logFood(${JSON.stringify(oats)}, 'breakfast');`);
+    let list = freshList('breakfast');
+    assert.equal(list.children.length, 1);
+    assert.match(list.children[0].innerHTML, /entry-step-minus is-remove/, 'Single item shows remove/trash state on left button');
+    assert.doesNotMatch(list.children[0].innerHTML, /entry-qty-badge/);
+
+    // Tap + -> doubles item to x2
+    list.children[0].querySelector('.entry-step-plus').onclick({ stopPropagation() {} });
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 2);
+    list = freshList('breakfast');
+    assert.equal(list.children.length, 1, 'Doubled identical item groups into 1 row with x2');
+    assert.match(list.children[0].innerHTML, /entry-qty-badge[^>]*>×2</);
+    assert.match(list.children[0].innerHTML, /300<small>kcal<\/small>/);
+    assert.doesNotMatch(list.children[0].innerHTML, /entry-step-minus is-remove/, 'Grouped x2 item switches left button to minus');
+
+    // Open edit sheet on x2 -> Remove button explicitly reads "Remove ×2"
+    list.children[0].querySelector('.diary-details').onclick();
+    assert.equal(a.document.getElementById('label-entry-remove-text').innerText, 'Remove ×2');
+    a.run('stepActiveDiaryGroupCount(-1);');
+    assert.equal(a.document.getElementById('label-entry-remove-text').innerText, 'Remove');
+    a.run('closeNutritionFactsModal();');
+
+    // Back on Today at x1 -> left button is trash (.is-remove); 1 tap removes it completely
+    list = freshList('breakfast');
+    assert.equal(list.children.length, 1);
+    assert.match(list.children[0].innerHTML, /entry-step-minus is-remove/);
+    list.children[0].querySelector('.entry-step-minus').onclick({ stopPropagation() {} });
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 0, '1 tap on trash removes single entry completely');
+    assert.equal(a.document.getElementById('meal-breakfast').classList.contains('is-open'), false, 'Empty meal collapses cleanly');
+
+    // Undo restores the removed item and re-opens the meal
+    a.run('undoRemoveFood();');
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 1);
+    assert.equal(a.document.getElementById('meal-breakfast').classList.contains('is-open'), true);
+
+    // 4. Exercise rows have 1-tap inline delete button with working Undo
+    a.run(`
+        ensureDayLog().exercise = [{ id: 'ex_v366_1', name: 'Brisk Walk', minutes: 30, calories: 160, source: 'manual' }];
+        renderExerciseSection();
+    `);
+    const exList = a.document.getElementById('exercise-list');
+    assert.equal(exList.children.length, 1);
+    assert.match(exList.children[0].innerHTML, /class="exercise-del-btn"/);
+    exList.children[0].querySelector('.exercise-del-btn').onclick({ stopPropagation() {} });
+    assert.equal(a.run('(ensureDayLog().exercise || []).length'), 0, 'Inline exercise trash removes workout in 1 tap');
+    a.run('undoRemoveExercise();');
+    assert.equal(a.run('(ensureDayLog().exercise || []).length'), 1, 'undoRemoveExercise restores deleted workout');
+});
+
+
 
 
 
