@@ -2516,8 +2516,8 @@ pub const INDIAN_STAPLE_FOODS: &[StapleFoodSpec] = &[
     ),
     staple!(
         "Buffalo Milk (Whole, Full Cream)",
-        cal: 107, p: 3.7, c: 5.2, f: 6.6,
-        fib: 0.0, sug: 5.0, add_sug: 0.0, sat: 4.2,
+        cal: 97, p: 3.8, c: 5.2, f: 6.9,
+        fib: 0.0, sug: 5.2, add_sug: 0.0, sat: 4.6,
         unit: "ml", qty: 200.0, lbl: "1 glass (200 ml)",
         kind: "Dairy/Eggs", store: "IFCT (Indian)",
         cuisine: "Indian", region: "Indian",

@@ -115,7 +115,7 @@ test('All offline food archives satisfy zero-violation calorie, mass, Atwater & 
     assert.equal(wn.d.length, 17784, 'world-nutrients.json exact row count must remain 17,784');
     assert.equal(usda.d.length, 12299, 'usda-fdc.json exact row count must remain 12,299');
 
-    const POLYOL_RE = /\b(stevia|erythritol|monk fruit|pure via|sweetener|tagatosa|tagatose|alusweet|sugar free|sugar-free|sans sucre|zuckerfrei|sin azucar|sin azúcar|xylitol|sorbitol|maltitol|allulose|chewing gum|gum|mint|mints|keto|low carb|zero sugar|no added sugar|no sugar|konjac|shirataki|david protein|david fudge|epg|all-bran|fiber one|fibre one|vegemite|marmite|canderel|quest|atkins|grenade|barebells|fulfil|halo top|rebel|smartsweets|choczero|ricola|halls|orbit|trident|mentos|eclipse|tic tac|sugarlolo)\b/i;
+    const POLYOL_RE = /\b(stevia|erythritol|monk fruit|pure via|sweetener|tagatosa|tagatose|alusweet|sugar free|sugar-free|sugarfree|sans sucre|zuckerfrei|sin azucar|sin azúcar|xylitol|sorbitol|maltitol|allulose|chewing gum|gum|mint|mints|keto|low carb|zero sugar|no added sugar|no sugar|konjac|shirataki|david protein|david fudge|epg|all-bran|fiber one|fibre one|vegemite|marmite|canderel|quest|atkins|grenade|barebells|fulfil|halo top|rebel|smartsweets|choczero|ricola|halls|orbit|trident|mentos|eclipse|tic tac|sugarlolo)\b/i;
     const ALC_RE = /\b(beer|wine|vodka|whisk\w*|gin|rum|tequila|brandy|liqueur|cider|alcohol|sake|soju|champagne|prosecco|ale|lager|stout|ipa|cocktail|bourbon|scotch|cognac|vermouth|mezcal|spritz|seltzer|aperitif|biere|bière|vin|cidre|birra|cerveza|bier|wein|extract|essence|bitters|vinegar|kombucha|grimbergen|blonde|baileys|mirin|sangria)\b/i;
 
     let calGt905 = 0;

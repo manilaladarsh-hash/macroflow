@@ -1271,13 +1271,13 @@ fn resolve_core_alias(candidate: &str, orig_cleaned: &str) -> Option<&'static st
             "peanuts" | "peanut" => Some("Peanuts (Roasted, Unsalted)"),
             "chia" | "chia seeds" => Some("Chia Seeds (Dry)"),
             "flax" | "flax seeds" | "ground flax" => Some("Flax Seeds (Milled/Ground)"),
-            "pumpkin seeds" | "pepitas" => Some("Pumpkin Seeds (Pepitas)"),
+            "pumpkin seeds" | "pepitas" => Some("Pumpkin Seeds / Pepitas (Raw, Dried)"),
             "hemp hearts" | "hemp seeds" => Some("Hemp Hearts (Shelled Hemp Seeds)"),
             "tofu" | "firm tofu" => Some("Tofu, Extra Firm (Raw)"),
             "edamame" => Some("Edamame (Boiled, Shelled)"),
             "lentils" | "cooked lentils" => Some("Lentils, Green/Brown (Cooked)"),
             "black beans" => Some("Black Beans (Canned, Drained)"),
-            "chickpeas" | "garbanzo beans" => Some("Garbanzo Beans / Chickpeas"),
+            "chickpeas" | "garbanzo beans" => Some("Garbanzo Beans / Chickpeas (Cooked)"),
             "quinoa" => Some("Quinoa (Dry)"),
             "cheddar" | "cheddar cheese" | "cheese" => Some("Cheddar Cheese (Full Fat)"),
             "mozzarella" => Some("Mozzarella Cheese (Part Skim)"),
@@ -1924,6 +1924,56 @@ const COUNTABLE_KWS: &[&str] = &[
     "poppadom", "poppadoms", "wedge", "wedges", "cracker", "crackers",
 ];
 
+fn is_nut_butter_food(food: &Value) -> bool {
+    let nm = food
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    nm.contains("peanut butter")
+        || nm.contains("almond butter")
+        || nm.contains("cashew butter")
+        || nm.contains("hazelnut")
+        || nm.contains("nut butter")
+        || nm.contains("sunflower butter")
+        || nm.contains("cookie butter")
+        || nm.contains("cocoa butter")
+        || nm.contains("tahini")
+}
+
+fn default_spoon_grams(food: &Value) -> (f64, f64) {
+    let nm = food
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let ty = food
+        .get("type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if is_nut_butter_food(food) {
+        return (16.0, 5.0);
+    }
+    let is_oil_ghee_butter = !nm.contains("coconut milk")
+        && !nm.contains("mayo")
+        && !nm.contains("boiled")
+        && !nm.contains("broiled")
+        && !nm.contains("oily")
+        && (ty == "fats/oils" || nm.contains("oil") || nm.contains("ghee") || nm.contains("butter"));
+    if is_oil_ghee_butter {
+        return (14.0, 4.5);
+    }
+    if nm.contains("honey")
+        || nm.contains("syrup")
+        || nm.contains("molasses")
+        || nm.contains("condensed milk")
+    {
+        return (21.0, 7.0);
+    }
+    (15.0, 5.0)
+}
+
 fn resolve_portion_amount(parsed: &ClauseParsed, food: &Value) -> (f64, String) {
     let serving_unit = food
         .get("servingUnit")
@@ -2018,22 +2068,43 @@ fn resolve_portion_amount(parsed: &ClauseParsed, food: &Value) -> (f64, String) 
             }
         }
         Some(ParsedUnit::Tbsp) => {
+            let (def_tbsp, _) = default_spoon_grams(food);
             let per_tbsp = if serving_qty > 0.0 {
                 extract_label_unit_multiplier(serving_label, &["tbsp", "tbs", "tablespoon", "tablespoons"])
                     .map(|cnt| serving_qty / cnt)
-                    .unwrap_or(15.0)
+                    .or_else(|| {
+                        extract_label_unit_multiplier(serving_label, &["tsp", "teaspoon", "teaspoons"])
+                            .map(|cnt| (serving_qty / cnt) * 3.0)
+                    })
+                    .unwrap_or(def_tbsp)
             } else {
-                15.0
+                def_tbsp
             };
             qty * per_tbsp
         }
         Some(ParsedUnit::Tsp) => {
+            let (_, def_tsp) = default_spoon_grams(food);
             let per_tsp = if serving_qty > 0.0 {
                 extract_label_unit_multiplier(serving_label, &["tsp", "teaspoon", "teaspoons"])
                     .map(|cnt| serving_qty / cnt)
-                    .unwrap_or(5.0)
+                    .or_else(|| {
+                        extract_label_unit_multiplier(serving_label, &["tbsp", "tbs", "tablespoon", "tablespoons"])
+                            .map(|cnt| {
+                                let from_tbsp = (serving_qty / cnt) / 3.0;
+                                // For oils/butter (14g tbsp -> 4.5g USDA tsp) and nut butters (16g -> 5g),
+                                // align to standard culinary USDA 1 tsp density rather than 4.67/5.33 drift.
+                                if (def_tsp - 4.5).abs() < 0.05 && (from_tbsp - 4.67).abs() < 0.4 {
+                                    4.5
+                                } else if is_nut_butter_food(food) && (from_tbsp - 5.33).abs() < 0.5 {
+                                    5.0
+                                } else {
+                                    round1(from_tbsp)
+                                }
+                            })
+                    })
+                    .unwrap_or(def_tsp)
             } else {
-                5.0
+                def_tsp
             };
             qty * per_tsp
         }

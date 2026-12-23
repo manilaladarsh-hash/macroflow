@@ -511,7 +511,7 @@ fn clean_display_title(name: &str) -> String {
         "Avocado (Hass, Raw)" => "Avocado".to_string(),
         "Whole Almonds (Raw)" => "Almonds".to_string(),
         "Peanut Butter (Creamy)" => "Peanut Butter".to_string(),
-        "Pumpkin Seeds (Pepitas)" => "Pumpkin Seeds".to_string(),
+        "Pumpkin Seeds / Pepitas (Raw, Dried)" => "Pumpkin Seeds".to_string(),
         "Hemp Hearts (Shelled Hemp Seeds)" => "Hemp Hearts".to_string(),
         "Chia Seeds (Dry)" => "Chia Seeds".to_string(),
         "Tofu, Extra Firm (Raw)" => "Extra-Firm Tofu".to_string(),
@@ -519,7 +519,7 @@ fn clean_display_title(name: &str) -> String {
         "Edamame (Boiled, Shelled)" => "Edamame".to_string(),
         "Lentils, Green/Brown (Cooked)" => "Cooked Lentils".to_string(),
         "Black Beans (Canned, Drained)" => "Black Beans".to_string(),
-        "Garbanzo Beans / Chickpeas" => "Chickpeas".to_string(),
+        "Garbanzo Beans / Chickpeas (Cooked)" => "Chickpeas".to_string(),
         "Whole Milk (3.25% Fat)" => "Whole Milk".to_string(),
         _ => {
             if let Some(idx) = name.find('(') {
@@ -565,7 +565,7 @@ const CURATED_FILLER_STAPLES: &[(&str, f64, f64, f64)] = &[
     ("Whole Grain Bread (100% Sliced)", 50.0, 100.0, 10.0),
     ("Lentils, Green/Brown (Cooked)", 80.0, 240.0, 20.0),
     ("Black Beans (Canned, Drained)", 80.0, 220.0, 20.0),
-    ("Garbanzo Beans / Chickpeas", 80.0, 220.0, 20.0),
+    ("Garbanzo Beans / Chickpeas (Cooked)", 80.0, 220.0, 20.0),
     ("Banana (Raw)", 80.0, 200.0, 20.0),
     ("Blueberries (Raw)", 60.0, 200.0, 20.0),
     ("Strawberries (Raw)", 80.0, 240.0, 20.0),
@@ -578,7 +578,7 @@ const CURATED_FILLER_STAPLES: &[(&str, f64, f64, f64)] = &[
     ("Whole Almonds (Raw)", 20.0, 40.0, 5.0),
     ("Walnuts (English, Halves)", 20.0, 40.0, 5.0),
     ("Pistachios (Shelled, Roasted)", 20.0, 40.0, 5.0),
-    ("Pumpkin Seeds (Pepitas)", 20.0, 40.0, 5.0),
+    ("Pumpkin Seeds / Pepitas (Raw, Dried)", 20.0, 40.0, 5.0),
     ("Hemp Hearts (Shelled Hemp Seeds)", 20.0, 40.0, 5.0),
     ("Chia Seeds (Dry)", 15.0, 30.0, 5.0),
 ];
@@ -1609,7 +1609,7 @@ fn is_whole_advisor_staple(spec: &StapleFoodSpec) -> bool {
             | "Brown Rice (Dry)"
             | "White Bread (Generic sliced)"
             | "Bacon (Pork, Cooked)"
-            | "Canadian Back Bacon (Peameal)"
+            | "Canadian Back Bacon / Peameal (Cooked)"
             | "Fish and Chips (Battered Cod, per 100g)"
     ) {
         return false;

@@ -346,7 +346,7 @@ test('v3.63 Scientific Math 5: Offline NLP physical densities, cup densities, pi
     a.run('var __fb = createMacroFlowJsFallback();');
 
     const nlpCases = [
-        ['100 ml olive oil', 100],   // Olive Oil (Extra Virgin) is stored per 100 ml
+        ['100 ml olive oil', 91.6],  // Olive Oil (Extra Virgin) is stored per 100 g -> 0.916 g/ml physical oil density
         ['100 ml ghee', 91.6],       // Ghee is stored per 100 g -> 0.916 g/ml physical oil/ghee density
         ['100 ml honey', 140],       // Honey is stored per 100 g -> 1.40 g/ml physical honey density
         ['100 ml rolled oats', 33.3], // Dry oats density -> 80g/240ml * 100 = 33.3g

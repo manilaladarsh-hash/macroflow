@@ -51,13 +51,10 @@ function assertTotalCarbs(food, ctx = '') {
         carbs >= fiber - 0.01,
         `${label}: DQ-4 violation carbs (${carbs}) < fiber (${fiber})`
     );
-    // Exact parity with crates/macroflow-core/src/staples/mod.rs:871-883:
-    // Scope the 0.30 g USDA HPLC lactose vs carb-by-difference tolerance exclusively
-    // to frozen legacy "Whole Milk (3.25% Fat)"; keep strict 0.01 g for all other foods.
-    const sugarTol = food.name === 'Whole Milk (3.25% Fat)' ? 0.30 : 0.01;
+    // Strict 0.01 g tolerance across 100% of foods (parity with staples/mod.rs).
     assert.ok(
-        carbs >= sugar - sugarTol,
-        `${label}: DQ-4 violation carbs (${carbs}) < sugar (${sugar}) - ${sugarTol}`
+        carbs >= sugar - 0.01,
+        `${label}: DQ-4 violation carbs (${carbs}) < sugar (${sugar}) - 0.01`
     );
     assert.ok(
         sugar >= addedSugar - 0.01,

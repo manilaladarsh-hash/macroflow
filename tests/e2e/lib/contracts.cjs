@@ -157,7 +157,7 @@ const LEGACY_LATIN_CA_AU_NAMES = Object.freeze([
     'Black Bean (Refried)',
     'Corn Tortilla',
     'Guacamole (Fresh)',
-    'Canadian Back Bacon (Peameal)',
+    'Canadian Back Bacon / Peameal (Cooked)',
     'Poutine (Estimated, per 100g)',
     'Maple Baked Beans (Canned)',
     'Kangaroo Steak (Raw)',

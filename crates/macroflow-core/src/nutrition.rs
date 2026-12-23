@@ -276,6 +276,38 @@ fn is_pure_metric_label(s: &str) -> bool {
             .all(|c| c.is_ascii_digit() || c == '.' || c == ',')
 }
 
+fn spoon_grams_for_food(name_lower: &str, type_lower: &str) -> (f64, f64) {
+    let is_nut_butter = name_lower.contains("peanut butter")
+        || name_lower.contains("almond butter")
+        || name_lower.contains("cashew butter")
+        || name_lower.contains("hazelnut")
+        || name_lower.contains("nut butter")
+        || name_lower.contains("sunflower butter")
+        || name_lower.contains("cookie butter")
+        || name_lower.contains("cocoa butter")
+        || name_lower.contains("tahini");
+    let is_oil_ghee_butter = !is_nut_butter
+        && !name_lower.contains("coconut milk")
+        && !name_lower.contains("mayo")
+        && !name_lower.contains("boiled")
+        && !name_lower.contains("broiled")
+        && !name_lower.contains("oily")
+        && (type_lower == "fats/oils"
+            || name_lower.contains("oil")
+            || name_lower.contains("ghee")
+            || name_lower.contains("butter"));
+    if is_oil_ghee_butter {
+        return (14.0, 4.5);
+    }
+    if name_lower.contains("honey")
+        || name_lower.contains("syrup")
+        || name_lower.contains("molasses")
+    {
+        return (21.0, 7.0);
+    }
+    (15.0, 5.0)
+}
+
 pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
     let unit_raw = val_to_str(food.get("servingUnit"));
     let unit = if unit_raw.is_empty() {
@@ -391,11 +423,12 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
                     || name_lower == "ghee"
                     || name_lower == "butter";
                 if is_spoon_item {
+                    let (tbsp_g, tsp_g) = spoon_grams_for_food(&name_lower, &type_lower);
                     if !lbl_lower.contains("tbsp") && !lbl_lower.contains("tablespoon") {
                         options.push(PortionOption {
                             id: "tbsp".to_string(),
-                            label: "tbsp (15 g)".to_string(),
-                            size: 15.0,
+                            label: format!("tbsp ({} g)", format_amount(tbsp_g)),
+                            size: tbsp_g,
                             step: 0.5,
                             default_amount: 1.0,
                         });
@@ -403,8 +436,8 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
                     if !lbl_lower.contains("tsp") && !lbl_lower.contains("teaspoon") {
                         options.push(PortionOption {
                             id: "tsp".to_string(),
-                            label: "tsp (5 g)".to_string(),
-                            size: 5.0,
+                            label: format!("tsp ({} g)", format_amount(tsp_g)),
+                            size: tsp_g,
                             step: 0.5,
                             default_amount: 1.0,
                         });
@@ -567,11 +600,12 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
                             .iter()
                             .any(|kw| name_lower.contains(kw)));
                     if is_spoon_item {
+                        let (tbsp_g, tsp_g) = spoon_grams_for_food(&name_lower, &type_lower);
                         if !lbl_lower.contains("tbsp") && !lbl_lower.contains("tablespoon") {
                             options.push(PortionOption {
                                 id: "tbsp".to_string(),
-                                label: "tbsp (15 g)".to_string(),
-                                size: 15.0,
+                                label: format!("tbsp ({} g)", format_amount(tbsp_g)),
+                                size: tbsp_g,
                                 step: 0.5,
                                 default_amount: 1.0,
                             });
@@ -579,8 +613,8 @@ pub fn build_portion_options(food: &Value) -> Vec<PortionOption> {
                         if !lbl_lower.contains("tsp") && !lbl_lower.contains("teaspoon") {
                             options.push(PortionOption {
                                 id: "tsp".to_string(),
-                                label: "tsp (5 g)".to_string(),
-                                size: 5.0,
+                                label: format!("tsp ({} g)", format_amount(tsp_g)),
+                                size: tsp_g,
                                 step: 0.5,
                                 default_amount: 1.0,
                             });
@@ -804,7 +838,8 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
         "dietary-fiber",
         "fibre",
         "fiberg",
-    ]));
+    ]))
+    .min(carbs);
     let sugar = round1(find_secondary(&[
         "sugar",
         "sugars",
@@ -812,7 +847,8 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
         "total_sugars",
         "total-sugars",
         "sugarg",
-    ]));
+    ]))
+    .min(carbs);
     let added_sugar = round1(find_secondary(&[
         "addedSugar",
         "added sugar",
@@ -822,7 +858,8 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
         "added-sugar",
         "added-sugars",
         "addedsugarg",
-    ]));
+    ]))
+    .min(sugar);
     let saturated_fat = round1(find_secondary(&[
         "saturatedFat",
         "saturated fat",
@@ -831,7 +868,8 @@ pub fn normalize_nutrition_object(source: &Value, fallback_id: &str) -> Value {
         "sat fat",
         "sat_fat",
         "saturatedfatg",
-    ]));
+    ]))
+    .min(fats);
     let net_carbs = round1((carbs - fiber).max(0.0));
 
     let raw_size = val_to_f64(source.get("servingSize")).unwrap_or(0.0);
@@ -3548,7 +3586,7 @@ mod tests {
             "foodNutrients": [
                 { "nutrient": { "id": 1008 }, "amount": 61 },
                 { "nutrient": { "id": 1003 }, "amount": 3.2 },
-                { "nutrient": { "id": 1005 }, "amount": 4.8 },
+                { "nutrient": { "id": 1005 }, "amount": 5.0 },
                 { "nutrient": { "id": 1004 }, "amount": 3.3 },
                 { "nutrient": { "id": 1079 }, "amount": 0.0 },
                 { "nutrient": { "id": 2000 }, "amount": 5.0 },

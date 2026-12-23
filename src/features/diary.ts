@@ -2011,17 +2011,19 @@ function logFood(
 
     const normalized: FoodItem = normalizeNutritionObject(food);
     const round1 = (v: number): number => Math.round(v * 10) / 10;
-    normalized.fiber = round1(Math.max(0, Number(normalized.fiber ?? food.fiber) || 0));
-    normalized.sugar = round1(Math.max(0, Number(normalized.sugar ?? food.sugar) || 0));
-    normalized.addedSugar = round1(
-        Math.max(0, Number(normalized.addedSugar ?? food.addedSugar) || 0)
+    const carbsVal: number = Math.max(0, Number(normalized.carbs) || 0);
+    const fatsVal: number = Math.max(0, Number(normalized.fats) || 0);
+    normalized.fiber = Math.min(carbsVal, round1(Math.max(0, Number(normalized.fiber ?? food.fiber) || 0)));
+    normalized.sugar = Math.min(carbsVal, round1(Math.max(0, Number(normalized.sugar ?? food.sugar) || 0)));
+    normalized.addedSugar = Math.min(
+        normalized.sugar,
+        round1(Math.max(0, Number(normalized.addedSugar ?? food.addedSugar) || 0))
     );
-    normalized.saturatedFat = round1(
-        Math.max(0, Number(normalized.saturatedFat ?? food.saturatedFat) || 0)
+    normalized.saturatedFat = Math.min(
+        fatsVal,
+        round1(Math.max(0, Number(normalized.saturatedFat ?? food.saturatedFat) || 0))
     );
-    normalized.netCarbs = round1(
-        Math.max(0, (Number(normalized.carbs) || 0) - normalized.fiber)
-    );
+    normalized.netCarbs = round1(Math.max(0, carbsVal - normalized.fiber));
     const trimmedBrand: string = String(food.brand || '').trim();
     if (trimmedBrand && !normalized.brand) {
         normalized.brand = trimmedBrand;

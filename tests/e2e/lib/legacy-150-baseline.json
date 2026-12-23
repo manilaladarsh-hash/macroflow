@@ -519,7 +519,7 @@
       "carbs": 0,
       "fats": 100,
       "servingSize": 100,
-      "servingUnit": "ml",
+      "servingUnit": "g",
       "type": "Fats/Oils",
       "store": "Generic Staple"
     },
@@ -559,9 +559,9 @@
     {
       "name": "Turkey Breast (Deli sliced)",
       "calories": 104,
-      "protein": 17.5,
+      "protein": 19.9,
       "carbs": 2.1,
-      "fats": 1.8,
+      "fats": 1.7,
       "servingSize": 100,
       "servingUnit": "g",
       "type": "Meat",
@@ -695,7 +695,7 @@
       "carbs": 67,
       "fats": 0.1,
       "servingSize": 100,
-      "servingUnit": "ml",
+      "servingUnit": "g",
       "type": "Condiment",
       "store": "Generic Staple"
     },
@@ -723,9 +723,9 @@
     },
     {
       "name": "Sweet Corn (Canned, Drained)",
-      "calories": 86,
-      "protein": 3.2,
-      "carbs": 19,
+      "calories": 67,
+      "protein": 2.3,
+      "carbs": 14.9,
       "fats": 1.2,
       "servingSize": 100,
       "servingUnit": "g",
@@ -744,7 +744,7 @@
       "store": "Generic Staple"
     },
     {
-      "name": "Garbanzo Beans / Chickpeas",
+      "name": "Garbanzo Beans / Chickpeas (Cooked)",
       "calories": 164,
       "protein": 8.9,
       "carbs": 27.4,
@@ -766,7 +766,7 @@
       "store": "Generic Staple"
     },
     {
-      "name": "Mushrooms, White Button",
+      "name": "Mushrooms, White Button (Raw)",
       "calories": 22,
       "protein": 3.1,
       "carbs": 3.3,
@@ -942,7 +942,7 @@
       "store": "Generic Staple"
     },
     {
-      "name": "Pumpkin Seeds (Pepitas)",
+      "name": "Pumpkin Seeds / Pepitas (Raw, Dried)",
       "calories": 559,
       "protein": 30.2,
       "carbs": 10.7,
@@ -1019,7 +1019,7 @@
       "store": "Generic Staple"
     },
     {
-      "name": "Canadian Back Bacon (Peameal)",
+      "name": "Canadian Back Bacon / Peameal (Cooked)",
       "calories": 157,
       "protein": 21,
       "carbs": 3,
@@ -1328,10 +1328,10 @@
     },
     {
       "name": "Falafel (Baked)",
-      "calories": 333,
-      "protein": 13,
-      "carbs": 32,
-      "fats": 18,
+      "calories": 215,
+      "protein": 11.4,
+      "carbs": 28.6,
+      "fats": 6.4,
       "servingSize": 100,
       "servingUnit": "g",
       "type": "Legume",

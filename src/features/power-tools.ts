@@ -2077,17 +2077,23 @@ function loadSampleWeekDemo(): void {
         const p: number = 178 + (i % 3) * 8;
         const c: number = 215 + (i % 4) * 12;
         const f: number = Math.max(45, Math.round((kcal - p * 4 - c * 4) / 9));
+        const bP = Math.round(p * 0.3), bC = Math.round(c * 0.32), bF = Math.round(f * 0.25), bFib = 9;
+        const lP = Math.round(p * 0.38), lC = Math.round(c * 0.36), lF = Math.round(f * 0.35), lFib = 12;
+        const dP = Math.round(p * 0.32), dC = Math.round(c * 0.32), dF = Math.round(f * 0.4), dFib = 10;
+        const bCal = Math.round(bP * 4 + (bC - bFib) * 4 + bFib * 2 + bF * 9);
+        const lCal = Math.round(lP * 4 + (lC - lFib) * 4 + lFib * 2 + lF * 9);
+        const dCal = Math.round(dP * 4 + (dC - dFib) * 4 + dFib * 2 + dF * 9);
         appState.dailyLogs[d] = {
             dayType: i % 3 === 0 ? 'rest' : i % 2 === 0 ? 'training' : undefined,
             meals: {
                 breakfast: [
-                    { id: `demo_b_${i}`, name: 'Greek Yogurt & Oats Bowl', calories: Math.round(kcal * 0.28), protein: Math.round(p * 0.3), carbs: Math.round(c * 0.32), fats: Math.round(f * 0.25), fiber: 9, sugar: 11, saturatedFat: 3, servingSize: 1, servingUnit: 'serving', micros: { calcium: 290, potassium: 540, vitc: 24, magnesium: 95, thiamin: 0.48, riboflavin: 0.62, pantothenic: 2.1, biotin: 16, vitb12: 1.5, phosphorus: 410, zinc: 2.8, manganese: 2.1, iodine: 68, chromium: 14, molybdenum: 48 } }
+                    { id: `demo_b_${i}`, name: 'Greek Yogurt & Oats Bowl', calories: bCal, protein: bP, carbs: bC, fats: bF, fiber: bFib, sugar: 11, saturatedFat: 3, servingSize: 1, servingUnit: 'serving', micros: { calcium: 290, potassium: 540, vitc: 24, magnesium: 95, thiamin: 0.48, riboflavin: 0.62, pantothenic: 2.1, biotin: 16, vitb12: 1.5, phosphorus: 410, zinc: 2.8, manganese: 2.1, iodine: 68, chromium: 14, molybdenum: 48 } }
                 ],
                 lunch: [
-                    { id: `demo_l_${i}`, name: 'Grilled Chicken & Quinoa Bowl', calories: Math.round(kcal * 0.37), protein: Math.round(p * 0.38), carbs: Math.round(c * 0.36), fats: Math.round(f * 0.35), fiber: 12, sugar: 6, saturatedFat: 4, servingSize: 1, servingUnit: 'serving', micros: { iron: 4.9, magnesium: 130, potassium: 980, niacin: 21, vitb6: 1.3, folate: 195, zinc: 4.8, copper: 0.65, phosphorus: 520, vitk: 78, vitc: 48, vite: 4.5, pantothenic: 2.6, thiamin: 0.38, riboflavin: 0.42, sodium: 640 } }
+                    { id: `demo_l_${i}`, name: 'Grilled Chicken & Quinoa Bowl', calories: lCal, protein: lP, carbs: lC, fats: lF, fiber: lFib, sugar: 6, saturatedFat: 4, servingSize: 1, servingUnit: 'serving', micros: { iron: 4.9, magnesium: 130, potassium: 980, niacin: 21, vitb6: 1.3, folate: 195, zinc: 4.8, copper: 0.65, phosphorus: 520, vitk: 78, vitc: 48, vite: 4.5, pantothenic: 2.6, thiamin: 0.38, riboflavin: 0.42, sodium: 640 } }
                 ],
                 dinner: [
-                    { id: `demo_d_${i}`, name: 'Wild Salmon, Roasted Potatoes & Greens', calories: Math.round(kcal * 0.35), protein: Math.round(p * 0.32), carbs: Math.round(c * 0.32), fats: Math.round(f * 0.4), fiber: 10, sugar: 5, saturatedFat: 5, servingSize: 1, servingUnit: 'serving', micros: { vita: 680, vitd: 8.5, vitb12: 4.2, selenium: 52, potassium: 1280, folate: 185, vitc: 55, vitk: 92, vite: 5.8, thiamin: 0.45, riboflavin: 0.55, niacin: 13, vitb6: 1.1, iron: 3.4, zinc: 3.1, copper: 0.42, manganese: 0.9, iodine: 52, chromium: 16, sodium: 580 } }
+                    { id: `demo_d_${i}`, name: 'Wild Salmon, Roasted Potatoes & Greens', calories: dCal, protein: dP, carbs: dC, fats: dF, fiber: dFib, sugar: 5, saturatedFat: 5, servingSize: 1, servingUnit: 'serving', micros: { vita: 680, vitd: 8.5, vitb12: 4.2, selenium: 52, potassium: 1280, folate: 185, vitc: 55, vitk: 92, vite: 5.8, thiamin: 0.45, riboflavin: 0.55, niacin: 13, vitb6: 1.1, iron: 3.4, zinc: 3.1, copper: 0.42, manganese: 0.9, iodine: 52, chromium: 16, sodium: 580 } }
                 ],
                 snacks: []
             },
@@ -2126,7 +2132,7 @@ function loadSampleWeekDemo(): void {
             lunch: [
                 { id: 'demo_tl1', name: 'Chicken Breast (Cooked, Skinless)', calories: 330, protein: 62.0, carbs: 0, fats: 7.2, fiber: 0, sugar: 0, saturatedFat: 2.0, servingSize: 200, servingUnit: 'g', type: 'Meat', timestamp: '12:30', micros: { niacin: 27.4, vitb6: 1.2, selenium: 55, phosphorus: 456 } },
                 { id: 'demo_tl2', name: 'Cooked Quinoa', calories: 222, protein: 8.1, carbs: 39.4, fats: 3.6, fiber: 5.2, sugar: 1.6, saturatedFat: 0.4, servingSize: 185, servingUnit: 'g', type: 'Grain', timestamp: '12:30', micros: { magnesium: 118, folate: 78, iron: 2.8 } },
-                { id: 'demo_tl3', name: 'Avocado (Hass)', calories: 160, protein: 2.0, carbs: 8.5, fats: 14.7, fiber: 6.7, sugar: 0.7, saturatedFat: 2.1, servingSize: 100, servingUnit: 'g', type: 'Fruit', timestamp: '12:31', micros: { potassium: 485, folate: 81, vite: 2.1 } }
+                { id: 'demo_tl3', name: 'Avocado (Hass, Raw)', calories: 160, protein: 2.0, carbs: 8.5, fats: 14.7, fiber: 6.7, sugar: 0.7, saturatedFat: 2.1, servingSize: 100, servingUnit: 'g', type: 'Fruit', timestamp: '12:31', micros: { potassium: 485, folate: 81, vite: 2.1 } }
             ],
             dinner: [],
             snacks: []
@@ -2141,7 +2147,7 @@ function loadSampleWeekDemo(): void {
             servings: 4,
             cookedWeightG: 1480,
             items: [
-                { id: 'dr1', name: 'Ground Turkey (93% Lean, Cooked)', calories: 704, protein: 108, carbs: 0, fats: 32, fiber: 0, servingSize: 400, servingUnit: 'g' },
+                { id: 'dr1', name: 'Ground Turkey (93% Lean, Cooked)', calories: 704, protein: 108.4, carbs: 0, fats: 30.4, fiber: 0, servingSize: 400, servingUnit: 'g' },
                 { id: 'dr2', name: 'Black Beans (Cooked)', calories: 528, protein: 35.6, carbs: 94.8, fats: 2.0, fiber: 34.8, servingSize: 400, servingUnit: 'g' },
                 { id: 'dr3', name: 'Sweet Potato (Baked)', calories: 270, protein: 6.0, carbs: 62.1, fats: 0.5, fiber: 9.9, servingSize: 300, servingUnit: 'g' }
             ],
@@ -2160,7 +2166,7 @@ function loadSampleWeekDemo(): void {
     const demoYogurt: FoodItem = { name: 'Greek Yogurt (Plain, 0% Fat)', calories: 118, protein: 20.6, carbs: 7.2, fats: 0.8, fiber: 0, sugar: 6.5, saturatedFat: 0.2, servingSize: 200, servingUnit: 'g', type: 'Dairy', micros: { calcium: 220, vitb12: 1.5, potassium: 282 } };
     const demoChicken: FoodItem = { name: 'Chicken Breast (Cooked, Skinless)', calories: 330, protein: 62.0, carbs: 0, fats: 7.2, fiber: 0, sugar: 0, saturatedFat: 2.0, servingSize: 200, servingUnit: 'g', type: 'Meat', micros: { niacin: 27.4, vitb6: 1.2, selenium: 55, phosphorus: 456 } };
     const demoQuinoa: FoodItem = { name: 'Cooked Quinoa', calories: 222, protein: 8.1, carbs: 39.4, fats: 3.6, fiber: 5.2, sugar: 1.6, saturatedFat: 0.4, servingSize: 185, servingUnit: 'g', type: 'Grain', micros: { magnesium: 118, folate: 78, iron: 2.8 } };
-    const demoAvocado: FoodItem = { name: 'Avocado (Hass)', calories: 160, protein: 2.0, carbs: 8.5, fats: 14.7, fiber: 6.7, sugar: 0.7, saturatedFat: 2.1, servingSize: 100, servingUnit: 'g', type: 'Fruit', micros: { potassium: 485, folate: 81, vite: 2.1 } };
+    const demoAvocado: FoodItem = { name: 'Avocado (Hass, Raw)', calories: 160, protein: 2.0, carbs: 8.5, fats: 14.7, fiber: 6.7, sugar: 0.7, saturatedFat: 2.1, servingSize: 100, servingUnit: 'g', type: 'Fruit', micros: { potassium: 485, folate: 81, vite: 2.1 } };
     const demoBerries: FoodItem = { name: 'Blueberries (Raw)', calories: 57, protein: 0.7, carbs: 14.5, fats: 0.3, fiber: 2.4, sugar: 10.0, saturatedFat: 0, servingSize: 100, servingUnit: 'g', type: 'Fruit', micros: { vitc: 9.7, vitk: 19.3 } };
     const demoEggs: FoodItem = { name: 'Eggs (2 Large, Boiled)', calories: 155, protein: 12.6, carbs: 1.1, fats: 10.6, fiber: 0, sugar: 1.1, saturatedFat: 3.3, servingSize: 100, servingUnit: 'g', type: 'Dairy/Eggs', micros: { vitd: 2.2, vitb12: 1.1, selenium: 30.8, riboflavin: 0.51 } };
     const demoSalmon: FoodItem = { name: 'Atlantic Salmon (Baked)', calories: 309, protein: 33.1, carbs: 0, fats: 18.5, fiber: 0, sugar: 0, saturatedFat: 3.7, servingSize: 150, servingUnit: 'g', type: 'Seafood', micros: { vitd: 16.4, vitb12: 4.8, selenium: 62, potassium: 576 } };
@@ -2171,7 +2177,7 @@ function loadSampleWeekDemo(): void {
         'chicken breast (cooked, skinless)': { food: demoChicken, count: 12, meals: ['lunch', 'dinner'], lastUsed: todayKey, lastUsedAt: nowMs - 3000 },
         'blueberries (raw)': { food: demoBerries, count: 11, meals: ['breakfast', 'snacks'], lastUsed: todayKey, lastUsedAt: nowMs - 4000 },
         'cooked quinoa': { food: demoQuinoa, count: 10, meals: ['lunch', 'dinner'], lastUsed: todayKey, lastUsedAt: nowMs - 5000 },
-        'avocado (hass)': { food: demoAvocado, count: 9, meals: ['lunch', 'breakfast'], lastUsed: todayKey, lastUsedAt: nowMs - 6000 },
+        'avocado (hass, raw)': { food: demoAvocado, count: 9, meals: ['lunch', 'breakfast'], lastUsed: todayKey, lastUsedAt: nowMs - 6000 },
         'atlantic salmon (baked)': { food: demoSalmon, count: 8, meals: ['dinner'], lastUsed: localDateKey(localDayOffset(-1)), lastUsedAt: nowMs - 86400000 },
         'eggs (2 large, boiled)': { food: demoEggs, count: 7, meals: ['breakfast', 'snacks'], lastUsed: localDateKey(localDayOffset(-1)), lastUsedAt: nowMs - 86400000 }
     };

@@ -542,8 +542,7 @@ test('M3 nutritional invariants, Total-Carb compliance, biological micronutrient
 
         // Total Carbohydrate & netCarbs invariants across entire catalog
         assert.ok(wf.carbs >= wf.fiber - 0.01, `carbs < fiber for ${wf.name}`);
-        const sugarTol = wf.name === 'Whole Milk (3.25% Fat)' ? 0.30 : 0.01;
-        assert.ok(wf.carbs >= wf.sugar - sugarTol, `carbs < sugar for ${wf.name}`);
+        assert.ok(wf.carbs >= wf.sugar - 0.01, `carbs < sugar for ${wf.name}`);
         assert.ok(wf.sugar >= wf.addedSugar - 0.01, `sugar < addedSugar for ${wf.name}`);
         const expectedNet = Math.floor(Math.max(0, wf.carbs - wf.fiber) * 10 + 0.5) / 10;
         assert.equal(wf.netCarbs, expectedNet, `netCarbs mismatch for ${wf.name}`);

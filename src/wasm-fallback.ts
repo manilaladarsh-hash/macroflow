@@ -500,6 +500,39 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 });
             }
 
+            const spoonGramsForFood = (nameLower: string, typeLower: string): [number, number] => {
+                const isNutButter =
+                    nameLower.includes('peanut butter') ||
+                    nameLower.includes('almond butter') ||
+                    nameLower.includes('cashew butter') ||
+                    nameLower.includes('hazelnut') ||
+                    nameLower.includes('nut butter') ||
+                    nameLower.includes('sunflower butter') ||
+                    nameLower.includes('cookie butter') ||
+                    nameLower.includes('cocoa butter') ||
+                    nameLower.includes('tahini');
+                const isOilGheeButter =
+                    !isNutButter &&
+                    !nameLower.includes('coconut milk') &&
+                    !nameLower.includes('mayo') &&
+                    !nameLower.includes('boiled') &&
+                    !nameLower.includes('broiled') &&
+                    !nameLower.includes('oily') &&
+                    (typeLower === 'fats/oils' ||
+                        nameLower.includes('oil') ||
+                        nameLower.includes('ghee') ||
+                        nameLower.includes('butter'));
+                if (isOilGheeButter) return [14, 4.5];
+                if (
+                    nameLower.includes('honey') ||
+                    nameLower.includes('syrup') ||
+                    nameLower.includes('molasses')
+                ) {
+                    return [21, 7];
+                }
+                return [15, 5];
+            };
+
             const isIndian =
                 valToStr(food?.region).trim().toLowerCase() === 'indian' ||
                 valToStr(food?.cuisine).trim().toLowerCase() === 'indian';
@@ -523,11 +556,12 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         nameLower === 'ghee' ||
                         nameLower === 'butter';
                     if (isSpoonItem) {
+                        const [tbspG, tspG] = spoonGramsForFood(nameLower, typeLower);
                         if (!lblLower.includes('tbsp') && !lblLower.includes('tablespoon')) {
-                            options.push({ id: 'tbsp', label: 'tbsp (15 g)', size: 15, step: 0.5, defaultAmount: 1 });
+                            options.push({ id: 'tbsp', label: `tbsp (${formatAmount(tbspG)} g)`, size: tbspG, step: 0.5, defaultAmount: 1 });
                         }
                         if (!lblLower.includes('tsp') && !lblLower.includes('teaspoon')) {
-                            options.push({ id: 'tsp', label: 'tsp (5 g)', size: 5, step: 0.5, defaultAmount: 1 });
+                            options.push({ id: 'tsp', label: `tsp (${formatAmount(tspG)} g)`, size: tspG, step: 0.5, defaultAmount: 1 });
                         }
                     } else {
                         const isCountable = [
@@ -579,11 +613,12 @@ function createMacroFlowJsFallback(): RustWasmApi {
                                 'miso', 'olive oil', 'sesame oil', 'milo'
                             ].some(kw => nameLower.includes(kw)));
                         if (isSpoonItem) {
+                            const [tbspG, tspG] = spoonGramsForFood(nameLower, typeLower);
                             if (!lblLower.includes('tbsp') && !lblLower.includes('tablespoon')) {
-                                options.push({ id: 'tbsp', label: 'tbsp (15 g)', size: 15, step: 0.5, defaultAmount: 1 });
+                                options.push({ id: 'tbsp', label: `tbsp (${formatAmount(tbspG)} g)`, size: tbspG, step: 0.5, defaultAmount: 1 });
                             }
                             if (!lblLower.includes('tsp') && !lblLower.includes('teaspoon')) {
-                                options.push({ id: 'tsp', label: 'tsp (5 g)', size: 5, step: 0.5, defaultAmount: 1 });
+                                options.push({ id: 'tsp', label: `tsp (${formatAmount(tspG)} g)`, size: tspG, step: 0.5, defaultAmount: 1 });
                             }
                         } else if (['mixed dish', 'grain', 'legume', 'dairy/eggs', 'vegetable', 'fruit'].includes(typeLower)) {
                             const isCountable = [
@@ -1982,13 +2017,13 @@ function createMacroFlowJsFallback(): RustWasmApi {
             case 'peanuts': case 'peanut': return 'Peanuts (Roasted, Unsalted)';
             case 'chia': case 'chia seeds': return 'Chia Seeds (Dry)';
             case 'flax': case 'flax seeds': case 'ground flax': return 'Flax Seeds (Milled/Ground)';
-            case 'pumpkin seeds': case 'pepitas': return 'Pumpkin Seeds (Pepitas)';
+            case 'pumpkin seeds': case 'pepitas': return 'Pumpkin Seeds / Pepitas (Raw, Dried)';
             case 'hemp hearts': case 'hemp seeds': return 'Hemp Hearts (Shelled Hemp Seeds)';
             case 'tofu': case 'firm tofu': return 'Tofu, Extra Firm (Raw)';
             case 'edamame': return 'Edamame (Boiled, Shelled)';
             case 'lentils': case 'cooked lentils': return 'Lentils, Green/Brown (Cooked)';
             case 'black beans': return 'Black Beans (Canned, Drained)';
-            case 'chickpeas': case 'garbanzo beans': return 'Garbanzo Beans / Chickpeas';
+            case 'chickpeas': case 'garbanzo beans': return 'Garbanzo Beans / Chickpeas (Cooked)';
             case 'quinoa': return 'Quinoa (Dry)';
             case 'cheddar': case 'cheddar cheese': case 'cheese': return 'Cheddar Cheese (Full Fat)';
             case 'mozzarella': return 'Mozzarella Cheese (Part Skim)';
@@ -2958,9 +2993,72 @@ function createMacroFlowJsFallback(): RustWasmApi {
                         grams = ml * density;
                     }
                 } else if (u && u.kind === 'tbsp') {
-                    grams = qty * fromLabel(['tbsp', 'tbs', 'tablespoon', 'tablespoons'], 15);
+                    const nmL = String(matchedFood.name || '').toLowerCase();
+                    const tyL = String(matchedFood.type || '').toLowerCase();
+                    const isNutB =
+                        nmL.includes('peanut butter') || nmL.includes('almond butter') || nmL.includes('cashew butter') ||
+                        nmL.includes('hazelnut') || nmL.includes('nut butter') || nmL.includes('sunflower butter') ||
+                        nmL.includes('cookie butter') || nmL.includes('cocoa butter') || nmL.includes('tahini');
+                    const isOilGB =
+                        !isNutB && !nmL.includes('coconut milk') && !nmL.includes('mayo') &&
+                        !nmL.includes('boiled') && !nmL.includes('broiled') && !nmL.includes('oily') &&
+                        (tyL === 'fats/oils' || nmL.includes('oil') || nmL.includes('ghee') || nmL.includes('butter'));
+                    const defTbsp = isNutB
+                        ? 16
+                        : isOilGB
+                          ? 14
+                          : nmL.includes('honey') || nmL.includes('syrup') || nmL.includes('molasses') || nmL.includes('condensed milk')
+                            ? 21
+                            : 15;
+                    let perTbsp = defTbsp;
+                    if (servingQty > 0) {
+                        const cTbsp = extractLabelUnitMultiplier(servingLabel, ['tbsp', 'tbs', 'tablespoon', 'tablespoons']);
+                        if (cTbsp !== null && cTbsp > 0) {
+                            perTbsp = servingQty / cTbsp;
+                        } else {
+                            const cTsp = extractLabelUnitMultiplier(servingLabel, ['tsp', 'teaspoon', 'teaspoons']);
+                            if (cTsp !== null && cTsp > 0) perTbsp = (servingQty / cTsp) * 3;
+                        }
+                    }
+                    grams = qty * perTbsp;
                 } else if (u && u.kind === 'tsp') {
-                    grams = qty * fromLabel(['tsp', 'teaspoon', 'teaspoons'], 5);
+                    const nmL = String(matchedFood.name || '').toLowerCase();
+                    const tyL = String(matchedFood.type || '').toLowerCase();
+                    const isNutB =
+                        nmL.includes('peanut butter') || nmL.includes('almond butter') || nmL.includes('cashew butter') ||
+                        nmL.includes('hazelnut') || nmL.includes('nut butter') || nmL.includes('sunflower butter') ||
+                        nmL.includes('cookie butter') || nmL.includes('cocoa butter') || nmL.includes('tahini');
+                    const isOilGB =
+                        !isNutB && !nmL.includes('coconut milk') && !nmL.includes('mayo') &&
+                        !nmL.includes('boiled') && !nmL.includes('broiled') && !nmL.includes('oily') &&
+                        (tyL === 'fats/oils' || nmL.includes('oil') || nmL.includes('ghee') || nmL.includes('butter'));
+                    const defTsp = isNutB
+                        ? 5
+                        : isOilGB
+                          ? 4.5
+                          : nmL.includes('honey') || nmL.includes('syrup') || nmL.includes('molasses') || nmL.includes('condensed milk')
+                            ? 7
+                            : 5;
+                    let perTsp = defTsp;
+                    if (servingQty > 0) {
+                        const cTsp = extractLabelUnitMultiplier(servingLabel, ['tsp', 'teaspoon', 'teaspoons']);
+                        if (cTsp !== null && cTsp > 0) {
+                            perTsp = servingQty / cTsp;
+                        } else {
+                            const cTbsp = extractLabelUnitMultiplier(servingLabel, ['tbsp', 'tbs', 'tablespoon', 'tablespoons']);
+                            if (cTbsp !== null && cTbsp > 0) {
+                                const fromTbsp = (servingQty / cTbsp) / 3;
+                                if (Math.abs(defTsp - 4.5) < 0.05 && Math.abs(fromTbsp - 4.67) < 0.4) {
+                                    perTsp = 4.5;
+                                } else if (isNutB && Math.abs(fromTbsp - 5.33) < 0.5) {
+                                    perTsp = 5;
+                                } else {
+                                    perTsp = round1(fromTbsp);
+                                }
+                            }
+                        }
+                    }
+                    grams = qty * perTsp;
                 } else if (u && u.kind === 'cup') {
                     grams = qty * fromLabel(['cup', 'cups'], smartCupGrams(matchedFood));
                 } else if (u && u.kind === 'scoop') {
@@ -3537,7 +3635,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
         'Brown Rice (Dry)',
         'White Bread (Generic sliced)',
         'Bacon (Pork, Cooked)',
-        'Canadian Back Bacon (Peameal)',
+        'Canadian Back Bacon / Peameal (Cooked)',
         'Fish and Chips (Battered Cod, per 100g)'
     ]);
     const isWholeAdvisorStaple = (food: FoodItem): boolean => {
@@ -4977,23 +5075,31 @@ function createMacroFlowJsFallback(): RustWasmApi {
                 Math.max(0, valToF64(lookupCi(srcMap, ['carbs', 'carbohydrates', 'total carbohydrate', 'total carbs'])) ?? 0)
             );
             const fats = round1(Math.max(0, valToF64(lookupCi(srcMap, ['fats', 'fat', 'total fat'])) ?? 0));
-            const fiber = round1(
-                findSecondary(['fiber', 'dietary fiber', 'dietary_fiber', 'dietary-fiber', 'fibre', 'fiberg'])
+            const fiber = Math.min(
+                carbs,
+                round1(findSecondary(['fiber', 'dietary fiber', 'dietary_fiber', 'dietary-fiber', 'fibre', 'fiberg']))
             );
-            const sugar = round1(
-                findSecondary(['sugar', 'sugars', 'total sugars', 'total_sugars', 'total-sugars', 'sugarg'])
+            const sugar = Math.min(
+                carbs,
+                round1(findSecondary(['sugar', 'sugars', 'total sugars', 'total_sugars', 'total-sugars', 'sugarg']))
             );
-            const addedSugar = round1(
-                findSecondary([
-                    'addedSugar', 'added sugar', 'added sugars', 'added_sugar',
-                    'added_sugars', 'added-sugar', 'added-sugars', 'addedsugarg'
-                ])
+            const addedSugar = Math.min(
+                sugar,
+                round1(
+                    findSecondary([
+                        'addedSugar', 'added sugar', 'added sugars', 'added_sugar',
+                        'added_sugars', 'added-sugar', 'added-sugars', 'addedsugarg'
+                    ])
+                )
             );
-            const saturatedFat = round1(
-                findSecondary([
-                    'saturatedFat', 'saturated fat', 'saturated_fat', 'saturated-fat',
-                    'sat fat', 'sat_fat', 'saturatedfatg'
-                ])
+            const saturatedFat = Math.min(
+                fats,
+                round1(
+                    findSecondary([
+                        'saturatedFat', 'saturated fat', 'saturated_fat', 'saturated-fat',
+                        'sat fat', 'sat_fat', 'saturatedfatg'
+                    ])
+                )
             );
             const netCarbs = round1(Math.max(0, carbs - fiber));
             const rawSize = valToF64(srcMap.servingSize) ?? 0;

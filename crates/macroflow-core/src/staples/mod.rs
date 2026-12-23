@@ -946,9 +946,7 @@ mod tests {
                 );
             }
 
-            // DQ-4: Total Carbohydrate & Net Carb invariants.
-            // Strictly enforce carbs >= sugar - 0.01 for all foods; scope the 0.30 g USDA analytical
-            // HPLC lactose vs carb-by-difference tolerance exclusively to legacy "Whole Milk (3.25% Fat)".
+            // DQ-4: Total Carbohydrate & Net Carb invariants — strictly enforced across 100% of foods.
             assert!(
                 spec.carbs >= spec.fiber - 0.01,
                 "DQ-4: carbs ({}) < fiber ({}) for {}",
@@ -956,17 +954,11 @@ mod tests {
                 spec.fiber,
                 name
             );
-            let sugar_tol = if spec.name == "Whole Milk (3.25% Fat)" {
-                0.30
-            } else {
-                0.01
-            };
             assert!(
-                spec.carbs >= spec.sugar - sugar_tol,
-                "DQ-4: carbs ({}) < sugar ({}) - {} for {}",
+                spec.carbs >= spec.sugar - 0.01,
+                "DQ-4: carbs ({}) < sugar ({}) for {}",
                 spec.carbs,
                 spec.sugar,
-                sugar_tol,
                 name
             );
             assert!(

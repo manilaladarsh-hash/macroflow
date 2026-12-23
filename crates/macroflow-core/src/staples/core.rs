@@ -174,7 +174,7 @@ pub const INITIAL_STAPLE_FOODS: [StapleFoodSpec; 44] = [
     ),
     staple!(
         "Whole Milk (3.25% Fat)", cal: 61, p: 3.2, c: 4.8, f: 3.3,
-        fib: 0.0, sug: 5.0, add_sug: 0.0, sat: 1.9,
+        fib: 0.0, sug: 4.8, add_sug: 0.0, sat: 1.9,
         unit: "ml", qty: 240.0, lbl: "1 cup",
         kind: "Dairy/Eggs", store: "Generic Staple",
         micros: &[("vita", 46.0), ("vitd", 1.3), ("riboflavin", 0.17), ("vitb12", 0.45), ("calcium", 113.0), ("magnesium", 10.0), ("phosphorus", 84.0), ("potassium", 132.0), ("sodium", 43.0), ("zinc", 0.37), ("iodine", 34.0), ("molybdenum", 14.0)]
@@ -301,7 +301,7 @@ pub const INITIAL_STAPLE_FOODS: [StapleFoodSpec; 44] = [
     staple!(
         "Olive Oil (Extra Virgin)", cal: 884, p: 0.0, c: 0.0, f: 100.0,
         fib: 0.0, sug: 0.0, add_sug: 0.0, sat: 13.8,
-        unit: "ml", qty: 15.0, lbl: "1 tbsp",
+        unit: "g", qty: 14.0, lbl: "1 tbsp (14 g)",
         kind: "Fats/Oils", store: "Generic Staple",
         micros: &[("vite", 14.35), ("vitk", 60.2), ("calcium", 1.0), ("potassium", 1.0), ("sodium", 2.0), ("iron", 0.56)]
     ),
@@ -330,7 +330,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[("thiamin", 0.39), ("riboflavin", 0.22), ("niacin", 4.4), ("vitb6", 0.21), ("folate", 42.0), ("calcium", 107.0), ("magnesium", 75.0), ("phosphorus", 212.0), ("potassium", 248.0), ("sodium", 400.0), ("iron", 2.5), ("zinc", 1.8), ("manganese", 2.1), ("selenium", 28.0), ("chromium", 14.0)]
     ),
     staple!(
-        "Turkey Breast (Deli sliced)", cal: 104, p: 17.5, c: 2.1, f: 1.8,
+        "Turkey Breast (Deli sliced)", cal: 104, p: 19.9, c: 2.1, f: 1.7,
         fib: 0.0, sug: 1.2, add_sug: 1.0, sat: 0.5,
         unit: "g", qty: 56.0, lbl: "2 oz (4 slices)",
         kind: "Meat", store: "Generic Staple",
@@ -416,7 +416,7 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
     staple!(
         "Maple Syrup (100% Pure)", cal: 260, p: 0.0, c: 67.0, f: 0.1,
         fib: 0.0, sug: 60.5, add_sug: 60.5, sat: 0.0,
-        unit: "ml", qty: 20.0, lbl: "1 tbsp",
+        unit: "g", qty: 20.0, lbl: "1 tbsp (20 g)",
         kind: "Condiment", store: "Generic Staple",
         micros: &[("riboflavin", 1.27), ("calcium", 102.0), ("magnesium", 21.0), ("phosphorus", 2.0), ("potassium", 212.0), ("sodium", 12.0), ("iron", 0.11), ("zinc", 1.47), ("manganese", 2.91)]
     ),
@@ -435,8 +435,8 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[("calcium", 27.0), ("magnesium", 12.0), ("phosphorus", 19.0), ("potassium", 112.0), ("sodium", 23.0), ("iron", 0.72), ("manganese", 0.13)]
     ),
     staple!(
-        "Sweet Corn (Canned, Drained)", cal: 86, p: 3.2, c: 19.0, f: 1.2,
-        fib: 2.0, sug: 4.5, add_sug: 0.0, sat: 0.2,
+        "Sweet Corn (Canned, Drained)", cal: 67, p: 2.3, c: 14.9, f: 1.2,
+        fib: 1.9, sug: 3.6, add_sug: 0.0, sat: 0.2,
         unit: "g", qty: 125.0, lbl: "3/4 cup",
         kind: "Vegetable", store: "Generic Staple",
         micros: &[("vita", 9.0), ("vitc", 6.8), ("thiamin", 0.15), ("niacin", 1.77), ("folate", 42.0), ("calcium", 4.0), ("magnesium", 27.0), ("phosphorus", 77.0), ("potassium", 195.0), ("sodium", 196.0), ("iron", 0.52), ("zinc", 0.46)]
@@ -449,10 +449,11 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[("vita", 40.0), ("vitk", 25.9), ("vitc", 14.2), ("thiamin", 0.26), ("niacin", 2.02), ("folate", 63.0), ("calcium", 27.0), ("magnesium", 39.0), ("phosphorus", 117.0), ("potassium", 271.0), ("sodium", 3.0), ("iron", 1.54), ("zinc", 1.19), ("manganese", 0.53), ("chromium", 2.8), ("molybdenum", 65.0)]
     ),
     staple!(
-        "Garbanzo Beans / Chickpeas", cal: 164, p: 8.9, c: 27.4, f: 2.6,
+        "Garbanzo Beans / Chickpeas (Cooked)", cal: 164, p: 8.9, c: 27.4, f: 2.6,
         fib: 7.6, sug: 4.8, add_sug: 0.0, sat: 0.3,
         unit: "g", qty: 130.0, lbl: "3/4 cup cooked",
         kind: "Legume", store: "Generic Staple",
+        cuisine: "Global Staple", region: "Global Staple", aliases: "garbanzo beans / chickpeas,garbanzo beans,chickpeas,boiled chickpeas",
         micros: &[("thiamin", 0.12), ("vitb6", 0.14), ("folate", 172.0), ("calcium", 49.0), ("magnesium", 48.0), ("phosphorus", 168.0), ("potassium", 291.0), ("sodium", 7.0), ("iron", 2.89), ("zinc", 1.53), ("copper", 0.35), ("manganese", 1.03), ("molybdenum", 80.0)]
     ),
     staple!(
@@ -463,10 +464,11 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[("folate", 19.0), ("calcium", 350.0), ("magnesium", 37.0), ("phosphorus", 121.0), ("potassium", 148.0), ("sodium", 14.0), ("iron", 1.6), ("zinc", 1.0), ("copper", 0.22), ("manganese", 0.61), ("selenium", 10.5)]
     ),
     staple!(
-        "Mushrooms, White Button", cal: 22, p: 3.1, c: 3.3, f: 0.3,
+        "Mushrooms, White Button (Raw)", cal: 22, p: 3.1, c: 3.3, f: 0.3,
         fib: 1.0, sug: 2.0, add_sug: 0.0, sat: 0.1,
         unit: "g", qty: 70.0, lbl: "1 cup sliced",
         kind: "Vegetable", store: "Generic Staple",
+        cuisine: "Global Staple", region: "Global Staple", aliases: "mushrooms, white button,white button mushrooms,button mushrooms",
         micros: &[("vitd", 0.2), ("riboflavin", 0.4), ("niacin", 3.6), ("pantothenic", 1.5), ("vitb6", 0.1), ("folate", 17.0), ("calcium", 3.0), ("magnesium", 9.0), ("phosphorus", 86.0), ("potassium", 318.0), ("sodium", 5.0), ("iron", 0.5), ("copper", 0.32), ("selenium", 9.3)]
     ),
     staple!(
@@ -575,10 +577,11 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[("thiamin", 1.64), ("niacin", 3.08), ("vitb6", 0.47), ("folate", 87.0), ("calcium", 255.0), ("magnesium", 392.0), ("phosphorus", 642.0), ("potassium", 813.0), ("sodium", 30.0), ("iron", 5.73), ("zinc", 4.34), ("copper", 1.22), ("manganese", 2.48), ("selenium", 25.4)]
     ),
     staple!(
-        "Pumpkin Seeds (Pepitas)", cal: 559, p: 30.2, c: 10.7, f: 49.1,
+        "Pumpkin Seeds / Pepitas (Raw, Dried)", cal: 559, p: 30.2, c: 10.7, f: 49.1,
         fib: 6.0, sug: 1.4, add_sug: 0.0, sat: 8.7,
         unit: "g", qty: 28.0, lbl: "1 oz",
         kind: "Nuts/Seeds", store: "Generic Staple",
+        cuisine: "Global Staple", region: "Global Staple", aliases: "pumpkin seeds (pepitas),pumpkin seeds,pepitas",
         micros: &[("vite", 2.18), ("vitk", 7.3), ("niacin", 4.99), ("folate", 58.0), ("calcium", 46.0), ("magnesium", 592.0), ("phosphorus", 1233.0), ("potassium", 809.0), ("sodium", 7.0), ("iron", 8.82), ("zinc", 7.81), ("copper", 1.34), ("manganese", 4.54)]
     ),
     staple!(
@@ -624,11 +627,11 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[("vita", 684.0), ("vitd", 1.5), ("vite", 2.32), ("vitk", 7.0), ("calcium", 24.0), ("magnesium", 2.0), ("phosphorus", 24.0), ("potassium", 24.0), ("sodium", 643.0), ("selenium", 1.0)]
     ),
     staple!(
-        "Canadian Back Bacon (Peameal)", cal: 157, p: 21.0, c: 3.0, f: 7.0,
+        "Canadian Back Bacon / Peameal (Cooked)", cal: 157, p: 21.0, c: 3.0, f: 7.0,
         fib: 0.0, sug: 1.5, add_sug: 1.0, sat: 2.4,
         unit: "g", qty: 56.0, lbl: "2 slices",
         kind: "Meat", store: "CNF (Canadian)",
-        cuisine: "Canadian", region: "North American & Oceanian", aliases: "peameal bacon,back bacon,canadian bacon",
+        cuisine: "Canadian", region: "North American & Oceanian", aliases: "canadian back bacon (peameal),peameal bacon,back bacon,canadian bacon",
         micros: &[("niacin", 5.2), ("vitb6", 0.35), ("vitb12", 0.7), ("calcium", 10.0), ("magnesium", 22.0), ("phosphorus", 220.0), ("potassium", 390.0), ("sodium", 1300.0), ("iron", 0.8), ("zinc", 2.1), ("selenium", 25.0)]
     ),
     staple!(
@@ -848,8 +851,8 @@ pub const EXTENDED_STAPLE_FOODS: [StapleFoodSpec; 106] = [
         micros: &[("vitb6", 0.2), ("folate", 55.0), ("calcium", 38.0), ("magnesium", 29.0), ("phosphorus", 110.0), ("potassium", 228.0), ("sodium", 379.0), ("iron", 2.4), ("zinc", 1.1), ("copper", 0.2), ("manganese", 0.6)]
     ),
     staple!(
-        "Falafel (Baked)", cal: 333, p: 13.0, c: 32.0, f: 18.0,
-        fib: 4.9, sug: 1.5, add_sug: 0.0, sat: 2.4,
+        "Falafel (Baked)", cal: 215, p: 11.4, c: 28.6, f: 6.4,
+        fib: 5.4, sug: 2.2, add_sug: 0.0, sat: 0.9,
         unit: "g", qty: 51.0, lbl: "3 patties",
         kind: "Legume", store: "USDA (Mediterranean)",
         cuisine: "Middle Eastern", region: "Middle Eastern", aliases: "taameya,chickpea fritters",
