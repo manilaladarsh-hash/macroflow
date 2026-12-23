@@ -390,6 +390,7 @@ function compactBuiltJs(code) {
             .replace(/\n{2,}/g, '\n')
             .replace(/[ \t]{2,}/g, ' ')
             .replace(/([,;:]) /g, '$1')
+            .replace(/ (===|!==|==|!=|<=|>=|&&|\|\||=>|=) /g, '$1')
             .replace(/ \{/g, '{')
             .replace(/\{ /g, '{')
             .replace(/ \}/g, '}')

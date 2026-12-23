@@ -993,14 +993,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <span class="prog-icon is-mint" aria-hidden="true">${svgIcon('weight-scale')}</span>
                                 <h3 class="card-title"><span>Quick Log Weight</span></h3>
                             </div>
-                            <span class="prog-meta-pill" id="weight-last-hint">Tap a chip or type</span>
+                            <div class="prog-weight-head-right">
+                                <span class="prog-meta-pill" id="weight-last-hint">Tap a chip or type</span>
+                                <span class="unit-pill-switch" id="prog-weight-unit-seg" role="group" aria-label="Weight unit">
+                                    <button type="button" data-unit="lbs" class="is-active" onclick="switchAppWeightUnit('lbs')">lbs</button>
+                                    <button type="button" data-unit="kg" onclick="switchAppWeightUnit('kg')">kg</button>
+                                </span>
+                            </div>
                         </div>
                         <form class="weight-log-form" onsubmit="event.preventDefault(); logCurrentWeight()">
                             <div class="weight-log-row">
                                 <input type="date" id="weight-log-date" class="input" aria-label="Weigh-in date">
                                 <div class="input-unit prog-weight-field">
                                     <input type="number" id="weight-log-input" step="0.1" inputmode="decimal" placeholder="Weight" class="input" aria-label="Weight">
-                                    <span id="weight-input-unit-label">lbs</span>
+                                    <button type="button" id="weight-input-unit-label" class="unit-inline-toggle" onclick="toggleAppWeightUnit()" title="Tap to switch lbs / kg" aria-label="Switch weight unit">lbs</button>
                                 </div>
                             </div>
                             <div class="weight-nudge-chips" id="weight-nudge-chips" role="group" aria-label="Quick adjust weight from last weigh-in">
@@ -1030,7 +1036,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <form class="flex gap-2" onsubmit="event.preventDefault(); calculateGoalEstimate()">
                                 <div class="input-unit flex-1">
                                     <input type="number" id="goal-weight-input" step="0.1" inputmode="decimal" placeholder="Goal weight" class="input" oninput="if (typeof renderGoalSimulator === 'function') renderGoalSimulator()" aria-label="Goal weight">
-                                    <span id="goal-weight-unit-label">lbs</span>
+                                    <button type="button" id="goal-weight-unit-label" class="unit-inline-toggle" onclick="toggleAppWeightUnit()" title="Tap to switch lbs / kg" aria-label="Switch goal weight unit">lbs</button>
                                 </div>
                                 <button type="submit" class="btn btn-soft">Update</button>
                             </form>
@@ -1089,6 +1095,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     <p class="tiny muted mt-0.5">Body fat %, lean mass &amp; waist size</p>
                                 </div>
                             </div>
+                            <span class="unit-pill-switch" id="meas-unit-seg" role="group" aria-label="Measurement unit">
+                                <button type="button" data-unit="cm" class="is-active" onclick="switchTapeUnit('cm')">cm</button>
+                                <button type="button" data-unit="in" onclick="switchTapeUnit('in')">in</button>
+                            </span>
                         </div>
                         <div id="meas-navy-result" class="meas-navy-result" aria-live="polite"></div>
                         <button type="button" id="meas-form-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn" onclick="toggleMeasurementsForm()" aria-expanded="false" aria-controls="meas-form-fields">
@@ -1187,6 +1197,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     <p class="tiny muted mt-0.5">Track your best sets, personal records &amp; estimated max</p>
                                 </div>
                             </div>
+                            <span class="unit-pill-switch" id="lift-weight-unit-seg" role="group" aria-label="Lift weight unit">
+                                <button type="button" data-unit="lbs" class="is-active" onclick="switchAppWeightUnit('lbs')">lbs</button>
+                                <button type="button" data-unit="kg" onclick="switchAppWeightUnit('kg')">kg</button>
+                            </span>
                         </div>
                         <div id="lift-pr-grid" class="lift-pr-grid"></div>
                         <div id="lift-chart-wrap" class="lift-chart-wrap pt-1">
@@ -1283,7 +1297,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                     <label for="lift-weight-input">Weight</label>
                                     <div class="input-unit">
                                         <input type="number" id="lift-weight-input" class="input" step="0.5" min="1" inputmode="decimal" placeholder="185" oninput="previewLift1RM()">
-                                        <span id="lift-unit-label">lbs</span>
+                                        <button type="button" id="lift-unit-label" class="unit-inline-toggle" onclick="toggleAppWeightUnit()" title="Tap to switch lbs / kg" aria-label="Switch lift weight unit">lbs</button>
                                     </div>
                                 </div>
                                 <div class="field">
@@ -1429,14 +1443,36 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div class="field"><label for="welcome-sex">Sex</label><select id="welcome-sex" class="select"><option value="female">Female</option><option value="male">Male</option></select></div>
                 <div class="field"><label for="welcome-age">Age</label><input type="number" id="welcome-age" min="13" max="100" inputmode="numeric" class="input" placeholder="30"></div>
             </div>
-            <div class="grid-2" id="welcome-metric-height">
-                <div class="field"><label for="welcome-height-cm">Height</label><div class="input-unit"><input type="number" id="welcome-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div></div>
-                <div class="field"><label for="welcome-weight-kg">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-kg" min="27" max="320" step="0.1" inputmode="decimal" class="input" placeholder="75"><span>kg</span></div></div>
+            <div class="field">
+                <div class="unit-field-head">
+                    <label for="welcome-height-cm">Height</label>
+                    <span class="unit-pill-switch" id="welcome-height-unit-pill" role="group" aria-label="Height unit">
+                        <button type="button" data-unit="cm" class="is-active" onclick="setWelcomeHeightUnit('cm')">cm</button>
+                        <button type="button" data-unit="ft" onclick="setWelcomeHeightUnit('ft')">ft·in</button>
+                    </span>
+                </div>
+                <div id="welcome-metric-height">
+                    <div class="input-unit"><input type="number" id="welcome-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div>
+                </div>
+                <div class="grid-2 hidden" id="welcome-us-height">
+                    <div class="input-unit"><input type="number" id="welcome-height-ft" min="3" max="8" inputmode="numeric" class="input" placeholder="5"><span>ft</span></div>
+                    <div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div>
+                </div>
             </div>
-            <div class="grid-3 hidden" id="welcome-us-height">
-                <div class="field"><label for="welcome-height-ft">Height</label><div class="input-unit"><input type="number" id="welcome-height-ft" min="3" max="8" inputmode="numeric" class="input" placeholder="5"><span>ft</span></div></div>
-                <div class="field"><label for="welcome-height-in">&nbsp;</label><div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div></div>
-                <div class="field"><label for="welcome-weight-lb">Weight</label><div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div></div>
+            <div class="field">
+                <div class="unit-field-head">
+                    <label for="welcome-weight-kg">Weight</label>
+                    <span class="unit-pill-switch" id="welcome-weight-unit-pill" role="group" aria-label="Weight unit">
+                        <button type="button" data-unit="kg" class="is-active" onclick="setWelcomeWeightUnit('kg')">kg</button>
+                        <button type="button" data-unit="lbs" onclick="setWelcomeWeightUnit('lbs')">lb</button>
+                    </span>
+                </div>
+                <div id="welcome-weight-kg-wrap">
+                    <div class="input-unit"><input type="number" id="welcome-weight-kg" min="27" max="320" step="0.1" inputmode="decimal" class="input" placeholder="75"><span>kg</span></div>
+                </div>
+                <div class="hidden" id="welcome-weight-lb-wrap">
+                    <div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div>
+                </div>
             </div>
             <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
                 <optgroup label="Fat Loss">
@@ -1472,7 +1508,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <option value="plant_forward">Plant-forward</option>
                 </select></div>
             </div>
-            <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><span id="welcome-goal-weight-unit">kg</span></div></div>
+            <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><button type="button" id="welcome-goal-weight-unit" class="unit-inline-toggle" onclick="toggleWelcomeWeightUnit()" title="Tap to switch kg / lb" aria-label="Switch goal weight unit">kg</button></div></div>
             <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
         </div>
         <div class="sheet-actions">
@@ -2120,13 +2156,34 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <div class="field"><label for="settings-profile-sex">Sex</label><select id="settings-profile-sex" class="select"><option value="male">Male</option><option value="female">Female</option></select></div>
                     <div class="field"><label for="settings-profile-age">Age</label><input type="number" id="settings-profile-age" min="13" max="100" inputmode="numeric" class="input"></div>
                 </div>
-                <div class="grid-3" id="settings-height-us-wrap">
-                    <div class="field"><label for="settings-profile-height-ft">Height ft</label><input type="number" id="settings-profile-height-ft" min="3" max="8" inputmode="numeric" class="input"></div>
-                    <div class="field"><label for="settings-profile-height-in">in</label><input type="number" id="settings-profile-height-in" min="0" max="11" inputmode="numeric" class="input"></div>
-                    <div class="field"><label for="settings-profile-weight" id="settings-profile-weight-label">Weight lbs</label><input type="number" id="settings-profile-weight" min="60" max="600" step="0.1" inputmode="decimal" class="input"></div>
+                <div class="field">
+                    <div class="unit-field-head">
+                        <label for="settings-profile-height-cm">Height</label>
+                        <span class="unit-pill-switch" id="settings-height-unit-pill" role="group" aria-label="Height unit">
+                            <button type="button" data-unit="cm" onclick="setSettingsHeightUnit('cm')">cm</button>
+                            <button type="button" data-unit="ft" class="is-active" onclick="setSettingsHeightUnit('ft')">ft·in</button>
+                        </span>
+                    </div>
+                    <div class="grid-2" id="settings-height-us-wrap">
+                        <div class="input-unit"><input type="number" id="settings-profile-height-ft" min="3" max="8" inputmode="numeric" class="input" placeholder="5" aria-label="Height feet"><span>ft</span></div>
+                        <div class="input-unit"><input type="number" id="settings-profile-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="10" aria-label="Height inches"><span>in</span></div>
+                    </div>
+                    <div class="hidden" id="settings-height-metric-wrap">
+                        <div class="input-unit"><input type="number" id="settings-profile-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175" aria-label="Height centimeters"><span>cm</span></div>
+                    </div>
                 </div>
-                <div class="hidden" id="settings-height-metric-wrap">
-                    <div class="field"><label for="settings-profile-height-cm">Height (cm)</label><div class="input-unit"><input type="number" id="settings-profile-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div></div>
+                <div class="field">
+                    <div class="unit-field-head">
+                        <label for="settings-profile-weight" id="settings-profile-weight-label">Weight lbs</label>
+                        <span class="unit-pill-switch" id="settings-weight-unit-pill" role="group" aria-label="Weight unit">
+                            <button type="button" data-unit="kg" onclick="setSettingsWeightUnit('kg')">kg</button>
+                            <button type="button" data-unit="lbs" class="is-active" onclick="setSettingsWeightUnit('lbs')">lbs</button>
+                        </span>
+                    </div>
+                    <div class="input-unit">
+                        <input type="number" id="settings-profile-weight" min="60" max="700" step="0.1" inputmode="decimal" class="input">
+                        <button type="button" id="settings-profile-weight-unit-suffix" class="unit-inline-toggle" onclick="setSettingsWeightUnit(settingsWeightUnit()==='kg'?'lbs':'kg')" title="Tap to switch kg / lbs" aria-label="Switch weight unit">lbs</button>
+                    </div>
                 </div>
                 <div class="field"><label for="settings-profile-activity">Activity level</label>
                     <select id="settings-profile-activity" class="select">

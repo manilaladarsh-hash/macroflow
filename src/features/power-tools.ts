@@ -1689,7 +1689,30 @@ function toggleMeasurementsForm(forceState?: boolean): void {
 }
 
 function currentTapeUnit(): 'cm' | 'in' {
+    if (appState.bodyProfile?.tapeUnit === 'cm' || appState.bodyProfile?.tapeUnit === 'in') {
+        return appState.bodyProfile.tapeUnit;
+    }
     return appState.bodyProfile?.unit === 'kg' ? 'cm' : 'in';
+}
+
+function switchTapeUnit(nextUnit: 'cm' | 'in'): void {
+    const target: 'cm' | 'in' = nextUnit === 'in' ? 'in' : 'cm';
+    const prev: 'cm' | 'in' = currentTapeUnit();
+    if (prev !== target) {
+        ['meas-waist', 'meas-neck', 'meas-hip', 'meas-chest', 'meas-arm'].forEach((id: string): void => {
+            const el: any = domEl(id);
+            if (!el) return;
+            const v: number = parseFloat(String(el.value || ''));
+            if (Number.isFinite(v) && v > 0) {
+                const converted: number = target === 'in' ? v / 2.54 : v * 2.54;
+                el.value = String(Math.round(converted * 10) / 10);
+            }
+        });
+        appState.bodyProfile.tapeUnit = target;
+        saveStateToLocalStorage();
+    }
+    renderBodyMeasurementsCard();
+    if (typeof previewNavyBodyFat === 'function') previewNavyBodyFat();
 }
 
 function toCmFromTape(val: number, unit: 'cm' | 'in'): number {
@@ -1852,12 +1875,21 @@ function renderBodyMeasurementsCard(): void {
         dateInput.value = appState.currentDate || localDateKey();
     }
     const unit: 'cm' | 'in' = currentTapeUnit();
+    if (typeof syncUnitPill === 'function') syncUnitPill('meas-unit-seg', unit);
     if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
         const labels: any[] = Array.from(document.querySelectorAll('.meas-unit-lbl') || []);
         labels.forEach((lbl: any): void => {
             lbl.innerText = unit;
         });
     }
+    const ph: Record<string, string> =
+        unit === 'in'
+            ? { 'meas-waist': '32', 'meas-neck': '15', 'meas-hip': '38', 'meas-chest': '40', 'meas-arm': '14' }
+            : { 'meas-waist': '80', 'meas-neck': '38', 'meas-hip': '96', 'meas-chest': '100', 'meas-arm': '35' };
+    Object.keys(ph).forEach((id: string): void => {
+        const inp: any = domEl(id);
+        if (inp) inp.placeholder = ph[id];
+    });
 
     const resEl: any = domEl('meas-navy-result');
     if (resEl) renderLatestMeasurementSummary(resEl);
@@ -2005,12 +2037,20 @@ function loadSampleWeekDemo(): void {
         heightFt: 5,
         heightIn: 11,
         heightCm: 180,
+        heightUnit: 'cm',
         weight: 174.2,
         unit: 'kg',
+        tapeUnit: 'cm',
         activityLevel: 'moderate',
         goal: 'recomp',
         dietStyle: 'high_protein'
     };
+    appState.goalWeight = 75;
+    const gwInp: any = domEl('goal-weight-input');
+    if (gwInp) {
+        gwInp.value = '';
+        if (gwInp.dataset) gwInp.dataset.unit = 'kg';
+    }
     appState.targets = {
         ...appState.targets,
         calories: 2350,

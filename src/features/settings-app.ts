@@ -12,6 +12,7 @@ interface WelcomeProfileAnswers {
     goal: string;
     dietStyle: DietStyle;
     unit: WeightUnit;
+    heightUnit?: 'cm' | 'ft';
     goalWeight?: number | null;
 }
 
@@ -1411,7 +1412,7 @@ function switchTab(tabId: string): void {
 // Settings View / Modal (`#modal-settings`), API Keys & Height/Weight Units
 // ============================================================================
 
-let settingsLastHeightUnit: WeightUnit | null = null;
+let settingsLastHeightUnit: 'cm' | 'ft' | null = null;
 
 function syncThemeOptionAttributes(): void {
     const chosen: ThemePreference = getThemePreference();
@@ -1680,6 +1681,9 @@ function showProfileWeight(weightLbs: number, unit: WeightUnit = settingsWeightU
     const input = domEl('settings-profile-weight');
     const label = domEl('settings-profile-weight-label');
     if (label) label.innerText = `Weight ${unit}`;
+    const suffix = domEl('settings-profile-weight-unit-suffix');
+    if (suffix) suffix.innerText = unit;
+    if (typeof syncUnitPill === 'function') syncUnitPill('settings-weight-unit-pill', unit);
     if (input) {
         input.value =
             unit === 'kg'
@@ -1701,16 +1705,24 @@ function readProfileWeightLbs(fallbackLbs: number): number {
     return kg ? Math.round(value * LB_PER_KG * 10) / 10 : value;
 }
 
-function syncSettingsHeightUI(unit: WeightUnit): void {
-    const isMetric: boolean = unit === 'kg';
+function activeSettingsHeightUnit(): 'cm' | 'ft' {
+    return settingsLastHeightUnit === 'cm' || settingsLastHeightUnit === 'ft'
+        ? settingsLastHeightUnit
+        : settingsWeightUnit() === 'kg'
+          ? 'cm'
+          : 'ft';
+}
+
+function syncSettingsHeightUI(unitOrHeight: WeightUnit | 'cm' | 'ft'): void {
+    const hUnit: 'cm' | 'ft' = unitOrHeight === 'kg' || unitOrHeight === 'cm' ? 'cm' : 'ft';
+    const isMetric: boolean = hUnit === 'cm';
     const metricWrap = domEl('settings-height-metric-wrap');
     const usWrap = domEl('settings-height-us-wrap');
     const cmInput = domEl('settings-profile-height-cm');
     const ftInput = domEl('settings-profile-height-ft');
     const inInput = domEl('settings-profile-height-in');
-    const weightInput = domEl('settings-profile-weight');
 
-    if (settingsLastHeightUnit !== null && settingsLastHeightUnit !== unit) {
+    if (settingsLastHeightUnit !== null && settingsLastHeightUnit !== hUnit) {
         if (isMetric) {
             const ft: number = ftInput ? parseFloat(String(ftInput.value)) : NaN;
             const inches: number = inInput ? parseFloat(String(inInput.value)) || 0 : 0;
@@ -1726,30 +1738,22 @@ function syncSettingsHeightUI(unit: WeightUnit): void {
             }
         }
     }
-    settingsLastHeightUnit = unit;
+    settingsLastHeightUnit = hUnit;
 
     if (metricWrap) metricWrap.classList.toggle('hidden', !isMetric);
     if (usWrap) usWrap.classList.toggle('hidden', isMetric);
-
-    // Keep `#settings-profile-weight` visible beside the active height fields in live DOM
-    const weightField = weightInput?.parentElement as HTMLElement | undefined;
-    if (
-        weightField &&
-        metricWrap &&
-        usWrap &&
-        typeof metricWrap.appendChild === 'function' &&
-        typeof usWrap.appendChild === 'function'
-    ) {
-        metricWrap.classList.toggle('grid-2', isMetric);
-        const targetParent: HTMLElement = isMetric ? metricWrap : usWrap;
-        if (weightField.parentElement !== targetParent) {
-            targetParent.appendChild(weightField);
-        }
-    }
+    if (typeof syncUnitPill === 'function') syncUnitPill('settings-height-unit-pill', hUnit);
 }
 
-function onSettingsWeightUnitChange(): void {
-    const unit: WeightUnit = settingsWeightUnit();
+function setSettingsHeightUnit(nextUnit: 'cm' | 'ft'): void {
+    const hUnit: 'cm' | 'ft' = nextUnit === 'cm' ? 'cm' : 'ft';
+    syncSettingsHeightUI(hUnit);
+}
+
+function setSettingsWeightUnit(nextUnit: WeightUnit): void {
+    const unit: WeightUnit = nextUnit === 'kg' ? 'kg' : 'lbs';
+    const sel = domEl('settings-weight-unit');
+    if (sel) sel.value = unit;
     const input = domEl('settings-profile-weight');
     const labelText: string = String(domEl('settings-profile-weight-label')?.innerText || '');
     const wasKg: boolean = /kg/i.test(labelText);
@@ -1760,7 +1764,13 @@ function onSettingsWeightUnitChange(): void {
             : value
         : appState.bodyProfile.weight || 165;
     showProfileWeight(lbs, unit);
-    syncSettingsHeightUI(unit);
+    refreshDailyTargetsPreview();
+}
+
+function onSettingsWeightUnitChange(): void {
+    const unit: WeightUnit = settingsWeightUnit();
+    setSettingsWeightUnit(unit);
+    syncSettingsHeightUI(unit === 'kg' ? 'cm' : 'ft');
 }
 
 function toggleSettingsMicros(): void {
@@ -1856,7 +1866,7 @@ function populateSettingsForm(): void {
 
     showProfileWeight(p.weight || 165, unit);
     settingsLastHeightUnit = null;
-    syncSettingsHeightUI(unit);
+    syncSettingsHeightUI(p.heightUnit === 'cm' || p.heightUnit === 'ft' ? p.heightUnit : unit === 'kg' ? 'cm' : 'ft');
 
     syncThemeOptionAttributes();
     applyTheme();
@@ -1960,7 +1970,13 @@ function updateSettingsProfileSummary(): void {
         if (p.sex) parts.push(p.sex === 'female' ? 'Female' : 'Male');
         if (Number(p.age) > 0) parts.push(`${Math.round(Number(p.age))}y`);
         const unit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
-        if (unit === 'kg') {
+        const hUnit: 'cm' | 'ft' =
+            p.heightUnit === 'cm' || p.heightUnit === 'ft'
+                ? p.heightUnit
+                : unit === 'kg'
+                  ? 'cm'
+                  : 'ft';
+        if (hUnit === 'cm') {
             const heightInVal =
                 p.heightIn !== undefined && p.heightIn !== null && Number.isFinite(Number(p.heightIn))
                     ? Number(p.heightIn)
@@ -2160,8 +2176,10 @@ function closeSettingsModal(): void {
     p.sex = domEl('settings-profile-sex')?.value === 'female' ? 'female' : 'male';
     p.age = readNumber('settings-profile-age', p.age || 25, { min: 13, max: 100, integer: true });
 
+    const hUnit: 'cm' | 'ft' = activeSettingsHeightUnit();
+    p.heightUnit = hUnit;
     const rawCmStr: string = String(domEl('settings-profile-height-cm')?.value ?? '').trim();
-    if (unit === 'kg' && rawCmStr !== '') {
+    if (hUnit === 'cm' && rawCmStr !== '') {
         const cmVal: number = readNumber(
             'settings-profile-height-cm',
             p.heightCm || ftInToCm(p.heightFt || 5, p.heightIn ?? 10),
@@ -2254,8 +2272,9 @@ function calculateTDEETargets(): void {
     let heightFt: number;
     let heightIn: number;
     let heightCm: number;
+    const hUnit: 'cm' | 'ft' = activeSettingsHeightUnit();
     const rawCmStr: string = String(domEl('settings-profile-height-cm')?.value ?? '').trim();
-    if (unit === 'kg' && rawCmStr !== '') {
+    if (hUnit === 'cm' && rawCmStr !== '') {
         heightCm = readNumber(
             'settings-profile-height-cm',
             appState.bodyProfile.heightCm || 175,
@@ -2317,6 +2336,7 @@ function calculateTDEETargets(): void {
         heightFt,
         heightIn,
         heightCm,
+        heightUnit: hUnit,
         weight: weightLbs,
         unit,
         activityLevel: activity,
@@ -2355,6 +2375,8 @@ function calculateTDEETargets(): void {
 // ============================================================================
 
 let welcomeUnits: 'metric' | 'us' = 'metric';
+let welcomeHeightUnit: 'cm' | 'ft' = 'cm';
+let welcomeWeightUnit: WeightUnit = 'kg';
 
 function renderSetupCard(): void {
     const card = domEl('setup-card');
@@ -2367,52 +2389,104 @@ function dismissSetupCard(): void {
     renderSetupCard();
 }
 
+function readWelcomeNum(id: string): number | null {
+    const v: number = parseFloat(String(domEl(id)?.value ?? ''));
+    return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+function setWelcomeFieldVal(id: string, val: string | number): void {
+    const node = domEl(id);
+    if (node) node.value = val;
+}
+
+function syncWelcomeUnitSeg(): void {
+    const segVal: string =
+        welcomeHeightUnit === 'cm' && welcomeWeightUnit === 'kg'
+            ? 'metric'
+            : welcomeHeightUnit === 'ft' && welcomeWeightUnit === 'lbs'
+              ? 'us'
+              : '';
+    if (segVal === 'metric' || segVal === 'us') welcomeUnits = segVal;
+    setSegActive('welcome-unit-seg', segVal);
+    const seg = domEl('welcome-unit-seg');
+    if (seg && typeof syncLiquidGlassSeg === 'function') {
+        syncLiquidGlassSeg(seg, true);
+    }
+}
+
+function setWelcomeHeightUnit(
+    nextUnit: string,
+    { convertExisting = true, skipRender = false }: { convertExisting?: boolean; skipRender?: boolean } = {}
+): void {
+    const nextH: 'cm' | 'ft' = nextUnit === 'ft' ? 'ft' : 'cm';
+    if (convertExisting && nextH !== welcomeHeightUnit) {
+        if (nextH === 'ft') {
+            const cm = readWelcomeNum('welcome-height-cm');
+            if (cm !== null) {
+                const totalIn = Math.round(cm / 2.54);
+                setWelcomeFieldVal('welcome-height-ft', Math.floor(totalIn / 12));
+                setWelcomeFieldVal('welcome-height-in', totalIn % 12);
+            }
+        } else {
+            const ft = readWelcomeNum('welcome-height-ft');
+            if (ft !== null) {
+                const inches = parseFloat(String(domEl('welcome-height-in')?.value ?? '0')) || 0;
+                setWelcomeFieldVal('welcome-height-cm', Math.round((ft * 12 + inches) * 2.54));
+            }
+        }
+    }
+    welcomeHeightUnit = nextH;
+    const metricEl = domEl('welcome-metric-height');
+    const usEl = domEl('welcome-us-height');
+    if (metricEl) metricEl.classList.toggle('hidden', nextH !== 'cm');
+    if (usEl) usEl.classList.toggle('hidden', nextH !== 'ft');
+    if (typeof syncUnitPill === 'function') syncUnitPill('welcome-height-unit-pill', nextH);
+    syncWelcomeUnitSeg();
+    if (!skipRender) renderWelcomePreview();
+}
+
+function setWelcomeWeightUnit(
+    nextUnit: string,
+    { convertExisting = true, skipRender = false }: { convertExisting?: boolean; skipRender?: boolean } = {}
+): void {
+    const nextW: WeightUnit = nextUnit === 'lbs' || nextUnit === 'lb' ? 'lbs' : 'kg';
+    if (convertExisting && nextW !== welcomeWeightUnit) {
+        if (nextW === 'lbs') {
+            const kg = readWelcomeNum('welcome-weight-kg');
+            if (kg !== null) setWelcomeFieldVal('welcome-weight-lb', Math.round(kg * LB_PER_KG * 10) / 10);
+            const gw = readWelcomeNum('welcome-goal-weight');
+            if (gw !== null) setWelcomeFieldVal('welcome-goal-weight', Math.round(gw * LB_PER_KG * 10) / 10);
+        } else {
+            const lb = readWelcomeNum('welcome-weight-lb');
+            if (lb !== null) setWelcomeFieldVal('welcome-weight-kg', Math.round((lb / LB_PER_KG) * 10) / 10);
+            const gw = readWelcomeNum('welcome-goal-weight');
+            if (gw !== null) setWelcomeFieldVal('welcome-goal-weight', Math.round((gw / LB_PER_KG) * 10) / 10);
+        }
+    }
+    welcomeWeightUnit = nextW;
+    const kgWrap = domEl('welcome-weight-kg-wrap');
+    const lbWrap = domEl('welcome-weight-lb-wrap');
+    const gwUnitEl = domEl('welcome-goal-weight-unit');
+    if (kgWrap) kgWrap.classList.toggle('hidden', nextW !== 'kg');
+    if (lbWrap) lbWrap.classList.toggle('hidden', nextW !== 'lbs');
+    if (gwUnitEl) gwUnitEl.innerText = nextW === 'kg' ? 'kg' : 'lb';
+    if (typeof syncUnitPill === 'function') syncUnitPill('welcome-weight-unit-pill', nextW);
+    syncWelcomeUnitSeg();
+    if (!skipRender) renderWelcomePreview();
+}
+
+function toggleWelcomeWeightUnit(): void {
+    setWelcomeWeightUnit(welcomeWeightUnit === 'kg' ? 'lbs' : 'kg');
+}
+
 function setWelcomeUnits(
     units: string,
     { convertExisting = true }: { convertExisting?: boolean } = {}
 ): void {
     const nextUnits: 'metric' | 'us' = units === 'us' ? 'us' : 'metric';
-    const prevUnits: 'metric' | 'us' = welcomeUnits;
-    if (convertExisting && nextUnits !== prevUnits) {
-        const readNum = (id: string): number | null => {
-            const v: number = parseFloat(String(domEl(id)?.value ?? ''));
-            return Number.isFinite(v) && v > 0 ? v : null;
-        };
-        const setVal = (id: string, val: string | number): void => {
-            const node = domEl(id);
-            if (node) node.value = val;
-        };
-        if (prevUnits === 'metric' && nextUnits === 'us') {
-            const cm = readNum('welcome-height-cm');
-            if (cm !== null) {
-                const totalIn = Math.round(cm / 2.54);
-                setVal('welcome-height-ft', Math.floor(totalIn / 12));
-                setVal('welcome-height-in', totalIn % 12);
-            }
-            const kg = readNum('welcome-weight-kg');
-            if (kg !== null) setVal('welcome-weight-lb', Math.round(kg * LB_PER_KG * 10) / 10);
-            const gw = readNum('welcome-goal-weight');
-            if (gw !== null) setVal('welcome-goal-weight', Math.round(gw * LB_PER_KG * 10) / 10);
-        } else if (prevUnits === 'us' && nextUnits === 'metric') {
-            const ft = readNum('welcome-height-ft');
-            if (ft !== null) {
-                const inches = parseFloat(String(domEl('welcome-height-in')?.value ?? '0')) || 0;
-                setVal('welcome-height-cm', Math.round((ft * 12 + inches) * 2.54));
-            }
-            const lb = readNum('welcome-weight-lb');
-            if (lb !== null) setVal('welcome-weight-kg', Math.round((lb / LB_PER_KG) * 10) / 10);
-            const gw = readNum('welcome-goal-weight');
-            if (gw !== null) setVal('welcome-goal-weight', Math.round((gw / LB_PER_KG) * 10) / 10);
-        }
-    }
+    setWelcomeHeightUnit(nextUnits === 'us' ? 'ft' : 'cm', { convertExisting, skipRender: true });
+    setWelcomeWeightUnit(nextUnits === 'us' ? 'lbs' : 'kg', { convertExisting, skipRender: true });
     welcomeUnits = nextUnits;
-    setSegActive('welcome-unit-seg', welcomeUnits);
-    const metricEl = domEl('welcome-metric-height');
-    const usEl = domEl('welcome-us-height');
-    const gwUnitEl = domEl('welcome-goal-weight-unit');
-    if (metricEl) metricEl.classList.toggle('hidden', welcomeUnits !== 'metric');
-    if (usEl) usEl.classList.toggle('hidden', welcomeUnits !== 'us');
-    if (gwUnitEl) gwUnitEl.innerText = welcomeUnits === 'metric' ? 'kg' : 'lb';
     renderWelcomePreview();
 }
 
@@ -2420,30 +2494,35 @@ function openWelcome({ autoFocus = true }: { autoFocus?: boolean } = {}): void {
     const p: Partial<BodyProfile> = appState.bodyProfile || {};
     const known: boolean = Boolean(appState.onboarded);
     const totalIn: number = (p.heightFt || 5) * 12 + (p.heightIn ?? 10);
-    const setVal = (id: string, val: string | number): void => {
-        const node = domEl(id);
-        if (node) node.value = val;
-    };
 
-    setVal('welcome-sex', p.sex || 'female');
-    setVal('welcome-age', known ? p.age || '' : '');
-    setVal(
+    setWelcomeFieldVal('welcome-sex', p.sex || 'female');
+    setWelcomeFieldVal('welcome-age', known ? p.age || '' : '');
+    setWelcomeFieldVal(
         'welcome-height-cm',
         known ? (p.heightCm ? Math.round(p.heightCm) : Math.round(totalIn * 2.54)) : ''
     );
-    setVal(
+    setWelcomeFieldVal(
         'welcome-weight-kg',
         known && p.weight ? Math.round((p.weight / LB_PER_KG) * 10) / 10 : ''
     );
-    setVal('welcome-height-ft', known ? p.heightFt || '' : '');
-    setVal('welcome-height-in', known ? (p.heightIn ?? '') : '');
-    setVal('welcome-weight-lb', known ? p.weight || '' : '');
-    setVal('welcome-goal-weight', known && appState.goalWeight ? appState.goalWeight : '');
-    setVal('welcome-activity', p.activityLevel || 'moderate');
-    setVal('welcome-goal', p.goal || 'recomp');
-    setVal('welcome-diet-style', p.dietStyle || 'balanced');
+    setWelcomeFieldVal('welcome-height-ft', known ? p.heightFt || '' : '');
+    setWelcomeFieldVal('welcome-height-in', known ? (p.heightIn ?? '') : '');
+    setWelcomeFieldVal('welcome-weight-lb', known ? p.weight || '' : '');
+    setWelcomeFieldVal('welcome-goal-weight', known && appState.goalWeight ? appState.goalWeight : '');
+    setWelcomeFieldVal('welcome-activity', p.activityLevel || 'moderate');
+    setWelcomeFieldVal('welcome-goal', p.goal || 'recomp');
+    setWelcomeFieldVal('welcome-diet-style', p.dietStyle || 'balanced');
 
-    setWelcomeUnits(p.unit === 'lbs' && known ? 'us' : 'metric', { convertExisting: false });
+    const initWeightUnit: WeightUnit = p.unit === 'lbs' && known ? 'lbs' : 'kg';
+    const initHeightUnit: 'cm' | 'ft' =
+        known && (p.heightUnit === 'cm' || p.heightUnit === 'ft')
+            ? p.heightUnit
+            : initWeightUnit === 'lbs'
+              ? 'ft'
+              : 'cm';
+    setWelcomeHeightUnit(initHeightUnit, { convertExisting: false, skipRender: true });
+    setWelcomeWeightUnit(initWeightUnit, { convertExisting: false, skipRender: true });
+    renderWelcomePreview();
     showOverlay('modal-welcome', { focus: autoFocus });
 }
 
@@ -2462,17 +2541,21 @@ function readWelcome(): WelcomeProfileAnswers | null {
     let weightLbs: number | null;
     let weightValid = false;
 
-    if (welcomeUnits === 'metric') {
+    if (welcomeHeightUnit === 'cm') {
         heightCm = num('welcome-height-cm');
-        const kg: number | null = num('welcome-weight-kg');
-        weightValid = kg !== null && kg >= 27 && kg <= 320;
-        weightLbs = weightValid && kg !== null ? kg * LB_PER_KG : null;
     } else {
         const ft: number | null = num('welcome-height-ft');
         const rawInStr: string = String(domEl('welcome-height-in')?.value ?? '').trim();
         const inches: number | null = rawInStr === '' ? 0 : num('welcome-height-in');
         if (inches === null || inches < 0 || inches >= 12) return null;
         heightCm = ft !== null && ft > 0 ? (ft * 12 + inches) * 2.54 : null;
+    }
+
+    if (welcomeWeightUnit === 'kg') {
+        const kg: number | null = num('welcome-weight-kg');
+        weightValid = kg !== null && kg >= 27 && kg <= 320;
+        weightLbs = weightValid && kg !== null ? kg * LB_PER_KG : null;
+    } else {
         weightLbs = num('welcome-weight-lb');
         weightValid = weightLbs !== null && weightLbs >= 60 && weightLbs <= 700;
     }
@@ -2491,8 +2574,8 @@ function readWelcome(): WelcomeProfileAnswers | null {
     const rawGoalW: number | null = num('welcome-goal-weight');
     const goalWeight: number | null =
         rawGoalW !== null &&
-        ((welcomeUnits === 'metric' && rawGoalW >= 27 && rawGoalW <= 320) ||
-            (welcomeUnits === 'us' && rawGoalW >= 60 && rawGoalW <= 700))
+        ((welcomeWeightUnit === 'kg' && rawGoalW >= 27 && rawGoalW <= 320) ||
+            (welcomeWeightUnit === 'lbs' && rawGoalW >= 60 && rawGoalW <= 700))
             ? Math.round(rawGoalW * 10) / 10
             : null;
 
@@ -2507,11 +2590,12 @@ function readWelcome(): WelcomeProfileAnswers | null {
         heightCm: Math.round(heightCm * 100) / 100,
         heightFt: Math.floor(totalIn / 12),
         heightIn: totalIn % 12,
+        heightUnit: welcomeHeightUnit,
         weightLbs: Math.round(weightLbs * 10) / 10,
         activity: String(domEl('welcome-activity')?.value || 'moderate'),
         goal: String(domEl('welcome-goal')?.value || 'recomp'),
         dietStyle,
-        unit: welcomeUnits === 'metric' ? 'kg' : 'lbs',
+        unit: welcomeWeightUnit,
         goalWeight
     };
 }
@@ -2519,17 +2603,20 @@ function readWelcome(): WelcomeProfileAnswers | null {
 function fillWelcomeDefaults(): void {
     const ageEl: any = domEl('welcome-age');
     if (ageEl && !String(ageEl.value || '').trim()) ageEl.value = '30';
-    if (welcomeUnits === 'us') {
+    if (welcomeHeightUnit === 'ft') {
         const ftEl: any = domEl('welcome-height-ft');
         const inEl: any = domEl('welcome-height-in');
-        const lbEl: any = domEl('welcome-weight-lb');
         if (ftEl && !String(ftEl.value || '').trim()) ftEl.value = '5';
         if (inEl && !String(inEl.value || '').trim()) inEl.value = '9';
-        if (lbEl && !String(lbEl.value || '').trim()) lbEl.value = '165';
     } else {
         const cmEl: any = domEl('welcome-height-cm');
-        const kgEl: any = domEl('welcome-weight-kg');
         if (cmEl && !String(cmEl.value || '').trim()) cmEl.value = '175';
+    }
+    if (welcomeWeightUnit === 'lbs') {
+        const lbEl: any = domEl('welcome-weight-lb');
+        if (lbEl && !String(lbEl.value || '').trim()) lbEl.value = '165';
+    } else {
+        const kgEl: any = domEl('welcome-weight-kg');
         if (kgEl && !String(kgEl.value || '').trim()) kgEl.value = '75';
     }
     renderWelcomePreview();
@@ -2542,8 +2629,9 @@ function renderWelcomePreview(): TargetCalculationOutput | null {
     if (applyBtn) applyBtn.disabled = !answers;
     if (!answers) {
         if (box) {
-            const sampleLabel: string =
-                welcomeUnits === 'us' ? "30y · 5'9\" · 165 lb" : '30y · 175 cm · 75 kg';
+            const hSample: string = welcomeHeightUnit === 'ft' ? "5'9\"" : '175 cm';
+            const wSample: string = welcomeWeightUnit === 'lbs' ? '165 lb' : '75 kg';
+            const sampleLabel: string = `30y · ${hSample} · ${wSample}`;
             box.innerHTML = `<div class="welcome-empty-row">
                 <p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>
                 <button type="button" id="welcome-starter-btn" class="chip welcome-starter-btn" onclick="fillWelcomeDefaults()">${svgIcon('bolt')}<span>Fill starter (${sampleLabel})</span></button>
@@ -2588,6 +2676,7 @@ function applyWelcome(): void {
         heightFt: answers.heightFt,
         heightIn: answers.heightIn,
         heightCm: answers.heightCm,
+        heightUnit: answers.heightUnit || welcomeHeightUnit,
         weight: answers.weightLbs,
         activityLevel: answers.activity,
         goal: answers.goal,

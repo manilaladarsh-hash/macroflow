@@ -157,6 +157,8 @@ interface BodyProfile {
     heightCm?: number;
     weight: number; // Stored in lbs for backward compatibility with tests/setup.test.cjs
     unit: WeightUnit;
+    heightUnit?: 'cm' | 'ft';
+    tapeUnit?: 'cm' | 'in';
     activityLevel: string;
     goal: string;
     dietStyle?: DietStyle;

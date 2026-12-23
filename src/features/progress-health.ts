@@ -37,6 +37,57 @@ function activeWeightUnit(): WeightUnit {
     return appState.bodyProfile?.unit === 'kg' ? 'kg' : 'lbs';
 }
 
+function syncUnitPill(containerId: string, activeVal: string): void {
+    const box: any = domEl(containerId);
+    if (!box || typeof box.querySelectorAll !== 'function') return;
+    Array.from(box.querySelectorAll('button[data-unit]') || []).forEach((btn: any): void => {
+        const on: boolean = btn.getAttribute?.('data-unit') === activeVal;
+        btn.classList?.toggle('is-active', on);
+        btn.setAttribute?.('aria-pressed', on ? 'true' : 'false');
+    });
+}
+
+function switchAppWeightUnit(nextUnit: WeightUnit): void {
+    const target: WeightUnit = nextUnit === 'kg' ? 'kg' : 'lbs';
+    const prev: WeightUnit = activeWeightUnit();
+    if (prev === target) {
+        syncUnitPill('prog-weight-unit-seg', target);
+        syncUnitPill('lift-weight-unit-seg', target);
+        return;
+    }
+    const convertInput = (id: string): void => {
+        const el = domEl(id) as HTMLInputElement | null;
+        if (!el) return;
+        const v: number = parseFloat(String(el.value || ''));
+        if (Number.isFinite(v) && v > 0) {
+            el.value = String(Math.round(weightToUnit(v, prev, target) * 10) / 10);
+        }
+        if (el.dataset) el.dataset.unit = target;
+    };
+    appState.bodyProfile.unit = target;
+    if (typeof appState.goalWeight === 'number' && Number.isFinite(appState.goalWeight) && appState.goalWeight > 0) {
+        appState.goalWeight = Math.round(weightToUnit(appState.goalWeight, prev, target) * 10) / 10;
+    }
+    convertInput('weight-log-input');
+    convertInput('goal-weight-input');
+    convertInput('lift-weight-input');
+
+    const sel = domEl('settings-weight-unit') as HTMLSelectElement | null;
+    if (sel) sel.value = target;
+    const chip = domEl('settings-chip-unit');
+    if (chip) chip.innerText = target;
+
+    saveStateToLocalStorage();
+    renderProgressTab(true);
+    if (typeof previewLift1RM === 'function') previewLift1RM();
+    if (typeof renderAll === 'function') renderAll();
+    showToast(`Switched weight units to ${target}.`);
+}
+
+function toggleAppWeightUnit(): void {
+    switchAppWeightUnit(activeWeightUnit() === 'kg' ? 'lbs' : 'kg');
+}
+
 function toggleProgressCard(cardId: string, forceOpen?: boolean): void {
     const card: any = domEl(cardId);
     if (!card) return;
@@ -843,7 +894,7 @@ function computeProgressTabRenderSig(): string {
         appState.progressSubTab || 'weight',
         unit,
         theme,
-        `${appState.goalWeight || ''}:${appState.weighInFrequency || 7}:${appState.bodyProfile?.weight || ''}`,
+        `${appState.goalWeight || ''}:${appState.weighInFrequency || 7}:${appState.bodyProfile?.weight || ''}:${appState.bodyProfile?.tapeUnit || ''}`,
         `${t.calories || 0}:${t.protein || 0}`,
         `${wh.length}:${lastW?.date || ''}:${lastW?.value ?? ''}:${lastW?.unit || ''}:${prevW?.value ?? ''}`,
         `${sh.length}:${lastS?.date || ''}:${lastS?.rating ?? ''}`,
@@ -869,6 +920,8 @@ function renderProgressTab(force = false): void {
     if (wUnitLbl) wUnitLbl.innerText = unit;
     const gUnitLbl: HTMLElement | null = byId('goal-weight-unit-label');
     if (gUnitLbl) gUnitLbl.innerText = unit;
+    syncUnitPill('prog-weight-unit-seg', unit);
+    syncUnitPill('lift-weight-unit-seg', unit);
 
     const allWeightPts = weightPointsInUnit(appState.weightHistory, unit);
     const lastPt = allWeightPts.length > 0 ? allWeightPts[allWeightPts.length - 1] : null;

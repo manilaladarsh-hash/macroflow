@@ -1268,12 +1268,114 @@ test('v3.66.0 effortless entry removal: cart-style [trash/- | +] stepper doubles
     assert.equal(a.run('(ensureDayLog().exercise || []).length'), 1, 'undoRemoveExercise restores deleted workout');
 });
 
+test('v3.67.0 direct inline weight, height & measurement unit switchers: independent mixing, live conversion & persistence', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
 
+    // 1. Static markup & CSS contracts (zero extra backdrop-filter)
+    for (const id of [
+        'welcome-height-unit-pill',
+        'welcome-weight-unit-pill',
+        'welcome-goal-weight-unit',
+        'settings-height-unit-pill',
+        'settings-weight-unit-pill',
+        'settings-profile-weight-unit-suffix',
+        'prog-weight-unit-seg',
+        'weight-input-unit-label',
+        'goal-weight-unit-label',
+        'meas-unit-seg',
+        'lift-weight-unit-seg',
+        'lift-unit-label'
+    ]) {
+        assert.match(html, new RegExp(`id="${id}"`), `missing #${id} in index.html`);
+    }
+    assert.match(css, /\.unit-pill-switch button\.is-active/);
+    assert.match(css, /\.input-unit button\.unit-inline-toggle/);
 
+    const a = app();
 
+    // 2. Welcome: independent height (ft·in) + weight (kg) mixing & live conversion
+    a.run('bootstrapMacroFlow();');
+    a.run(`setWelcomeHeightUnit('ft');`);
+    assert.equal(a.document.getElementById('welcome-us-height').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('welcome-metric-height').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('welcome-weight-kg-wrap').classList.contains('hidden'), false, 'Switching height to ft·in keeps weight in kg');
+    assert.match(a.document.getElementById('welcome-result').innerHTML, /30y · 5'9" · 75 kg/, 'Starter chip reflects mixed ft·in + kg units');
 
+    a.document.getElementById('welcome-sex').value = 'male';
+    a.document.getElementById('welcome-age').value = '29';
+    a.document.getElementById('welcome-height-ft').value = '5';
+    a.document.getElementById('welcome-height-in').value = '9';
+    a.document.getElementById('welcome-weight-kg').value = '75';
+    a.document.getElementById('welcome-goal-weight').value = '70';
 
+    // Tap goal-weight inline toggle -> switches weight & goal weight to lb while keeping height in ft·in
+    a.run('toggleWelcomeWeightUnit();');
+    assert.equal(a.document.getElementById('welcome-goal-weight-unit').innerText, 'lb');
+    assert.equal(Number(a.document.getElementById('welcome-weight-lb').value), 165.3);
+    assert.equal(Number(a.document.getElementById('welcome-goal-weight').value), 154.3);
+    assert.equal(a.document.getElementById('welcome-us-height').classList.contains('hidden'), false);
 
+    // Toggle back to kg and apply -> persists mixed heightUnit='ft' + unit='kg'
+    a.run('toggleWelcomeWeightUnit(); applyWelcome();');
+    assert.equal(a.run('appState.bodyProfile.unit'), 'kg');
+    assert.equal(a.run('appState.bodyProfile.heightUnit'), 'ft');
+    assert.equal(a.run('appState.bodyProfile.heightFt'), 5);
+    assert.equal(a.run('appState.bodyProfile.heightIn'), 9);
 
+    // 3. Profile Goal Calculator: preserves mixed units on open & switches Height / Weight independently
+    a.run('openSettingsModal();');
+    assert.equal(a.document.getElementById('settings-height-us-wrap').classList.contains('hidden'), false);
+    assert.equal(a.document.getElementById('settings-height-metric-wrap').classList.contains('hidden'), true);
+    assert.equal(a.document.getElementById('settings-profile-weight-label').innerText, 'Weight kg');
+    assert.equal(a.document.getElementById('settings-profile-weight-unit-suffix').innerText, 'kg');
+    assert.equal(Number(a.document.getElementById('settings-profile-weight').value), 75);
+    assert.match(a.document.getElementById('settings-profile-stats').innerText, /5'9" · 75\.0 kg/);
 
+    // Switch Height to cm without changing weight
+    a.run(`setSettingsHeightUnit('cm');`);
+    assert.equal(a.document.getElementById('settings-height-metric-wrap').classList.contains('hidden'), false);
+    assert.equal(Number(a.document.getElementById('settings-profile-height-cm').value), 175);
+    assert.equal(Number(a.document.getElementById('settings-profile-weight').value), 75, 'Height toggle must not alter weight');
 
+    // Switch Weight to lbs without changing height
+    a.run(`setSettingsWeightUnit('lbs');`);
+    assert.equal(a.document.getElementById('settings-profile-weight-label').innerText, 'Weight lbs');
+    assert.equal(a.document.getElementById('settings-profile-weight-unit-suffix').innerText, 'lbs');
+    assert.equal(Number(a.document.getElementById('settings-profile-weight').value), 165.3);
+    assert.equal(a.document.getElementById('settings-height-metric-wrap').classList.contains('hidden'), false, 'Weight toggle must keep height in cm');
+
+    a.run('calculateTDEETargets();');
+    assert.equal(a.run('appState.bodyProfile.unit'), 'lbs');
+    assert.equal(a.run('appState.bodyProfile.heightUnit'), 'cm');
+    assert.match(a.document.getElementById('settings-profile-stats').innerText, /175 cm · 165\.3 lbs/);
+    a.run('closeSettingsModal();');
+
+    // 4. Progress: inline lbs/kg switch converts weight log, goal weight & lift inputs live
+    a.run(`switchTab('progress');`);
+    a.document.getElementById('weight-log-input').value = '165.3';
+    a.document.getElementById('goal-weight-input').value = '154.3';
+    a.document.getElementById('lift-weight-input').value = '185';
+    a.run(`switchAppWeightUnit('kg');`);
+    assert.equal(a.run('appState.bodyProfile.unit'), 'kg');
+    assert.equal(a.document.getElementById('weight-input-unit-label').innerText, 'kg');
+    assert.equal(a.document.getElementById('goal-weight-unit-label').innerText, 'kg');
+    assert.equal(a.document.getElementById('lift-unit-label').innerText, 'kg');
+    assert.equal(Number(a.document.getElementById('weight-log-input').value), 75);
+    assert.equal(Number(a.document.getElementById('goal-weight-input').value), 70);
+    assert.equal(Number(a.document.getElementById('lift-weight-input').value), 83.9);
+
+    a.run('toggleAppWeightUnit();');
+    assert.equal(a.run('appState.bodyProfile.unit'), 'lbs');
+    assert.equal(a.document.getElementById('weight-input-unit-label').innerText, 'lbs');
+
+    // 5. Body Measurements: inline cm/in switcher converts typed values & persists tapeUnit
+    a.run(`switchTapeUnit('cm');`);
+    a.document.getElementById('meas-waist').value = '81.3';
+    a.run(`switchTapeUnit('in');`);
+    assert.equal(a.run('appState.bodyProfile.tapeUnit'), 'in');
+    assert.equal(Number(a.document.getElementById('meas-waist').value), 32);
+    a.run(`switchTapeUnit('cm');`);
+    assert.equal(a.run('appState.bodyProfile.tapeUnit'), 'cm');
+    assert.equal(Number(a.document.getElementById('meas-waist').value), 81.3);
+});

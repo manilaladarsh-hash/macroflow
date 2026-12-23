@@ -799,6 +799,7 @@ function renderLiftTracker(): void {
     const unit: WeightUnit = activeWeightUnit();
     const unitLbl: any = domEl('lift-unit-label');
     if (unitLbl) unitLbl.innerText = unit;
+    if (typeof syncUnitPill === 'function') syncUnitPill('lift-weight-unit-seg', unit);
     const weightInput: any = domEl('lift-weight-input');
     if (weightInput) weightInput.placeholder = unit === 'kg' ? '80' : '185';
 
