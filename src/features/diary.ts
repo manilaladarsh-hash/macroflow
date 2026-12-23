@@ -739,6 +739,7 @@ function renderAll(): void {
                         const minusBtnClass: string = count > 1 ? 'entry-step entry-step-minus' : 'entry-step entry-step-minus is-remove';
                         const minusContent: string = count > 1 ? '−' : svgIcon('trash-can');
                         item.innerHTML = `
+                            ${foodIconHtml(food, 'xs')}
                             <button type="button" class="diary-details entry-main" aria-label="Edit ${escapeHTML(food.name)}${count > 1 ? ` ×${count}` : ''}">
                                 ${nameHtml}
                                 <p class="entry-meta">${meta}</p>
@@ -3515,6 +3516,8 @@ function openNutritionLabel(
 
     const scrollBody: any = domEl('label-scroll-body');
     if (scrollBody) scrollBody.scrollTop = 0;
+    const labelIcon: any = domEl('label-icon-badge');
+    if (labelIcon) labelIcon.innerHTML = foodIconHtml(food, 'lg');
 
     if (diaryContext) {
         const cloned: FoodItem = JSON.parse(JSON.stringify(food)) as FoodItem;

@@ -1727,6 +1727,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="grabber"></div>
         <div class="review-head">
             <img id="review-image" class="review-img hidden" alt="">
+            <span id="review-icon-badge" class="review-icon-badge shrink-0" aria-hidden="true"></span>
             <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap gap-1.5 mb-1.5" id="review-badges"></div>
                 <h3 id="review-name" class="review-name">Food</h3>
@@ -2461,9 +2462,12 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="sheet-sticky-top">
             <div class="grabber"></div>
             <div class="sheet-head">
-                <div class="min-w-0 flex-1">
-                    <h3 id="label-food-name">Food</h3>
-                    <p id="label-food-brand"></p>
+                <div class="label-head-row">
+                    <span id="label-icon-badge" class="label-icon-badge shrink-0" aria-hidden="true"></span>
+                    <div class="min-w-0 flex-1">
+                        <h3 id="label-food-name">Food</h3>
+                        <p id="label-food-brand"></p>
+                    </div>
                 </div>
                 <button type="button" class="icon-btn shrink-0" onclick="closeNutritionFactsModal()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>

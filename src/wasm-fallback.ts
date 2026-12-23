@@ -5892,7 +5892,7 @@ function createMacroFlowJsFallback(): RustWasmApi {
         foodIcon,
         foodIconHtml: (food: FoodItem | null | undefined, size = ''): string => {
             const [ico, tone] = foodIcon(food);
-            return typeof renderFoodIconBadge === 'function' ? renderFoodIconBadge([ico, tone], size) : '';
+            return typeof renderFoodIconBadge === 'function' ? renderFoodIconBadge([ico, tone], size, food) : '';
         },
         normalizeSmartSearchQuery,
         localFuzzyMatches,

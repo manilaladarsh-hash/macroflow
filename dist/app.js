@@ -6388,7 +6388,7 @@ sourceBadge,
 foodIcon,
 foodIconHtml:(food,size='')=>{
 const [ico,tone]=foodIcon(food);
-return typeof renderFoodIconBadge==='function' ? renderFoodIconBadge([ico,tone],size) :'';
+return typeof renderFoodIconBadge==='function' ? renderFoodIconBadge([ico,tone],size,food) :'';
 },
 normalizeSmartSearchQuery,
 localFuzzyMatches,
@@ -8030,12 +8030,157 @@ if (extraClass&&extraClass.trim())
 classes.push(extraClass.trim());
 return `<svg class="${classes.join(' ')}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
-function renderFoodIconBadge(iconTuple,size){
+const MF_FOOD_GLYPHS={
+egg:'<path d="M12 3c4.2 0 7.8 4.3 7.8 9.2 0 4.5-3.3 8.2-7.8 8.2S4.2 16.7 4.2 12.2C4.2 7.3 7.8 3 12 3Z" fill="#FFFDF7" stroke="#D6CBB8" stroke-width="1.1"/><circle cx="12" cy="13.4" r="4.1" fill="#F59E0B"/><circle cx="10.7" cy="12" r="1.2" fill="#FDE68A"/>',
+chicken:'<circle cx="5.2" cy="17.2" r="1.6" fill="#F8FAFC"/><circle cx="6.8" cy="18.8" r="1.6" fill="#F8FAFC"/><path d="M6.4 17.6 10 14" stroke="#F8FAFC" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="14.6" cy="9.4" rx="5.8" ry="4.4" transform="rotate(-45 14.6 9.4)" fill="#D97706"/><ellipse cx="13.8" cy="8.4" rx="2.3" ry="1.2" transform="rotate(-45 13.8 8.4)" fill="#FBBF24" opacity=".6"/>',
+meat:'<path d="M5 12c0-4.2 3.8-7 8.4-7 3.6 0 6.6 2.3 6.6 5.6 0 3.7-2.6 7.4-7.4 7.4-4.2 0-7.6-2.4-7.6-6Z" fill="#EF4444"/><path d="M7.2 12c0-2.7 2.5-4.7 5.8-4.7 2.4 0 4.3 1.4 4.3 3.3 0 2.5-1.7 4.9-4.9 4.9-2.8 0-5.2-1.3-5.2-3.5Z" fill="#DC2626"/><circle cx="14.5" cy="10.2" r="2" fill="#FEF2F2"/><circle cx="14.5" cy="10.2" r="0.85" fill="#FCA5A5"/>',
+fish:'<path d="M7 12c2.2-4 6-6 9.5-5.5 2.4.4 4.2 2.6 4.8 5.5-.6 2.9-2.4 5.1-4.8 5.5C13 18 9.2 16 7 12Z" fill="#38BDF8"/><path d="M7.5 12 3 7.5v9L7.5 12Z" fill="#0284C7"/><circle cx="17.2" cy="10.8" r="1.15" fill="#0F172A"/><path d="M13.5 8.5c-1.2 2.2-1.2 4.8 0 7" stroke="#BAE6FD" stroke-width="1.3" stroke-linecap="round"/>',
+shrimp:'<path d="M16 5.5c2.5 1.8 3.2 5.4 1.6 8.3-1.4 2.5-4.3 3.7-7 2.8-2-.7-3.1-2.6-2.5-4.4.5-1.4 2-2.1 3.3-1.5" fill="none" stroke="#FB7185" stroke-width="4" stroke-linecap="round"/><path d="M16 5.5 19.5 4M17 7.5 20.5 7" stroke="#F43F5E" stroke-width="1.3" stroke-linecap="round"/><circle cx="14.8" cy="6.2" r="1" fill="#1E293B"/>',
+tofu:'<rect x="4" y="11" width="9" height="8" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.1"/><rect x="11" y="5" width="9" height="8" rx="2" fill="#FFFBEB" stroke="#D97706" stroke-width="1.1"/><path d="M7 14.5h3M14 8.5h3" stroke="#F59E0B" stroke-width="1.3" stroke-linecap="round"/>',
+beans:'<ellipse cx="9.2" cy="13.8" rx="4.1" ry="5.5" transform="rotate(-24 9.2 13.8)" fill="#EA580C"/><ellipse cx="15.4" cy="10.6" rx="3.9" ry="5.3" transform="rotate(20 15.4 10.6)" fill="#F59E0B"/><path d="M8.5 11.5c-.6 1.5-.3 3 .6 4M15.6 8.6c.5 1.4.2 2.8-.6 3.8" stroke="#FFFBEB" stroke-width="1.2" stroke-linecap="round"/>',
+shake:'<rect x="7" y="7" width="10" height="14" rx="2.5" fill="#38BDF8"/><rect x="6" y="4.5" width="12" height="3" rx="1.2" fill="#0284C7"/><rect x="10" y="2.5" width="4" height="2" rx="0.8" fill="#0284C7"/><path d="M12.8 10 10 14.2h2.2l-.9 3.6 3-4.4h-2.2l.7-3.4Z" fill="#FEF08A"/>',
+rice:'<path d="M5 12.5c0-3.8 3.1-6.8 7-6.8s7 3 7 6.8H5Z" fill="#FFFDF7" stroke="#CBD5E1" stroke-width="1.1"/><path d="M3.5 12.5h17a8.5 8.5 0 0 1-17 0Z" fill="#0EA5E9"/><path d="M8.5 19.5h7" stroke="#0284C7" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="9.5" r="0.8" fill="#CBD5E1"/><circle cx="13.8" cy="8.8" r="0.8" fill="#CBD5E1"/>',
+bread:'<path d="M5 10.5A4 4 0 0 1 7.2 3.8a11 11 0 0 1 9.6 0A4 4 0 0 1 19 10.5V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8.5Z" fill="#D97706"/><path d="M7.2 10.2A2.2 2.2 0 0 1 8.5 6.2a8 8 0 0 1 7 0 2.2 2.2 0 0 1 1.3 4v8.2H7.2v-8.2Z" fill="#FEF3C7"/>',
+flatbread:'<circle cx="12" cy="12" r="8.6" fill="#FDE68A" stroke="#D97706" stroke-width="1.3"/><circle cx="9.2" cy="9.5" r="1.35" fill="#D97706" opacity=".65"/><circle cx="15" cy="11" r="1.1" fill="#D97706" opacity=".65"/><circle cx="11.5" cy="15.2" r="1.45" fill="#B45309" opacity=".55"/>',
+oats:'<path d="M16.5 4.5 12.5 11.5" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/><ellipse cx="12" cy="12" rx="7.5" ry="2.6" fill="#FDE68A"/><path d="M4.2 12h15.6a7.8 7.8 0 0 1-15.6 0Z" fill="#D97706"/><circle cx="9.5" cy="11.6" r="1" fill="#B45309"/><circle cx="14.2" cy="11.4" r="1" fill="#B45309"/>',
+noodles:'<path d="M6 5h13M6 7.5h13" stroke="#92400E" stroke-width="1.4" stroke-linecap="round"/><path d="M7.5 12V7.5M10.5 12V7.5M13.5 12V7.5" stroke="#FBBF24" stroke-width="1.6" stroke-linecap="round"/><path d="M3.8 12.2h16.4a8.2 8.2 0 0 1-16.4 0Z" fill="#EF4444"/><path d="M8.5 19.6h7" stroke="#B91C1C" stroke-width="2" stroke-linecap="round"/>',
+potato:'<ellipse cx="12" cy="12.5" rx="7.8" ry="5.6" transform="rotate(-18 12 12.5)" fill="#D97706"/><ellipse cx="11.5" cy="11.2" rx="4.3" ry="2.2" transform="rotate(-18 11.5 11.2)" fill="#FBBF24" opacity=".45"/><circle cx="9" cy="13.5" r="0.9" fill="#92400E"/><circle cx="15.2" cy="11.5" r="0.9" fill="#92400E"/>',
+milk:'<path d="M8 4h8l2 3.5V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7.5L8 4Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.1"/><path d="M6.5 7.5h11v4.5h-11V7.5Z" fill="#38BDF8"/><path d="M8 4V2.8h8V4" fill="#0284C7"/>',
+yogurt:'<path d="M16 4 13 10" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/><path d="M5 10.5h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7l-1.5-9Z" fill="#38BDF8"/><ellipse cx="12" cy="10.2" rx="7.2" ry="2.2" fill="#FFFDF7"/><circle cx="10.5" cy="9.8" r="1.4" fill="#F43F5E"/>',
+cheese:'<path d="M3.5 12.5 14.5 5c3.2 1.2 5.5 4 6 7.5H3.5Z" fill="#FDE047"/><rect x="3.5" y="12" width="17" height="7" rx="1.5" fill="#FACC15"/><circle cx="8.5" cy="15.8" r="1.35" fill="#CA8A04"/><circle cx="15" cy="15" r="1.1" fill="#CA8A04"/><circle cx="12" cy="10" r="1" fill="#EAB308"/>',
+apple:'<path d="M12 7.2C9.8 5.4 6.2 6.2 5.2 9.4c-1.1 3.4.3 8.8 3 10.8 1.4 1 2.6.6 3.8.2 1.2.4 2.4.8 3.8-.2 2.7-2 4.1-7.4 3-10.8-1-3.2-4.6-4-6.8-2.2Z" fill="#EF4444"/><path d="M12 7c0-2.2 1.7-4 4-4-.2 2.2-1.7 3.8-4 4Z" fill="#22C55E"/><path d="M8.2 10.5c-.4 1.3-.3 2.7.2 3.8" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round"/>',
+banana:'<path d="M5 17.5c5.8 2.2 12.6-.8 14.8-7.4.6-1.8.4-3.6-.3-4.8-.6 4.4-4 8.2-9 9.5-2.1.6-4.1.6-5.7.2-.8.7-.6 2 .2 2.5Z" fill="#FACC15" stroke="#CA8A04" stroke-width="1"/><path d="M18.8 4.8 20 6" stroke="#78350F" stroke-width="1.8" stroke-linecap="round"/>',
+berries:'<path d="M12 20.5c-4.4-1.8-7-6.4-6-10.2.8-3 3.4-4 6-3.2 2.6-.8 5.2.2 6 3.2 1 3.8-1.6 8.4-6 10.2Z" fill="#F43F5E"/><path d="M8.5 7.5 12 4.2l3.5 3.3-3.5 1.3-3.5-1.3Z" fill="#22C55E"/><circle cx="10" cy="11.5" r="0.7" fill="#FEF08A"/><circle cx="14" cy="11.5" r="0.7" fill="#FEF08A"/><circle cx="12" cy="15" r="0.7" fill="#FEF08A"/>',
+citrus:'<circle cx="12" cy="13" r="7.4" fill="#F97316"/><path d="M12 5.6c.4-2 2.1-3.2 4.2-3-.3 2-1.8 3.2-4.2 3Z" fill="#22C55E"/><path d="M8.5 10.5a4.8 4.8 0 0 1 3.5-1.7" stroke="#FED7AA" stroke-width="1.5" stroke-linecap="round"/>',
+avocado:'<path d="M12 3.2c3.5 0 6.8 5.4 6.8 10.5A6.8 6.8 0 0 1 5.2 13.7C5.2 8.6 8.5 3.2 12 3.2Z" fill="#16A34A"/><path d="M12 5.2c2.5 0 5 4.3 5 8.5a5 5 0 0 1-10 0c0-4.2 2.5-8.5 5-8.5Z" fill="#BEF264"/><circle cx="12" cy="14.5" r="3" fill="#92400E"/>',
+leafy:'<path d="M19.5 4.5C13 4.5 6.5 7.8 5.5 15c-.4 2.8 1.5 4.5 4.2 4.2 7.2-1 10.5-7.5 10.5-14.2a.5.5 0 0 0-.7-.5Z" fill="#22C55E"/><path d="M5 19.5 15.5 9" stroke="#DCFCE7" stroke-width="1.6" stroke-linecap="round"/>',
+carrot:'<path d="M16.5 7.5c1.8-1.8 2.2-4 2.2-4s-2.2.4-4 2.2" stroke="#22C55E" stroke-width="2" stroke-linecap="round"/><path d="M16.5 7.5c1.8 1.8 4 2.2 4 2.2s-.4-2.2-2.2-4" stroke="#22C55E" stroke-width="2" stroke-linecap="round"/><path d="M4.2 19.8s8.8-2.8 11.6-5.6a4.2 4.2 0 1 0-6-6C7 11 4.2 19.8 4.2 19.8Z" fill="#F97316"/><path d="M9.5 12 11.5 14M7.2 15.2l1.6 1.6" stroke="#FED7AA" stroke-width="1.3" stroke-linecap="round"/>',
+tomato:'<circle cx="12" cy="13.5" r="7.1" fill="#EF4444"/><path d="M8.5 7.5 12 5.2l3.5 2.3-3.5 1.2-3.5-1.2Z" fill="#22C55E"/><path d="M8.5 11.5a4 4 0 0 1 2.2-1.8" stroke="#FCA5A5" stroke-width="1.4" stroke-linecap="round"/>',
+nuts:'<ellipse cx="14.5" cy="9.2" rx="4.2" ry="3.7" transform="rotate(-32 14.5 9.2)" fill="#B45309"/><ellipse cx="9.6" cy="14.8" rx="4.6" ry="4" transform="rotate(-32 9.6 14.8)" fill="#D97706"/><circle cx="14.2" cy="9" r="1.4" fill="#F59E0B" opacity=".55"/><circle cx="9.4" cy="14.6" r="1.6" fill="#F59E0B" opacity=".5"/>',
+oil:'<path d="M12 3.2 6.5 11.8a6.2 6.2 0 1 0 11 0L12 3.2Z" fill="#F59E0B"/><path d="M9.6 13.8a2.8 2.8 0 0 0 1.4 2.4" stroke="#FEF3C7" stroke-width="1.6" stroke-linecap="round"/>',
+curry:'<path d="M9 4.5c0 1.2 1 1.5 1 2.7M14.5 4.5c0 1.2 1 1.5 1 2.7" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round"/><ellipse cx="12" cy="11.2" rx="7.6" ry="2.3" fill="#F97316"/><path d="M4.2 11.2h15.6a7.8 7.8 0 0 1-15.6 0Z" fill="#EA580C"/><path d="M8.5 19.5h7" stroke="#9A3412" stroke-width="2" stroke-linecap="round"/>',
+burger:'<path d="M4.5 11a7.5 6.2 0 0 1 15 0H4.5Z" fill="#F59E0B"/><rect x="3.8" y="11.2" width="16.4" height="2" rx="1" fill="#22C55E"/><rect x="4.2" y="13.4" width="15.6" height="2.6" rx="1.2" fill="#991B1B"/><path d="M5 16.4h14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z" fill="#D97706"/>',
+pizza:'<path d="M12 3.2 4 19.2c4.8 2 11.2 2 16 0L12 3.2Z" fill="#FACC15"/><path d="M4.2 18.6c4.8 2 10.8 2 15.6 0" stroke="#D97706" stroke-width="2.6" stroke-linecap="round"/><circle cx="11.2" cy="10.8" r="1.4" fill="#EF4444"/><circle cx="14.2" cy="14.6" r="1.4" fill="#EF4444"/><circle cx="9.2" cy="15.4" r="1.2" fill="#EF4444"/>',
+sushi:'<ellipse cx="12" cy="14.5" rx="7.4" ry="4.4" fill="#1E293B"/><rect x="4.6" y="9.5" width="14.8" height="5" fill="#1E293B"/><ellipse cx="12" cy="9.5" rx="7.4" ry="4.1" fill="#FFFDF7" stroke="#1E293B" stroke-width="1.2"/><ellipse cx="12" cy="9.5" rx="3.4" ry="1.8" fill="#FB7185"/>',
+coffee:'<path d="M8.5 4v2M12.5 3.5v2.5" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round"/><path d="M16.5 9.5h1.5a2.8 2.8 0 1 1 0 5.6h-1.5" fill="none" stroke="#92400E" stroke-width="1.8"/><path d="M4.5 8.5h12v7.2a4.3 4.3 0 0 1-4.3 4.3H8.8a4.3 4.3 0 0 1-4.3-4.3V8.5Z" fill="#92400E"/><ellipse cx="10.5" cy="8.5" rx="6" ry="1.6" fill="#D97706"/>',
+drink:'<path d="M14.5 3 13 8.5" stroke="#F43F5E" stroke-width="1.8" stroke-linecap="round"/><path d="M6.2 7.5h11.6l-1.3 11.8a2 2 0 0 1-2 1.7H9.5a2 2 0 0 1-2-1.7L6.2 7.5Z" fill="#38BDF8"/><path d="M6.8 11.5h10.4" stroke="#BAE6FD" stroke-width="1.4" stroke-linecap="round"/>',
+alcohol:'<path d="M7.5 4h9l-.9 5.8a3.6 3.6 0 0 1-7.2 0L7.5 4Z" fill="#E11D48"/><path d="M12 13.4V19.5M8.5 19.5h7" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round"/>',
+sweet:'<path d="M6.5 12.5h11l-1.3 6.8a1.6 1.6 0 0 1-1.6 1.2H9.4a1.6 1.6 0 0 1-1.6-1.2l-1.3-6.8Z" fill="#D97706"/><path d="M5.5 12.5a3.2 3.2 0 0 1 2.2-3.4A4.5 4.5 0 0 1 12 6.5a4.5 4.5 0 0 1 4.3 2.6 3.2 3.2 0 0 1 2.2 3.4H5.5Z" fill="#EC4899"/><circle cx="12" cy="5.5" r="1.8" fill="#EF4444"/>',
+snack:'<rect x="5.5" y="4.5" width="13" height="15" rx="2.5" fill="#8B5CF6"/><path d="M5.5 7.5h13M5.5 16.5h13" stroke="#DDD6FE" stroke-width="1.3"/><circle cx="12" cy="12" r="2.5" fill="#FDE047"/>'
+};
+const MF_FOOD_GLYPH_RULES=[
+[/\b(pizzas?|calzones?|margherita)\b/i,'pizza'],
+[/\b(burgers?|hamburgers?|cheeseburgers?|sandwich(?:es)?|burritos?|tacos?|shawarmas?|hot dogs?|sliders?|subs?)\b/i,'burger'],
+[/\b(sushi|maki|nigiri|onigiri|momos?|dumplings?|gyozas?|baos?|dim sum)\b/i,'sushi'],
+[/\b(noodles?|ramen|maggi|pasta|spaghetti|penne|macaroni|pho|pad thai|chow mein|udon|vermicelli|seviyan|lasagna|fettuccine|linguine|fusilli)\b/i,'noodles'],
+[/\b(biryani|pulao|pulav|fried rice|khichdi|risotto|quinoa|couscous|rice)\b/i,'rice'],
+[/\b(oats|oatmeal|porridge|cereals?|muesli|granola|upma|poha|grits|cornflakes)\b/i,'oats'],
+[/\b(rotis?|chapatis?|phulkas?|naans?|parathas?|parottas?|porottas?|dosas?|appams?|idlis?|uttapams?|tortillas?|pitas?|lavash|bhakris?|theplas?|pooris?|puris?|luchis?|puttu|pathiri|flatbreads?)\b/i,'flatbread'],
+[/\b(breads?|toasts?|bagels?|croissants?|brioche|baguettes?|buns?|loafs?|loaves|ciabatta|sourdough|focaccia)\b/i,'bread'],
+[/\b(chips|crisps|popcorn|pretzels?|crackers?|samosas?|pakoras?|bajjis?|vadas?|bondas?|murukku|namkeen|bhujia|biscuits?|rusks?|puffs?|khakhra|papads?)\b/i,'snack'],
+[/\b(sweet potato(?:es)?|potato(?:es)?|aloo|fries|taters?|yams?|cassava|taro|hash browns?|mashed)\b/i,'potato'],
+[/\b(peanut butter|almond butter|almonds?|peanuts?|walnuts?|cashews?|pistachios?|hazelnuts?|pecans?|macadamias?|chia|flax|pumpkin seeds?|sunflower seeds?|sesame|tahini|trail mix|nuts?)\b/i,'nuts'],
+[/\b(avocados?|guacamole)\b/i,'avocado'],
+[/\b(yogurts?|yoghurts?|curd|dahi|skyr|raita|kefir)\b/i,'yogurt'],
+[/\b(lassi|buttermilk|chaas|almond milk|oat milk|soy milk|coconut milk|chocolate milk|milk)\b/i,'milk'],
+[/\b(paneer|tofu|tempeh|cottage cheese|seitan|edamame)\b/i,'tofu'],
+[/\b(cheeses?|cheddar|mozzarella|parmesan|feta|brie|gouda|swiss|ricotta|halloumi)\b/i,'cheese'],
+[/\b(eggs?|omelettes?|omelets?|frittatas?|shakshuka|bhurji)\b/i,'egg'],
+[/\b(whey|protein shakes?|protein powder|protein bars?|casein|mass gainer|creatine|bcaa|pre-workout)\b/i,'shake'],
+[/\b(coffees?|espressos?|lattes?|cappuccinos?|americanos?|mochas?|chai|matcha|teas?|cocoa|hot chocolate)\b/i,'coffee'],
+[/\b(wines?|beers?|lagers?|ales?|ipas?|stout|cocktails?|whiskey|whisky|vodka|rum|gin|tequila|ciders?|champagne|prosecco)\b/i,'alcohol'],
+[/\b(juices?|smoothies?|water|sodas?|colas?|lemonades?|squash|iced tea|kombucha|electrolytes?|drinks?|beverages?|sharbat|nimbu)\b/i,'drink'],
+[/\b(curr(?:y|ies)|stews?|soups?|rasam|grav(?:y|ies)|sabzi|subzi|masala|korma|makhani|vindaloo|rogan josh|kadai|goulash|bolognese|ragu|tagine|laksa|tom yum)\b/i,'curry'],
+[/\b(shrimps?|prawns?|crabs?|lobsters?|squid|calamari|oysters?|mussels?|clams?|scallops?)\b/i,'shrimp'],
+[/\b(salmon|tuna|fish(?:es)?|cod|mackerel|sardines?|tilapia|trout|rohu|hilsa|pomfret|barramundi|halibut|anchov(?:y|ies)|herring|catfish|snapper|sea bass|kippers?)\b/i,'fish'],
+[/\b(chicken|turkey|duck|poultry|drumsticks?|wings|nuggets?|hen)\b/i,'chicken'],
+[/\b(beef|steaks?|pork|lamb|mutton|bacon|sausages?|ham|venison|bison|brisket|ribs|meatballs?|keema|salami|pepperoni|prosciutto|meat)\b/i,'meat'],
+[/\b(dal|daal|lentils?|chickpeas?|chana|chole|rajma|kidney beans?|black beans?|pinto beans?|white beans?|navy beans?|moong|mung|masoor|toor|urad|hummus|falafel|sambar|beans?)\b/i,'beans'],
+[/\b(bananas?|plantains?|nendran)\b/i,'banana'],
+[/\b(tomato(?:es)?|bell peppers?|capsicum|chilis?|chillis?|jalapenos?|salsa|ketchup|marinara|chutneys?|pickles?|achaar)\b/i,'tomato'],
+[/\b(strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|cranberr(?:y|ies)|grapes?|cherr(?:y|ies)|berr(?:y|ies)|jam)\b/i,'berries'],
+[/\b(oranges?|mango(?:es|s)?|papayas?|pineapples?|peach(?:es)?|nectarines?|apricots?|melons?|watermelons?|cantaloupes?|mandarins?|tangerines?|clementines?|grapefruits?|lemons?|limes?|citrus|passion fruit|kiwis?)\b/i,'citrus'],
+[/\b(apples?|pears?|guavas?|pomegranates?|plums?|figs?|dates?|lychees?|dragon fruit|jackfruit|fruits?)\b/i,'apple'],
+[/\b(spinach|palak|salads?|lettuce|kale|broccoli|cabbage|arugula|bok choy|chard|collards?|greens|cauliflower|cilantro|coriander|mint|basil|parsley|methi|fenugreek|saag|herbs?)\b/i,'leafy'],
+[/\b(carrots?|onions?|cucumbers?|zucchinis?|courgettes?|peas|corn|mushrooms?|eggplants?|brinjals?|aubergines?|pumpkins?|radish(?:es)?|beets?|okra|bhindi|asparagus|celery|garlic|ginger|vegetables?|veggies?|veg)\b/i,'carrot'],
+[/\b(olive oil|coconut oil|vegetable oil|canola oil|sunflower oil|mustard oil|sesame oil|avocado oil|ghee|butter|margarine|mayonnaise|mayo|dressings?|oils?)\b/i,'oil'],
+[/\b(chocolates?|cookies?|cakes?|pastr(?:y|ies)|ice cream|gelato|kulfi|donuts?|doughnuts?|brownies?|cupcakes?|muffins?|waffles?|pancakes?|laddus?|ladoos?|gulab jamun|rasgulla|halwa|barfi|jalebi|kheer|payasam|puddings?|custards?|cand(?:y|ies)|toffees?|honey|sugar|syrups?|sweets?|desserts?|modaks?|pedas?|mysore pak|tiramisu|cheesecakes?)\b/i,'sweet']
+];
+const MF_FA_TO_FOOD_GLYPH={
+'egg':'egg',
+'fish':'fish',
+'drumstick-bite':'chicken',
+'cheese':'cheese',
+'wheat-awn':'oats',
+'bread-slice':'bread',
+'apple-whole':'apple',
+'carrot':'carrot',
+'seedling':'leafy',
+'mug-hot':'coffee',
+'glass-water':'drink',
+'bottle-water':'drink',
+'wine-glass':'alcohol',
+'cookie':'sweet',
+'cookie-bite':'sweet',
+'ice-cream':'sweet',
+'burger':'burger',
+'pizza-slice':'pizza',
+'bottle-droplet':'oil',
+'jar':'nuts',
+'bowl-food':'curry',
+'utensils':'curry',
+'capsules':'shake',
+'supplement':'shake'
+};
+function pickSimpleFoodGlyph(food,faIcon,tone){
+const text=`${food?.name||''} ${food?.type||''}`.trim();
+if (text){
+for (let i=0;i < MF_FOOD_GLYPH_RULES.length;i++){
+if (MF_FOOD_GLYPH_RULES[i][0].test(text)){
+return MF_FOOD_GLYPH_RULES[i][1];
+}
+}
+}
+const faKey=normalizeIconKey(faIcon||'').key;
+if (MF_FA_TO_FOOD_GLYPH[faKey])
+return MF_FA_TO_FOOD_GLYPH[faKey];
+if (tone==='fruit')
+return 'apple';
+if (tone==='veg')
+return 'carrot';
+if (tone==='dairy')
+return 'milk';
+if (tone==='egg')
+return 'egg';
+if (tone==='grain')
+return 'bread';
+if (tone==='meat'||tone==='protein')
+return 'chicken';
+if (tone==='fish'||tone==='seafood')
+return 'fish';
+if (tone==='nuts'||tone==='nut')
+return 'nuts';
+if (tone==='fat')
+return 'oil';
+if (tone==='sweet')
+return 'sweet';
+if (tone==='drink')
+return 'drink';
+if (tone==='meal')
+return 'curry';
+return 'snack';
+}
+function simpleFoodSvg(glyphKey){
+const body=MF_FOOD_GLYPHS[glyphKey]||MF_FOOD_GLYPHS.snack;
+return `<svg class="mf-svg-icon mf-food-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">${body}</svg>`;
+}
+function renderFoodIconBadge(iconTuple,size,food){
 const icon=(iconTuple&&iconTuple[0])||'fa-basket-shopping';
 const rawTone=(iconTuple&&iconTuple[1])||'pack';
 const tone=rawTone.replace(/[^a-z0-9_-]/gi,'')||'pack';
-const sizeMod=size==='lg' ? ' lg' :size==='sm' ? ' sm' :'';
-return `<span class="fi fi-${tone}${sizeMod}">${svgIcon(icon)}</span>`;
+const sizeMod=size==='lg' ? ' lg' :size==='sm' ? ' sm' :size==='xs' ? ' xs' :'';
+const glyph=pickSimpleFoodGlyph(food,icon,tone);
+return `<span class="fi fi-${tone}${sizeMod} mf-food-pic" data-food-glyph="${glyph}">${simpleFoodSvg(glyph)}</span>`;
 }
 function macroflowBrandMarkSvg(){
 return `<svg class="mf-brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -9756,6 +9901,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
         <div class="grabber"></div>
         <div class="review-head">
             <img id="review-image" class="review-img hidden" alt="">
+            <span id="review-icon-badge" class="review-icon-badge shrink-0" aria-hidden="true"></span>
             <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap gap-1.5 mb-1.5" id="review-badges"></div>
                 <h3 id="review-name" class="review-name">Food</h3>
@@ -10490,9 +10636,12 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
         <div class="sheet-sticky-top">
             <div class="grabber"></div>
             <div class="sheet-head">
-                <div class="min-w-0 flex-1">
-                    <h3 id="label-food-name">Food</h3>
-                    <p id="label-food-brand"></p>
+                <div class="label-head-row">
+                    <span id="label-icon-badge" class="label-icon-badge shrink-0" aria-hidden="true"></span>
+                    <div class="min-w-0 flex-1">
+                        <h3 id="label-food-name">Food</h3>
+                        <p id="label-food-brand"></p>
+                    </div>
                 </div>
                 <button type="button" class="icon-btn shrink-0" onclick="closeNutritionFactsModal()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
@@ -14163,7 +14312,7 @@ function foodIcon(food){
 return rustWasm.foodIcon(food);
 }
 function foodIconHtml(food,size=''){
-return renderFoodIconBadge(foodIcon(food),size);
+return renderFoodIconBadge(foodIcon(food),size,food);
 }
 function gtinCheckDigit(body){
 return rustWasm.gtinCheckDigit(body);
@@ -15142,6 +15291,7 @@ const nameHtml=count > 1
 const minusBtnClass=count > 1 ? 'entry-step entry-step-minus' :'entry-step entry-step-minus is-remove';
 const minusContent=count > 1 ? '−' :svgIcon('trash-can');
 item.innerHTML=`
+                            ${foodIconHtml(food,'xs')}
                             <button type="button" class="diary-details entry-main" aria-label="Edit ${escapeHTML(food.name)}${count > 1 ? ` ×${count}` :''}">
                                 ${nameHtml}
                                 <p class="entry-meta">${meta}</p>
@@ -17674,6 +17824,9 @@ showOverlay('modal-nutrition-facts');
 const scrollBody=domEl('label-scroll-body');
 if (scrollBody)
 scrollBody.scrollTop=0;
+const labelIcon=domEl('label-icon-badge');
+if (labelIcon)
+labelIcon.innerHTML=foodIconHtml(food,'lg');
 if (diaryContext){
 const cloned=JSON.parse(JSON.stringify(food));
 const options=buildPortionOptions(cloned);
@@ -21837,11 +21990,22 @@ const badgesEl=domEl('review-badges');
 if (badgesEl)
 badgesEl.innerHTML=`${sourceBadge(food)}${cuisineBadge(food)}`;
 const img=domEl('review-image');
+const icoBadge=domEl('review-icon-badge');
+if (icoBadge){
+icoBadge.innerHTML=foodIconHtml(food,'lg');
+icoBadge.classList?.remove('hidden');
+}
 if (img){
 img.classList.add('hidden');
 if (food.imageUrl){
-img.onload=()=>img.classList.remove('hidden');
-img.onerror=()=>img.classList.add('hidden');
+img.onload=()=>{
+img.classList.remove('hidden');
+icoBadge?.classList?.add('hidden');
+};
+img.onerror=()=>{
+img.classList.add('hidden');
+icoBadge?.classList?.remove('hidden');
+};
 img.src=food.imageUrl;
 }
 else if (typeof img.removeAttribute==='function'){

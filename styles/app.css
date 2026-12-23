@@ -24991,6 +24991,7 @@ html[data-theme="dark"] .input-unit button.unit-inline-toggle {
 
 .meal-foot-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 8px 2px 2px;
@@ -25136,6 +25137,109 @@ html[data-theme="dark"] .meal-foot-btn.is-add {
     padding: 0 13px;
     font-size: 12.5px;
 }
+
+/* ==========================================================================
+   v3.69.0: Simple, Recognizable Flat Vector Food Icons (Zero Extra Blur)
+   ========================================================================== */
+.fi.mf-food-pic {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex: none;
+}
+
+.fi.mf-food-pic.sm {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+}
+
+.fi.mf-food-pic.xs {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+}
+
+.fi.mf-food-pic.lg {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+}
+
+.fi.mf-food-pic svg.mf-food-svg {
+    width: 22px !important;
+    height: 22px !important;
+    stroke: none;
+    flex: none;
+}
+
+.fi.mf-food-pic.xs svg.mf-food-svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+
+.fi.mf-food-pic.lg svg.mf-food-svg {
+    width: 28px !important;
+    height: 28px !important;
+}
+
+.ql-item .fi.mf-food-pic {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 7px !important;
+    background: var(--surface-2) !important;
+}
+
+.ql-item .fi.mf-food-pic svg.mf-food-svg {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+#tab-content-nutrition .meal .entry > .fi.mf-food-pic.xs {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 9px !important;
+    margin-right: -2px;
+}
+
+.review-icon-badge,
+.label-icon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.label-head-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+@media (max-width: 359px) {
+    .meal-foot-bar {
+        gap: 4px;
+    }
+    .meal-foot-btn {
+        padding: 0 7px;
+        font-size: 11px;
+        gap: 4px;
+    }
+    #tab-content-nutrition .meal .entry > .fi.mf-food-pic.xs {
+        width: 24px !important;
+        height: 24px !important;
+        border-radius: 7px !important;
+    }
+    #tab-content-nutrition .meal .entry > .fi.mf-food-pic.xs svg.mf-food-svg {
+        width: 16px !important;
+        height: 16px !important;
+    }
+}
+
 
 
 

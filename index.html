@@ -1780,6 +1780,7 @@
         <div class="grabber"></div>
         <div class="review-head">
             <img id="review-image" class="review-img hidden" alt="">
+            <span id="review-icon-badge" class="review-icon-badge shrink-0" aria-hidden="true"></span>
             <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap gap-1.5 mb-1.5" id="review-badges"></div>
                 <h3 id="review-name" class="review-name">Food</h3>
@@ -2539,9 +2540,12 @@
         <div class="sheet-sticky-top">
             <div class="grabber"></div>
             <div class="sheet-head">
-                <div class="min-w-0 flex-1">
-                    <h3 id="label-food-name">Food</h3>
-                    <p id="label-food-brand"></p>
+                <div class="label-head-row">
+                    <span id="label-icon-badge" class="label-icon-badge shrink-0" aria-hidden="true"></span>
+                    <div class="min-w-0 flex-1">
+                        <h3 id="label-food-name">Food</h3>
+                        <p id="label-food-brand"></p>
+                    </div>
                 </div>
                 <button type="button" class="icon-btn shrink-0" onclick="closeNutritionFactsModal()" aria-label="Close"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>

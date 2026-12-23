@@ -1484,3 +1484,72 @@ test('v3.68.0 everyday user-friendliness: non-Today banner, Clear meal + Undo, C
     assert.equal(recentBox.classList.contains('hidden'), true, 'Clearing recent searches hides chips bar');
 });
 
+test('v3.69.0 simple, recognizable flat vector food icons: 36 distinct food categories, accurate matching, Today/Review/Details badges & WASM/CSP parity', () => {
+    const a = app();
+    const csp = app({ disableWasm: true });
+
+    const cases = [
+        [{ name: 'Boiled Egg', type: 'Protein' }, 'egg'],
+        [{ name: 'Chicken Breast (Cooked)', type: 'Protein' }, 'chicken'],
+        [{ name: 'Grilled Sirloin Steak', type: 'Protein' }, 'meat'],
+        [{ name: 'Atlantic Salmon Fillet', type: 'Seafood' }, 'fish'],
+        [{ name: 'Garlic Butter Prawns', type: 'Seafood' }, 'shrimp'],
+        [{ name: 'Malai Paneer Cubes', type: 'Protein' }, 'tofu'],
+        [{ name: 'Dal Tadka (Yellow Lentils)', type: 'Mixed Dish' }, 'beans'],
+        [{ name: 'Whey Protein Shake', type: 'Supplement' }, 'shake'],
+        [{ name: 'Basmati Rice (Cooked)', type: 'Grain' }, 'rice'],
+        [{ name: 'Whole Wheat Bread', type: 'Grain' }, 'bread'],
+        [{ name: 'Whole Wheat Roti / Chapati', type: 'Grain' }, 'flatbread'],
+        [{ name: 'Rolled Oats (Dry)', type: 'Grain' }, 'oats'],
+        [{ name: 'Maggi Masala Noodles', type: 'Mixed Dish' }, 'noodles'],
+        [{ name: 'Roasted Sweet Potato', type: 'Vegetable' }, 'potato'],
+        [{ name: 'Whole Milk', type: 'Dairy' }, 'milk'],
+        [{ name: 'Greek Yogurt (Plain, 0% Fat)', type: 'Dairy' }, 'yogurt'],
+        [{ name: 'Cheddar Cheese', type: 'Dairy' }, 'cheese'],
+        [{ name: 'Honeycrisp Apple', type: 'Fruit' }, 'apple'],
+        [{ name: 'Ripe Banana', type: 'Fruit' }, 'banana'],
+        [{ name: 'Fresh Strawberries', type: 'Fruit' }, 'berries'],
+        [{ name: 'Alphonso Mango', type: 'Fruit' }, 'citrus'],
+        [{ name: 'Hass Avocado', type: 'Fat' }, 'avocado'],
+        [{ name: 'Baby Spinach Salad', type: 'Vegetable' }, 'leafy'],
+        [{ name: 'Baby Carrots', type: 'Vegetable' }, 'carrot'],
+        [{ name: 'Cherry Tomatoes', type: 'Vegetable' }, 'tomato'],
+        [{ name: 'American Peanut Butter', type: 'Fat' }, 'nuts'],
+        [{ name: 'Extra Virgin Olive Oil', type: 'Fat' }, 'oil'],
+        [{ name: 'Chicken Tikka Masala Curry', type: 'Mixed Dish' }, 'curry'],
+        [{ name: 'Turkey Club Sandwich', type: 'Mixed Dish' }, 'burger'],
+        [{ name: 'Margherita Pizza', type: 'Mixed Dish' }, 'pizza'],
+        [{ name: 'Salmon Maki Sushi', type: 'Mixed Dish' }, 'sushi'],
+        [{ name: 'Masala Chai', type: 'Beverage' }, 'coffee'],
+        [{ name: 'Fresh Orange Juice', type: 'Beverage' }, 'drink'],
+        [{ name: 'Coconut Water', type: 'Beverage' }, 'drink'],
+        [{ name: 'Red Wine', type: 'Beverage' }, 'alcohol'],
+        [{ name: 'Gulab Jamun', type: 'Sweet' }, 'sweet'],
+        [{ name: 'Salted Potato Chips', type: 'Snack' }, 'snack']
+    ];
+
+    for (const [food, expectedGlyph] of cases) {
+        const wHtml = a.run(`foodIconHtml(${JSON.stringify(food)}, 'sm')`);
+        const cHtml = csp.run(`foodIconHtml(${JSON.stringify(food)}, 'sm')`);
+        assert.equal(wHtml, cHtml, `WASM/CSP mismatch for ${food.name}`);
+        assert.match(wHtml, /class="fi fi-[a-z0-9_-]+ sm mf-food-pic"/, `Missing fi tone + mf-food-pic for ${food.name}`);
+        assert.match(wHtml, new RegExp(`data-food-glyph="${expectedGlyph}"`), `Expected glyph "${expectedGlyph}" for "${food.name}", got: ${wHtml}`);
+        assert.match(wHtml, /<svg class="mf-svg-icon mf-food-svg"/);
+    }
+
+    // Today logged row displays compact simple food icon, and Food Review + Entry Details show lg badge
+    const egg = { name: 'Boiled Egg', calories: 78, protein: 6.3, carbs: 0.6, fats: 5.3, servingSize: 1, servingUnit: 'large' };
+    a.run(`logFood(${JSON.stringify(egg)}, 'breakfast');`);
+    const list = a.document.getElementById('logged-list-breakfast');
+    list.children.length = 0;
+    a.run('renderAll();');
+    assert.match(list.children[0].innerHTML, /data-food-glyph="egg"/, 'Today logged row shows egg icon');
+    assert.match(list.children[0].innerHTML, /mf-food-pic/);
+
+    a.run(`openFoodReview(${JSON.stringify(egg)});`);
+    assert.match(a.document.getElementById('review-icon-badge').innerHTML, /data-food-glyph="egg"/, 'Food Review shows large egg badge');
+    a.run(`closeFoodReview(); openNutritionLabel(${JSON.stringify(egg)});`);
+    assert.match(a.document.getElementById('label-icon-badge').innerHTML, /data-food-glyph="egg"/, 'Entry Details shows large egg badge');
+});
+
+

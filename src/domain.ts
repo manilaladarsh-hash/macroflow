@@ -480,7 +480,7 @@ function foodIcon(food: FoodItem | null | undefined): [string, string] {
 }
 
 function foodIconHtml(food: FoodItem | null | undefined, size: string = ''): string {
-    return renderFoodIconBadge(foodIcon(food), size);
+    return renderFoodIconBadge(foodIcon(food), size, food);
 }
 
 // ============================================================================

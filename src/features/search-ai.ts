@@ -2724,11 +2724,22 @@ function openFoodReview(
     if (badgesEl) badgesEl.innerHTML = `${sourceBadge(food)}${cuisineBadge(food)}`;
 
     const img: any = domEl('review-image');
+    const icoBadge: any = domEl('review-icon-badge');
+    if (icoBadge) {
+        icoBadge.innerHTML = foodIconHtml(food, 'lg');
+        icoBadge.classList?.remove('hidden');
+    }
     if (img) {
         img.classList.add('hidden');
         if (food.imageUrl) {
-            img.onload = (): void => img.classList.remove('hidden');
-            img.onerror = (): void => img.classList.add('hidden');
+            img.onload = (): void => {
+                img.classList.remove('hidden');
+                icoBadge?.classList?.add('hidden');
+            };
+            img.onerror = (): void => {
+                img.classList.add('hidden');
+                icoBadge?.classList?.remove('hidden');
+            };
             img.src = food.imageUrl;
         } else if (typeof img.removeAttribute === 'function') {
             img.onload = null;
