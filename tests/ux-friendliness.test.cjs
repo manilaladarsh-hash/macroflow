@@ -1484,83 +1484,169 @@ test('v3.68.0 everyday user-friendliness: non-Today banner, Clear meal + Undo, C
     assert.equal(recentBox.classList.contains('hidden'), true, 'Clearing recent searches hides chips bar');
 });
 
-test('v3.70.0 expanded 70 simple flat vector food icons: all 70 distinct categories, disambiguation locks, Today/Review/Details/Describe/Recipes/GapAdvisor badges & WASM/CSP parity', () => {
+test('v3.72.0 expanded 124 simple flat vector food icons: all 124 distinct categories, disambiguation locks, Today/Review/Details/Describe/Recipes/GapAdvisor badges & WASM/CSP parity', () => {
     const a = app();
     const csp = app({ disableWasm: true });
 
     const cases = [
+        // Proteins, Meats & Seafood (19)
         [{ name: 'Boiled Egg', type: 'Protein' }, 'egg'],
         [{ name: 'Chicken Breast (Cooked)', type: 'Protein' }, 'chicken'],
         [{ name: 'Grilled Sirloin Steak', type: 'Protein' }, 'meat'],
         [{ name: 'Crispy Pork Bacon', type: 'Protein' }, 'bacon'],
+        [{ name: 'Bratwurst Pork Sausage', type: 'Protein' }, 'sausage'],
+        [{ name: 'Mini Cocktail Sausage Roll', type: 'Snack' }, 'sausage'],
+        [{ name: 'Classic Beef Hot Dog', type: 'Mixed Dish' }, 'hotdog'],
+        [{ name: 'Swedish Beef Meatballs', type: 'Mixed Dish' }, 'meatball'],
         [{ name: 'Paneer Tikka Skewer', type: 'Mixed Dish' }, 'kebab'],
-        [{ name: 'Atlantic Salmon Fillet', type: 'Seafood' }, 'fish'],
         [{ name: 'Canned Tuna (In water, drained)', type: 'Seafood' }, 'fish'],
         [{ name: 'Fish and Chips (Battered Cod)', type: 'Mixed Dish' }, 'fish'],
+        [{ name: 'Atlantic Salmon Fillet', type: 'Seafood' }, 'salmon'],
         [{ name: 'Garlic Butter Prawns', type: 'Seafood' }, 'shrimp'],
+        [{ name: 'Njandu Pepper Crab Roast', type: 'Seafood' }, 'crab'],
+        [{ name: 'Steamed Green-Lipped Mussels', type: 'Seafood' }, 'shellfish'],
         [{ name: 'Malai Paneer Cubes', type: 'Protein' }, 'tofu'],
         [{ name: 'Dal Tadka (Yellow Lentils)', type: 'Mixed Dish' }, 'beans'],
+        [{ name: 'Heinz Beanz in Tomato Sauce', type: 'Mixed Dish' }, 'beans'],
         [{ name: 'Whey Protein Shake', type: 'Supplement' }, 'shake'],
+        [{ name: 'Quest Protein Bar', type: 'Supplement' }, 'proteinbar'],
+        [{ name: 'Alani Nu Fit Snacks Protein Bar', type: 'Supplement' }, 'proteinbar'],
         [{ name: 'Omega-3 Fish Oil (1000 mg)', type: 'Supplement' }, 'supplement'],
-        [{ name: 'Basmati Rice (Cooked)', type: 'Grain' }, 'rice'],
-        [{ name: 'Whole Wheat Bread', type: 'Grain' }, 'bread'],
-        [{ name: 'Butter Croissant', type: 'Grain' }, 'croissant'],
-        [{ name: 'Whole Wheat Roti / Chapati', type: 'Grain' }, 'flatbread'],
-        [{ name: 'Masala Dosa', type: 'Grain' }, 'dosa'],
-        [{ name: 'Buttermilk Pancakes', type: 'Grain' }, 'pancake'],
-        [{ name: 'Rolled Oats (Dry)', type: 'Grain' }, 'oats'],
-        [{ name: 'Maggi Masala Noodles', type: 'Mixed Dish' }, 'noodles'],
-        [{ name: 'Spaghetti Bolognese Pasta', type: 'Mixed Dish' }, 'pasta'],
-        [{ name: 'Roasted Sweet Potato', type: 'Vegetable' }, 'potato'],
-        [{ name: 'Crispy French Fries', type: 'Snack' }, 'fries'],
+        [{ name: 'Whole Almonds (Raw)', type: 'Fat' }, 'nuts'],
+
+        // Nut Butters, Seeds & Pantry (7)
+        [{ name: 'American Peanut Butter', type: 'Fat' }, 'peanutbutter'],
+        [{ name: 'Chia Seeds (Dry)', type: 'Fat' }, 'seeds'],
+        [{ name: 'Extra Virgin Olive Oil', type: 'Fat' }, 'oil'],
+        [{ name: 'Avocado Oil (100% Pure Cooking Oil)', type: 'Fat' }, 'oil'],
+        [{ name: 'Soy Sauce (Tamari)', type: 'Condiment' }, 'sauce'],
+        [{ name: 'Lee Kum Kee Oyster Flavored Sauce', type: 'Condiment' }, 'sauce'],
+        [{ name: 'Wildflower Honey', type: 'Sweet' }, 'honey'],
+        [{ name: 'Strawberry Jam Preserve', type: 'Sweet' }, 'jam'],
+        [{ name: 'Eastern Kerala Chilli Powder', type: 'Condiment' }, 'spice'],
+        [{ name: 'Brahmins Kerala Sambar Powder', type: 'Condiment' }, 'spice'],
+
+        // Dairy & Cold Treats (6)
         [{ name: 'Whole Milk', type: 'Dairy' }, 'milk'],
         [{ name: 'Almond Milk (Unsweetened)', type: 'Dairy' }, 'milk'],
         [{ name: 'Greek Yogurt (Plain, 0% Fat)', type: 'Dairy' }, 'yogurt'],
         [{ name: 'Cheddar Cheese', type: 'Dairy' }, 'cheese'],
         [{ name: 'Salted Butter', type: 'Fat' }, 'butter'],
+        [{ name: 'Amul Pure Ghee (Clarified Butter)', type: 'Fat' }, 'ghee'],
         [{ name: 'Vanilla Ice Cream', type: 'Sweet' }, 'icecream'],
+
+        // Fruits (20)
         [{ name: 'Honeycrisp Apple', type: 'Fruit' }, 'apple'],
+        [{ name: 'Bartlett Pear (Raw)', type: 'Fruit' }, 'pear'],
         [{ name: 'Ripe Banana', type: 'Fruit' }, 'banana'],
         [{ name: 'Fresh Strawberries', type: 'Fruit' }, 'berries'],
+        [{ name: 'Fresh Blueberries', type: 'Fruit' }, 'blueberry'],
+        [{ name: 'Sweet Red Cherries', type: 'Fruit' }, 'cherry'],
         [{ name: 'Red Seedless Grapes', type: 'Fruit' }, 'grapes'],
         [{ name: 'Navel Orange', type: 'Fruit' }, 'citrus'],
+        [{ name: 'Fresh Yellow Lemon', type: 'Fruit' }, 'lemon'],
+        [{ name: 'Fresh Green Lime', type: 'Fruit' }, 'lime'],
         [{ name: 'Alphonso Mango', type: 'Fruit' }, 'mango'],
+        [{ name: 'Yellow Peach (Raw)', type: 'Fruit' }, 'peach'],
         [{ name: 'Fresh Watermelon', type: 'Fruit' }, 'watermelon'],
+        [{ name: 'Cantaloupe Melon Cubes', type: 'Fruit' }, 'melon'],
         [{ name: 'Fresh Pineapple', type: 'Fruit' }, 'pineapple'],
-        [{ name: 'Coconut Water (100% Pure)', type: 'Dairy/Eggs' }, 'coconut'],
+        [{ name: 'Green Kiwi (Raw)', type: 'Fruit' }, 'kiwi'],
+        [{ name: 'Pomegranate Arils', type: 'Fruit' }, 'pomegranate'],
+        [{ name: 'Medjool Dates (Pitted)', type: 'Fruit' }, 'dates'],
+        [{ name: 'Coconut Water (100% Pure)', type: 'Beverage' }, 'coconut'],
         [{ name: 'Hass Avocado', type: 'Fat' }, 'avocado'],
+        [{ name: 'Fresh Guacamole', type: 'Fat' }, 'avocado'],
+
+        // Vegetables (20)
         [{ name: 'Greek Salad (Horiatiki with Feta & Olives)', type: 'Vegetable' }, 'salad'],
         [{ name: 'Steamed Broccoli', type: 'Vegetable' }, 'broccoli'],
+        [{ name: 'Raw Cauliflower Florets', type: 'Vegetable' }, 'cauliflower'],
+        [{ name: 'Green Cabbage (Raw)', type: 'Vegetable' }, 'cabbage'],
+        [{ name: 'Patta Gobi Matar (Cabbage & Pea Sabzi)', type: 'Vegetable' }, 'cabbage'],
         [{ name: 'Raw Baby Spinach', type: 'Vegetable' }, 'leafy'],
         [{ name: 'Baby Carrots', type: 'Vegetable' }, 'carrot'],
+        [{ name: 'Roasted Beetroot', type: 'Vegetable' }, 'beetroot'],
+        [{ name: 'Roasted Pumpkin Cubes', type: 'Vegetable' }, 'pumpkin'],
+        [{ name: 'Roasted Sweet Potato', type: 'Vegetable' }, 'sweetpotato'],
         [{ name: 'Cherry Tomatoes', type: 'Vegetable' }, 'tomato'],
-        [{ name: 'Red Bell Pepper', type: 'Vegetable' }, 'pepper'],
+        [{ name: 'Jalapeno Chili Pepper', type: 'Vegetable' }, 'pepper'],
+        [{ name: 'Red Bell Pepper', type: 'Vegetable' }, 'bellpepper'],
         [{ name: 'Sweet Corn (Canned, Drained)', type: 'Vegetable' }, 'corn'],
         [{ name: 'White Button Mushrooms', type: 'Vegetable' }, 'mushroom'],
         [{ name: 'Yellow Onion (Raw)', type: 'Vegetable' }, 'onion'],
+        [{ name: 'Fresh Garlic Cloves', type: 'Vegetable' }, 'garlic'],
+        [{ name: 'Baingan Bharta (Roasted Eggplant)', type: 'Vegetable' }, 'eggplant'],
         [{ name: 'Fresh Cucumber', type: 'Vegetable' }, 'cucumber'],
-        [{ name: 'American Peanut Butter', type: 'Fat' }, 'nuts'],
-        [{ name: 'Extra Virgin Olive Oil', type: 'Fat' }, 'oil'],
-        [{ name: 'Avocado Oil (100% Pure Cooking Oil)', type: 'Fat' }, 'oil'],
-        [{ name: 'Soy Sauce (Tamari)', type: 'Condiment' }, 'sauce'],
-        [{ name: 'Wildflower Honey', type: 'Sweet' }, 'honey'],
+        [{ name: 'Bitter Gourd (Karela)', type: 'Vegetable' }, 'cucumber'],
+        [{ name: 'Boiled Green Peas', type: 'Vegetable' }, 'peas'],
+        [{ name: 'Steamed Asparagus Spears', type: 'Vegetable' }, 'asparagus'],
+
+        // Grains, Breakfast & Breads (18)
+        [{ name: 'Basmati Rice (Cooked)', type: 'Grain' }, 'rice'],
+        [{ name: 'Hyderabadi Chicken Biryani', type: 'Mixed Dish' }, 'biryani'],
+        [{ name: 'Whole Wheat Bread', type: 'Grain' }, 'bread'],
+        [{ name: 'French Baguette', type: 'Grain' }, 'baguette'],
+        [{ name: 'Butter Croissant', type: 'Grain' }, 'croissant'],
+        [{ name: 'Montreal Sesame Bagel', type: 'Grain' }, 'bagel'],
+        [{ name: 'Blueberry Muffin', type: 'Grain' }, 'muffin'],
+        [{ name: 'Whole Wheat Roti / Chapati', type: 'Grain' }, 'flatbread'],
+        [{ name: 'Tandoori Roti', type: 'Grain' }, 'flatbread'],
+        [{ name: 'Ghee Roti / Butter Chapati', type: 'Grain' }, 'flatbread'],
+        [{ name: 'Masala Dosa', type: 'Grain' }, 'dosa'],
+        [{ name: 'Ghee Roast Dosa', type: 'Grain' }, 'dosa'],
+        [{ name: 'Steamed Rice Idli', type: 'Grain' }, 'idli'],
+        [{ name: 'Buttermilk Pancakes', type: 'Grain' }, 'pancake'],
+        [{ name: 'Belgian Liege Waffle', type: 'Grain' }, 'waffle'],
+        [{ name: 'Rolled Oats (Dry)', type: 'Grain' }, 'oats'],
+        [{ name: 'Kellogg\'s Corn Flakes Cereal', type: 'Grain' }, 'cereal'],
+        [{ name: 'Whole Wheat Atta (Chakki Flour)', type: 'Grain' }, 'flour'],
+        [{ name: 'Maggi Masala Noodles', type: 'Mixed Dish' }, 'noodles'],
+        [{ name: 'Bun Cha (Vietnamese Noodle Bowl)', type: 'Mixed Dish' }, 'noodles'],
+        [{ name: 'Spaghetti Bolognese Pasta', type: 'Mixed Dish' }, 'pasta'],
+        [{ name: 'Baked Russet Potato', type: 'Vegetable' }, 'potato'],
+
+        // Global Dishes & Fast Food (12)
         [{ name: 'Chicken Tikka Masala Curry', type: 'Mixed Dish' }, 'curry'],
         [{ name: 'Miso Soup', type: 'Mixed Dish' }, 'soup'],
+        [{ name: 'Classic Chickpea Hummus', type: 'Condiment' }, 'hummus'],
+        [{ name: 'Indian Mango Pickle (Achaar)', type: 'Condiment' }, 'pickle'],
         [{ name: 'Classic Beef Cheeseburger', type: 'Mixed Dish' }, 'burger'],
         [{ name: 'Turkey Club Sandwich', type: 'Mixed Dish' }, 'sandwich'],
+        [{ name: 'Peanut Butter and Jelly Sandwich', type: 'Mixed Dish' }, 'sandwich'],
         [{ name: 'Carne Asada Taco', type: 'Mixed Dish' }, 'taco'],
+        [{ name: 'Chicken Burrito Wrap', type: 'Mixed Dish' }, 'burrito'],
         [{ name: 'Margherita Pizza', type: 'Mixed Dish' }, 'pizza'],
         [{ name: 'Salmon Maki Sushi', type: 'Mixed Dish' }, 'sushi'],
         [{ name: 'Steamed Chicken Momos (Dumplings)', type: 'Mixed Dish' }, 'dumpling'],
+        [{ name: 'Potato & Pea Samosa', type: 'Snack' }, 'samosa'],
+
+        // Drinks (10)
         [{ name: 'Café Latte (Whole Milk, Unsweetened)', type: 'Beverage' }, 'coffee'],
         [{ name: 'Masala Chai (Spiced Milk Tea)', type: 'Beverage' }, 'tea'],
+        [{ name: 'Brown Sugar Boba Bubble Tea', type: 'Beverage' }, 'boba'],
         [{ name: 'Sparkling Water', type: 'Beverage' }, 'water'],
-        [{ name: 'Fresh Orange Juice', type: 'Beverage' }, 'drink'],
+        [{ name: 'Fresh Orange Juice', type: 'Beverage' }, 'juice'],
+        [{ name: 'Berry Protein Smoothie', type: 'Beverage' }, 'smoothie'],
+        [{ name: 'Coca-Cola Soda', type: 'Beverage' }, 'soda'],
+        [{ name: 'Spiced Lemonade / Shikanji', type: 'Beverage' }, 'drink'],
+        [{ name: 'Craft IPA Beer', type: 'Beverage' }, 'beer'],
         [{ name: 'Red Wine', type: 'Beverage' }, 'alcohol'],
+
+        // Snacks & Sweets (12)
+        [{ name: 'Crispy French Fries', type: 'Snack' }, 'fries'],
+        [{ name: 'Sea Salted Popcorn', type: 'Snack' }, 'popcorn'],
+        [{ name: 'Smartfood Movie Theater Butter', type: 'Snack' }, 'popcorn'],
+        [{ name: 'Bavarian Soft Pretzel', type: 'Snack' }, 'pretzel'],
+        [{ name: 'Plain Brown Rice Cakes', type: 'Snack' }, 'cracker'],
         [{ name: 'Dark Chocolate (70% Cacao)', type: 'Sweet' }, 'chocolate'],
         [{ name: 'Victoria Sponge Cake (British Jam & Cream)', type: 'Sweet' }, 'cake'],
+        [{ name: 'Melton Mowbray Pork Pie', type: 'Mixed Dish' }, 'pie'],
         [{ name: 'Chocolate Chip Cookie', type: 'Sweet' }, 'cookie'],
+        [{ name: 'All-Butter Shortbread', type: 'Sweet' }, 'cookie'],
+        [{ name: 'Sunfeast Dark Fantasy Bourbon', type: 'Sweet' }, 'cookie'],
         [{ name: 'Glazed Donut', type: 'Sweet' }, 'donut'],
+        [{ name: 'Haribo Goldbears Gummy Candy', type: 'Sweet' }, 'candy'],
         [{ name: 'Gulab Jamun (Milk Solid Dumpling in Syrup)', type: 'Sweet' }, 'sweet'],
         [{ name: 'Salted Potato Chips', type: 'Snack' }, 'snack']
     ];
@@ -1575,7 +1661,9 @@ test('v3.70.0 expanded 70 simple flat vector food icons: all 70 distinct categor
         assert.match(wHtml, new RegExp(`data-food-glyph="${expectedGlyph}"`), `Expected glyph "${expectedGlyph}" for "${food.name}", got: ${wHtml}`);
         assert.match(wHtml, /<svg class="mf-svg-icon mf-food-svg"/);
     }
-    assert.equal(seenGlyphs.size, 70, 'All 70 distinct food icons verified');
+    const totalDefinedGlyphs = a.run(`Object.keys(MF_FOOD_GLYPHS).length`);
+    assert.equal(totalDefinedGlyphs, 124, 'MF_FOOD_GLYPHS should define exactly 124 distinct simple food icons');
+    assert.equal(seenGlyphs.size, 124, 'All 124 distinct food icons verified');
 
     // Today logged row displays compact simple food icon, and Food Review + Entry Details show lg badge
     const egg = { name: 'Boiled Egg', calories: 78, protein: 6.3, carbs: 0.6, fats: 5.3, servingSize: 1, servingUnit: 'large' };
