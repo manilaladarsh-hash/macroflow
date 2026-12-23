@@ -201,6 +201,11 @@
                     </div>
                 </div>
 
+                <div id="viewing-other-day-banner" class="other-day-banner hidden" role="status" aria-live="polite">
+                    <span class="other-day-info"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></svg><span id="viewing-other-day-label" class="truncate">Viewing another day</span></span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="jumpToToday()">Back to Today</button>
+                </div>
+
                 <div class="today-grid">
 
                     <!-- PRIMARY FOOD LOGGING & MEALS COLUMN -->
@@ -285,7 +290,7 @@
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-breakfast" aria-hidden="true"></div>
-                            <div id="meal-content-breakfast" class="meal-content"><div id="logged-list-breakfast"></div><div id="suggestion-slot-breakfast"></div></div>
+                            <div id="meal-content-breakfast" class="meal-content"><div id="logged-list-breakfast"></div><div id="suggestion-slot-breakfast"></div><div class="meal-foot-bar hidden" id="meal-foot-breakfast"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('breakfast')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('breakfast')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('breakfast')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Clear</span></button></div></div>
                         </section>
 
                         <section class="meal" id="meal-lunch">
@@ -305,7 +310,7 @@
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-lunch" aria-hidden="true"></div>
-                            <div id="meal-content-lunch" class="meal-content"><div id="logged-list-lunch"></div><div id="suggestion-slot-lunch"></div></div>
+                            <div id="meal-content-lunch" class="meal-content"><div id="logged-list-lunch"></div><div id="suggestion-slot-lunch"></div><div class="meal-foot-bar hidden" id="meal-foot-lunch"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('lunch')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('lunch')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('lunch')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Clear</span></button></div></div>
                         </section>
 
                         <section class="meal" id="meal-dinner">
@@ -325,7 +330,7 @@
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-dinner" aria-hidden="true"></div>
-                            <div id="meal-content-dinner" class="meal-content"><div id="logged-list-dinner"></div><div id="suggestion-slot-dinner"></div></div>
+                            <div id="meal-content-dinner" class="meal-content"><div id="logged-list-dinner"></div><div id="suggestion-slot-dinner"></div><div class="meal-foot-bar hidden" id="meal-foot-dinner"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('dinner')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('dinner')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('dinner')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Clear</span></button></div></div>
                         </section>
 
                         <section class="meal" id="meal-snacks">
@@ -345,7 +350,7 @@
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-snacks" aria-hidden="true"></div>
-                            <div id="meal-content-snacks" class="meal-content"><div id="logged-list-snacks"></div><div id="suggestion-slot-snacks"></div></div>
+                            <div id="meal-content-snacks" class="meal-content"><div id="logged-list-snacks"></div><div id="suggestion-slot-snacks"></div><div class="meal-foot-bar hidden" id="meal-foot-snacks"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('snacks')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('snacks')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('snacks')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Clear</span></button></div></div>
                         </section>
                         </div>
 
@@ -1699,6 +1704,7 @@
                 <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
                 <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
             </form>
+            <div id="search-recent-chips" class="search-recent-chips hidden" role="group" aria-label="Recent searches"></div>
 
             <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
                 <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>

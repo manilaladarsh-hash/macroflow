@@ -2371,6 +2371,10 @@ function renderSmartSuggestionSlot(meal: MealSlot): void {
     if (saveBtn) {
         saveBtn.classList.toggle('hidden', count < 1);
     }
+    const footBar: any = domEl(`meal-foot-${meal}`);
+    if (footBar) {
+        footBar.classList.toggle('hidden', count < 1);
+    }
     if (count > 0) return;
 
     const last: LastMealMatch | null = lastMealBefore(meal);
@@ -2433,6 +2437,28 @@ function renderSmartSuggestionSlot(meal: MealSlot): void {
     }
 }
 
+function clearMealEntries(meal: MealSlot): void {
+    const dateKey: string = appState.currentDate;
+    const log: DayLog = ensureDayLog(dateKey);
+    const prev: FoodItem[] = (log.meals[meal] || []).slice();
+    if (!prev.length) return;
+    log.meals[meal] = [];
+    if (typeof toggleMealCard === 'function') toggleMealCard(meal, false);
+    renderAll();
+    saveStateToLocalStorage();
+    const label: string = MEAL_LABELS[meal]?.toLowerCase() || meal;
+    showToast(`Cleared ${prev.length} item${prev.length === 1 ? '' : 's'} from ${label}.`, false, {
+        label: 'Undo',
+        onClick: (): void => {
+            const target: DayLog = ensureDayLog(dateKey);
+            target.meals[meal] = [...prev, ...(target.meals[meal] || [])];
+            if (typeof toggleMealCard === 'function') toggleMealCard(meal, true);
+            renderAll();
+            saveStateToLocalStorage();
+        }
+    });
+}
+
 function copyYesterdayMeals(): void {
     const todayStr: string = appState.currentDate;
     const yesterdayDate: Date = parseLocalDate(todayStr);
@@ -2444,28 +2470,43 @@ function copyYesterdayMeals(): void {
         showToast('Nothing was logged the previous day.', true);
         return;
     }
-    let copiedCount = 0;
+    const added: { meal: MealSlot; id: string }[] = [];
     const log: DayLog = ensureDayLog(todayStr);
+    const nowTime: string = new Date().toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+    });
     MEAL_KEYS.forEach((meal: MealSlot): void => {
         (yesterdayLog.meals[meal] || []).forEach((f: FoodItem): void => {
             const cloned: FoodItem = JSON.parse(JSON.stringify(f)) as FoodItem;
             cloned.id = createDiaryEntryId();
-            cloned.timestamp = new Date().toLocaleTimeString('en-US', {
-                hour: 'numeric',
-                minute: '2-digit',
-                hour12: true
-            });
+            cloned.timestamp = nowTime;
             log.meals[meal]!.push(cloned);
-            copiedCount++;
+            added.push({ meal, id: cloned.id });
         });
     });
-    if (copiedCount === 0) {
+    if (added.length === 0) {
         showToast("The previous day's log was empty.", true);
         return;
     }
-    showToast(`Copied ${copiedCount} item${copiedCount === 1 ? '' : 's'} from the previous day.`);
     renderAll();
     saveStateToLocalStorage();
+    showToast(`Copied ${added.length} item${added.length === 1 ? '' : 's'} from the previous day.`, false, {
+        label: 'Undo',
+        onClick: (): void => {
+            const target: DayLog | undefined = appState.dailyLogs[todayStr];
+            if (!target) return;
+            added.forEach(({ meal, id }): void => {
+                target.meals[meal] = (target.meals[meal] || []).filter(
+                    (item: FoodItem): boolean => item.id !== id
+                );
+            });
+            renderAll();
+            saveStateToLocalStorage();
+            showToast('Copy undone.');
+        }
+    });
 }
 
 function copyMealToToday(meal: MealSlot): void {

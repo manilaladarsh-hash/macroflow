@@ -8107,7 +8107,7 @@ return `
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
-                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div></div>
+                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('${key}')">${svgIcon('plus')}<span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')">${svgIcon('trash-can')}<span>Clear</span></button></div></div>
                         </section>`;
 }
 function renderCustomMicroInputsHtml(){
@@ -8254,6 +8254,11 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                         <button type="button" class="btn btn-soft btn-sm" onclick="openRecipeBuilderModal()">${svgIcon('pot-food')}<span>Recipes</span></button>
                         <button type="button" class="btn btn-soft btn-sm" onclick="openRecurringModal()">${svgIcon('repeat')}<span>Routine</span></button>
                     </div>
+                </div>
+
+                <div id="viewing-other-day-banner" class="other-day-banner hidden" role="status" aria-live="polite">
+                    <span class="other-day-info">${svgIcon('calendar-check')}<span id="viewing-other-day-label" class="truncate">Viewing another day</span></span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="jumpToToday()">Back to Today</button>
                 </div>
 
                 <div class="today-grid">
@@ -9675,6 +9680,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search">${svgIcon('xmark')}</button>
                 <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search">${svgIcon('arrow-right')}</button>
             </form>
+            <div id="search-recent-chips" class="search-recent-chips hidden" role="group" aria-label="Recent searches"></div>
 
             <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
                 <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>
@@ -16597,6 +16603,10 @@ const saveBtn=domEl(`meal-save-${meal}`);
 if (saveBtn){
 saveBtn.classList.toggle('hidden',count < 1);
 }
+const footBar=domEl(`meal-foot-${meal}`);
+if (footBar){
+footBar.classList.toggle('hidden',count < 1);
+}
 if (count > 0)
 return;
 const last=lastMealBefore(meal);
@@ -16651,6 +16661,30 @@ chipsRow.appendChild(chip);
 container.appendChild(chipsRow);
 }
 }
+function clearMealEntries(meal){
+const dateKey=appState.currentDate;
+const log=ensureDayLog(dateKey);
+const prev=(log.meals[meal]||[]).slice();
+if (!prev.length)
+return;
+log.meals[meal]=[];
+if (typeof toggleMealCard==='function')
+toggleMealCard(meal,false);
+renderAll();
+saveStateToLocalStorage();
+const label=MEAL_LABELS[meal]?.toLowerCase()||meal;
+showToast(`Cleared ${prev.length} item${prev.length===1 ? '' :'s'} from ${label}.`,false,{
+label:'Undo',
+onClick:()=>{
+const target=ensureDayLog(dateKey);
+target.meals[meal]=[...prev,...(target.meals[meal]||[])];
+if (typeof toggleMealCard==='function')
+toggleMealCard(meal,true);
+renderAll();
+saveStateToLocalStorage();
+}
+});
+}
 function copyYesterdayMeals(){
 const todayStr=appState.currentDate;
 const yesterdayDate=parseLocalDate(todayStr);
@@ -16661,28 +16695,42 @@ if (!yesterdayLog||!yesterdayLog.meals){
 showToast('Nothing was logged the previous day.',true);
 return;
 }
-let copiedCount=0;
+const added=[];
 const log=ensureDayLog(todayStr);
-MEAL_KEYS.forEach((meal)=>{
-(yesterdayLog.meals[meal]||[]).forEach((f)=>{
-const cloned=JSON.parse(JSON.stringify(f));
-cloned.id=createDiaryEntryId();
-cloned.timestamp=new Date().toLocaleTimeString('en-US',{
+const nowTime=new Date().toLocaleTimeString('en-US',{
 hour:'numeric',
 minute:'2-digit',
 hour12:true
 });
+MEAL_KEYS.forEach((meal)=>{
+(yesterdayLog.meals[meal]||[]).forEach((f)=>{
+const cloned=JSON.parse(JSON.stringify(f));
+cloned.id=createDiaryEntryId();
+cloned.timestamp=nowTime;
 log.meals[meal].push(cloned);
-copiedCount++;
+added.push({meal,id:cloned.id});
 });
 });
-if (copiedCount===0){
+if (added.length===0){
 showToast("The previous day's log was empty.",true);
 return;
 }
-showToast(`Copied ${copiedCount} item${copiedCount===1 ? '' :'s'} from the previous day.`);
 renderAll();
 saveStateToLocalStorage();
+showToast(`Copied ${added.length} item${added.length===1 ? '' :'s'} from the previous day.`,false,{
+label:'Undo',
+onClick:()=>{
+const target=appState.dailyLogs[todayStr];
+if (!target)
+return;
+added.forEach(({meal,id})=>{
+target.meals[meal]=(target.meals[meal]||[]).filter((item)=>item.id!==id);
+});
+renderAll();
+saveStateToLocalStorage();
+showToast('Copy undone.');
+}
+});
 }
 function copyMealToToday(meal){
 const sourceDate=appState.currentDate;
@@ -20134,6 +20182,108 @@ setSearchDensityFilter('low_carb');
 }
 }
 }
+const RECENT_SEARCH_STORAGE_KEY='mf_recent_searches';
+function loadRecentSearches(){
+try{
+if (typeof localStorage==='undefined')
+return [];
+const raw=localStorage.getItem(RECENT_SEARCH_STORAGE_KEY);
+const parsed=raw ? JSON.parse(raw) :[];
+return Array.isArray(parsed)
+? parsed.filter((x)=>typeof x==='string'&&x.trim().length>=2).slice(0,6)
+:[];
+}
+catch (_e){
+return [];
+}
+}
+function saveRecentSearch(rawQuery){
+const q=String(rawQuery||'').trim();
+if (q.length < 2||q.length > 48||/^\d{6,}$/.test(q.replace(/[\s-]/g,'')))
+return;
+const prev=loadRecentSearches().filter((item)=>item.toLowerCase()!==q.toLowerCase());
+prev.unshift(q);
+try{
+if (typeof localStorage!=='undefined'){
+localStorage.setItem(RECENT_SEARCH_STORAGE_KEY,JSON.stringify(prev.slice(0,6)));
+}
+}
+catch (_e){
+}
+}
+function clearRecentSearches(){
+try{
+if (typeof localStorage!=='undefined'){
+if (typeof localStorage.removeItem==='function'){
+localStorage.removeItem(RECENT_SEARCH_STORAGE_KEY);
+}
+else{
+localStorage.setItem(RECENT_SEARCH_STORAGE_KEY,'[]');
+}
+}
+}
+catch (_e){
+}
+renderRecentSearchChips();
+}
+function applyRecentSearch(query){
+const input=domEl('food-search-input');
+if (input)
+input.value=query;
+onFoodSearchInput(input);
+void triggerMainSearch();
+}
+function renderRecentSearchChips(){
+const box=domEl('search-recent-chips');
+if (!box)
+return;
+const currentQ=String(domEl('food-search-input')?.value||'').trim();
+const list=currentQ ? [] :loadRecentSearches();
+box.innerHTML='';
+if (!list.length){
+box.classList.add('hidden');
+return;
+}
+box.classList.remove('hidden');
+list.forEach((term)=>{
+const chip=document.createElement('button');
+chip.type='button';
+chip.className='search-recent-chip';
+chip.innerHTML=`${svgIcon('clock-rotate-left')}<span>${escapeHTML(term)}</span>`;
+chip.onclick=()=>applyRecentSearch(term);
+box.appendChild(chip);
+});
+const clearBtn=document.createElement('button');
+clearBtn.type='button';
+clearBtn.className='search-recent-chip is-clear';
+clearBtn.innerText='Clear';
+clearBtn.onclick=()=>clearRecentSearches();
+box.appendChild(clearBtn);
+}
+function resetSearchFilters(){
+activeSearchDensityFilter='all';
+activeSearchCuisineFilter='all';
+visibleSearchResultLimit=SEARCH_PAGE_SIZE;
+syncDensityChipsUI();
+syncCuisineChipsUI();
+const q=String(domEl('food-search-input')?.value||'').trim();
+if (q){
+void triggerMainSearch();
+}
+else{
+refreshEmptyQuerySearchResults();
+}
+}
+function createFoodFromSearchQuery(){
+const q=String(domEl('food-search-input')?.value||'').trim();
+if (typeof openCustomFoodModal==='function'){
+openCustomFoodModal(q ?{name:q} :null);
+}
+}
+function quickAddFromSearchQuery(){
+const q=String(domEl('food-search-input')?.value||'').trim();
+openQuickLogModal(currentSearchMealSlot,q||undefined);
+}
 function openFoodSearchModal(meal){
 searchRequestId++;
 currentSearchMealSlot=meal&&MEAL_KEYS.includes(meal) ? meal :guessMealForNow();
@@ -20169,6 +20319,7 @@ visibleSearchResultLimit=SEARCH_PAGE_SIZE;
 syncDensityChipsUI();
 syncCuisineChipsUI();
 renderSearchMacroHint();
+renderRecentSearchChips();
 updateSearchBudgetPill();
 updateMultiAddBar();
 updateSearchQuickDoneBar();
@@ -20457,6 +20608,9 @@ if (appState.multiAddEnabled){
 toggleSearchFoodSelection(food,row);
 return;
 }
+const activeQ=String(domEl('food-search-input')?.value||'').trim();
+if (activeQ)
+saveRecentSearch(activeQ);
 const logged=logFood(defaultPortionFood(food),currentSearchMealSlot);
 recordSearchQuickAdd(logged);
 addBtn.innerHTML=svgIcon('check');
@@ -20608,7 +20762,30 @@ container.appendChild(frag);
 }
 }
 else if (!safeFoods.length&&!safeMeals.length){
-container.innerHTML=`<div class="state-msg">${svgIcon('magnifying-glass')}<span>No matches. Try a simpler name, scan the barcode, or create the food.</span></div>`;
+const qText=String(domEl('food-search-input')?.value||'').trim();
+const hasFilter=activeSearchDensityFilter!=='all'||activeSearchCuisineFilter!=='all';
+const shortQ=qText.length > 26 ? `${qText.slice(0,25)}…` :qText;
+const titleHtml=qText
+? `No matches for “${escapeHTML(shortQ)}”`
+:'No matching foods found';
+const subHtml=hasFilter
+? 'A filter or cuisine chip is active — show all foods, or create it in seconds.'
+:'Try a simpler name, scan a barcode, or log it right away.';
+const filterBtnHtml=hasFilter
+? `<button type="button" id="search-reset-filters-btn" class="btn btn-primary btn-sm" onclick="resetSearchFilters()">${svgIcon('filter')}<span>Show all foods</span></button>`
+:'';
+const createLbl=qText ? `Create “${escapeHTML(shortQ)}”` :'Create food';
+container.innerHTML=`<div id="search-empty-recovery" class="search-empty-recovery">
+            <span class="ser-ico" aria-hidden="true">${svgIcon('magnifying-glass')}</span>
+            <p class="ser-title">${titleHtml}</p>
+            <p class="ser-sub">${subHtml}</p>
+            <div class="ser-actions">
+                ${filterBtnHtml}
+                <button type="button" id="search-empty-create-btn" class="btn ${hasFilter ? 'btn-soft' :'btn-primary'} btn-sm" onclick="createFoodFromSearchQuery()">${svgIcon('pen')}<span>${createLbl}</span></button>
+                <button type="button" id="search-empty-quick-btn" class="btn btn-soft btn-sm" onclick="quickAddFromSearchQuery()">${svgIcon('bolt')}<span>Quick add</span></button>
+                <button type="button" id="search-empty-scan-btn" class="btn btn-soft btn-sm" onclick="openScannerModal(currentSearchMealSlot)">${svgIcon('barcode')}<span>Scan</span></button>
+            </div>
+        </div>`;
 }
 else if (frag!==container&&typeof container.appendChild==='function'){
 container.appendChild(frag);
@@ -20904,9 +21081,11 @@ const aiBox=domEl('search-ai-results');
 if (aiBox)
 aiBox.innerHTML='';
 if (!q){
+renderRecentSearchChips();
 refreshEmptyQuerySearchResults();
 return;
 }
+domEl('search-recent-chips')?.classList?.add('hidden');
 const digitOnly=q.replace(/[\s-]/g,'');
 const isBarcodeQuery=/^\d{8,14}$/.test(digitOnly);
 if (q.length < 2&&digitOnly.length < 6)
@@ -21265,9 +21444,12 @@ const aiBox=domEl('search-ai-results');
 if (aiBox)
 aiBox.innerHTML='';
 if (!q){
+renderRecentSearchChips();
 refreshEmptyQuerySearchResults();
 return;
 }
+saveRecentSearch(q);
+domEl('search-recent-chips')?.classList?.add('hidden');
 if (typeof input?.blur==='function')
 input.blur();
 domEl('often-logged-panel')?.classList?.add('hidden');
@@ -22280,10 +22462,15 @@ parts.push(`<div class="qla-impact-row tiny muted"><span>After logging: <b class
 box.classList.remove('hidden');
 box.innerHTML=parts.join('');
 }
-function openQuickLogModal(meal){
+function openQuickLogModal(meal,prefillName){
 if (meal&&MEAL_KEYS.includes(meal))
 currentSearchMealSlot=meal;
 setQuickAddMeal(currentSearchMealSlot);
+if (prefillName&&prefillName.trim()){
+const nameInput=domEl('quick-log-name');
+if (nameInput)
+nameInput.value=prefillName.trim();
+}
 onQuickLogMacroInput();
 showOverlay('modal-quick-log');
 if (prefersPointer())
@@ -37808,6 +37995,29 @@ eyebrowEl.innerText=nextSub;
 const todayBtn=domEl('topbar-today-btn');
 if (todayBtn){
 todayBtn.classList.toggle('hidden',dateStr===todayKey);
+}
+const otherBanner=domEl('viewing-other-day-banner');
+if (otherBanner){
+const isOther=dateStr!==todayKey;
+otherBanner.classList.toggle('hidden',!isOther);
+if (isOther){
+const lbl=domEl('viewing-other-day-label');
+if (lbl){
+const todayDate=parseLocalDate(todayKey);
+const diffDays=Math.round((d.getTime() - todayDate.getTime()) / 86400000);
+const monDay=`${MF_MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
+const dayShort=`${MF_DOW_SHORT[d.getDay()]}, ${monDay}`;
+const relDesc=diffDays===-1
+? `Yesterday · ${monDay}`
+:diffDays===1
+? `Tomorrow · ${monDay}`
+:diffDays < 0
+? `${dayShort} (${Math.abs(diffDays)}d ago)`
+:`${dayShort} (in ${diffDays}d)`;
+if (lbl.innerText!==relDesc)
+lbl.innerText=relDesc;
+}
+}
 }
 if (typeof renderDayTypeBar==='function'){
 renderDayTypeBar();

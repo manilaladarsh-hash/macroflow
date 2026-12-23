@@ -1379,3 +1379,108 @@ test('v3.67.0 direct inline weight, height & measurement unit switchers: indepen
     assert.equal(a.run('appState.bodyProfile.tapeUnit'), 'cm');
     assert.equal(Number(a.document.getElementById('meas-waist').value), 81.3);
 });
+
+test('v3.68.0 everyday user-friendliness: non-Today banner, Clear meal + Undo, Copy previous day Undo, actionable empty search recovery, filter rescue & recent search chips', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
+
+    // 1. Static markup & CSS contracts
+    for (const id of [
+        'viewing-other-day-banner',
+        'viewing-other-day-label',
+        'meal-foot-breakfast',
+        'meal-foot-lunch',
+        'search-recent-chips'
+    ]) {
+        assert.match(html, new RegExp(`id="${id}"`), `missing #${id} in index.html`);
+    }
+    assert.match(css, /\.other-day-banner/);
+    assert.match(css, /\.meal-foot-bar/);
+    assert.match(css, /\.search-empty-recovery/);
+    assert.match(css, /\.search-recent-chips/);
+
+    const a = app();
+
+    // 2. Non-Today banner: hidden on Today, clearly visible on Yesterday, dismissed on jumpToToday()
+    a.run('applyInitialUI(); renderAll();');
+    const banner = a.document.getElementById('viewing-other-day-banner');
+    assert.equal(banner.classList.contains('hidden'), true, 'Banner hidden on Today');
+    a.run('selectDate(localDateKey(localDayOffset(-1)));');
+    assert.equal(banner.classList.contains('hidden'), false, 'Banner visible when viewing Yesterday');
+    assert.match(a.document.getElementById('viewing-other-day-label').innerText, /Yesterday ·/);
+    a.run('jumpToToday();');
+    assert.equal(banner.classList.contains('hidden'), true, 'jumpToToday hides non-Today banner');
+
+    // 3. Copy previous day has instant 1-tap Undo, and Clear meal removes all items with 1-tap Undo
+    const egg = { name: 'Boiled Egg', calories: 78, protein: 6.3, carbs: 0.6, fats: 5.3, servingSize: 1, servingUnit: 'large' };
+    const oats = { name: 'Rolled Oats', calories: 150, protein: 5, carbs: 27, fats: 3, servingSize: 40, servingUnit: 'g' };
+    a.run(`
+        const yest = localDateKey(localDayOffset(-1));
+        appState.dailyLogs[yest] = { meals: { breakfast: [${JSON.stringify(egg)}, ${JSON.stringify(oats)}], lunch: [], dinner: [], snacks: [] }, water: 0 };
+    `);
+    const tc = a.document.getElementById('toast-container');
+    tc.children = [];
+    a.run('copyYesterdayMeals();');
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 2);
+    assert.equal(a.document.getElementById('meal-foot-breakfast').classList.contains('hidden'), false, 'Meal footer visible when meal has items');
+
+    // Tap Undo on Copy previous day toast -> removes both copied entries
+    const copyToast = tc.children[tc.children.length - 1];
+    const copyUndo = copyToast.querySelector('.toast-action');
+    assert.equal(copyUndo.textContent, 'Undo');
+    copyUndo.onclick();
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 0, 'Undo reverses copyYesterdayMeals');
+
+    // Copy again, then test 1-tap Clear meal + Undo
+    a.run('copyYesterdayMeals();');
+    tc.children = [];
+    a.run(`clearMealEntries('breakfast');`);
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 0);
+    assert.equal(a.document.getElementById('meal-foot-breakfast').classList.contains('hidden'), true, 'Meal footer hides when meal empty');
+    const clearToast = tc.children[tc.children.length - 1];
+    const clearUndo = clearToast.querySelector('.toast-action');
+    assert.equal(clearUndo.textContent, 'Undo');
+    clearUndo.onclick();
+    assert.equal(a.run('appState.dailyLogs[appState.currentDate].meals.breakfast.length'), 2, 'Undo restores cleared meal entries');
+
+    // 4. Actionable empty search recovery + pre-filled Create / Quick add + hidden-filter rescue
+    a.run(`openFoodSearchModal('lunch');`);
+    a.document.getElementById('food-search-input').value = 'Grandma Special Chutney';
+    a.run(`renderSearchResults([], { pending: false, matchedMeals: [] });`);
+    const resHtml = a.document.getElementById('search-results-container').innerHTML;
+    assert.match(resHtml, /id="search-empty-recovery"/);
+    assert.match(resHtml, /Grandma Special Chutney/);
+    assert.match(resHtml, /id="search-empty-create-btn"/);
+    assert.match(resHtml, /id="search-empty-quick-btn"/);
+    assert.match(resHtml, /id="search-empty-scan-btn"/);
+    assert.doesNotMatch(resHtml, /id="search-reset-filters-btn"/, 'Reset filters button hidden when no filter is active');
+
+    // Pre-filled Create food & Quick add from unmatched query
+    a.run('createFoodFromSearchQuery();');
+    assert.equal(a.document.getElementById('custom-food-name').value, 'Grandma Special Chutney');
+    a.run('closeCustomFoodModal(); quickAddFromSearchQuery();');
+    assert.equal(a.document.getElementById('quick-log-name').value, 'Grandma Special Chutney');
+    a.run('closeQuickLogModal();');
+
+    // Active filter rescue: filter active + 0 results renders #search-reset-filters-btn and resetSearchFilters clears both filters
+    a.run(`setSearchCuisineFilter('Indian');`);
+    a.document.getElementById('food-search-input').value = 'Grandma Special Chutney';
+    a.run(`renderSearchResults([], { pending: false, matchedMeals: [] });`);
+    assert.match(a.document.getElementById('search-results-container').innerHTML, /id="search-reset-filters-btn"/);
+    a.run('resetSearchFilters();');
+    assert.equal(a.run('activeSearchCuisineFilter'), 'all');
+    assert.equal(a.run('activeSearchDensityFilter'), 'all');
+
+    // 5. Recent searches chips: save, render when empty, hide while typing, apply & clear
+    const recentBox = a.document.getElementById('search-recent-chips');
+    recentBox.children.length = 0;
+    a.run(`clearRecentSearches(); saveRecentSearch('basmati rice'); saveRecentSearch('boiled egg'); clearFoodSearchInput();`);
+    assert.equal(recentBox.classList.contains('hidden'), false, 'Recent search chips visible when input is empty');
+    assert.equal(recentBox.children.length, 3, '2 recent terms + Clear chip');
+    a.run(`applyRecentSearch('boiled egg');`);
+    assert.equal(a.document.getElementById('food-search-input').value, 'boiled egg');
+    assert.equal(recentBox.classList.contains('hidden'), true, 'Recent chips hide while query is active');
+    a.run('clearFoodSearchInput(); clearRecentSearches();');
+    assert.equal(recentBox.classList.contains('hidden'), true, 'Clearing recent searches hides chips bar');
+});
+

@@ -825,6 +825,112 @@ function openMacroHelperSearch(macro: MacroHelperKind): void {
     }
 }
 
+const RECENT_SEARCH_STORAGE_KEY = 'mf_recent_searches';
+
+function loadRecentSearches(): string[] {
+    try {
+        if (typeof localStorage === 'undefined') return [];
+        const raw: string | null = localStorage.getItem(RECENT_SEARCH_STORAGE_KEY);
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed)
+            ? parsed.filter((x: unknown): x is string => typeof x === 'string' && x.trim().length >= 2).slice(0, 6)
+            : [];
+    } catch (_e) {
+        return [];
+    }
+}
+
+function saveRecentSearch(rawQuery: string): void {
+    const q: string = String(rawQuery || '').trim();
+    if (q.length < 2 || q.length > 48 || /^\d{6,}$/.test(q.replace(/[\s-]/g, ''))) return;
+    const prev: string[] = loadRecentSearches().filter(
+        (item: string): boolean => item.toLowerCase() !== q.toLowerCase()
+    );
+    prev.unshift(q);
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(RECENT_SEARCH_STORAGE_KEY, JSON.stringify(prev.slice(0, 6)));
+        }
+    } catch (_e) {
+        // ignore storage quota failures
+    }
+}
+
+function clearRecentSearches(): void {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            if (typeof localStorage.removeItem === 'function') {
+                localStorage.removeItem(RECENT_SEARCH_STORAGE_KEY);
+            } else {
+                localStorage.setItem(RECENT_SEARCH_STORAGE_KEY, '[]');
+            }
+        }
+    } catch (_e) {
+        // ignore
+    }
+    renderRecentSearchChips();
+}
+
+function applyRecentSearch(query: string): void {
+    const input: any = domEl('food-search-input');
+    if (input) input.value = query;
+    onFoodSearchInput(input);
+    void triggerMainSearch();
+}
+
+function renderRecentSearchChips(): void {
+    const box: any = domEl('search-recent-chips');
+    if (!box) return;
+    const currentQ: string = String(domEl('food-search-input')?.value || '').trim();
+    const list: string[] = currentQ ? [] : loadRecentSearches();
+    box.innerHTML = '';
+    if (!list.length) {
+        box.classList.add('hidden');
+        return;
+    }
+    box.classList.remove('hidden');
+    list.forEach((term: string): void => {
+        const chip: any = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'search-recent-chip';
+        chip.innerHTML = `${svgIcon('clock-rotate-left')}<span>${escapeHTML(term)}</span>`;
+        chip.onclick = (): void => applyRecentSearch(term);
+        box.appendChild(chip);
+    });
+    const clearBtn: any = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'search-recent-chip is-clear';
+    clearBtn.innerText = 'Clear';
+    clearBtn.onclick = (): void => clearRecentSearches();
+    box.appendChild(clearBtn);
+}
+
+function resetSearchFilters(): void {
+    activeSearchDensityFilter = 'all';
+    activeSearchCuisineFilter = 'all';
+    visibleSearchResultLimit = SEARCH_PAGE_SIZE;
+    syncDensityChipsUI();
+    syncCuisineChipsUI();
+    const q: string = String(domEl('food-search-input')?.value || '').trim();
+    if (q) {
+        void triggerMainSearch();
+    } else {
+        refreshEmptyQuerySearchResults();
+    }
+}
+
+function createFoodFromSearchQuery(): void {
+    const q: string = String(domEl('food-search-input')?.value || '').trim();
+    if (typeof openCustomFoodModal === 'function') {
+        openCustomFoodModal(q ? { name: q } : null);
+    }
+}
+
+function quickAddFromSearchQuery(): void {
+    const q: string = String(domEl('food-search-input')?.value || '').trim();
+    openQuickLogModal(currentSearchMealSlot, q || undefined);
+}
+
 function openFoodSearchModal(meal?: MealSlot): void {
     searchRequestId++;
     currentSearchMealSlot = meal && MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
@@ -857,6 +963,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
     syncDensityChipsUI();
     syncCuisineChipsUI();
     renderSearchMacroHint();
+    renderRecentSearchChips();
     updateSearchBudgetPill();
     updateMultiAddBar();
     updateSearchQuickDoneBar();
@@ -1198,6 +1305,8 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
                 toggleSearchFoodSelection(food, row);
                 return;
             }
+            const activeQ: string = String(domEl('food-search-input')?.value || '').trim();
+            if (activeQ) saveRecentSearch(activeQ);
             const logged: FoodItem = logFood(defaultPortionFood(food), currentSearchMealSlot);
             recordSearchQuickAdd(logged);
             addBtn.innerHTML = svgIcon('check');
@@ -1376,7 +1485,31 @@ function renderSearchResults(
             container.appendChild(frag);
         }
     } else if (!safeFoods.length && !safeMeals.length) {
-        container.innerHTML = `<div class="state-msg">${svgIcon('magnifying-glass')}<span>No matches. Try a simpler name, scan the barcode, or create the food.</span></div>`;
+        const qText: string = String(domEl('food-search-input')?.value || '').trim();
+        const hasFilter: boolean =
+            activeSearchDensityFilter !== 'all' || activeSearchCuisineFilter !== 'all';
+        const shortQ: string = qText.length > 26 ? `${qText.slice(0, 25)}…` : qText;
+        const titleHtml: string = qText
+            ? `No matches for “${escapeHTML(shortQ)}”`
+            : 'No matching foods found';
+        const subHtml: string = hasFilter
+            ? 'A filter or cuisine chip is active — show all foods, or create it in seconds.'
+            : 'Try a simpler name, scan a barcode, or log it right away.';
+        const filterBtnHtml: string = hasFilter
+            ? `<button type="button" id="search-reset-filters-btn" class="btn btn-primary btn-sm" onclick="resetSearchFilters()">${svgIcon('filter')}<span>Show all foods</span></button>`
+            : '';
+        const createLbl: string = qText ? `Create “${escapeHTML(shortQ)}”` : 'Create food';
+        container.innerHTML = `<div id="search-empty-recovery" class="search-empty-recovery">
+            <span class="ser-ico" aria-hidden="true">${svgIcon('magnifying-glass')}</span>
+            <p class="ser-title">${titleHtml}</p>
+            <p class="ser-sub">${subHtml}</p>
+            <div class="ser-actions">
+                ${filterBtnHtml}
+                <button type="button" id="search-empty-create-btn" class="btn ${hasFilter ? 'btn-soft' : 'btn-primary'} btn-sm" onclick="createFoodFromSearchQuery()">${svgIcon('pen')}<span>${createLbl}</span></button>
+                <button type="button" id="search-empty-quick-btn" class="btn btn-soft btn-sm" onclick="quickAddFromSearchQuery()">${svgIcon('bolt')}<span>Quick add</span></button>
+                <button type="button" id="search-empty-scan-btn" class="btn btn-soft btn-sm" onclick="openScannerModal(currentSearchMealSlot)">${svgIcon('barcode')}<span>Scan</span></button>
+            </div>
+        </div>`;
     } else if (frag !== container && typeof container.appendChild === 'function') {
         container.appendChild(frag);
     }
@@ -1706,9 +1839,11 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
     if (aiBox) aiBox.innerHTML = '';
 
     if (!q) {
+        renderRecentSearchChips();
         refreshEmptyQuerySearchResults();
         return;
     }
+    domEl('search-recent-chips')?.classList?.add('hidden');
 
     const digitOnly: string = q.replace(/[\s-]/g, '');
     const isBarcodeQuery: boolean = /^\d{8,14}$/.test(digitOnly);
@@ -2127,9 +2262,12 @@ async function triggerMainSearch(): Promise<void> {
     if (aiBox) aiBox.innerHTML = '';
 
     if (!q) {
+        renderRecentSearchChips();
         refreshEmptyQuerySearchResults();
         return;
     }
+    saveRecentSearch(q);
+    domEl('search-recent-chips')?.classList?.add('hidden');
 
     if (typeof input?.blur === 'function') input.blur();
     domEl('often-logged-panel')?.classList?.add('hidden');
@@ -3271,9 +3409,13 @@ function onQuickLogMacroInput(): void {
     box.innerHTML = parts.join('');
 }
 
-function openQuickLogModal(meal?: MealSlot): void {
+function openQuickLogModal(meal?: MealSlot, prefillName?: string): void {
     if (meal && MEAL_KEYS.includes(meal)) currentSearchMealSlot = meal;
     setQuickAddMeal(currentSearchMealSlot);
+    if (prefillName && prefillName.trim()) {
+        const nameInput: any = domEl('quick-log-name');
+        if (nameInput) nameInput.value = prefillName.trim();
+    }
     onQuickLogMacroInput();
     showOverlay('modal-quick-log');
     if (prefersPointer()) domEl('quick-log-calories')?.focus?.();

@@ -139,6 +139,29 @@ function renderDateNavigator(): void {
     if (todayBtn) {
         todayBtn.classList.toggle('hidden', dateStr === todayKey);
     }
+    const otherBanner = domEl('viewing-other-day-banner');
+    if (otherBanner) {
+        const isOther: boolean = dateStr !== todayKey;
+        otherBanner.classList.toggle('hidden', !isOther);
+        if (isOther) {
+            const lbl = domEl('viewing-other-day-label');
+            if (lbl) {
+                const todayDate: Date = parseLocalDate(todayKey);
+                const diffDays: number = Math.round((d.getTime() - todayDate.getTime()) / 86400000);
+                const monDay: string = `${MF_MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
+                const dayShort: string = `${MF_DOW_SHORT[d.getDay()]}, ${monDay}`;
+                const relDesc: string =
+                    diffDays === -1
+                        ? `Yesterday · ${monDay}`
+                        : diffDays === 1
+                          ? `Tomorrow · ${monDay}`
+                          : diffDays < 0
+                            ? `${dayShort} (${Math.abs(diffDays)}d ago)`
+                            : `${dayShort} (in ${diffDays}d)`;
+                if (lbl.innerText !== relDesc) lbl.innerText = relDesc;
+            }
+        }
+    }
     if (typeof renderDayTypeBar === 'function') {
         renderDayTypeBar();
     }

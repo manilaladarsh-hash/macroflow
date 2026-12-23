@@ -73,7 +73,7 @@ function renderMealCardHtml(slot: ShellMealSlot): string {
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
-                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div></div>
+                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('${key}')">${svgIcon('plus')}<span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')">${svgIcon('trash-can')}<span>Clear</span></button></div></div>
                         </section>`;
 }
 
@@ -225,6 +225,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <button type="button" class="btn btn-soft btn-sm" onclick="openRecipeBuilderModal()">${svgIcon('pot-food')}<span>Recipes</span></button>
                         <button type="button" class="btn btn-soft btn-sm" onclick="openRecurringModal()">${svgIcon('repeat')}<span>Routine</span></button>
                     </div>
+                </div>
+
+                <div id="viewing-other-day-banner" class="other-day-banner hidden" role="status" aria-live="polite">
+                    <span class="other-day-info">${svgIcon('calendar-check')}<span id="viewing-other-day-label" class="truncate">Viewing another day</span></span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="jumpToToday()">Back to Today</button>
                 </div>
 
                 <div class="today-grid">
@@ -1646,6 +1651,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search">${svgIcon('xmark')}</button>
                 <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search">${svgIcon('arrow-right')}</button>
             </form>
+            <div id="search-recent-chips" class="search-recent-chips hidden" role="group" aria-label="Recent searches"></div>
 
             <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
                 <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>
