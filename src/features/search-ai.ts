@@ -3246,7 +3246,8 @@ function renderDescribeOfflinePreview(rawText: string): void {
         .map(
             (f: FoodItem): string => `
                 <div class="describe-preview-row">
-                    <span class="min-w-0 truncate"><b>${escapeHTML(f.name)}</b> <small class="muted">${formatAmount(f.servingSize)} ${escapeHTML(f.servingUnit || '')}</small></span>
+                    ${foodIconHtml(f, 'xs')}
+                    <span class="min-w-0 flex-1 truncate"><b>${escapeHTML(f.name)}</b> <small class="muted">${formatAmount(f.servingSize)} ${escapeHTML(f.servingUnit || '')}</small></span>
                     <span class="tiny num muted shrink-0">${Math.round(f.calories)} kcal · ${Math.round(f.protein)}P</span>
                 </div>`
         )

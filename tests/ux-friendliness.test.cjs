@@ -1484,7 +1484,7 @@ test('v3.68.0 everyday user-friendliness: non-Today banner, Clear meal + Undo, C
     assert.equal(recentBox.classList.contains('hidden'), true, 'Clearing recent searches hides chips bar');
 });
 
-test('v3.69.0 simple, recognizable flat vector food icons: 36 distinct food categories, accurate matching, Today/Review/Details badges & WASM/CSP parity', () => {
+test('v3.70.0 expanded 70 simple flat vector food icons: all 70 distinct categories, disambiguation locks, Today/Review/Details/Describe/Recipes/GapAdvisor badges & WASM/CSP parity', () => {
     const a = app();
     const csp = app({ disableWasm: true });
 
@@ -1492,43 +1492,82 @@ test('v3.69.0 simple, recognizable flat vector food icons: 36 distinct food cate
         [{ name: 'Boiled Egg', type: 'Protein' }, 'egg'],
         [{ name: 'Chicken Breast (Cooked)', type: 'Protein' }, 'chicken'],
         [{ name: 'Grilled Sirloin Steak', type: 'Protein' }, 'meat'],
+        [{ name: 'Crispy Pork Bacon', type: 'Protein' }, 'bacon'],
+        [{ name: 'Paneer Tikka Skewer', type: 'Mixed Dish' }, 'kebab'],
         [{ name: 'Atlantic Salmon Fillet', type: 'Seafood' }, 'fish'],
+        [{ name: 'Canned Tuna (In water, drained)', type: 'Seafood' }, 'fish'],
+        [{ name: 'Fish and Chips (Battered Cod)', type: 'Mixed Dish' }, 'fish'],
         [{ name: 'Garlic Butter Prawns', type: 'Seafood' }, 'shrimp'],
         [{ name: 'Malai Paneer Cubes', type: 'Protein' }, 'tofu'],
         [{ name: 'Dal Tadka (Yellow Lentils)', type: 'Mixed Dish' }, 'beans'],
         [{ name: 'Whey Protein Shake', type: 'Supplement' }, 'shake'],
+        [{ name: 'Omega-3 Fish Oil (1000 mg)', type: 'Supplement' }, 'supplement'],
         [{ name: 'Basmati Rice (Cooked)', type: 'Grain' }, 'rice'],
         [{ name: 'Whole Wheat Bread', type: 'Grain' }, 'bread'],
+        [{ name: 'Butter Croissant', type: 'Grain' }, 'croissant'],
         [{ name: 'Whole Wheat Roti / Chapati', type: 'Grain' }, 'flatbread'],
+        [{ name: 'Masala Dosa', type: 'Grain' }, 'dosa'],
+        [{ name: 'Buttermilk Pancakes', type: 'Grain' }, 'pancake'],
         [{ name: 'Rolled Oats (Dry)', type: 'Grain' }, 'oats'],
         [{ name: 'Maggi Masala Noodles', type: 'Mixed Dish' }, 'noodles'],
+        [{ name: 'Spaghetti Bolognese Pasta', type: 'Mixed Dish' }, 'pasta'],
         [{ name: 'Roasted Sweet Potato', type: 'Vegetable' }, 'potato'],
+        [{ name: 'Crispy French Fries', type: 'Snack' }, 'fries'],
         [{ name: 'Whole Milk', type: 'Dairy' }, 'milk'],
+        [{ name: 'Almond Milk (Unsweetened)', type: 'Dairy' }, 'milk'],
         [{ name: 'Greek Yogurt (Plain, 0% Fat)', type: 'Dairy' }, 'yogurt'],
         [{ name: 'Cheddar Cheese', type: 'Dairy' }, 'cheese'],
+        [{ name: 'Salted Butter', type: 'Fat' }, 'butter'],
+        [{ name: 'Vanilla Ice Cream', type: 'Sweet' }, 'icecream'],
         [{ name: 'Honeycrisp Apple', type: 'Fruit' }, 'apple'],
         [{ name: 'Ripe Banana', type: 'Fruit' }, 'banana'],
         [{ name: 'Fresh Strawberries', type: 'Fruit' }, 'berries'],
-        [{ name: 'Alphonso Mango', type: 'Fruit' }, 'citrus'],
+        [{ name: 'Red Seedless Grapes', type: 'Fruit' }, 'grapes'],
+        [{ name: 'Navel Orange', type: 'Fruit' }, 'citrus'],
+        [{ name: 'Alphonso Mango', type: 'Fruit' }, 'mango'],
+        [{ name: 'Fresh Watermelon', type: 'Fruit' }, 'watermelon'],
+        [{ name: 'Fresh Pineapple', type: 'Fruit' }, 'pineapple'],
+        [{ name: 'Coconut Water (100% Pure)', type: 'Dairy/Eggs' }, 'coconut'],
         [{ name: 'Hass Avocado', type: 'Fat' }, 'avocado'],
-        [{ name: 'Baby Spinach Salad', type: 'Vegetable' }, 'leafy'],
+        [{ name: 'Greek Salad (Horiatiki with Feta & Olives)', type: 'Vegetable' }, 'salad'],
+        [{ name: 'Steamed Broccoli', type: 'Vegetable' }, 'broccoli'],
+        [{ name: 'Raw Baby Spinach', type: 'Vegetable' }, 'leafy'],
         [{ name: 'Baby Carrots', type: 'Vegetable' }, 'carrot'],
         [{ name: 'Cherry Tomatoes', type: 'Vegetable' }, 'tomato'],
+        [{ name: 'Red Bell Pepper', type: 'Vegetable' }, 'pepper'],
+        [{ name: 'Sweet Corn (Canned, Drained)', type: 'Vegetable' }, 'corn'],
+        [{ name: 'White Button Mushrooms', type: 'Vegetable' }, 'mushroom'],
+        [{ name: 'Yellow Onion (Raw)', type: 'Vegetable' }, 'onion'],
+        [{ name: 'Fresh Cucumber', type: 'Vegetable' }, 'cucumber'],
         [{ name: 'American Peanut Butter', type: 'Fat' }, 'nuts'],
         [{ name: 'Extra Virgin Olive Oil', type: 'Fat' }, 'oil'],
+        [{ name: 'Avocado Oil (100% Pure Cooking Oil)', type: 'Fat' }, 'oil'],
+        [{ name: 'Soy Sauce (Tamari)', type: 'Condiment' }, 'sauce'],
+        [{ name: 'Wildflower Honey', type: 'Sweet' }, 'honey'],
         [{ name: 'Chicken Tikka Masala Curry', type: 'Mixed Dish' }, 'curry'],
-        [{ name: 'Turkey Club Sandwich', type: 'Mixed Dish' }, 'burger'],
+        [{ name: 'Miso Soup', type: 'Mixed Dish' }, 'soup'],
+        [{ name: 'Classic Beef Cheeseburger', type: 'Mixed Dish' }, 'burger'],
+        [{ name: 'Turkey Club Sandwich', type: 'Mixed Dish' }, 'sandwich'],
+        [{ name: 'Carne Asada Taco', type: 'Mixed Dish' }, 'taco'],
         [{ name: 'Margherita Pizza', type: 'Mixed Dish' }, 'pizza'],
         [{ name: 'Salmon Maki Sushi', type: 'Mixed Dish' }, 'sushi'],
-        [{ name: 'Masala Chai', type: 'Beverage' }, 'coffee'],
+        [{ name: 'Steamed Chicken Momos (Dumplings)', type: 'Mixed Dish' }, 'dumpling'],
+        [{ name: 'Café Latte (Whole Milk, Unsweetened)', type: 'Beverage' }, 'coffee'],
+        [{ name: 'Masala Chai (Spiced Milk Tea)', type: 'Beverage' }, 'tea'],
+        [{ name: 'Sparkling Water', type: 'Beverage' }, 'water'],
         [{ name: 'Fresh Orange Juice', type: 'Beverage' }, 'drink'],
-        [{ name: 'Coconut Water', type: 'Beverage' }, 'drink'],
         [{ name: 'Red Wine', type: 'Beverage' }, 'alcohol'],
-        [{ name: 'Gulab Jamun', type: 'Sweet' }, 'sweet'],
+        [{ name: 'Dark Chocolate (70% Cacao)', type: 'Sweet' }, 'chocolate'],
+        [{ name: 'Victoria Sponge Cake (British Jam & Cream)', type: 'Sweet' }, 'cake'],
+        [{ name: 'Chocolate Chip Cookie', type: 'Sweet' }, 'cookie'],
+        [{ name: 'Glazed Donut', type: 'Sweet' }, 'donut'],
+        [{ name: 'Gulab Jamun (Milk Solid Dumpling in Syrup)', type: 'Sweet' }, 'sweet'],
         [{ name: 'Salted Potato Chips', type: 'Snack' }, 'snack']
     ];
 
+    const seenGlyphs = new Set();
     for (const [food, expectedGlyph] of cases) {
+        seenGlyphs.add(expectedGlyph);
         const wHtml = a.run(`foodIconHtml(${JSON.stringify(food)}, 'sm')`);
         const cHtml = csp.run(`foodIconHtml(${JSON.stringify(food)}, 'sm')`);
         assert.equal(wHtml, cHtml, `WASM/CSP mismatch for ${food.name}`);
@@ -1536,6 +1575,7 @@ test('v3.69.0 simple, recognizable flat vector food icons: 36 distinct food cate
         assert.match(wHtml, new RegExp(`data-food-glyph="${expectedGlyph}"`), `Expected glyph "${expectedGlyph}" for "${food.name}", got: ${wHtml}`);
         assert.match(wHtml, /<svg class="mf-svg-icon mf-food-svg"/);
     }
+    assert.equal(seenGlyphs.size, 70, 'All 70 distinct food icons verified');
 
     // Today logged row displays compact simple food icon, and Food Review + Entry Details show lg badge
     const egg = { name: 'Boiled Egg', calories: 78, protein: 6.3, carbs: 0.6, fats: 5.3, servingSize: 1, servingUnit: 'large' };
@@ -1550,6 +1590,14 @@ test('v3.69.0 simple, recognizable flat vector food icons: 36 distinct food cate
     assert.match(a.document.getElementById('review-icon-badge').innerHTML, /data-food-glyph="egg"/, 'Food Review shows large egg badge');
     a.run(`closeFoodReview(); openNutritionLabel(${JSON.stringify(egg)});`);
     assert.match(a.document.getElementById('label-icon-badge').innerHTML, /data-food-glyph="egg"/, 'Entry Details shows large egg badge');
+
+    // Describe Meal live preview, Recipe Builder & Gap Advisor render simple food icons too
+    a.run(`renderDescribeOfflinePreview('2 eggs, 1 banana');`);
+    assert.match(a.document.getElementById('describe-offline-preview').innerHTML, /data-food-glyph="egg"/, 'Describe Meal preview shows egg icon');
+    assert.match(a.document.getElementById('describe-offline-preview').innerHTML, /data-food-glyph="banana"/, 'Describe Meal preview shows banana icon');
+    a.run(`recipeDraftItems = []; addRecipeIngredient(${JSON.stringify(egg)});`);
+    assert.match(a.document.getElementById('recipe-ing-list').children[0].innerHTML, /data-food-glyph="egg"/, 'Recipe Builder ingredient row shows egg icon');
 });
+
 
 

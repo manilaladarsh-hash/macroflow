@@ -1100,7 +1100,7 @@ function searchRecipeIngredients(rawQuery: string): void {
         const opt: any = document.createElement('button');
         opt.type = 'button';
         opt.className = 'recipe-ing-opt is-parsed';
-        opt.innerHTML = `<span class="min-w-0 flex-1 truncate"><b>${escapeHTML(pf.name)}</b> <small class="muted">(${formatAmount(pf.servingSize)} ${escapeHTML(pf.servingUnit)})</small></span><span class="recipe-ing-opt-right num"><span>${Math.round(pf.calories)} kcal</span><span class="recipe-opt-plus" aria-hidden="true">${svgIcon('plus')}</span></span>`;
+        opt.innerHTML = `${foodIconHtml(pf, 'xs')}<span class="min-w-0 flex-1 truncate"><b>${escapeHTML(pf.name)}</b> <small class="muted">(${formatAmount(pf.servingSize)} ${escapeHTML(pf.servingUnit)})</small></span><span class="recipe-ing-opt-right num"><span>${Math.round(pf.calories)} kcal</span><span class="recipe-opt-plus" aria-hidden="true">${svgIcon('plus')}</span></span>`;
         opt.onclick = (): void => addRecipeIngredient(pf);
         resEl.appendChild(opt);
     }
@@ -1110,7 +1110,7 @@ function searchRecipeIngredients(rawQuery: string): void {
         const opt: any = document.createElement('button');
         opt.type = 'button';
         opt.className = 'recipe-ing-opt';
-        opt.innerHTML = `<span class="min-w-0 flex-1 truncate">${escapeHTML(food.name)} <small class="muted">(${formatAmount(shown.servingSize)} ${escapeHTML(shown.servingUnit)})</small></span><span class="recipe-ing-opt-right num"><span>${Math.round(shown.calories)} kcal</span><span class="recipe-opt-plus" aria-hidden="true">${svgIcon('plus')}</span></span>`;
+        opt.innerHTML = `${foodIconHtml(food, 'xs')}<span class="min-w-0 flex-1 truncate">${escapeHTML(food.name)} <small class="muted">(${formatAmount(shown.servingSize)} ${escapeHTML(shown.servingUnit)})</small></span><span class="recipe-ing-opt-right num"><span>${Math.round(shown.calories)} kcal</span><span class="recipe-opt-plus" aria-hidden="true">${svgIcon('plus')}</span></span>`;
         opt.onclick = (): void => addRecipeIngredient(shown);
         resEl.appendChild(opt);
     });
@@ -1171,6 +1171,7 @@ function renderRecipeBuilder(): void {
                 const row: any = document.createElement('div');
                 row.className = 'recipe-ing-row';
                 row.innerHTML = `
+                    ${foodIconHtml(it, 'xs')}
                     <div class="min-w-0 flex-1">
                         <p class="recipe-ing-name truncate">${escapeHTML(it.name)}</p>
                         <p class="recipe-ing-meta num">${Math.round(Number(it.calories) || 0)} kcal · ${Math.round(Number(it.protein) || 0)}P · ${Math.round(Number(it.carbs) || 0)}C · ${Math.round(Number(it.fats) || 0)}F</p>
@@ -1635,6 +1636,7 @@ function renderMicroGapsSection(): void {
             .map((tf: MicronutrientGapFood, fIdx: number): string => {
                 const boost = `+${Math.round(tf.amount * 10) / 10} ${gap.unit}`;
                 return `<button type="button" class="chip gap-food-btn" data-gap="${escapeHTML(gap.id)}" data-idx="${fIdx}" title="Log ${escapeHTML(tf.portionLabel)} ${escapeHTML(tf.name)}">
+                    ${foodIconHtml({ name: tf.name } as FoodItem, 'xs')}
                     <span class="gap-food-copy">
                         <span class="gap-food-name">${escapeHTML(tf.name)}</span>
                         <span class="gap-food-sub num">${escapeHTML(tf.portionLabel)} · <b>${escapeHTML(boost)}</b></span>

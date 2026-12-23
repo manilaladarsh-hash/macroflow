@@ -25139,70 +25139,111 @@ html[data-theme="dark"] .meal-foot-btn.is-add {
 }
 
 /* ==========================================================================
-   v3.69.0: Simple, Recognizable Flat Vector Food Icons (Zero Extra Blur)
+   v3.70.0: 70 Simple Flat Vector Food Icons on Crisp Crystal Tiles (Zero Blur)
    ========================================================================== */
-.fi.mf-food-pic {
+.fi.mf-food-pic,
+#modal-log #log-sheet-recent .entry .fi.mf-food-pic {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
     flex: none;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(241, 245, 249, 0.90)) !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px -2px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="dark"] .fi.mf-food-pic,
+html[data-theme="dark"] #modal-log #log-sheet-recent .entry .fi.mf-food-pic {
+    background: linear-gradient(155deg, rgba(36, 48, 68, 0.88), rgba(18, 26, 40, 0.92)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px -2px rgba(0, 0, 0, 0.42) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) .fi.mf-food-pic,
+    html:not([data-theme="light"]) #modal-log #log-sheet-recent .entry .fi.mf-food-pic {
+        background: linear-gradient(155deg, rgba(36, 48, 68, 0.88), rgba(18, 26, 40, 0.92)) !important;
+        border: 1px solid rgba(255, 255, 255, 0.11) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px -2px rgba(0, 0, 0, 0.42) !important;
+    }
 }
 
 .fi.mf-food-pic.sm {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
 }
 
 .fi.mf-food-pic.xs {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
 }
 
 .fi.mf-food-pic.lg {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
 }
 
 .fi.mf-food-pic svg.mf-food-svg {
-    width: 22px !important;
-    height: 22px !important;
+    width: 24px !important;
+    height: 24px !important;
     stroke: none;
     flex: none;
 }
 
 .fi.mf-food-pic.xs svg.mf-food-svg {
+    width: 20px !important;
+    height: 20px !important;
+}
+
+.fi.mf-food-pic.lg svg.mf-food-svg {
+    width: 30px !important;
+    height: 30px !important;
+}
+
+.ql-item .fi.mf-food-pic {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 8px !important;
+}
+
+.ql-item .fi.mf-food-pic svg.mf-food-svg {
     width: 18px !important;
     height: 18px !important;
 }
 
-.fi.mf-food-pic.lg svg.mf-food-svg {
-    width: 28px !important;
-    height: 28px !important;
-}
-
-.ql-item .fi.mf-food-pic {
-    width: 24px !important;
-    height: 24px !important;
-    border-radius: 7px !important;
-    background: var(--surface-2) !important;
-}
-
-.ql-item .fi.mf-food-pic svg.mf-food-svg {
-    width: 17px !important;
-    height: 17px !important;
-}
-
 #tab-content-nutrition .meal .entry > .fi.mf-food-pic.xs {
-    width: 28px !important;
-    height: 28px !important;
+    width: 30px !important;
+    height: 30px !important;
     border-radius: 9px !important;
     margin-right: -2px;
+}
+
+.describe-preview-row,
+.recipe-ing-opt,
+.recipe-ing-row,
+.gap-food-btn {
+    gap: 8px;
+}
+
+.describe-preview-row .fi.mf-food-pic.xs,
+.recipe-ing-opt .fi.mf-food-pic.xs,
+.gap-food-btn .fi.mf-food-pic.xs {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 8px !important;
+}
+
+.describe-preview-row .fi.mf-food-pic.xs svg.mf-food-svg,
+.recipe-ing-opt .fi.mf-food-pic.xs svg.mf-food-svg,
+.gap-food-btn .fi.mf-food-pic.xs svg.mf-food-svg {
+    width: 18px !important;
+    height: 18px !important;
 }
 
 .review-icon-badge,
@@ -25230,13 +25271,13 @@ html[data-theme="dark"] .meal-foot-btn.is-add {
         gap: 4px;
     }
     #tab-content-nutrition .meal .entry > .fi.mf-food-pic.xs {
-        width: 24px !important;
-        height: 24px !important;
+        width: 25px !important;
+        height: 25px !important;
         border-radius: 7px !important;
     }
     #tab-content-nutrition .meal .entry > .fi.mf-food-pic.xs svg.mf-food-svg {
-        width: 16px !important;
-        height: 16px !important;
+        width: 17px !important;
+        height: 17px !important;
     }
 }
 
