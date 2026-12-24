@@ -448,7 +448,7 @@ const MF_FOOD_GLYPH_RULES: ReadonlyArray<readonly [RegExp, string]> = [
 
     // 8. Curries, Alcoholic Drinks, Candies, Honey, Sugar, Ghee & Flours
     [/\b(curr(?:y|ies)|stews?|grav(?:y|ies)|sabzi|subzi|masala|korma|makhani|vindaloo|rogan josh|kadai|goulash|ragu|tagine|avial|thoran|puzhukku|mezhukkupuratti|roast)\b/i, 'curry'],
-    [/\b(beers?|lagers?|ales?|ipas?|stout|shandy|ciders?|weissbier|pilsner)\b/i, 'beer'],
+    [/\b(beers?|lagers?|ales?|ipas?|stout|shandy|ciders?|weissbier|pilsner|busch|budweiser|bud\s+light|coors|molson|labatt|michelob|corona\s+extra|stella\s+artois|heineken|guinness|modelo)\b/i, 'beer'],
     [/\b(wines?|champagne|prosecco|whiskey|whisky|vodka|rum|gin|tequila|martini|margarita|mojito|sake|soju|bourbon|brandy|liqueur|cocktails?)\b/i, 'alcohol'],
     [/\b(cand(?:y|ies)|gumm(?:y|ies)|lollipops?|toffees?|caramels?|marshmallows?|jelly beans?|chewing gum)\b/i, 'candy'],
     [/\b(honey|maple syrup|jaggery|gur|agave|syrups?)\b/i, 'honey'],

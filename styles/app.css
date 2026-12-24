@@ -1143,12 +1143,12 @@ html[data-theme="dark"] .badge.cuisine {
     min-height: 40px;
     padding: 8px 11px;
     border-radius: var(--radius-sm);
-    background: var(--surface-2);
+    background-color: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text);
     font-size: 14.5px;
     font-family: inherit;
-    transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+    transition: border-color 0.14s, background-color 0.14s, box-shadow 0.14s;
 }
 
 .textarea {
@@ -1160,10 +1160,11 @@ html[data-theme="dark"] .badge.cuisine {
 .select {
     appearance: none;
     -webkit-appearance: none;
-    padding-right: 32px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B6D72' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2352555D' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 11px center;
+    background-size: 13px 13px;
 }
 
 .input:focus,
@@ -1171,7 +1172,7 @@ html[data-theme="dark"] .badge.cuisine {
 .textarea:focus {
     outline: none;
     border-color: var(--text);
-    background: var(--surface);
+    background-color: var(--surface);
     box-shadow: 0 0 0 2px var(--fill);
 }
 
@@ -6547,9 +6548,9 @@ body {
 .select,
 .textarea {
     border-radius: 11px;
-    background: var(--surface-2);
+    background-color: var(--surface-2);
     border: 1px solid var(--line);
-    transition: border-color 0.16s, background 0.16s, box-shadow 0.18s;
+    transition: border-color 0.16s, background-color 0.16s, box-shadow 0.18s;
 }
 
 .input:hover,
@@ -6563,8 +6564,18 @@ body {
 .textarea:focus {
     outline: none;
     border-color: var(--brand);
-    background: var(--surface);
+    background-color: var(--surface);
     box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+:root[data-theme="dark"] .select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23B4BCC8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .select {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23B4BCC8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    }
 }
 
 /* Contextual Date Header & 7-Day Calendar Strip */
@@ -15766,7 +15777,7 @@ html:not(.is-native-app) .nav-fab:active {
 
 .cf-card .input,
 .cf-card .select {
-    background: var(--b-field) !important;
+    background-color: var(--b-field) !important;
     border: 1px solid var(--b-card-border) !important;
     border-radius: 13px !important;
     min-height: 42px !important;
@@ -20066,7 +20077,12 @@ html:not(.is-native-app) .nav-fab {
     animation: mfSheetGlassIn 0.14s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-.sheet::before {
+.sheet:not(.sheet-flex) {
+    border: 1px solid var(--line-strong) !important;
+    border-bottom: 0 !important;
+}
+
+.sheet.sheet-flex::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -20082,9 +20098,16 @@ html:not(.is-native-app) .nav-fab {
 }
 
 .sheet-sticky-top,
+.sheet-sticky-bottom,
 .sheet-foot,
 #modal-log .sheet-sticky-top,
 #modal-log .log-sheet-foot,
+#modal-food-review .sheet-sticky-top,
+#modal-food-review .sheet-sticky-bottom,
+#modal-ai-results .sheet-sticky-top,
+#modal-ai-results .sheet-sticky-bottom,
+#modal-describe-meal .sheet-sticky-top,
+#modal-describe-meal .sheet-sticky-bottom,
 #modal-recipe-builder .sheet-sticky-top,
 #modal-custom-food .sheet-sticky-top {
     background: var(--lg-sheet-head-bg) !important;
@@ -25281,9 +25304,93 @@ html[data-theme="dark"] #modal-log #log-sheet-recent .entry .fi.mf-food-pic {
     }
 }
 
+/* ---------- v3.73.0 Food Review & Sticky Sheet Polish ---------- */
+#modal-food-review .review-sheet {
+    max-height: min(92%, calc(100dvh - var(--safe-top) - 16px));
+}
 
+#modal-food-review .review-sticky-top {
+    padding: 8px 16px 12px;
+}
 
+#modal-food-review .review-sticky-top .grabber-hit {
+    padding: 2px 0 8px;
+}
 
+#modal-food-review .review-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+}
 
+#modal-food-review #review-badges:empty,
+#modal-food-review #review-brand:empty {
+    display: none;
+}
 
+#modal-food-review .review-name {
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.24;
+    letter-spacing: -0.018em;
+    overflow-wrap: anywhere;
+}
 
+#modal-food-review .review-scroll-body {
+    padding: 12px 16px 14px;
+}
+
+#modal-food-review .review-scroll-body .sheet-body,
+#modal-describe-meal .sheet-scroll-body .sheet-body {
+    padding-bottom: 0;
+}
+
+#modal-food-review .review-scroll-body .sheet-body > * + * {
+    margin-top: 11px;
+}
+
+#modal-food-review .amount-row .input {
+    flex: 0 1 74px;
+    min-width: 60px;
+}
+
+#modal-food-review .amount-row .select {
+    padding-right: 34px;
+}
+
+#modal-food-review .review-sticky-bottom {
+    padding: 10px 16px calc(14px + var(--safe-bottom));
+    gap: 10px;
+}
+
+#modal-food-review .review-sticky-bottom .btn {
+    min-height: 44px;
+}
+
+@media (max-width: 359px) {
+    #modal-food-review .review-sticky-top {
+        padding: 6px 12px 10px;
+    }
+    #modal-food-review .review-scroll-body {
+        padding: 10px 12px 12px;
+    }
+    #modal-food-review .review-sticky-bottom {
+        padding: 8px 12px calc(12px + var(--safe-bottom));
+    }
+    #modal-food-review .review-name {
+        font-size: 15.5px;
+    }
+}
+
+.result-main {
+    overflow: hidden;
+}
+
+.result-meta .badge.cuisine {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}

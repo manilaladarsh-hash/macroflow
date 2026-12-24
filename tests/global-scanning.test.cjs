@@ -35,9 +35,9 @@ const UNKNOWN_SA_EAN = makeValidEan13('628999912345');
 const INSTORE_DELI_EAN = makeValidEan13('210012345678'); // 2100123456789
 
 // ============================================================================
-// 1. All 851 Verified Offline Global, UK & US/CA Barcodes + 321 Indian/Kerala = 1,172 Total (WASM + Strict-CSP)
+// 1. All 940 Verified Offline Global, UK & US/CA Barcodes + 321 Indian/Kerala = 1,261 Total (WASM + Strict-CSP)
 // ============================================================================
-test('Global catalog: all 851 built-in global, UK & US/CA barcodes (1,172 combined with 321 Indian/Kerala) are GTIN-valid and resolve offline in 0ms', async () => {
+test('Global catalog: all 940 built-in global, UK & US/CA barcodes (1,261 combined with 321 Indian/Kerala) are GTIN-valid and resolve offline in 0ms', async () => {
     for (const { label, a } of createApps()) {
         a.context.fetch = async url => {
             throw new Error(`[${label}] Unexpected network call during offline global lookup: ${url}`);
@@ -45,9 +45,9 @@ test('Global catalog: all 851 built-in global, UK & US/CA barcodes (1,172 combin
 
         const globalCodes = plain(a.run('Array.from(getGlobalBarcodeIndex().keys())'));
         const indianCodes = plain(a.run('Array.from(getIndianBarcodeIndex().keys())'));
-        assert.equal(globalCodes.length, 851, `[${label}] Expected 851 global/UK/US/CA barcodes, got ${globalCodes.length}`);
+        assert.equal(globalCodes.length, 940, `[${label}] Expected 940 global/UK/US/CA barcodes, got ${globalCodes.length}`);
         assert.equal(indianCodes.length, 321, `[${label}] Expected 321 Indian/Kerala barcodes`);
-        assert.equal(new Set(globalCodes).size, 851, `[${label}] Duplicate barcode in global catalog`);
+        assert.equal(new Set(globalCodes).size, 940, `[${label}] Duplicate barcode in global catalog`);
 
         const regionCounts = {};
         const indianSet = new Set(indianCodes);
@@ -703,5 +703,68 @@ test('Gemini global prompts enforce EU/UK/ANZ available carbs, CN kJ, JP salt & 
         const items = plain(await a.run(`queryGeminiVisionItems('AA==', 'image/jpeg', 'Japanese bento lunch')`));
         assert.equal(items.length, 3, `[${label}] Expected 3 separate Japanese bento items`);
         assert.match(capturedPrompts[1], /bento|banchan|mezze|taco|thali/i, `[${label}] Vision prompt must cover global multi-dish plates`);
+        assert.match(capturedPrompts[1], /473 ml|740 ml|net volume/i, `[${label}] Vision prompt must read exact printed can/bottle volumes`);
     }
 });
+
+// ============================================================================
+// 10. v3.73.0: Busch & Canadian/US Beer Offline Barcodes, Search & Miss Recovery
+// ============================================================================
+test('v3.73.0: Busch Ice, Busch Lager, Busch Light & major Canadian/US beer barcodes resolve offline in 0ms with verified macros and beer icon', async () => {
+    const beerProbes = [
+        { code: '062067376191', nameRe: /Busch Ice 6\.0 Beer \(473 ml Can\)/i, qty: 473, minKcal: 220, maxKcal: 235 },
+        { code: '062067377631', nameRe: /Busch Ice 6\.0 Beer \(740 ml Can\)/i, qty: 740, minKcal: 345, maxKcal: 365 },
+        { code: '018200005732', nameRe: /Busch Ice 6\.0 Beer \(355 ml Can\)/i, qty: 355, minKcal: 165, maxKcal: 175 },
+        { code: '062067317354', nameRe: /Busch Ice 5\.5 Beer \(473 ml Can\)/i, qty: 473, minKcal: 200, maxKcal: 215 },
+        { code: '062067318351', nameRe: /Busch Lager Beer \(473 ml Can\)/i, qty: 473, minKcal: 170, maxKcal: 185 },
+        { code: '062067508356', nameRe: /Busch Light Beer \(473 ml Can\)/i, qty: 473, minKcal: 120, maxKcal: 135 },
+        { code: '062067335358', nameRe: /Budweiser Lager Beer \(473 ml Can\)/i, qty: 473, minKcal: 185, maxKcal: 205 },
+        { code: '062067381621', nameRe: /Budweiser Zero/i, qty: 355, minKcal: 45, maxKcal: 55 },
+        { code: '062067567353', nameRe: /Bud Light Beer \(473 ml Can\)/i, qty: 473, minKcal: 140, maxKcal: 155 },
+        { code: '062067351358', nameRe: /Labatt Blue Lager Beer \(473 ml Can\)/i, qty: 473, minKcal: 190, maxKcal: 210 },
+        { code: '062067547355', nameRe: /Michelob Ultra Light Beer \(473 ml Can\)/i, qty: 473, minKcal: 112, maxKcal: 125 },
+        { code: '062067382338', nameRe: /Corona Extra Lager Beer \(473 ml Can\)/i, qty: 473, minKcal: 190, maxKcal: 210 },
+        { code: '062067382178', nameRe: /Stella Artois Lager Beer \(473 ml Can\)/i, qty: 473, minKcal: 195, maxKcal: 215 },
+        { code: '056327183414', nameRe: /Coors Light Beer \(473 ml Can\)/i, qty: 473, minKcal: 130, maxKcal: 145 },
+        { code: '056327072558', nameRe: /Molson Canadian Lager Beer/i, qty: 355, minKcal: 140, maxKcal: 155 }
+    ];
+
+    for (const { label, a } of createApps()) {
+        a.context.fetch = async url => {
+            throw new Error(`[${label}] Unexpected network call for offline beer lookup: ${url}`);
+        };
+
+        for (const p of beerProbes) {
+            const res = plain(await a.run(`lookupBarcode(${json(p.code)})`));
+            assert.equal(res.status, 'found', `[${label}] Barcode ${p.code} should resolve offline`);
+            assert.equal(res.source, 'global_catalog', `[${label}] Barcode ${p.code} source should be global_catalog`);
+            assert.match(res.food.name, p.nameRe, `[${label}] Barcode ${p.code} unexpected name: ${res.food.name}`);
+            assert.equal(res.food.servingUnit, 'ml', `[${label}] Beer ${p.code} must use ml unit`);
+            assert.equal(res.food.servingQuantity, p.qty, `[${label}] Beer ${p.code} servingQuantity mismatch`);
+            const def = plain(a.run(`defaultPortionFood(${json(res.food)})`));
+            assert.ok(
+                def.calories >= p.minKcal && def.calories <= p.maxKcal,
+                `[${label}] ${res.food.name} default serving kcal=${def.calories} out of [${p.minKcal}..${p.maxKcal}]`
+            );
+            const ico = a.run(`foodIconHtml(${json(res.food)}, 'sm')`);
+            assert.match(ico, /data-food-glyph="beer"/, `[${label}] ${res.food.name} must show beer icon`);
+        }
+
+        // Offline search works for exact "busch ice", "busch light", and common phonetic typo "bush beer"
+        for (const q of ['busch', 'busch ice', 'busch light', 'bush beer', 'bush ice', 'coors light', 'molson canadian']) {
+            const hits = plain(a.run(`searchBuiltinGlobalPackaged(${json(q)}, 10)`));
+            assert.ok(hits.length >= 1, `[${label}] Offline search for "${q}" must return verified beer hits`);
+        }
+
+        // Unlisted Busch barcode returning no_nutrition from OFF surfaces verified Busch matches in miss panel
+        const missHits = plain(
+            a.run(`findClosestMatchesForMiss({
+                status: 'no_nutrition',
+                code: '0062067999999',
+                food: { name: 'Busch Ice Special Edition', brand: 'Busch', hasName: true, region: 'North American & Oceanian' }
+            }, '0062067999999')`)
+        );
+        assert.ok(missHits.length >= 1 && /Busch Ice/i.test(missHits[0].name), `[${label}] Miss fallback must recover Busch Ice when OFF lacks nutrition`);
+    }
+});
+

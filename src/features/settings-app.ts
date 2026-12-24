@@ -3128,7 +3128,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('offline', (): void =>
         showToast(
-            "You're offline — all 14,500+ built-in USDA & global foods, 1,172 barcodes, search & logging still work offline.",
+            "You're offline — all 14,500+ built-in USDA & global foods, 1,261 barcodes, search & logging still work offline.",
             false
         )
     );

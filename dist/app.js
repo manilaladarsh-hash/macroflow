@@ -8346,7 +8346,7 @@ const MF_FOOD_GLYPH_RULES=[
 [/\b(chia|flax|pumpkin seeds?|pepitas?|sunflower seeds?|sesame seeds?|hemp seeds?|hemp hearts?|poppy seeds?|seeds?)\b/i,'seeds'],
 [/\b(almonds?|peanuts?|walnuts?|cashews?|pistachios?|hazelnuts?|pecans?|macadamias?|trail mix|nuts?)\b/i,'nuts'],
 [/\b(curr(?:y|ies)|stews?|grav(?:y|ies)|sabzi|subzi|masala|korma|makhani|vindaloo|rogan josh|kadai|goulash|ragu|tagine|avial|thoran|puzhukku|mezhukkupuratti|roast)\b/i,'curry'],
-[/\b(beers?|lagers?|ales?|ipas?|stout|shandy|ciders?|weissbier|pilsner)\b/i,'beer'],
+[/\b(beers?|lagers?|ales?|ipas?|stout|shandy|ciders?|weissbier|pilsner|busch|budweiser|bud\s+light|coors|molson|labatt|michelob|corona\s+extra|stella\s+artois|heineken|guinness|modelo)\b/i,'beer'],
 [/\b(wines?|champagne|prosecco|whiskey|whisky|vodka|rum|gin|tequila|martini|margarita|mojito|sake|soju|bourbon|brandy|liqueur|cocktails?)\b/i,'alcohol'],
 [/\b(cand(?:y|ies)|gumm(?:y|ies)|lollipops?|toffees?|caramels?|marshmallows?|jelly beans?|chewing gum)\b/i,'candy'],
 [/\b(honey|maple syrup|jaggery|gur|agave|syrups?)\b/i,'honey'],
@@ -10204,70 +10204,74 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 <!-- 4. FOOD REVIEW -->
 <div id="modal-food-review" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="review-name">
     <div class="overlay-backdrop" onclick="closeFoodReview()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="review-head">
-            <img id="review-image" class="review-img hidden" alt="">
-            <span id="review-icon-badge" class="review-icon-badge shrink-0" aria-hidden="true"></span>
-            <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap gap-1.5 mb-1.5" id="review-badges"></div>
-                <h3 id="review-name" class="review-name">Food</h3>
-                <p id="review-brand" class="small muted mt-0.5"></p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-                <button type="button" id="review-fav-btn" class="icon-btn result-fav" onclick="toggleReviewFavorite()" aria-label="Pin to Usuals" title="Pin to Usuals">${svgIcon('star')}</button>
-                <button type="button" class="icon-btn" onclick="closeFoodReview()" aria-label="Close">${svgIcon('xmark')}</button>
+    <div class="sheet sheet-flex review-sheet">
+        <div class="sheet-sticky-top review-sticky-top">
+            <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
+            <div class="review-head">
+                <img id="review-image" class="review-img hidden" alt="">
+                <span id="review-icon-badge" class="review-icon-badge shrink-0" aria-hidden="true"></span>
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap gap-1.5 mb-1" id="review-badges"></div>
+                    <h3 id="review-name" class="review-name">Food</h3>
+                    <p id="review-brand" class="small muted mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" id="review-fav-btn" class="icon-btn result-fav" onclick="toggleReviewFavorite()" aria-label="Pin to Usuals" title="Pin to Usuals">${svgIcon('star')}</button>
+                    <button type="button" class="icon-btn sheet-close-pill" onclick="closeFoodReview()" aria-label="Close">${svgIcon('xmark')}</button>
+                </div>
             </div>
         </div>
-        <div class="sheet-body mt-4">
-            <div class="field">
-                <label for="review-amount">How much?</label>
-                <div class="amount-row">
-                    <button type="button" class="stepper" onclick="stepReviewAmount(-1)" aria-label="Less">−</button>
-                    <input id="review-amount" class="input" type="number" inputmode="decimal" min="0" step="any" oninput="renderFoodReview()">
-                    <select id="review-unit" class="select" onchange="onReviewUnitChange()" aria-label="Unit"></select>
-                    <button type="button" class="stepper" onclick="stepReviewAmount(1)" aria-label="More">+</button>
+        <div class="sheet-scroll-body review-scroll-body">
+            <div class="sheet-body">
+                <div class="field">
+                    <label for="review-amount">How much?</label>
+                    <div class="amount-row">
+                        <button type="button" class="stepper" onclick="stepReviewAmount(-1)" aria-label="Less">−</button>
+                        <input id="review-amount" class="input" type="number" inputmode="decimal" min="0" step="any" oninput="renderFoodReview()">
+                        <select id="review-unit" class="select" onchange="onReviewUnitChange()" aria-label="Unit"></select>
+                        <button type="button" class="stepper" onclick="stepReviewAmount(1)" aria-label="More">+</button>
+                    </div>
+                    <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
+                    <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
+                    <p id="review-amount-hint" class="tiny faint"></p>
                 </div>
-                <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
-                <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
-                <p id="review-amount-hint" class="tiny faint"></p>
-            </div>
-            <div>
-                <div class="nutri-summary">
-                    <div class="nutri kcal"><b id="review-kcal">0</b><span>kcal</span></div>
-                    <div class="nutri"><b id="review-protein">0</b><span>protein g</span></div>
-                    <div class="nutri"><b id="review-carbs">0</b><span>carbs g</span></div>
-                    <div class="nutri"><b id="review-fats">0</b><span>fat g</span></div>
+                <div>
+                    <div class="nutri-summary">
+                        <div class="nutri kcal"><b id="review-kcal">0</b><span>kcal</span></div>
+                        <div class="nutri"><b id="review-protein">0</b><span>protein g</span></div>
+                        <div class="nutri"><b id="review-carbs">0</b><span>carbs g</span></div>
+                        <div class="nutri"><b id="review-fats">0</b><span>fat g</span></div>
+                    </div>
+                    <div class="nutri-sub-row">
+                        <span>Fiber <b id="review-fiber">0</b>g</span>
+                        <span>Sugar <b id="review-sugar">0</b>g</span>
+                        <span>Sat fat <b id="review-satfat">0</b>g</span>
+                    </div>
                 </div>
-                <div class="nutri-sub-row">
-                    <span>Fiber <b id="review-fiber">0</b>g</span>
-                    <span>Sugar <b id="review-sugar">0</b>g</span>
-                    <span>Sat fat <b id="review-satfat">0</b>g</span>
+                <div id="review-day-impact" class="review-day-impact hidden" aria-live="polite"></div>
+                <div id="review-note" class="note hidden"></div>
+                <div class="seg" id="review-meal-seg" role="group" aria-label="Meal">
+                    <button type="button" data-meal="breakfast" onclick="setReviewMeal('breakfast')">Breakfast</button>
+                    <button type="button" data-meal="lunch" onclick="setReviewMeal('lunch')">Lunch</button>
+                    <button type="button" data-meal="dinner" onclick="setReviewMeal('dinner')">Dinner</button>
+                    <button type="button" data-meal="snacks" onclick="setReviewMeal('snacks')">Snacks</button>
                 </div>
-            </div>
-            <div id="review-day-impact" class="review-day-impact hidden" aria-live="polite"></div>
-            <div id="review-note" class="note hidden"></div>
-            <div class="seg" id="review-meal-seg" role="group" aria-label="Meal">
-                <button type="button" data-meal="breakfast" onclick="setReviewMeal('breakfast')">Breakfast</button>
-                <button type="button" data-meal="lunch" onclick="setReviewMeal('lunch')">Lunch</button>
-                <button type="button" data-meal="dinner" onclick="setReviewMeal('dinner')">Dinner</button>
-                <button type="button" data-meal="snacks" onclick="setReviewMeal('snacks')">Snacks</button>
-            </div>
-            <div class="review-repeat-row">
-                <label class="check" style="min-height:32px;flex:1">
-                    <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
-                    <span>Repeat automatically</span>
-                </label>
-                <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
-                    <option value="daily">Every day</option>
-                    <option value="weekdays">Weekdays</option>
-                    <option value="weekends">Weekends</option>
-                    <option value="training">Training days</option>
-                    <option value="rest">Rest days</option>
-                </select>
+                <div class="review-repeat-row">
+                    <label class="check" style="min-height:32px;flex:1">
+                        <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
+                        <span>Repeat automatically</span>
+                    </label>
+                    <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
+                        <option value="daily">Every day</option>
+                        <option value="weekdays">Weekdays</option>
+                        <option value="weekends">Weekends</option>
+                        <option value="training">Training days</option>
+                        <option value="rest">Rest days</option>
+                    </select>
+                </div>
             </div>
         </div>
-        <div class="sheet-actions">
+        <div class="sheet-sticky-bottom sheet-actions review-sticky-bottom">
             <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto">${svgIcon('list')}<span>Label</span></button>
             <button type="button" id="review-add-btn" class="btn btn-primary" onclick="confirmFoodReview()">${svgIcon('plus')}<span id="review-add-label">Add</span></button>
         </div>
@@ -10277,16 +10281,20 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 <!-- 5. AI RESULTS -->
 <div id="modal-ai-results" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ai-results-title">
     <div class="overlay-backdrop" onclick="closeAiResults()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="ai-results-title">Review AI estimate</h3><p>Untick anything that's wrong. Tap an item to adjust it.</p></div>
-            <button type="button" class="icon-btn" onclick="closeAiResults()" aria-label="Close">${svgIcon('xmark')}</button>
+    <div class="sheet sheet-flex">
+        <div class="sheet-sticky-top">
+            <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
+            <div class="sheet-head">
+                <div><h3 id="ai-results-title">Review AI estimate</h3><p>Untick anything that's wrong. Tap an item to adjust it.</p></div>
+                <button type="button" class="icon-btn sheet-close-pill" onclick="closeAiResults()" aria-label="Close">${svgIcon('xmark')}</button>
+            </div>
         </div>
-        <div class="note ai">${svgIcon('circle-info')}<span>These are AI estimates, not measured values. Check portions before logging.</span></div>
-        <div id="ai-results-list" class="mt-3"></div>
-        <p class="small muted mt-3 text-right" id="ai-results-total"></p>
-        <div class="sheet-actions">
+        <div class="sheet-scroll-body">
+            <div class="note ai">${svgIcon('circle-info')}<span>These are AI estimates, not measured values. Check portions before logging.</span></div>
+            <div id="ai-results-list" class="mt-3"></div>
+            <p class="small muted mt-3 text-right" id="ai-results-total"></p>
+        </div>
+        <div class="sheet-sticky-bottom sheet-actions">
             <button type="button" class="btn btn-ghost" onclick="closeAiResults()">Cancel</button>
             <button type="button" class="btn btn-primary" id="ai-results-log-btn" onclick="logAiResults()">Log selected</button>
         </div>
@@ -10296,38 +10304,42 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 <!-- 6. DESCRIBE MEAL (OFFLINE NLP + OPTIONAL GEMINI AI) -->
 <div id="modal-describe-meal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="describe-title">
     <div class="overlay-backdrop" onclick="closeDescribeModal()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="describe-title">Describe your meal</h3><p id="describe-subtitle">Type or speak what you ate — parses instantly offline from built-in foods.</p></div>
-            <button type="button" class="icon-btn" onclick="closeDescribeModal()" aria-label="Close">${svgIcon('xmark')}</button>
-        </div>
-        <div class="sheet-body">
-            <div class="seg" id="describe-meal-seg" role="group" aria-label="Meal">
-                <button type="button" data-meal="breakfast" onclick="setDescribeMeal('breakfast')">Breakfast</button>
-                <button type="button" data-meal="lunch" onclick="setDescribeMeal('lunch')">Lunch</button>
-                <button type="button" data-meal="dinner" onclick="setDescribeMeal('dinner')">Dinner</button>
-                <button type="button" data-meal="snacks" onclick="setDescribeMeal('snacks')">Snacks</button>
+    <div class="sheet sheet-flex">
+        <div class="sheet-sticky-top">
+            <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
+            <div class="sheet-head">
+                <div><h3 id="describe-title">Describe your meal</h3><p id="describe-subtitle">Type or speak what you ate — parses instantly offline from built-in foods.</p></div>
+                <button type="button" class="icon-btn sheet-close-pill" onclick="closeDescribeModal()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
-            <div class="field">
-                <div class="flex justify-between items-center">
-                    <label for="describe-meal-textarea">What did you eat?</label>
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="describe-voice-btn" class="voice-btn chip" onclick="toggleVoiceMealLogging('describe')" aria-pressed="false">${svgIcon('microphone')}<span>Speak</span></button>
-                        <span class="tiny faint" id="describe-char-count">0/500</span>
+        </div>
+        <div class="sheet-scroll-body">
+            <div class="sheet-body">
+                <div class="seg" id="describe-meal-seg" role="group" aria-label="Meal">
+                    <button type="button" data-meal="breakfast" onclick="setDescribeMeal('breakfast')">Breakfast</button>
+                    <button type="button" data-meal="lunch" onclick="setDescribeMeal('lunch')">Lunch</button>
+                    <button type="button" data-meal="dinner" onclick="setDescribeMeal('dinner')">Dinner</button>
+                    <button type="button" data-meal="snacks" onclick="setDescribeMeal('snacks')">Snacks</button>
+                </div>
+                <div class="field">
+                    <div class="flex justify-between items-center">
+                        <label for="describe-meal-textarea">What did you eat?</label>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="describe-voice-btn" class="voice-btn chip" onclick="toggleVoiceMealLogging('describe')" aria-pressed="false">${svgIcon('microphone')}<span>Speak</span></button>
+                            <span class="tiny faint" id="describe-char-count">0/500</span>
+                        </div>
+                    </div>
+                    <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 idlis, 1 bowl sambar" class="textarea"></textarea>
+                    <div class="describe-examples" aria-label="Example meals">
+                        <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
+                        <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
+                        <button type="button" class="chip" onclick="fillDescribeExample('180g salmon, 200g sweet potato, 100g avocado')">Salmon dinner</button>
+                        <button type="button" class="chip" onclick="fillDescribeExample('2 rotis, 1 katori dal tadka, 100g paneer')">Indian thali</button>
                     </div>
                 </div>
-                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 idlis, 1 bowl sambar" class="textarea"></textarea>
-                <div class="describe-examples" aria-label="Example meals">
-                    <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
-                    <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
-                    <button type="button" class="chip" onclick="fillDescribeExample('180g salmon, 200g sweet potato, 100g avocado')">Salmon dinner</button>
-                    <button type="button" class="chip" onclick="fillDescribeExample('2 rotis, 1 katori dal tadka, 100g paneer')">Indian thali</button>
-                </div>
+                <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>
             </div>
-            <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>
         </div>
-        <div class="sheet-actions">
+        <div class="sheet-sticky-bottom sheet-actions">
             <button type="button" class="btn btn-soft ai-key-only" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
             <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span id="describe-offline-label">Log parsed meal</span></button>
         </div>
@@ -12149,6 +12161,14 @@ overlayReturnFocusMap.set(id,prevActive);
 }
 }
 el.classList.remove('hidden');
+if (typeof el.querySelector==='function'){
+const sheetEl=el.querySelector('.sheet');
+if (sheetEl&&typeof sheetEl.scrollTop==='number')
+sheetEl.scrollTop=0;
+const scrollBodyEl=el.querySelector('.sheet-scroll-body');
+if (scrollBodyEl&&typeof scrollBodyEl.scrollTop==='number')
+scrollBodyEl.scrollTop=0;
+}
 if (id!=='modal-scanner'&&overlayStack.includes('modal-scanner')){
 el.classList.add('over-scanner');
 }
@@ -20223,8 +20243,8 @@ store:'AI estimate'
 async function queryGeminiVisionItems(base64Image,mimeType='image/jpeg',context=''){
 const prompt=`You are a careful dietitian estimating the nutrition of the meal in this photo across ALL world cuisines (Japanese bento/teishoku/sushi/ramen, Korean banchan/bibimbap, Chinese dim sum/stir-fry, Southeast Asian noodles/curries, Indian thalis & flatbreads, Middle Eastern mezze/shawarma, European tapas/breakfast/pasta, African jollof/suya/injera, Latin American tacos/empanadas/bowls, and Western plates).
 Identify EACH distinct visible dish or food item separately (for example, split a Japanese bento, Korean banchan spread, mezze platter, taco plate, or Indian thali into separate items with clear counts/portions like "Salmon Nigiri, 4 pcs", "Miso Soup, 1 bowl", "Carne Asada Tacos, 2 pcs", "Roti / Chapati, 2 pcs", "Dal Tadka, 1 katori").
-Use visual cues and standard global household references when relevant (1 rice bowl ≈ 180–200 g, 1 medium katori ≈ 150 g, 1 phulka/roti ≈ 35 g, 1 taco ≈ 90 g, 1 dumpling/gyoza ≈ 28 g, 1 sushi nigiri ≈ 30 g, 1 croissant ≈ 60 g, 1 falafel ≈ 25 g, and account for realistic cooking oil/butter/ghee/sauces).${context ? ` The user adds: ${JSON.stringify(context)} — trust these details over visual guesses.` :''}
-Return a JSON array of 1 to 10 items, each matching: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Set each item's "name" to a clear dish name with household count/portion, "servingSize" to its estimated weight in grams (or ml for drinks), and "servingUnit" to "g" or "ml". If the photo does not show food, return [].`;
+Use visual cues and standard global household references when relevant (1 rice bowl ≈ 180–200 g, 1 medium katori ≈ 150 g, 1 phulka/roti ≈ 35 g, 1 taco ≈ 90 g, 1 dumpling/gyoza ≈ 28 g, 1 sushi nigiri ≈ 30 g, 1 croissant ≈ 60 g, 1 falafel ≈ 25 g, and account for realistic cooking oil/butter/ghee/sauces). For packaged cans, bottles, or cartons, read the exact printed net volume/weight on the container (for example 355 ml / 12 fl oz, 473 ml / 16 fl oz tallboy, 500 ml, 710 ml, or 740 ml / 25 fl oz) and keep the "name" concise without conflicting sizes.${context ? ` The user adds: ${JSON.stringify(context)} — trust these details over visual guesses.` :''}
+Return a JSON array of 1 to 10 items, each matching: ${AI_FOOD_SCHEMA}. ${AI_UNITS_NOTE} Set each item's "name" to a clear dish or product name, "servingSize" to its estimated weight in grams (or exact printed ml for drinks), and "servingUnit" to "g" or "ml". If the photo does not show food, return [].`;
 const result=await callGemini([{text:prompt},{inline_data:{mime_type:mimeType,data:base64Image}}],{timeoutMs:60000});
 const resObj=result&&typeof result==='object' ? result :null;
 const rawList=Array.isArray(result)
@@ -29651,6 +29671,35 @@ const GLOBAL_PACKAGED_SPECS=[
 [['9352042003831','9352042003855','9352042002773','9352042000359','9352042000281'],'Vegemite Yeast Extract Spread','Vegemite','NA','C',179,25.9,22.8,0.9,8,2.2,0.2,3300,'g',5,'1 tsp (5 g)'],
 [['9310072000282','9310072012599','9310072034140','9310072029979','9310072025155'],"Arnott's Tim Tam Original Biscuits","Arnott's",'NA','S',519,4.7,64.2,26.8,1.8,44.4,15.2,202,'g',37,'2 biscuits (37 g)'],
 [['9300652010374','9300652010794','9414942001123','9414942010750','9300652013337','9300652810257'],'Sanitarium Weet-Bix Cereal','Sanitarium','NA','G',357,12.4,78,1.4,11,3.3,0.3,270,'g',30,'2 biscuits (30 g)'],
+[['0062067376191','0062067423222'],'Busch Ice 6.0 Beer (473 ml Can)','Busch','NA','B',48,0.3,3.5,0,0,0,0,4,'ml',473,'1 can (473 ml)'],
+[['0062067377631'],'Busch Ice 6.0 Beer (740 ml Can)','Busch','NA','B',48,0.3,3.5,0,0,0,0,4,'ml',740,'1 can (740 ml)'],
+[['0062067811371','0062067424786','0062067423253','0018200005732'],'Busch Ice 6.0 Beer (355 ml Can)','Busch','NA','B',48,0.3,3.5,0,0,0,0,4,'ml',355,'1 can (355 ml)'],
+[['0062067317354','0062067380631'],'Busch Ice 5.5 Beer (473 ml Can)','Busch','NA','B',44,0.3,3.3,0,0,0,0,4,'ml',473,'1 can (473 ml)'],
+[['0062067317019'],'Busch Ice 5.5 Beer (341 ml Bottle)','Busch','NA','B',44,0.3,3.3,0,0,0,0,4,'ml',341,'1 bottle (341 ml)'],
+[['0062067318351','0062067380617','0062067318849','0018200000638','0018200005435'],'Busch Lager Beer (473 ml Can)','Busch','NA','B',37,0.3,2.5,0,0,0,0,4,'ml',473,'1 can (473 ml)'],
+[['0062067318702','0018200229824'],'Busch Lager Beer (740 ml Can)','Busch','NA','B',37,0.3,2.5,0,0,0,0,4,'ml',740,'1 can (740 ml)'],
+[['0062067318344','0062067318245','0062067318375','0062067318528','0062067318405','0062067380341','0062067318450','0062067318023','0062067318016','0018200613081'],'Busch Lager Beer (355 ml Can)','Busch','NA','B',37,0.3,2.5,0,0,0,0,4,'ml',355,'1 can (355 ml)'],
+[['0062067508356','0062067380648','0062067424779','0018200004261'],'Busch Light Beer (473 ml Can)','Busch','NA','B',27,0.2,0.9,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0062067508370','0062067422645','0062067508400','0062067508462','0062067508011','0018200008016','0018200179945'],'Busch Light Beer (355 ml Can)','Busch','NA','B',27,0.2,0.9,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
+[['0062067335358','0062067335389','0062067335846'],'Budweiser Lager Beer (473 ml Can)','Budweiser','NA','B',41,0.4,3,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0062067335709'],'Budweiser Lager Beer (740 ml Can)','Budweiser','NA','B',41,0.4,3,0,0,0,0,3,'ml',740,'1 can (740 ml)'],
+[['0062067335341','0062067335372','0062067335402','0062067335464','0062067335297'],'Budweiser Lager Beer (355 ml Can)','Budweiser','NA','B',41,0.4,3,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
+[['0062067381621','0062067381539'],'Budweiser Zero Non-Alcoholic Beer','Budweiser','NA','B',14,0,3.4,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
+[['0062067567353','0062067567384','0062067567841'],'Bud Light Beer (473 ml Can)','Bud Light','NA','B',31,0.3,1.9,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0062067567704'],'Bud Light Beer (740 ml Can)','Bud Light','NA','B',31,0.3,1.9,0,0,0,0,3,'ml',740,'1 can (740 ml)'],
+[['0062067567346','0062067567377','0062067567407','0062067201288'],'Bud Light Beer (355 ml Can)','Bud Light','NA','B',31,0.3,1.9,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
+[['0062067351358','0062067380624','0062067351846'],'Labatt Blue Lager Beer (473 ml Can)','Labatt','NA','B',42,0.3,3.2,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0062067351709'],'Labatt Blue Lager Beer (740 ml Can)','Labatt','NA','B',42,0.3,3.2,0,0,0,0,3,'ml',740,'1 can (740 ml)'],
+[['0062067351372','0062067351402'],'Labatt Blue Lager Beer (355 ml Can)','Labatt','NA','B',42,0.3,3.2,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
+[['0062067547355','0062067547539','0062067547843'],'Michelob Ultra Light Beer (473 ml Can)','Michelob Ultra','NA','B',25,0.2,0.8,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0062067377747','0062067547478','0062067547591','0062067547874'],'Michelob Ultra Light Beer (355 ml Can)','Michelob Ultra','NA','B',25,0.2,0.8,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
+[['0062067382338','0062067382345'],'Corona Extra Lager Beer (473 ml Can)','Corona','NA','B',42,0.3,3.9,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0062067382376','0062067382383','0062067382390','0062067382413','0062067382420'],'Corona Extra Lager Beer (355 ml Bottle/Can)','Corona','NA','B',42,0.3,3.9,0,0,0,0,3,'ml',355,'1 bottle/can (355 ml)'],
+[['0062067382178','0062067382161'],'Stella Artois Lager Beer (473 ml Can)','Stella Artois','EU','B',43,0.3,3.2,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0062067382192','0062067382277','0062067382208','0062067382222'],'Stella Artois Lager Beer (330 ml Bottle/Can)','Stella Artois','EU','B',43,0.3,3.2,0,0,0,0,3,'ml',330,'1 bottle/can (330 ml)'],
+[['0056327183414'],'Coors Light Beer (473 ml Can)','Coors Light','NA','B',29,0.3,1.4,0,0,0,0,3,'ml',473,'1 can (473 ml)'],
+[['0056327183247','0056327004337'],'Coors Light Beer (355 ml Can)','Coors Light','NA','B',29,0.3,1.4,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
+[['0056327072558','0056327005648','0056327018112'],'Molson Canadian Lager Beer (355 ml Can)','Molson','NA','B',41,0.3,3.2,0,0,0,0,3,'ml',355,'1 can (355 ml)'],
 [['5010029000092','5010029000160','5010029000511','0070617490211'],'Weetabix Original Wheat Biscuits','Weetabix','EU','G',362,12,79,2,10,4.2,0.6,112,'g',38,'2 biscuits (38 g)'],
 [['5000157150974','5000157156518','8715700117515','9300657018276','9300657234867','6290090017000','4304612234720'],'Heinz Beanz in Tomato Sauce','Heinz','EU','L',78,4.7,16.2,0.2,3.7,4.3,0.1,240,'g',207,'1/2 can (207 g)'],
 [['5411188123132','5411188130550','5411188141280','4901112100380'],'Alpro Oat Drink','Alpro','EU','B',44,0.3,6.8,1.5,1.4,3.3,0.1,36,'ml',250,'1 glass (250 ml)'],
@@ -30163,7 +30212,7 @@ return{...hit,micros:{...(hit.micros||{})}};
 }
 return null;
 }
-const GLOBAL_PACKAGED_BRAND_TRIGGER_RE=/\b(fairlife|core\s+power|premier\s+protein|oikos|chobani|fage|quest\s+(?:bar|protein|chip|cookie)s?|kirkland|kind\s+(?:bar|nut|dark)s?|rxbar|clif\s+bar|barebells|silk\s+(?:[a-z]+\s+){0,2}(?:almond|oat|soy|coconut|cashew|milk)|oatly|kraft|jif|daves\s+killer|ezekiel|quaker|nature\s+valley|sabra|philadelphia|doritos|presidents\s+choice|nutella|heinz|kelloggs?|corn\s+flakes|coca[\s-]*cola|coke\s+zero|diet\s+coke|pepsi|canada\s+dry|ginger\s+ale|gatorade|monster\s+(?:energy|zero|ultra)|red\s+bull|perrier|san\s+pellegrino|trader\s+joes?|great\s+value|good\s*(?:&|and)\s*gather|365\s+whole\s+foods|no\s+name\s+(?:peanut|apple|butter|sauce)|tim\s+hortons?|timbits|dempsters?|natrel|liberte|tyson|perdue|dannon|activia|tillamook|cabot|sargento|siggis?|bobs?\s+red\s+mill|kodiak\s+cakes?|general\s+mills|cheerios|honey\s+bunches|eggo|thomas\s+(?:english|muffin|bagel)|mission\s+(?:tortilla|flour|corn|wrap|gluten)|banza|progresso|morningstar|gardein|beyond\s+(?:meat|burger|cookout)|impossible\s+(?:foods?|beef|chicken|sausage|burger)|optimum\s+nutrition|muscle\s+milk|built\s+(?:bar|puff)|cheetos|cheez[\s-]*it|goldfish|ritz|triscuit|wheat\s+thins|skinnypop|tostitos|smartfood|blue\s+diamond|skippy|smuckers?|uncrustables|hellmanns?|hidden\s+valley|franks?\s+redhot|sweet\s+baby\s+rays?|califia|celsius|alani\s+nu|poppi|olipop|bodyarmor|annies?\s+(?:white|cheddar|mac)|arnotts?|tim\s+tam|sanitarium|weet[\s-]*bix|weetabix|alpro|arla|kerrygold|babybel|bonne\s+maman|grenade|carb\s+killa|wasa|biscoff|mcvities?|oreo|lindt|toblerone|haribo|goldbears|barilla|pringles|marmite|warburtons?|hovis|kingsmill|soreen|greggs|ginsters|pukka|cathedral\s+city|lurpak|muller|yeo\s+valley|ambrosia|branston|hp\s+(?:fruity|brown|sauce)|bisto|bovril|colmans?|baxters?|batchelors?|sharwoods?|tilda|merchant\s+gourmet|birds\s+eye|quorn|richmond|heck|linda\s+mccartney|john\s+west|itsu|jordans|mr\s+kipling|foxs?|jacobs?|ryvita|nairns?|walkers?|wotsits?|kettle|tyrrells?|kp\s+(?:peanuts?|original|dry|salted)|cadbury|freddo|galaxy|maltesers?|huel|myprotein|graze|nakd|trek|pip\s*(?:&|and)\s*nut|irn[\s-]*bru|ribena|robinsons?|lucozade|innocent|yazoo|frijj|pg\s+tips|tesco|sainsburys?|m\s*&\s*s|marks\s*(?:&|and)\s*spencers?|waitrose|asda|morrisons?|aldi|lidl|jaffa\s+cakes?|hobnobs?|twiglets?|mini\s+cheddars?|french\s+fancies|viennese\s+whirls?|cherry\s+bakewells?|alpen|oat\s+so\s+simple|cup\s+a\s+soup|super\s+noodles|potato\s+waffles?|fish\s+fingers?|nongshim|shin\s+ramy?un|shin\s+ramen|samyang|buldak|nissin|cup\s+noodles?|glico|pocky|yakult|ito\s+en|oi\s+ocha|pocari\s+sweat|kikkoman|kewpie|lee\s+kum\s+kee|s&b|golden\s+curry|lao\s+gan\s+ma|huy\s+fong|sriracha|bibigo|indomie|mi\s+goreng|mama\s+(?:noodles?|ramen|tom\s+yum|shrimp)|milo|chaokoh|aroy[\s-]*d|kecap\s+manis|shan\s+(?:biryani|masala|spice)|rooh\s+afza|hamdard|wai\s+wai|munchee|almarai|puck\s+(?:cream|cheese|spread)|ulker|bimbo|goya|takis|tajin|gamesa|marias|guarana\s+antarctica|jarritos|maseca|harina\s+p\.?a\.?n\.?|grace\s+(?:[a-z0-9%]+\s+){0,3}coconut|nandos?|peri[\s-]*peri|ceres|jungle\s+oats|ouma)\b/i;
+const GLOBAL_PACKAGED_BRAND_TRIGGER_RE=/\b(fairlife|core\s+power|premier\s+protein|oikos|chobani|fage|quest\s+(?:bar|protein|chip|cookie)s?|kirkland|kind\s+(?:bar|nut|dark)s?|rxbar|clif\s+bar|barebells|silk\s+(?:[a-z]+\s+){0,2}(?:almond|oat|soy|coconut|cashew|milk)|oatly|kraft|jif|daves\s+killer|ezekiel|quaker|nature\s+valley|sabra|philadelphia|doritos|presidents\s+choice|nutella|heinz|kelloggs?|corn\s+flakes|coca[\s-]*cola|coke\s+zero|diet\s+coke|pepsi|canada\s+dry|ginger\s+ale|gatorade|monster\s+(?:energy|zero|ultra)|red\s+bull|perrier|san\s+pellegrino|busch|bush\s+(?:beer|ice|light|lager)|budweiser|bud\s+light|labatt|michelob|corona\s+extra|stella\s+artois|coors\s+light|molson|trader\s+joes?|great\s+value|good\s*(?:&|and)\s*gather|365\s+whole\s+foods|no\s+name\s+(?:peanut|apple|butter|sauce)|tim\s+hortons?|timbits|dempsters?|natrel|liberte|tyson|perdue|dannon|activia|tillamook|cabot|sargento|siggis?|bobs?\s+red\s+mill|kodiak\s+cakes?|general\s+mills|cheerios|honey\s+bunches|eggo|thomas\s+(?:english|muffin|bagel)|mission\s+(?:tortilla|flour|corn|wrap|gluten)|banza|progresso|morningstar|gardein|beyond\s+(?:meat|burger|cookout)|impossible\s+(?:foods?|beef|chicken|sausage|burger)|optimum\s+nutrition|muscle\s+milk|built\s+(?:bar|puff)|cheetos|cheez[\s-]*it|goldfish|ritz|triscuit|wheat\s+thins|skinnypop|tostitos|smartfood|blue\s+diamond|skippy|smuckers?|uncrustables|hellmanns?|hidden\s+valley|franks?\s+redhot|sweet\s+baby\s+rays?|califia|celsius|alani\s+nu|poppi|olipop|bodyarmor|annies?\s+(?:white|cheddar|mac)|arnotts?|tim\s+tam|sanitarium|weet[\s-]*bix|weetabix|alpro|arla|kerrygold|babybel|bonne\s+maman|grenade|carb\s+killa|wasa|biscoff|mcvities?|oreo|lindt|toblerone|haribo|goldbears|barilla|pringles|marmite|warburtons?|hovis|kingsmill|soreen|greggs|ginsters|pukka|cathedral\s+city|lurpak|muller|yeo\s+valley|ambrosia|branston|hp\s+(?:fruity|brown|sauce)|bisto|bovril|colmans?|baxters?|batchelors?|sharwoods?|tilda|merchant\s+gourmet|birds\s+eye|quorn|richmond|heck|linda\s+mccartney|john\s+west|itsu|jordans|mr\s+kipling|foxs?|jacobs?|ryvita|nairns?|walkers?|wotsits?|kettle|tyrrells?|kp\s+(?:peanuts?|original|dry|salted)|cadbury|freddo|galaxy|maltesers?|huel|myprotein|graze|nakd|trek|pip\s*(?:&|and)\s*nut|irn[\s-]*bru|ribena|robinsons?|lucozade|innocent|yazoo|frijj|pg\s+tips|tesco|sainsburys?|m\s*&\s*s|marks\s*(?:&|and)\s*spencers?|waitrose|asda|morrisons?|aldi|lidl|jaffa\s+cakes?|hobnobs?|twiglets?|mini\s+cheddars?|french\s+fancies|viennese\s+whirls?|cherry\s+bakewells?|alpen|oat\s+so\s+simple|cup\s+a\s+soup|super\s+noodles|potato\s+waffles?|fish\s+fingers?|nongshim|shin\s+ramy?un|shin\s+ramen|samyang|buldak|nissin|cup\s+noodles?|glico|pocky|yakult|ito\s+en|oi\s+ocha|pocari\s+sweat|kikkoman|kewpie|lee\s+kum\s+kee|s&b|golden\s+curry|lao\s+gan\s+ma|huy\s+fong|sriracha|bibigo|indomie|mi\s+goreng|mama\s+(?:noodles?|ramen|tom\s+yum|shrimp)|milo|chaokoh|aroy[\s-]*d|kecap\s+manis|shan\s+(?:biryani|masala|spice)|rooh\s+afza|hamdard|wai\s+wai|munchee|almarai|puck\s+(?:cream|cheese|spread)|ulker|bimbo|goya|takis|tajin|gamesa|marias|guarana\s+antarctica|jarritos|maseca|harina\s+p\.?a\.?n\.?|grace\s+(?:[a-z0-9%]+\s+){0,3}coconut|nandos?|peri[\s-]*peri|ceres|jungle\s+oats|ouma)\b/i;
 function foldGlobalText(s){
 return s
 .toLowerCase()
@@ -30215,6 +30264,7 @@ let hits=0;
 for (const w of words){
 if (hay.includes(w) ||
 hayCompact.includes(w) ||
+(w==='bush'&&hay.includes('busch')) ||
 (w==='coke'&&hay.includes('coca cola')) ||
 (w==='ramen'&&hay.includes('ramyun')) ||
 (w==='ramyun'&&hay.includes('ramen')) ||
@@ -30225,7 +30275,7 @@ hits++;
 }
 if (hits > 0&&(hits===words.length||hits>=Math.max(1,words.length - 1))){
 const brandMatch=foldGlobalText(food.brand||'');
-const score=hits * 50 + (brandMatch&&words.some(w=>brandMatch.includes(w)||(w==='ms'&&brandMatch==='m&s')) ? 25 :0);
+const score=hits * 50 + (brandMatch&&words.some(w=>brandMatch.includes(w)||(w==='bush'&&brandMatch==='busch')||(w==='ms'&&brandMatch==='m&s')) ? 25 :0);
 scored.push({food,score});
 }
 }
@@ -30369,7 +30419,20 @@ const GLOBAL_NLP_PRODUCT_KEYS=[
 'alani nu',
 'poppi',
 'olipop',
-'bodyarmor'
+'bodyarmor',
+'busch ice',
+'busch light',
+'busch beer',
+'busch',
+'budweiser zero',
+'budweiser',
+'bud light',
+'labatt blue',
+'michelob ultra',
+'corona extra',
+'stella artois',
+'coors light',
+'molson canadian'
 ];
 function getGlobalPackagedFoodsForNlp(text){
 const raw=String(text||'').trim();
@@ -30384,6 +30447,8 @@ const normSpace=normText
 .replace(/[^a-z0-9]+/g,' ')
 .trim();
 const tokens=new Set(normSpace.split(/\s+/).filter(w=>w.length>=2));
+if (tokens.has('bush'))
+tokens.add('busch');
 if (tokens.has('coke')){
 tokens.add('coca');
 tokens.add('cola');
@@ -31657,7 +31722,25 @@ const query=cleaned.length>=3 ? cleaned :rawName;
 const resolvedCode=result.code||code;
 const region=result.food?.region ||
 (isIndianBarcode(resolvedCode) ? 'Indian' :classifyBarcodeRegion(resolvedCode));
-let hits=region ? searchStaplesByCuisine(query,region,3) :[];
+const hasBrandInName=Boolean(brandRaw&&foldGlobalText(rawName).includes(foldGlobalText(brandRaw)));
+const fullBrandQuery=hasBrandInName
+? rawName
+:[brandRaw,rawName].filter(Boolean).join(' ').trim();
+const shortBrandQuery=fullBrandQuery.split(/\s+/).slice(0,2).join(' ').trim();
+let builtinPkgHits=fullBrandQuery
+? searchBuiltinGlobalPackaged(fullBrandQuery,3)
+:[];
+if (!builtinPkgHits.length&&shortBrandQuery&&shortBrandQuery!==fullBrandQuery){
+builtinPkgHits=searchBuiltinGlobalPackaged(shortBrandQuery,3);
+}
+if (!builtinPkgHits.length&&brandRaw){
+builtinPkgHits=searchBuiltinGlobalPackaged(brandRaw,3);
+}
+let hits=builtinPkgHits.length
+? builtinPkgHits
+:region
+? searchStaplesByCuisine(query,region,3)
+:[];
 if (!hits.length&&query!==rawName&&region){
 hits=searchStaplesByCuisine(rawName,region,3);
 }
@@ -41243,7 +41326,7 @@ void startScannerCamera();
 });
 }
 if (typeof window!=='undefined'&&typeof window.addEventListener==='function'){
-window.addEventListener('offline',()=>showToast("You're offline — all 14,500+ built-in USDA & global foods, 1,172 barcodes, search & logging still work offline.",false));
+window.addEventListener('offline',()=>showToast("You're offline — all 14,500+ built-in USDA & global foods, 1,261 barcodes, search & logging still work offline.",false));
 window.addEventListener('online',()=>showToast('Back online.'));
 }
 function applyInitialUI(){

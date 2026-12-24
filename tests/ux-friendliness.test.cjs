@@ -763,7 +763,7 @@ test('v3.50.0 complete iOS 26 Liquid Glass UI & icon system: sculpted glass laun
     assert.match(css, /--lg-ico-sky-bg:/);
     assert.match(css, /--lg-ico-amber-bg:/);
     assert.match(css, /--lg-ico-coral-bg:/);
-    assert.match(css, /\.sheet::before[\s\S]*mask-composite:\s*exclude/);
+    assert.match(css, /\.sheet(?:\.sheet-flex)?::before[\s\S]*mask-composite:\s*exclude/);
     assert.match(css, /#tab-content-dashboard \.card::before/);
     assert.match(css, /#tab-content-progress \.prog-icon::before/);
     assert.match(css, /#modal-settings \.prof-icon::before/);
@@ -1687,5 +1687,63 @@ test('v3.72.0 expanded 124 simple flat vector food icons: all 124 distinct categ
     assert.match(a.document.getElementById('recipe-ing-list').children[0].innerHTML, /data-food-glyph="egg"/, 'Recipe Builder ingredient row shows egg icon');
 });
 
+test('v3.73.0: #modal-food-review/#modal-ai-results/#modal-describe-meal use sticky .sheet-flex, reset scrollTop on open, preserve .select chevrons & match beer icon', () => {
+    const a = app();
+    const repoRoot = path.resolve(__dirname, '..');
+    const shellSrc = fs.readFileSync(path.join(repoRoot, 'src/ui/shell.ts'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(repoRoot, 'styles/app.css'), 'utf8');
 
+    // 1. Food Review, AI Results, and Describe Meal all use .sheet.sheet-flex with pinned top & bottom bars
+    for (const id of ['modal-food-review', 'modal-ai-results', 'modal-describe-meal']) {
+        const idx = shellSrc.indexOf(`id="${id}"`);
+        assert.ok(idx > 0, `Missing #${id} in shell.ts`);
+        const nextComment = shellSrc.indexOf('<!--', idx + 10);
+        const slice = shellSrc.slice(idx, nextComment > idx ? nextComment : idx + 6500);
+        assert.match(slice, /class="sheet sheet-flex/, `#${id} must use .sheet.sheet-flex so header and close button never clip`);
+        assert.match(slice, /class="sheet-sticky-top/, `#${id} must have .sheet-sticky-top`);
+        assert.match(slice, /class="sheet-scroll-body/, `#${id} must have .sheet-scroll-body`);
+        assert.match(slice, /class="sheet-sticky-bottom sheet-actions/, `#${id} must have .sheet-sticky-bottom.sheet-actions`);
+    }
 
+    // 2. .sheet::before inset:0 rim must only apply to non-scrolling .sheet.sheet-flex
+    assert.ok(!/^\.sheet::before\s*\{/m.test(cssSrc), 'Plain scrollable .sheet::before must not draw a border rim across scrolled content');
+    assert.match(cssSrc, /\.sheet\.sheet-flex::before\s*\{/, '.sheet.sheet-flex::before keeps Liquid Glass rim on non-scrolling flex sheets');
+
+    // 3. No CSS rule for .select may overwrite its dropdown chevron via `background:` shorthand
+    const selectBlocks = cssSrc.match(/[^{}]*\.select[^{}]*\{[^}]*\}/g) || [];
+    assert.ok(selectBlocks.length >= 4, 'Expected multiple .select CSS rules');
+    for (const block of selectBlocks) {
+        assert.ok(
+            !/\bbackground\s*:/i.test(block),
+            `CSS block targeting .select must use background-color (not background shorthand) to keep dropdown chevron:\n${block}`
+        );
+    }
+    assert.match(cssSrc, /\.select\s*\{[^}]*background-image:\s*url\("data:image\/svg\+xml/i, 'Base .select must define chevron background-image');
+    assert.match(cssSrc, /:root\[data-theme="dark"\]\s+\.select\s*\{[^}]*background-image:/i, 'Dark theme .select must define high-contrast chevron');
+
+    // 4. showOverlay() resets scrollTop = 0 on .sheet and .sheet-scroll-body
+    const modal = a.document.getElementById('modal-food-review');
+    const fakeSheet = { scrollTop: 140 };
+    const fakeBody = { scrollTop: 220 };
+    modal.querySelector = sel => (sel === '.sheet' ? fakeSheet : sel === '.sheet-scroll-body' ? fakeBody : null);
+    a.run(`showOverlay('modal-food-review')`);
+    assert.equal(fakeSheet.scrollTop, 0, 'showOverlay must reset .sheet scrollTop to 0');
+    assert.equal(fakeBody.scrollTop, 0, 'showOverlay must reset .sheet-scroll-body scrollTop to 0');
+
+    // 5. Busch Ice beer renders beer glyph in #review-icon-badge
+    const busch = {
+        name: 'Busch Ice 6.0 Beer (473 ml Can)',
+        brand: 'Busch',
+        type: 'Beverage',
+        calories: 48,
+        protein: 0.3,
+        carbs: 3.5,
+        fats: 0,
+        servingSize: 100,
+        servingUnit: 'ml',
+        servingQuantity: 473,
+        servingLabel: '1 can (473 ml)'
+    };
+    a.run(`openFoodReview(${JSON.stringify(busch)});`);
+    assert.match(a.document.getElementById('review-icon-badge').innerHTML, /data-food-glyph="beer"/, 'Busch Ice opens with crisp beer glyph');
+});

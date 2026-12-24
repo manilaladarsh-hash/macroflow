@@ -87,11 +87,11 @@ test('UK Encyclopedia: 201 new UK foods (208 British / 255 European / 1,574 tota
     assert.deepEqual(plain(a.run(`rustWasm.foodIcon(${json(buildersTea)})`)), ['fa-mug-hot', 'drink']);
     assert.deepEqual(plain(a.run(`rustWasm.foodIcon(${json(blackcurrantSquash)})`)), ['fa-glass-water', 'drink']);
 
-    // Smart Grocery 0 / 1,574 staples AND 0 / 675 packaged products in "other"
+    // Smart Grocery 0 / 1,574 staples AND 0 / 704 packaged products in "other"
     const otherStaples = wFull.filter(f => a.run(`categorizeGroceryFood(${json(f)})`) === 'other').map(f => f.name);
     assert.deepEqual(otherStaples, [], `Smart Grocery staple "other" tail must be empty: ${otherStaples.join(', ')}`);
     const allPackaged = plain(a.run('getAllBuiltinPackagedFoods()'));
-    assert.equal(allPackaged.length, 675, `Expected 675 total offline packaged products, got ${allPackaged.length}`);
+    assert.equal(allPackaged.length, 704, `Expected 704 total offline packaged products, got ${allPackaged.length}`);
     const otherPackaged = allPackaged.filter(f => a.run(`categorizeGroceryFood(${json(f)})`) === 'other').map(f => f.name);
     assert.deepEqual(otherPackaged, [], `Smart Grocery packaged "other" tail must be empty: ${otherPackaged.join(', ')}`);
 

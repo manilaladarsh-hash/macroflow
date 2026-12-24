@@ -21,7 +21,7 @@ test('Nutrition Audit 1: Automated 100% dataset audit script passes with 0 error
         cwd: ROOT,
         encoding: 'utf8'
     });
-    assert.match(out, /Total Foods Audited:\s+64,647/);
+    assert.match(out, /Total Foods Audited:\s+64,676/);
     assert.match(out, /Foods With Errors:\s+0\b/);
     assert.match(out, /Total Data Errors:\s+0\b/);
     assert.match(out, /Total Warnings:\s+0\b/);

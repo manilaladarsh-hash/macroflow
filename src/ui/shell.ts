@@ -1723,70 +1723,74 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 4. FOOD REVIEW -->
 <div id="modal-food-review" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="review-name">
     <div class="overlay-backdrop" onclick="closeFoodReview()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="review-head">
-            <img id="review-image" class="review-img hidden" alt="">
-            <span id="review-icon-badge" class="review-icon-badge shrink-0" aria-hidden="true"></span>
-            <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap gap-1.5 mb-1.5" id="review-badges"></div>
-                <h3 id="review-name" class="review-name">Food</h3>
-                <p id="review-brand" class="small muted mt-0.5"></p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-                <button type="button" id="review-fav-btn" class="icon-btn result-fav" onclick="toggleReviewFavorite()" aria-label="Pin to Usuals" title="Pin to Usuals">${svgIcon('star')}</button>
-                <button type="button" class="icon-btn" onclick="closeFoodReview()" aria-label="Close">${svgIcon('xmark')}</button>
+    <div class="sheet sheet-flex review-sheet">
+        <div class="sheet-sticky-top review-sticky-top">
+            <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
+            <div class="review-head">
+                <img id="review-image" class="review-img hidden" alt="">
+                <span id="review-icon-badge" class="review-icon-badge shrink-0" aria-hidden="true"></span>
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap gap-1.5 mb-1" id="review-badges"></div>
+                    <h3 id="review-name" class="review-name">Food</h3>
+                    <p id="review-brand" class="small muted mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" id="review-fav-btn" class="icon-btn result-fav" onclick="toggleReviewFavorite()" aria-label="Pin to Usuals" title="Pin to Usuals">${svgIcon('star')}</button>
+                    <button type="button" class="icon-btn sheet-close-pill" onclick="closeFoodReview()" aria-label="Close">${svgIcon('xmark')}</button>
+                </div>
             </div>
         </div>
-        <div class="sheet-body mt-4">
-            <div class="field">
-                <label for="review-amount">How much?</label>
-                <div class="amount-row">
-                    <button type="button" class="stepper" onclick="stepReviewAmount(-1)" aria-label="Less">−</button>
-                    <input id="review-amount" class="input" type="number" inputmode="decimal" min="0" step="any" oninput="renderFoodReview()">
-                    <select id="review-unit" class="select" onchange="onReviewUnitChange()" aria-label="Unit"></select>
-                    <button type="button" class="stepper" onclick="stepReviewAmount(1)" aria-label="More">+</button>
+        <div class="sheet-scroll-body review-scroll-body">
+            <div class="sheet-body">
+                <div class="field">
+                    <label for="review-amount">How much?</label>
+                    <div class="amount-row">
+                        <button type="button" class="stepper" onclick="stepReviewAmount(-1)" aria-label="Less">−</button>
+                        <input id="review-amount" class="input" type="number" inputmode="decimal" min="0" step="any" oninput="renderFoodReview()">
+                        <select id="review-unit" class="select" onchange="onReviewUnitChange()" aria-label="Unit"></select>
+                        <button type="button" class="stepper" onclick="stepReviewAmount(1)" aria-label="More">+</button>
+                    </div>
+                    <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
+                    <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
+                    <p id="review-amount-hint" class="tiny faint"></p>
                 </div>
-                <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
-                <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
-                <p id="review-amount-hint" class="tiny faint"></p>
-            </div>
-            <div>
-                <div class="nutri-summary">
-                    <div class="nutri kcal"><b id="review-kcal">0</b><span>kcal</span></div>
-                    <div class="nutri"><b id="review-protein">0</b><span>protein g</span></div>
-                    <div class="nutri"><b id="review-carbs">0</b><span>carbs g</span></div>
-                    <div class="nutri"><b id="review-fats">0</b><span>fat g</span></div>
+                <div>
+                    <div class="nutri-summary">
+                        <div class="nutri kcal"><b id="review-kcal">0</b><span>kcal</span></div>
+                        <div class="nutri"><b id="review-protein">0</b><span>protein g</span></div>
+                        <div class="nutri"><b id="review-carbs">0</b><span>carbs g</span></div>
+                        <div class="nutri"><b id="review-fats">0</b><span>fat g</span></div>
+                    </div>
+                    <div class="nutri-sub-row">
+                        <span>Fiber <b id="review-fiber">0</b>g</span>
+                        <span>Sugar <b id="review-sugar">0</b>g</span>
+                        <span>Sat fat <b id="review-satfat">0</b>g</span>
+                    </div>
                 </div>
-                <div class="nutri-sub-row">
-                    <span>Fiber <b id="review-fiber">0</b>g</span>
-                    <span>Sugar <b id="review-sugar">0</b>g</span>
-                    <span>Sat fat <b id="review-satfat">0</b>g</span>
+                <div id="review-day-impact" class="review-day-impact hidden" aria-live="polite"></div>
+                <div id="review-note" class="note hidden"></div>
+                <div class="seg" id="review-meal-seg" role="group" aria-label="Meal">
+                    <button type="button" data-meal="breakfast" onclick="setReviewMeal('breakfast')">Breakfast</button>
+                    <button type="button" data-meal="lunch" onclick="setReviewMeal('lunch')">Lunch</button>
+                    <button type="button" data-meal="dinner" onclick="setReviewMeal('dinner')">Dinner</button>
+                    <button type="button" data-meal="snacks" onclick="setReviewMeal('snacks')">Snacks</button>
                 </div>
-            </div>
-            <div id="review-day-impact" class="review-day-impact hidden" aria-live="polite"></div>
-            <div id="review-note" class="note hidden"></div>
-            <div class="seg" id="review-meal-seg" role="group" aria-label="Meal">
-                <button type="button" data-meal="breakfast" onclick="setReviewMeal('breakfast')">Breakfast</button>
-                <button type="button" data-meal="lunch" onclick="setReviewMeal('lunch')">Lunch</button>
-                <button type="button" data-meal="dinner" onclick="setReviewMeal('dinner')">Dinner</button>
-                <button type="button" data-meal="snacks" onclick="setReviewMeal('snacks')">Snacks</button>
-            </div>
-            <div class="review-repeat-row">
-                <label class="check" style="min-height:32px;flex:1">
-                    <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
-                    <span>Repeat automatically</span>
-                </label>
-                <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
-                    <option value="daily">Every day</option>
-                    <option value="weekdays">Weekdays</option>
-                    <option value="weekends">Weekends</option>
-                    <option value="training">Training days</option>
-                    <option value="rest">Rest days</option>
-                </select>
+                <div class="review-repeat-row">
+                    <label class="check" style="min-height:32px;flex:1">
+                        <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
+                        <span>Repeat automatically</span>
+                    </label>
+                    <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
+                        <option value="daily">Every day</option>
+                        <option value="weekdays">Weekdays</option>
+                        <option value="weekends">Weekends</option>
+                        <option value="training">Training days</option>
+                        <option value="rest">Rest days</option>
+                    </select>
+                </div>
             </div>
         </div>
-        <div class="sheet-actions">
+        <div class="sheet-sticky-bottom sheet-actions review-sticky-bottom">
             <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto">${svgIcon('list')}<span>Label</span></button>
             <button type="button" id="review-add-btn" class="btn btn-primary" onclick="confirmFoodReview()">${svgIcon('plus')}<span id="review-add-label">Add</span></button>
         </div>
@@ -1796,16 +1800,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 5. AI RESULTS -->
 <div id="modal-ai-results" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ai-results-title">
     <div class="overlay-backdrop" onclick="closeAiResults()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="ai-results-title">Review AI estimate</h3><p>Untick anything that's wrong. Tap an item to adjust it.</p></div>
-            <button type="button" class="icon-btn" onclick="closeAiResults()" aria-label="Close">${svgIcon('xmark')}</button>
+    <div class="sheet sheet-flex">
+        <div class="sheet-sticky-top">
+            <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
+            <div class="sheet-head">
+                <div><h3 id="ai-results-title">Review AI estimate</h3><p>Untick anything that's wrong. Tap an item to adjust it.</p></div>
+                <button type="button" class="icon-btn sheet-close-pill" onclick="closeAiResults()" aria-label="Close">${svgIcon('xmark')}</button>
+            </div>
         </div>
-        <div class="note ai">${svgIcon('circle-info')}<span>These are AI estimates, not measured values. Check portions before logging.</span></div>
-        <div id="ai-results-list" class="mt-3"></div>
-        <p class="small muted mt-3 text-right" id="ai-results-total"></p>
-        <div class="sheet-actions">
+        <div class="sheet-scroll-body">
+            <div class="note ai">${svgIcon('circle-info')}<span>These are AI estimates, not measured values. Check portions before logging.</span></div>
+            <div id="ai-results-list" class="mt-3"></div>
+            <p class="small muted mt-3 text-right" id="ai-results-total"></p>
+        </div>
+        <div class="sheet-sticky-bottom sheet-actions">
             <button type="button" class="btn btn-ghost" onclick="closeAiResults()">Cancel</button>
             <button type="button" class="btn btn-primary" id="ai-results-log-btn" onclick="logAiResults()">Log selected</button>
         </div>
@@ -1815,38 +1823,42 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 6. DESCRIBE MEAL (OFFLINE NLP + OPTIONAL GEMINI AI) -->
 <div id="modal-describe-meal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="describe-title">
     <div class="overlay-backdrop" onclick="closeDescribeModal()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="describe-title">Describe your meal</h3><p id="describe-subtitle">Type or speak what you ate — parses instantly offline from built-in foods.</p></div>
-            <button type="button" class="icon-btn" onclick="closeDescribeModal()" aria-label="Close">${svgIcon('xmark')}</button>
-        </div>
-        <div class="sheet-body">
-            <div class="seg" id="describe-meal-seg" role="group" aria-label="Meal">
-                <button type="button" data-meal="breakfast" onclick="setDescribeMeal('breakfast')">Breakfast</button>
-                <button type="button" data-meal="lunch" onclick="setDescribeMeal('lunch')">Lunch</button>
-                <button type="button" data-meal="dinner" onclick="setDescribeMeal('dinner')">Dinner</button>
-                <button type="button" data-meal="snacks" onclick="setDescribeMeal('snacks')">Snacks</button>
+    <div class="sheet sheet-flex">
+        <div class="sheet-sticky-top">
+            <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
+            <div class="sheet-head">
+                <div><h3 id="describe-title">Describe your meal</h3><p id="describe-subtitle">Type or speak what you ate — parses instantly offline from built-in foods.</p></div>
+                <button type="button" class="icon-btn sheet-close-pill" onclick="closeDescribeModal()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
-            <div class="field">
-                <div class="flex justify-between items-center">
-                    <label for="describe-meal-textarea">What did you eat?</label>
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="describe-voice-btn" class="voice-btn chip" onclick="toggleVoiceMealLogging('describe')" aria-pressed="false">${svgIcon('microphone')}<span>Speak</span></button>
-                        <span class="tiny faint" id="describe-char-count">0/500</span>
+        </div>
+        <div class="sheet-scroll-body">
+            <div class="sheet-body">
+                <div class="seg" id="describe-meal-seg" role="group" aria-label="Meal">
+                    <button type="button" data-meal="breakfast" onclick="setDescribeMeal('breakfast')">Breakfast</button>
+                    <button type="button" data-meal="lunch" onclick="setDescribeMeal('lunch')">Lunch</button>
+                    <button type="button" data-meal="dinner" onclick="setDescribeMeal('dinner')">Dinner</button>
+                    <button type="button" data-meal="snacks" onclick="setDescribeMeal('snacks')">Snacks</button>
+                </div>
+                <div class="field">
+                    <div class="flex justify-between items-center">
+                        <label for="describe-meal-textarea">What did you eat?</label>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="describe-voice-btn" class="voice-btn chip" onclick="toggleVoiceMealLogging('describe')" aria-pressed="false">${svgIcon('microphone')}<span>Speak</span></button>
+                            <span class="tiny faint" id="describe-char-count">0/500</span>
+                        </div>
+                    </div>
+                    <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 idlis, 1 bowl sambar" class="textarea"></textarea>
+                    <div class="describe-examples" aria-label="Example meals">
+                        <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
+                        <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
+                        <button type="button" class="chip" onclick="fillDescribeExample('180g salmon, 200g sweet potato, 100g avocado')">Salmon dinner</button>
+                        <button type="button" class="chip" onclick="fillDescribeExample('2 rotis, 1 katori dal tadka, 100g paneer')">Indian thali</button>
                     </div>
                 </div>
-                <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 idlis, 1 bowl sambar" class="textarea"></textarea>
-                <div class="describe-examples" aria-label="Example meals">
-                    <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
-                    <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
-                    <button type="button" class="chip" onclick="fillDescribeExample('180g salmon, 200g sweet potato, 100g avocado')">Salmon dinner</button>
-                    <button type="button" class="chip" onclick="fillDescribeExample('2 rotis, 1 katori dal tadka, 100g paneer')">Indian thali</button>
-                </div>
+                <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>
             </div>
-            <div id="describe-offline-preview" class="describe-preview hidden" aria-live="polite"></div>
         </div>
-        <div class="sheet-actions">
+        <div class="sheet-sticky-bottom sheet-actions">
             <button type="button" class="btn btn-soft ai-key-only" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
             <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span id="describe-offline-label">Log parsed meal</span></button>
         </div>
@@ -3678,6 +3690,12 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
     }
 
     el.classList.remove('hidden');
+    if (typeof el.querySelector === 'function') {
+        const sheetEl = el.querySelector('.sheet') as HTMLElement | null;
+        if (sheetEl && typeof sheetEl.scrollTop === 'number') sheetEl.scrollTop = 0;
+        const scrollBodyEl = el.querySelector('.sheet-scroll-body') as HTMLElement | null;
+        if (scrollBodyEl && typeof scrollBodyEl.scrollTop === 'number') scrollBodyEl.scrollTop = 0;
+    }
     if (id !== 'modal-scanner' && overlayStack.includes('modal-scanner')) {
         el.classList.add('over-scanner');
     }

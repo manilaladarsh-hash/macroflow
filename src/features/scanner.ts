@@ -617,6 +617,36 @@ const GLOBAL_PACKAGED_SPECS: readonly GlobalPackagedSpec[] = [
     [['9352042003831', '9352042003855', '9352042002773', '9352042000359', '9352042000281'], 'Vegemite Yeast Extract Spread', 'Vegemite', 'NA', 'C', 179, 25.9, 22.8, 0.9, 8, 2.2, 0.2, 3300, 'g', 5, '1 tsp (5 g)'],
     [['9310072000282', '9310072012599', '9310072034140', '9310072029979', '9310072025155'], "Arnott's Tim Tam Original Biscuits", "Arnott's", 'NA', 'S', 519, 4.7, 64.2, 26.8, 1.8, 44.4, 15.2, 202, 'g', 37, '2 biscuits (37 g)'],
     [['9300652010374', '9300652010794', '9414942001123', '9414942010750', '9300652013337', '9300652810257'], 'Sanitarium Weet-Bix Cereal', 'Sanitarium', 'NA', 'G', 357, 12.4, 78, 1.4, 11, 3.3, 0.3, 270, 'g', 30, '2 biscuits (30 g)'],
+    // Canadian & US Beers (Official Labatt / Anheuser-Busch / Molson Coors brewery nutrition & retail UPCs)
+    [['0062067376191', '0062067423222'], 'Busch Ice 6.0 Beer (473 ml Can)', 'Busch', 'NA', 'B', 48, 0.3, 3.5, 0, 0, 0, 0, 4, 'ml', 473, '1 can (473 ml)'],
+    [['0062067377631'], 'Busch Ice 6.0 Beer (740 ml Can)', 'Busch', 'NA', 'B', 48, 0.3, 3.5, 0, 0, 0, 0, 4, 'ml', 740, '1 can (740 ml)'],
+    [['0062067811371', '0062067424786', '0062067423253', '0018200005732'], 'Busch Ice 6.0 Beer (355 ml Can)', 'Busch', 'NA', 'B', 48, 0.3, 3.5, 0, 0, 0, 0, 4, 'ml', 355, '1 can (355 ml)'],
+    [['0062067317354', '0062067380631'], 'Busch Ice 5.5 Beer (473 ml Can)', 'Busch', 'NA', 'B', 44, 0.3, 3.3, 0, 0, 0, 0, 4, 'ml', 473, '1 can (473 ml)'],
+    [['0062067317019'], 'Busch Ice 5.5 Beer (341 ml Bottle)', 'Busch', 'NA', 'B', 44, 0.3, 3.3, 0, 0, 0, 0, 4, 'ml', 341, '1 bottle (341 ml)'],
+    [['0062067318351', '0062067380617', '0062067318849', '0018200000638', '0018200005435'], 'Busch Lager Beer (473 ml Can)', 'Busch', 'NA', 'B', 37, 0.3, 2.5, 0, 0, 0, 0, 4, 'ml', 473, '1 can (473 ml)'],
+    [['0062067318702', '0018200229824'], 'Busch Lager Beer (740 ml Can)', 'Busch', 'NA', 'B', 37, 0.3, 2.5, 0, 0, 0, 0, 4, 'ml', 740, '1 can (740 ml)'],
+    [['0062067318344', '0062067318245', '0062067318375', '0062067318528', '0062067318405', '0062067380341', '0062067318450', '0062067318023', '0062067318016', '0018200613081'], 'Busch Lager Beer (355 ml Can)', 'Busch', 'NA', 'B', 37, 0.3, 2.5, 0, 0, 0, 0, 4, 'ml', 355, '1 can (355 ml)'],
+    [['0062067508356', '0062067380648', '0062067424779', '0018200004261'], 'Busch Light Beer (473 ml Can)', 'Busch', 'NA', 'B', 27, 0.2, 0.9, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0062067508370', '0062067422645', '0062067508400', '0062067508462', '0062067508011', '0018200008016', '0018200179945'], 'Busch Light Beer (355 ml Can)', 'Busch', 'NA', 'B', 27, 0.2, 0.9, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
+    [['0062067335358', '0062067335389', '0062067335846'], 'Budweiser Lager Beer (473 ml Can)', 'Budweiser', 'NA', 'B', 41, 0.4, 3, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0062067335709'], 'Budweiser Lager Beer (740 ml Can)', 'Budweiser', 'NA', 'B', 41, 0.4, 3, 0, 0, 0, 0, 3, 'ml', 740, '1 can (740 ml)'],
+    [['0062067335341', '0062067335372', '0062067335402', '0062067335464', '0062067335297'], 'Budweiser Lager Beer (355 ml Can)', 'Budweiser', 'NA', 'B', 41, 0.4, 3, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
+    [['0062067381621', '0062067381539'], 'Budweiser Zero Non-Alcoholic Beer', 'Budweiser', 'NA', 'B', 14, 0, 3.4, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
+    [['0062067567353', '0062067567384', '0062067567841'], 'Bud Light Beer (473 ml Can)', 'Bud Light', 'NA', 'B', 31, 0.3, 1.9, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0062067567704'], 'Bud Light Beer (740 ml Can)', 'Bud Light', 'NA', 'B', 31, 0.3, 1.9, 0, 0, 0, 0, 3, 'ml', 740, '1 can (740 ml)'],
+    [['0062067567346', '0062067567377', '0062067567407', '0062067201288'], 'Bud Light Beer (355 ml Can)', 'Bud Light', 'NA', 'B', 31, 0.3, 1.9, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
+    [['0062067351358', '0062067380624', '0062067351846'], 'Labatt Blue Lager Beer (473 ml Can)', 'Labatt', 'NA', 'B', 42, 0.3, 3.2, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0062067351709'], 'Labatt Blue Lager Beer (740 ml Can)', 'Labatt', 'NA', 'B', 42, 0.3, 3.2, 0, 0, 0, 0, 3, 'ml', 740, '1 can (740 ml)'],
+    [['0062067351372', '0062067351402'], 'Labatt Blue Lager Beer (355 ml Can)', 'Labatt', 'NA', 'B', 42, 0.3, 3.2, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
+    [['0062067547355', '0062067547539', '0062067547843'], 'Michelob Ultra Light Beer (473 ml Can)', 'Michelob Ultra', 'NA', 'B', 25, 0.2, 0.8, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0062067377747', '0062067547478', '0062067547591', '0062067547874'], 'Michelob Ultra Light Beer (355 ml Can)', 'Michelob Ultra', 'NA', 'B', 25, 0.2, 0.8, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
+    [['0062067382338', '0062067382345'], 'Corona Extra Lager Beer (473 ml Can)', 'Corona', 'NA', 'B', 42, 0.3, 3.9, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0062067382376', '0062067382383', '0062067382390', '0062067382413', '0062067382420'], 'Corona Extra Lager Beer (355 ml Bottle/Can)', 'Corona', 'NA', 'B', 42, 0.3, 3.9, 0, 0, 0, 0, 3, 'ml', 355, '1 bottle/can (355 ml)'],
+    [['0062067382178', '0062067382161'], 'Stella Artois Lager Beer (473 ml Can)', 'Stella Artois', 'EU', 'B', 43, 0.3, 3.2, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0062067382192', '0062067382277', '0062067382208', '0062067382222'], 'Stella Artois Lager Beer (330 ml Bottle/Can)', 'Stella Artois', 'EU', 'B', 43, 0.3, 3.2, 0, 0, 0, 0, 3, 'ml', 330, '1 bottle/can (330 ml)'],
+    [['0056327183414'], 'Coors Light Beer (473 ml Can)', 'Coors Light', 'NA', 'B', 29, 0.3, 1.4, 0, 0, 0, 0, 3, 'ml', 473, '1 can (473 ml)'],
+    [['0056327183247', '0056327004337'], 'Coors Light Beer (355 ml Can)', 'Coors Light', 'NA', 'B', 29, 0.3, 1.4, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
+    [['0056327072558', '0056327005648', '0056327018112'], 'Molson Canadian Lager Beer (355 ml Can)', 'Molson', 'NA', 'B', 41, 0.3, 3.2, 0, 0, 0, 0, 3, 'ml', 355, '1 can (355 ml)'],
 
     // UK & Europe
     [['5010029000092', '5010029000160', '5010029000511', '0070617490211'], 'Weetabix Original Wheat Biscuits', 'Weetabix', 'EU', 'G', 362, 12, 79, 2, 10, 4.2, 0.6, 112, 'g', 38, '2 biscuits (38 g)'],
@@ -1153,7 +1183,7 @@ function lookupBuiltinGlobalBarcode(candidates: string[]): FoodItem | null {
 }
 
 const GLOBAL_PACKAGED_BRAND_TRIGGER_RE =
-    /\b(fairlife|core\s+power|premier\s+protein|oikos|chobani|fage|quest\s+(?:bar|protein|chip|cookie)s?|kirkland|kind\s+(?:bar|nut|dark)s?|rxbar|clif\s+bar|barebells|silk\s+(?:[a-z]+\s+){0,2}(?:almond|oat|soy|coconut|cashew|milk)|oatly|kraft|jif|daves\s+killer|ezekiel|quaker|nature\s+valley|sabra|philadelphia|doritos|presidents\s+choice|nutella|heinz|kelloggs?|corn\s+flakes|coca[\s-]*cola|coke\s+zero|diet\s+coke|pepsi|canada\s+dry|ginger\s+ale|gatorade|monster\s+(?:energy|zero|ultra)|red\s+bull|perrier|san\s+pellegrino|trader\s+joes?|great\s+value|good\s*(?:&|and)\s*gather|365\s+whole\s+foods|no\s+name\s+(?:peanut|apple|butter|sauce)|tim\s+hortons?|timbits|dempsters?|natrel|liberte|tyson|perdue|dannon|activia|tillamook|cabot|sargento|siggis?|bobs?\s+red\s+mill|kodiak\s+cakes?|general\s+mills|cheerios|honey\s+bunches|eggo|thomas\s+(?:english|muffin|bagel)|mission\s+(?:tortilla|flour|corn|wrap|gluten)|banza|progresso|morningstar|gardein|beyond\s+(?:meat|burger|cookout)|impossible\s+(?:foods?|beef|chicken|sausage|burger)|optimum\s+nutrition|muscle\s+milk|built\s+(?:bar|puff)|cheetos|cheez[\s-]*it|goldfish|ritz|triscuit|wheat\s+thins|skinnypop|tostitos|smartfood|blue\s+diamond|skippy|smuckers?|uncrustables|hellmanns?|hidden\s+valley|franks?\s+redhot|sweet\s+baby\s+rays?|califia|celsius|alani\s+nu|poppi|olipop|bodyarmor|annies?\s+(?:white|cheddar|mac)|arnotts?|tim\s+tam|sanitarium|weet[\s-]*bix|weetabix|alpro|arla|kerrygold|babybel|bonne\s+maman|grenade|carb\s+killa|wasa|biscoff|mcvities?|oreo|lindt|toblerone|haribo|goldbears|barilla|pringles|marmite|warburtons?|hovis|kingsmill|soreen|greggs|ginsters|pukka|cathedral\s+city|lurpak|muller|yeo\s+valley|ambrosia|branston|hp\s+(?:fruity|brown|sauce)|bisto|bovril|colmans?|baxters?|batchelors?|sharwoods?|tilda|merchant\s+gourmet|birds\s+eye|quorn|richmond|heck|linda\s+mccartney|john\s+west|itsu|jordans|mr\s+kipling|foxs?|jacobs?|ryvita|nairns?|walkers?|wotsits?|kettle|tyrrells?|kp\s+(?:peanuts?|original|dry|salted)|cadbury|freddo|galaxy|maltesers?|huel|myprotein|graze|nakd|trek|pip\s*(?:&|and)\s*nut|irn[\s-]*bru|ribena|robinsons?|lucozade|innocent|yazoo|frijj|pg\s+tips|tesco|sainsburys?|m\s*&\s*s|marks\s*(?:&|and)\s*spencers?|waitrose|asda|morrisons?|aldi|lidl|jaffa\s+cakes?|hobnobs?|twiglets?|mini\s+cheddars?|french\s+fancies|viennese\s+whirls?|cherry\s+bakewells?|alpen|oat\s+so\s+simple|cup\s+a\s+soup|super\s+noodles|potato\s+waffles?|fish\s+fingers?|nongshim|shin\s+ramy?un|shin\s+ramen|samyang|buldak|nissin|cup\s+noodles?|glico|pocky|yakult|ito\s+en|oi\s+ocha|pocari\s+sweat|kikkoman|kewpie|lee\s+kum\s+kee|s&b|golden\s+curry|lao\s+gan\s+ma|huy\s+fong|sriracha|bibigo|indomie|mi\s+goreng|mama\s+(?:noodles?|ramen|tom\s+yum|shrimp)|milo|chaokoh|aroy[\s-]*d|kecap\s+manis|shan\s+(?:biryani|masala|spice)|rooh\s+afza|hamdard|wai\s+wai|munchee|almarai|puck\s+(?:cream|cheese|spread)|ulker|bimbo|goya|takis|tajin|gamesa|marias|guarana\s+antarctica|jarritos|maseca|harina\s+p\.?a\.?n\.?|grace\s+(?:[a-z0-9%]+\s+){0,3}coconut|nandos?|peri[\s-]*peri|ceres|jungle\s+oats|ouma)\b/i;
+    /\b(fairlife|core\s+power|premier\s+protein|oikos|chobani|fage|quest\s+(?:bar|protein|chip|cookie)s?|kirkland|kind\s+(?:bar|nut|dark)s?|rxbar|clif\s+bar|barebells|silk\s+(?:[a-z]+\s+){0,2}(?:almond|oat|soy|coconut|cashew|milk)|oatly|kraft|jif|daves\s+killer|ezekiel|quaker|nature\s+valley|sabra|philadelphia|doritos|presidents\s+choice|nutella|heinz|kelloggs?|corn\s+flakes|coca[\s-]*cola|coke\s+zero|diet\s+coke|pepsi|canada\s+dry|ginger\s+ale|gatorade|monster\s+(?:energy|zero|ultra)|red\s+bull|perrier|san\s+pellegrino|busch|bush\s+(?:beer|ice|light|lager)|budweiser|bud\s+light|labatt|michelob|corona\s+extra|stella\s+artois|coors\s+light|molson|trader\s+joes?|great\s+value|good\s*(?:&|and)\s*gather|365\s+whole\s+foods|no\s+name\s+(?:peanut|apple|butter|sauce)|tim\s+hortons?|timbits|dempsters?|natrel|liberte|tyson|perdue|dannon|activia|tillamook|cabot|sargento|siggis?|bobs?\s+red\s+mill|kodiak\s+cakes?|general\s+mills|cheerios|honey\s+bunches|eggo|thomas\s+(?:english|muffin|bagel)|mission\s+(?:tortilla|flour|corn|wrap|gluten)|banza|progresso|morningstar|gardein|beyond\s+(?:meat|burger|cookout)|impossible\s+(?:foods?|beef|chicken|sausage|burger)|optimum\s+nutrition|muscle\s+milk|built\s+(?:bar|puff)|cheetos|cheez[\s-]*it|goldfish|ritz|triscuit|wheat\s+thins|skinnypop|tostitos|smartfood|blue\s+diamond|skippy|smuckers?|uncrustables|hellmanns?|hidden\s+valley|franks?\s+redhot|sweet\s+baby\s+rays?|califia|celsius|alani\s+nu|poppi|olipop|bodyarmor|annies?\s+(?:white|cheddar|mac)|arnotts?|tim\s+tam|sanitarium|weet[\s-]*bix|weetabix|alpro|arla|kerrygold|babybel|bonne\s+maman|grenade|carb\s+killa|wasa|biscoff|mcvities?|oreo|lindt|toblerone|haribo|goldbears|barilla|pringles|marmite|warburtons?|hovis|kingsmill|soreen|greggs|ginsters|pukka|cathedral\s+city|lurpak|muller|yeo\s+valley|ambrosia|branston|hp\s+(?:fruity|brown|sauce)|bisto|bovril|colmans?|baxters?|batchelors?|sharwoods?|tilda|merchant\s+gourmet|birds\s+eye|quorn|richmond|heck|linda\s+mccartney|john\s+west|itsu|jordans|mr\s+kipling|foxs?|jacobs?|ryvita|nairns?|walkers?|wotsits?|kettle|tyrrells?|kp\s+(?:peanuts?|original|dry|salted)|cadbury|freddo|galaxy|maltesers?|huel|myprotein|graze|nakd|trek|pip\s*(?:&|and)\s*nut|irn[\s-]*bru|ribena|robinsons?|lucozade|innocent|yazoo|frijj|pg\s+tips|tesco|sainsburys?|m\s*&\s*s|marks\s*(?:&|and)\s*spencers?|waitrose|asda|morrisons?|aldi|lidl|jaffa\s+cakes?|hobnobs?|twiglets?|mini\s+cheddars?|french\s+fancies|viennese\s+whirls?|cherry\s+bakewells?|alpen|oat\s+so\s+simple|cup\s+a\s+soup|super\s+noodles|potato\s+waffles?|fish\s+fingers?|nongshim|shin\s+ramy?un|shin\s+ramen|samyang|buldak|nissin|cup\s+noodles?|glico|pocky|yakult|ito\s+en|oi\s+ocha|pocari\s+sweat|kikkoman|kewpie|lee\s+kum\s+kee|s&b|golden\s+curry|lao\s+gan\s+ma|huy\s+fong|sriracha|bibigo|indomie|mi\s+goreng|mama\s+(?:noodles?|ramen|tom\s+yum|shrimp)|milo|chaokoh|aroy[\s-]*d|kecap\s+manis|shan\s+(?:biryani|masala|spice)|rooh\s+afza|hamdard|wai\s+wai|munchee|almarai|puck\s+(?:cream|cheese|spread)|ulker|bimbo|goya|takis|tajin|gamesa|marias|guarana\s+antarctica|jarritos|maseca|harina\s+p\.?a\.?n\.?|grace\s+(?:[a-z0-9%]+\s+){0,3}coconut|nandos?|peri[\s-]*peri|ceres|jungle\s+oats|ouma)\b/i;
 
 function foldGlobalText(s: string): string {
     return s
@@ -1209,6 +1239,7 @@ function searchBuiltinGlobalPackaged(
             if (
                 hay.includes(w) ||
                 hayCompact.includes(w) ||
+                (w === 'bush' && hay.includes('busch')) ||
                 (w === 'coke' && hay.includes('coca cola')) ||
                 (w === 'ramen' && hay.includes('ramyun')) ||
                 (w === 'ramyun' && hay.includes('ramen')) ||
@@ -1220,7 +1251,7 @@ function searchBuiltinGlobalPackaged(
         }
         if (hits > 0 && (hits === words.length || hits >= Math.max(1, words.length - 1))) {
             const brandMatch = foldGlobalText(food.brand || '');
-            const score = hits * 50 + (brandMatch && words.some(w => brandMatch.includes(w) || (w === 'ms' && brandMatch === 'm&s')) ? 25 : 0);
+            const score = hits * 50 + (brandMatch && words.some(w => brandMatch.includes(w) || (w === 'bush' && brandMatch === 'busch') || (w === 'ms' && brandMatch === 'm&s')) ? 25 : 0);
             scored.push({ food, score });
         }
     }
@@ -1365,7 +1396,20 @@ const GLOBAL_NLP_PRODUCT_KEYS: readonly string[] = [
     'alani nu',
     'poppi',
     'olipop',
-    'bodyarmor'
+    'bodyarmor',
+    'busch ice',
+    'busch light',
+    'busch beer',
+    'busch',
+    'budweiser zero',
+    'budweiser',
+    'bud light',
+    'labatt blue',
+    'michelob ultra',
+    'corona extra',
+    'stella artois',
+    'coors light',
+    'molson canadian'
 ];
 
 function getGlobalPackagedFoodsForNlp(text: string): FoodItem[] {
@@ -1380,6 +1424,7 @@ function getGlobalPackagedFoodsForNlp(text: string): FoodItem[] {
         .replace(/[^a-z0-9]+/g, ' ')
         .trim();
     const tokens = new Set(normSpace.split(/\s+/).filter(w => w.length >= 2));
+    if (tokens.has('bush')) tokens.add('busch');
     if (tokens.has('coke')) { tokens.add('coca'); tokens.add('cola'); }
     if (tokens.has('ramen')) tokens.add('ramyun');
     if (tokens.has('kellogg')) tokens.add('kelloggs');
@@ -2777,7 +2822,27 @@ function findClosestMatchesForMiss(
     const region: string =
         result.food?.region ||
         (isIndianBarcode(resolvedCode) ? 'Indian' : classifyBarcodeRegion(resolvedCode));
-    let hits: FoodItem[] = region ? searchStaplesByCuisine(query, region, 3) : [];
+    const hasBrandInName: boolean = Boolean(
+        brandRaw && foldGlobalText(rawName).includes(foldGlobalText(brandRaw))
+    );
+    const fullBrandQuery: string = hasBrandInName
+        ? rawName
+        : [brandRaw, rawName].filter(Boolean).join(' ').trim();
+    const shortBrandQuery: string = fullBrandQuery.split(/\s+/).slice(0, 2).join(' ').trim();
+    let builtinPkgHits: FoodItem[] = fullBrandQuery
+        ? searchBuiltinGlobalPackaged(fullBrandQuery, 3)
+        : [];
+    if (!builtinPkgHits.length && shortBrandQuery && shortBrandQuery !== fullBrandQuery) {
+        builtinPkgHits = searchBuiltinGlobalPackaged(shortBrandQuery, 3);
+    }
+    if (!builtinPkgHits.length && brandRaw) {
+        builtinPkgHits = searchBuiltinGlobalPackaged(brandRaw, 3);
+    }
+    let hits: FoodItem[] = builtinPkgHits.length
+        ? builtinPkgHits
+        : region
+          ? searchStaplesByCuisine(query, region, 3)
+          : [];
     if (!hits.length && query !== rawName && region) {
         hits = searchStaplesByCuisine(rawName, region, 3);
     }

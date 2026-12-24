@@ -74,11 +74,11 @@ test('USDA Core Staples: 111 official USDA staples (1,574 total) with 100% WASM 
         );
     }
 
-    // Smart Grocery 0 / 1,574 staples AND 0 / 675 packaged products in "other"
+    // Smart Grocery 0 / 1,574 staples AND 0 / 704 packaged products in "other"
     const otherStaples = wFull.filter(f => a.run(`categorizeGroceryFood(${json(f)})`) === 'other').map(f => f.name);
     assert.deepEqual(otherStaples, [], `Smart Grocery staple "other" tail must be empty: ${otherStaples.join(', ')}`);
     const allPackaged = plain(a.run('getAllBuiltinPackagedFoods()'));
-    assert.equal(allPackaged.length, 675);
+    assert.equal(allPackaged.length, 704);
     const otherPackaged = allPackaged.filter(f => a.run(`categorizeGroceryFood(${json(f)})`) === 'other').map(f => f.name);
     assert.deepEqual(otherPackaged, [], `Smart Grocery packaged "other" tail must be empty: ${otherPackaged.join(', ')}`);
 

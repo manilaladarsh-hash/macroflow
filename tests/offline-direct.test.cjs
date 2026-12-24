@@ -76,10 +76,10 @@ test('Offline Direct Access: instant live type-ahead, generic packaged search, P
         assert.equal(a.run('lastSearchResults.length'), 2000);
         assert.equal(a.run('lastRenderedPending'), false);
 
-        // 2. Packaged chip browses ALL 675 built-in verified offline packaged products (1,172 barcodes) and composes with cuisines
+        // 2. Packaged chip browses ALL 704 built-in verified offline packaged products (1,261 barcodes) and composes with cuisines
         a.run(`openFoodSearchModal('lunch'); setSearchDensityFilter('packaged');`);
         const allPackaged = plain(a.run('lastSearchResults'));
-        assert.equal(allPackaged.length, 675, `Expected 675 built-in packaged products, got ${allPackaged.length}`);
+        assert.equal(allPackaged.length, 704, `Expected 704 built-in packaged products, got ${allPackaged.length}`);
         assert.ok(allPackaged.some(f => /Milma/i.test(f.name)));
         assert.ok(allPackaged.some(f => /Tasty Nibbles/i.test(f.name)));
         assert.ok(allPackaged.some(f => /Shin Ramyun/i.test(f.name)));
