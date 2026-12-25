@@ -10128,7 +10128,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 63,000+ Indian &amp; world foods (rice, dal, eggs…)" aria-label="Search foods">
+                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 63,000+ Indian &amp; world foods" aria-label="Search foods">
                 <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search">${svgIcon('xmark')}</button>
                 <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search">${svgIcon('arrow-right')}</button>
             </form>
@@ -22813,7 +22813,7 @@ const missHtml=unmatched.length > 0
 :'';
 previewEl.innerHTML=`
         <div class="describe-preview-head">
-            <span class="mono-kicker">INSTANT MATCH (${matched.length})</span>
+            <span class="mono-kicker">Matched (${matched.length})</span>
             <span class="tiny num describe-preview-totals"><b>${totalKcal.toLocaleString('en-US')} kcal</b><span class="dp-m dp-p">${totalP}P</span><span class="dp-m dp-c">${totalC}C</span><span class="dp-m dp-f">${totalF}F</span></span>
         </div>
         <div class="describe-preview-list">${rowsHtml}</div>

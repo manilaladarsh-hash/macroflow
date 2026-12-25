@@ -1747,3 +1747,42 @@ test('v3.73.0: #modal-food-review/#modal-ai-results/#modal-describe-meal use sti
     a.run(`openFoodReview(${JSON.stringify(busch)});`);
     assert.match(a.document.getElementById('review-icon-badge').innerHTML, /data-food-glyph="beer"/, 'Busch Ice opens with crisp beer glyph');
 });
+
+test('v3.74.0: Crisp Apple iOS Liquid Glass de-slop layer flattens nested cards, kills rainbow macro badge piles, unifies empty meals, and preserves zero extra backdrop-filter', () => {
+    const repoRoot = path.resolve(__dirname, '..');
+    const cssSrc = fs.readFileSync(path.join(repoRoot, 'styles/app.css'), 'utf8');
+    const marker = 'v3.74.0: CRISP APPLE iOS LIQUID GLASS DE-SLOP OVERHAUL';
+    const idx = cssSrc.indexOf(marker);
+    assert.ok(idx > 0, 'Missing v3.74.0 de-slop CSS section in styles/app.css');
+    const v374 = cssSrc.slice(idx);
+
+    // 1. Calm iOS grouped surface tokens & clean non-aurora canvas
+    assert.match(v374, /--lg-ambient-canvas:\s*linear-gradient\(/, 'v3.74.0 replaces multi-color aurora blotches with calm linear canvas');
+    assert.match(v374, /--ios-card-bg:\s*#FFFFFF/, 'v3.74.0 defines calm light iOS grouped card surface');
+    assert.match(v374, /--ios-card-bg:\s*#131820/, 'v3.74.0 defines calm dark iOS grouped card surface');
+
+    // 2. Zero extra backdrop-filter passes added in v3.74.0 (preserves 60/120fps GPU budget)
+    assert.ok(!/\bbackdrop-filter\s*:/i.test(v374), 'v3.74.0 must not add new backdrop-filter passes');
+
+    // 3. Flattened nested cards on Nutrition, Progress, Create Food, Recipes
+    assert.match(v374, /#tab-content-dashboard \.nut-graph-card \.chart-kpis > div[\s\S]*?background:\s*transparent\s*!important/, 'Nutrition KPI cells flatten into hairline strip');
+    assert.match(v374, /#tab-content-dashboard \.nut-chart-stage[\s\S]*?background:\s*transparent\s*!important/, 'Nutrition chart stage flattens directly onto card');
+    assert.match(v374, /#ins-micro-advisor-card \.micro-bar-cell[\s\S]*?background:\s*transparent\s*!important/, 'Vitamins micro-bar-cell flattens into hairline rows');
+    assert.match(v374, /#tab-content-progress #weight-kpis\.prog-kpi-strip > div[\s\S]*?background:\s*transparent\s*!important/, 'Progress weight KPIs flatten into hairline strip');
+    assert.match(v374, /#tab-content-progress \.prog-goal-progress[\s\S]*?background:\s*transparent\s*!important/, 'Progress goal bar flattens inline');
+    assert.match(v374, /#modal-custom-food \.cf-card[\s\S]*?background:\s*transparent\s*!important/, 'Create Food form cards flatten into hairline sections');
+    assert.match(v374, /#modal-recipe-builder \.recipe-weigh-row[\s\S]*?background:\s*transparent\s*!important/, 'Recipe weigh row flattens into flush hairline row');
+
+    // 4. Rainbow macro badge piles flattened across Profile, Create Food, Recipes, Describe Meal
+    assert.match(v374, /#modal-settings \.prof-macro-pill[\s\S]*?background:\s*transparent\s*!important/, 'Profile macro pills flatten into unified stat strip');
+    assert.match(v374, /#modal-settings \.prof-target-chip[\s\S]*?background:\s*transparent\s*!important/, 'Profile target chips flatten into inline caption strip');
+    assert.match(v374, /#modal-custom-food \.cf-live-pills \.mf-macro-pill[\s\S]*?background:\s*transparent\s*!important/, 'Create Food live macro pills flatten into flush strip');
+    assert.match(v374, /#modal-recipe-builder \.recipe-saved-pills \.mf-macro-pill[\s\S]*?background:\s*transparent\s*!important/, 'Recipe saved macro pills flatten into inline colored text');
+    assert.match(v374, /#modal-describe-meal \.describe-preview-totals \.dp-m[\s\S]*?background:\s*transparent\s*!important/, 'Describe Meal totals flatten into inline colored text');
+
+    // 5. Today empty meal cards use clean solid hairlines (zero dashed borders) & fade-masked slim Search chips
+    assert.match(v374, /#tab-content-nutrition \.meal:not\(\.has-entries\)[\s\S]*?border-style:\s*solid\s*!important/, 'Empty meal cards use solid borders');
+    assert.match(v374, /#modal-food-search #search-cuisine-chips \.filter-chip[\s\S]*?background:\s*transparent\s*!important[\s\S]*?border:\s*0\s*!important/, 'Search cuisine chips render as slim borderless text tabs');
+    assert.match(v374, /#modal-log #log-sheet-close-footer[\s\S]*?background:\s*transparent\s*!important/, 'Log Sheet footer Back to Today renders as calm link');
+});
+

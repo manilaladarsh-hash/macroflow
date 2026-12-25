@@ -3260,7 +3260,7 @@ function renderDescribeOfflinePreview(rawText: string): void {
 
     previewEl.innerHTML = `
         <div class="describe-preview-head">
-            <span class="mono-kicker">INSTANT MATCH (${matched.length})</span>
+            <span class="mono-kicker">Matched (${matched.length})</span>
             <span class="tiny num describe-preview-totals"><b>${totalKcal.toLocaleString('en-US')} kcal</b><span class="dp-m dp-p">${totalP}P</span><span class="dp-m dp-c">${totalC}C</span><span class="dp-m dp-f">${totalF}F</span></span>
         </div>
         <div class="describe-preview-list">${rowsHtml}</div>

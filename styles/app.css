@@ -25394,3 +25394,1091 @@ html[data-theme="dark"] #modal-log #log-sheet-recent .entry .fi.mf-food-pic {
     white-space: nowrap;
     vertical-align: middle;
 }
+
+/* ============================================================================
+ * v3.74.0: CRISP APPLE iOS LIQUID GLASS DE-SLOP OVERHAUL
+ * - Calm Apple iOS grouped Light & Dark canvases (eliminates multi-color aurora
+ *   blotches while keeping crisp translucent Liquid Glass strictly on floating
+ *   bars, dock, + FAB, sheets, and primary buttons).
+ * - Calm grouped content cards across Today, Nutrition, Progress, Profile,
+ *   Create Food & Recipes (removes noisy glowing ::before rims & drop shadows).
+ * - Zero nested "cards inside cards": flattens Nutrition KPI strips, callouts,
+ *   chart stages, macro split rows, micronutrient cells, Progress KPI/goal boxes,
+ *   Create Food form sections, and Recipe weigh rows into clean hairline layouts.
+ * - Eliminates rainbow macro badge piles across Profile, Create Food, Recipes &
+ *   Describe Meal in favor of quiet tabular hairline strips & inline accent ink.
+ * - Replaces Food Search's 4-row wall of clipped pills with slim fade-masked
+ *   filter/tab/action rows and a clean hairline Sources disclosure.
+ * - Unifies Today empty meal cards (solid hairlines, zero dashed outlines),
+ *   sharpens Dark-mode Carbs vessel contrast, and declutters the + Log Sheet.
+ * - Zero extra backdrop-filter passes (100% preserves 60/120FPS GPU budget).
+ * ============================================================================ */
+
+:root,
+:root[data-theme="light"] {
+    --lg-ambient-canvas: linear-gradient(180deg, #ECF0F5 0%, #F2F4F7 240px, #F2F4F7 100%);
+    --lg-topbar-bg: rgba(242, 244, 247, 0.86);
+
+    --ios-card-bg: #FFFFFF;
+    --ios-card-subtle-bg: rgba(255, 255, 255, 0.72);
+    --ios-card-border: rgba(15, 23, 42, 0.075);
+    --ios-card-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.035),
+        0 6px 18px -12px rgba(15, 23, 42, 0.09);
+    --ios-hairline: rgba(15, 23, 42, 0.08);
+    --ios-subtle-fill: rgba(15, 23, 42, 0.042);
+    --ios-sheet-tile-bg: rgba(15, 23, 42, 0.045);
+    --ios-sheet-tile-border: rgba(15, 23, 42, 0.075);
+}
+
+:root[data-theme="dark"] {
+    --lg-ambient-canvas: linear-gradient(180deg, #0E131B 0%, #090C10 260px, #090C10 100%);
+    --lg-topbar-bg: rgba(11, 14, 20, 0.86);
+
+    --ios-card-bg: #131820;
+    --ios-card-subtle-bg: rgba(19, 24, 32, 0.66);
+    --ios-card-border: rgba(255, 255, 255, 0.08);
+    --ios-card-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.42);
+    --ios-hairline: rgba(255, 255, 255, 0.085);
+    --ios-subtle-fill: rgba(255, 255, 255, 0.055);
+    --ios-sheet-tile-bg: rgba(255, 255, 255, 0.06);
+    --ios-sheet-tile-border: rgba(255, 255, 255, 0.09);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --lg-ambient-canvas: linear-gradient(180deg, #0E131B 0%, #090C10 260px, #090C10 100%);
+        --lg-topbar-bg: rgba(11, 14, 20, 0.86);
+
+        --ios-card-bg: #131820;
+        --ios-card-subtle-bg: rgba(19, 24, 32, 0.66);
+        --ios-card-border: rgba(255, 255, 255, 0.08);
+        --ios-card-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.42);
+        --ios-hairline: rgba(255, 255, 255, 0.085);
+        --ios-subtle-fill: rgba(255, 255, 255, 0.055);
+        --ios-sheet-tile-bg: rgba(255, 255, 255, 0.06);
+        --ios-sheet-tile-border: rgba(255, 255, 255, 0.09);
+    }
+}
+
+/* --- 1. Calm Grouped Apple iOS Content Cards (Liquid Glass Reserved for Floating Chrome) --- */
+#tab-content-nutrition .meal.has-entries,
+#tab-content-nutrition .inspector-band:not(.hero),
+#tab-content-nutrition .more-tools-btn,
+#tab-content-dashboard .card,
+#tab-content-dashboard .stat-tiles .tile,
+#tab-content-progress .card,
+#tab-content-progress .prog-hero-card,
+#tab-content-progress #cal-trend-card.prog-hero-card,
+#tab-content-progress .prog-hero-tiles .tile,
+#tab-content-progress .prog-hero-tiles .tile:first-child,
+#tab-content-progress .prog-hero-tiles .tile:last-child,
+#modal-settings .settings-section:not(.prof-danger-card),
+#modal-settings .prof-hero-card,
+#modal-custom-food .cf-live-card,
+#modal-recipe-builder .recipe-card,
+#modal-recipe-builder .recipe-saved-card {
+    background: var(--ios-card-bg) !important;
+    border: 1px solid var(--ios-card-border) !important;
+    box-shadow: var(--ios-card-shadow) !important;
+}
+
+#tab-content-nutrition .meal.has-entries::before,
+#tab-content-nutrition .inspector-band:not(.hero)::before,
+#tab-content-nutrition .more-tools-btn::before,
+#tab-content-dashboard .card::before,
+#tab-content-dashboard .stat-tiles .tile::before,
+#tab-content-progress .card::before,
+#tab-content-progress .prog-hero-tiles .tile::before,
+#modal-settings .settings-section:not(.prof-danger-card)::before,
+#modal-settings .prof-hero-card::before,
+#modal-settings .prof-danger-card::before,
+#modal-custom-food .cf-live-card::before,
+#modal-custom-food .cf-card::before,
+#modal-recipe-builder .recipe-card::before,
+#modal-recipe-builder .recipe-saved-card::before {
+    content: none !important;
+    display: none !important;
+}
+
+#modal-settings .prof-danger-card {
+    background: color-mix(in srgb, var(--ios-card-bg) 95%, #ef4444 5%) !important;
+    border: 1px solid rgba(239, 68, 68, 0.24) !important;
+    box-shadow: var(--ios-card-shadow) !important;
+}
+
+/* --- 2. Today Screen (#tab-content-nutrition): Clean Hero, Flat Macro Vessels, Solid Meals --- */
+#tab-content-nutrition .hero-main {
+    background: var(--ios-card-bg) !important;
+    border: 1px solid var(--ios-card-border) !important;
+    box-shadow:
+        0 2px 6px rgba(15, 23, 42, 0.04),
+        0 14px 32px -18px rgba(15, 23, 42, 0.14) !important;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .hero-main {
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.34),
+        0 16px 34px -18px rgba(0, 0, 0, 0.65) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .hero-main {
+        box-shadow:
+            0 2px 8px rgba(0, 0, 0, 0.34),
+            0 16px 34px -18px rgba(0, 0, 0, 0.65) !important;
+    }
+}
+
+#tab-content-nutrition .hero-main::before,
+#tab-content-nutrition .hero-main::after {
+    content: none !important;
+    display: none !important;
+}
+
+#tab-content-nutrition .hero .rings::before {
+    inset: -5px;
+    background: transparent !important;
+    border: 1px solid var(--ios-hairline) !important;
+    box-shadow: none !important;
+    opacity: 0.65;
+}
+
+#tab-content-nutrition .hero .rings svg {
+    filter: none !important;
+}
+
+#tab-content-nutrition .hero-left-pill {
+    background: rgba(16, 185, 129, 0.12) !important;
+    border: 1px solid rgba(16, 185, 129, 0.26) !important;
+    box-shadow: none !important;
+}
+
+#tab-content-nutrition .hero-left-pill::before {
+    content: none !important;
+    display: none !important;
+}
+
+#tab-content-nutrition .hero-left-pill.is-over {
+    background: rgba(244, 63, 94, 0.12) !important;
+    border: 1px solid rgba(244, 63, 94, 0.28) !important;
+    box-shadow: none !important;
+}
+
+/* Preserve Flat Water-Fill Macro Vessels with Calmer Rims & Sharp Dark-Mode Carbs Contrast */
+#tab-content-nutrition .macro-meters .hm {
+    border-radius: 18px !important;
+    border: 1px solid var(--ios-card-border) !important;
+    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.08) !important;
+    padding: 8px 8px 9px !important;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .macro-meters .hm {
+    box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.42) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .macro-meters .hm {
+        box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.42) !important;
+    }
+}
+
+#tab-content-nutrition .macro-meters .hm::before {
+    opacity: 0.35 !important;
+}
+
+#tab-content-nutrition .macro-meters .hm::after {
+    opacity: 0.28 !important;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .macro-meters .hm.carbs .k,
+:root[data-theme="dark"] #tab-content-nutrition .macro-meters .hm.carbs .carb-toggle-btn {
+    color: #93C5FD !important;
+}
+
+:root[data-theme="dark"] #tab-content-nutrition .macro-meters .hm.carbs .k svg {
+    color: #93C5FD !important;
+    opacity: 0.96 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .macro-meters .hm.carbs .k,
+    :root:not([data-theme="light"]) #tab-content-nutrition .macro-meters .hm.carbs .carb-toggle-btn {
+        color: #93C5FD !important;
+    }
+    :root:not([data-theme="light"]) #tab-content-nutrition .macro-meters .hm.carbs .k svg {
+        color: #93C5FD !important;
+        opacity: 0.96 !important;
+    }
+}
+
+/* Unified Solid Empty Meal Cards (Zero Dashed Outlines) */
+#tab-content-nutrition .meal:not(.has-entries),
+#tab-content-nutrition .meal.is-empty {
+    background: var(--ios-card-subtle-bg) !important;
+    border: 1px solid var(--ios-card-border) !important;
+    border-style: solid !important;
+    box-shadow: none !important;
+}
+
+#meal-cards .meal:not(.has-entries) .meal-head > .meal-ico {
+    background: var(--ios-subtle-fill) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    border-style: solid !important;
+    box-shadow: none !important;
+}
+
+#meal-cards .meal:not(.has-entries) .meal-head > .meal-ico svg {
+    opacity: 0.5 !important;
+}
+
+#meal-cards .meal.has-entries .meal-head > .meal-ico {
+    box-shadow: none !important;
+    border: 1px solid var(--ios-hairline) !important;
+}
+
+#meal-cards .meal.has-entries .meal-head > .meal-ico::before,
+#tab-content-nutrition .water-ico::before,
+.caffeine-band .caf-ico::before,
+#tab-content-nutrition .more-tools-ico::before {
+    content: none !important;
+    display: none !important;
+}
+
+#tab-content-nutrition .more-tools-ico {
+    background: var(--ios-subtle-fill) !important;
+    box-shadow: none !important;
+    border: 1px solid var(--ios-hairline) !important;
+}
+
+/* Calm Quick Add Pill Strip & Target Meal Selector */
+#tab-content-nutrition .ql-meal {
+    background: rgba(16, 185, 129, 0.11) !important;
+    border: 1px solid rgba(16, 185, 129, 0.24) !important;
+    box-shadow: none !important;
+}
+
+#tab-content-nutrition .ql-item,
+#tab-content-nutrition .ql-item.is-pinned {
+    background: var(--ios-card-bg) !important;
+    border: 1px solid var(--ios-card-border) !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+#tab-content-nutrition .ql-item .ql-add {
+    box-shadow: none !important;
+}
+
+/* Calm Meal Footer Bar (Solid Hairline, Zero Dashed Line) & Understated Ledger Footer Buttons */
+.meal-foot-bar {
+    border-top: 1px solid var(--ios-hairline) !important;
+}
+
+.meal-foot-btn {
+    background: var(--ios-subtle-fill) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    box-shadow: none !important;
+}
+
+html body #tab-content-nutrition .ledger-foot-actions .copy-day {
+    background: transparent !important;
+    border: 1px solid var(--ios-card-border) !important;
+    box-shadow: none !important;
+    color: var(--muted) !important;
+}
+
+#tab-content-nutrition .copy-day::before,
+#tab-content-nutrition .copy-day::after,
+#quick-add-list .chip::before {
+    content: none !important;
+    display: none !important;
+}
+
+/* Calm Non-Selected Days on 7-Day Week Strip so Today / Selected Day Pops Cleanly */
+.week .day:not(.is-selected) .day-ring {
+    opacity: 0.64;
+}
+
+/* Generous Bottom Scroll Clearance Above Floating Dock */
+#tab-content-nutrition,
+#tab-content-dashboard,
+#tab-content-progress {
+    padding-bottom: calc(96px + var(--safe-bottom)) !important;
+}
+
+/* --- 3. Nutrition Tab (#tab-content-dashboard): Zero Nested Card-in-Card Clutter --- */
+#tab-content-dashboard .nut-head-ico {
+    width: 22px !important;
+    height: 22px !important;
+    min-width: 22px !important;
+    flex: 0 0 22px !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#tab-content-dashboard .nut-head-ico svg {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+#tab-content-dashboard .nut-range-pill,
+#tab-content-dashboard .nut-tdee-head #ins-tdee-confidence {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    color: var(--muted) !important;
+}
+
+/* Flatten Nested KPI Mini-Cards into ONE Unified Hairline-Divided Metric Strip */
+#tab-content-dashboard .nut-graph-card .chart-kpis {
+    gap: 0 !important;
+    margin: 2px 0 10px !important;
+    padding: 8px 0 !important;
+    border-top: 1px solid var(--ios-hairline);
+    border-bottom: 1px solid var(--ios-hairline);
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis > div {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 2px 10px !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis > div:first-child {
+    padding-left: 2px !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis:not(.nut-kpi-2x2) > div:not(:first-child) {
+    border-left: 1px solid var(--ios-hairline) !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis.nut-kpi-2x2 {
+    padding: 4px 0 !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis.nut-kpi-2x2 > div {
+    padding: 6px 10px !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis.nut-kpi-2x2 > div:nth-child(odd) {
+    padding-left: 2px !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis.nut-kpi-2x2 > div:nth-child(even) {
+    border-left: 1px solid var(--ios-hairline) !important;
+}
+
+#tab-content-dashboard .nut-graph-card .chart-kpis.nut-kpi-2x2 > div:nth-child(n+3) {
+    border-top: 1px solid var(--ios-hairline) !important;
+}
+
+/* Flatten Selected-Day Inspector Callout & Badge Pill */
+#tab-content-dashboard .nut-chart-callout {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 2px 6px !important;
+    margin-bottom: 4px !important;
+}
+
+#tab-content-dashboard .nut-callout-badge {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+}
+
+/* Flatten Recessed Chart Stage Box — Charts Rest Cleanly on the Card Surface */
+#tab-content-dashboard .nut-chart-stage {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 4px 0 2px !important;
+}
+
+/* Flatten Macro Split Nested Legend Rows & Delta Pills */
+#ins-macro-split-card .macro-split-legend {
+    gap: 0 !important;
+}
+
+#ins-macro-split-card .macro-split-legend .legend-row {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 7px 2px !important;
+}
+
+#ins-macro-split-card .macro-split-legend .legend-row:not(:last-child) {
+    border-bottom: 1px solid var(--ios-hairline) !important;
+}
+
+#ins-macro-split-card .macro-split-legend .sw {
+    box-shadow: none !important;
+    border-radius: 50% !important;
+    width: 8px !important;
+    height: 8px !important;
+}
+
+#ins-macro-split-card .macro-delta-pill {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+}
+
+#ins-macro-split-card .split-bar {
+    box-shadow: none !important;
+    border-color: var(--ios-hairline) !important;
+}
+
+#ins-macro-split-card .split-bar > div {
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+
+/* Flatten Vitamins & Minerals Nested Micro Cells & Orange Percentage Pills */
+#ins-micro-advisor-card .micro-score-gauge {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+#ins-micro-advisor-card .micro-bars-grid {
+    gap: 0 14px !important;
+    border-top: 1px solid var(--ios-hairline);
+    margin-bottom: 8px !important;
+}
+
+#ins-micro-advisor-card .micro-bar-cell {
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 9px 2px !important;
+}
+
+#ins-micro-advisor-card .mbar-tag {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+}
+
+#ins-micro-advisor-card .micro-bar-track {
+    height: 5px !important;
+    margin: 5px 0 4px !important;
+}
+
+#ins-micro-advisor-card .micro-bar-fill {
+    box-shadow: none !important;
+}
+
+#ins-micro-advisor-card .micro-bar-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 6px;
+    flex-wrap: wrap;
+}
+
+#ins-micro-advisor-card .micro-bar-meta > span {
+    white-space: nowrap;
+}
+
+/* --- 4. Progress Tab (#tab-content-progress): Borderless Icons, Flush KPIs, Clean Charts --- */
+#tab-content-progress .prog-icon,
+#tab-content-progress .prog-tile-ico,
+#tab-content-progress .feel-ico {
+    width: 22px !important;
+    height: 22px !important;
+    flex: 0 0 22px !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#tab-content-progress .prog-icon::before,
+#tab-content-progress .prog-tile-ico::before,
+#tab-content-progress .feel-ico::before {
+    content: none !important;
+    display: none !important;
+}
+
+#tab-content-progress .prog-icon svg,
+#tab-content-progress .prog-tile-ico svg {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+#tab-content-progress .prog-rate-pill,
+#tab-content-progress .prog-meta-pill {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+}
+
+#tab-content-progress #weight-kpis.prog-kpi-strip {
+    gap: 0 !important;
+    margin: 0 0 10px !important;
+    padding: 8px 0 !important;
+    border-top: 1px solid var(--ios-hairline);
+    border-bottom: 1px solid var(--ios-hairline);
+}
+
+#tab-content-progress #weight-kpis.prog-kpi-strip > div {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 2px 10px !important;
+}
+
+#tab-content-progress #weight-kpis.prog-kpi-strip > div:first-child {
+    padding-left: 2px !important;
+}
+
+#tab-content-progress #weight-kpis.prog-kpi-strip > div:not(:first-child) {
+    border-left: 1px solid var(--ios-hairline) !important;
+}
+
+#tab-content-progress .prog-goal-progress {
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 2px 0 10px !important;
+    margin: 0 0 12px !important;
+}
+
+#tab-content-progress .lift-pr-tile {
+    background: var(--ios-subtle-fill) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    box-shadow: none !important;
+}
+
+/* De-clutter Redundant Green Unit Box Inside Weight/Height Inputs (Still 1-Tap Switchable) */
+.input-unit button.unit-inline-toggle {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--muted) !important;
+    padding: 0 6px !important;
+    font-weight: 600 !important;
+}
+
+/* Prevent Rightmost Bar Value Overflow in Progress Calorie Trend Chart */
+#calorie-trend-chart {
+    padding-right: 12px;
+    box-sizing: border-box;
+}
+
+/* --- 5. Profile (#modal-settings): Kill Rainbow Macro Badges & Redundant Target Bubbles --- */
+#modal-settings .prof-icon {
+    width: 22px !important;
+    height: 22px !important;
+    flex: 0 0 22px !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+#modal-settings .prof-icon::before,
+#modal-settings .profile-avatar::before {
+    content: none !important;
+    display: none !important;
+}
+
+#modal-settings .prof-icon svg {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+#modal-settings .profile-avatar {
+    border-radius: 50% !important;
+    background: rgba(16, 185, 129, 0.13) !important;
+    border: 1px solid rgba(16, 185, 129, 0.24) !important;
+    box-shadow: none !important;
+}
+
+/* Flatten 5 Rainbow Profile Macro Tiles into ONE Unified Hairline Stat Strip */
+#modal-settings .prof-macro-pills {
+    gap: 0 !important;
+    margin-top: 12px !important;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--ios-hairline);
+}
+
+#modal-settings .prof-macro-pill,
+#modal-settings .prof-macro-pill.is-kcal,
+#modal-settings .prof-macro-pill.is-pro,
+#modal-settings .prof-macro-pill.is-carb,
+#modal-settings .prof-macro-pill.is-fat,
+#modal-settings .prof-macro-pill.is-fib {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 2px 3px !important;
+}
+
+#modal-settings .prof-macro-pill:not(:first-child) {
+    border-left: 1px solid var(--ios-hairline) !important;
+}
+
+#modal-settings .prof-macro-pill span {
+    color: var(--muted) !important;
+    opacity: 1 !important;
+}
+
+/* Flatten 4 Redundant Target Bubbles into ONE Clean Inline Caption Row */
+#modal-settings .prof-targets-chips {
+    gap: 4px 10px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid var(--ios-hairline);
+}
+
+#modal-settings .prof-target-chip {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    color: var(--muted) !important;
+}
+
+#modal-settings .prof-targets-edit-pill {
+    background: var(--ios-subtle-fill) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    box-shadow: none !important;
+}
+
+#modal-settings .prof-targets-more-btn {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 10px 2px 2px !important;
+}
+
+#modal-settings .prof-db-stats > div {
+    background: var(--ios-subtle-fill) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    box-shadow: none !important;
+}
+
+/* --- 6. Create Food, Recipes & Describe Meal: Kill Nested Boxes & Rainbow Pill Piles --- */
+#modal-custom-food .cf-live-pills {
+    gap: 0 !important;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--ios-hairline);
+}
+
+#modal-custom-food .cf-live-pills .mf-macro-pill,
+#modal-custom-food .cf-live-pills .mf-macro-pill.is-pro,
+#modal-custom-food .cf-live-pills .mf-macro-pill.is-carb,
+#modal-custom-food .cf-live-pills .mf-macro-pill.is-fat,
+#modal-custom-food .cf-live-pills .mf-macro-pill.is-fib {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 2px 4px !important;
+}
+
+#modal-custom-food .cf-live-pills .mf-macro-pill:not(:first-child) {
+    border-left: 1px solid var(--ios-hairline) !important;
+}
+
+#modal-custom-food .cf-live-pills .mf-macro-pill span {
+    color: var(--muted) !important;
+    opacity: 1 !important;
+}
+
+#modal-custom-food .cf-card {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 14px 2px 4px !important;
+}
+
+#modal-recipe-builder .recipe-saved-pills {
+    gap: 4px 11px !important;
+}
+
+#modal-recipe-builder .recipe-saved-pills .mf-macro-pill,
+#modal-recipe-builder .recipe-saved-pills .mf-macro-pill.is-pro,
+#modal-recipe-builder .recipe-saved-pills .mf-macro-pill.is-carb,
+#modal-recipe-builder .recipe-saved-pills .mf-macro-pill.is-fat,
+#modal-recipe-builder .recipe-saved-pills .mf-macro-pill.is-fib {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+}
+
+#modal-recipe-builder .recipe-weigh-row {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 10px 0 0 !important;
+    margin-top: 2px !important;
+}
+
+#modal-describe-meal .describe-preview-head .mono-kicker {
+    text-transform: none !important;
+    letter-spacing: -0.01em !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: var(--muted) !important;
+}
+
+#modal-describe-meal .describe-preview-totals {
+    gap: 6px !important;
+}
+
+#modal-describe-meal .describe-preview-totals .dp-m,
+#modal-describe-meal .describe-preview-totals .dp-p,
+#modal-describe-meal .describe-preview-totals .dp-c,
+#modal-describe-meal .describe-preview-totals .dp-f {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+}
+
+/* --- 7. Food Search (#modal-food-search): Kill the 4-Row Wall of Clipped Pills --- */
+#modal-food-search #food-search-input {
+    font-size: 13.5px !important;
+}
+
+#modal-food-search #search-filter-chips {
+    gap: 5px !important;
+    padding: 1px 28px 1px 0 !important;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%) !important;
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%) !important;
+}
+
+#modal-food-search #search-filter-chips .filter-chip {
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    background: var(--ios-subtle-fill) !important;
+    border: 1px solid var(--ios-hairline) !important;
+    box-shadow: none !important;
+    color: var(--text-2) !important;
+}
+
+#modal-food-search #search-filter-chips .filter-chip.is-active {
+    background: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(16, 185, 129, 0.34) !important;
+    color: var(--brand) !important;
+}
+
+/* Borderless Horizontal Text-Tab Strip for Cuisine Filters (All 11 Preserved) */
+#modal-food-search #search-cuisine-chips {
+    gap: 2px !important;
+    padding: 0 28px 2px 0 !important;
+    margin-top: 2px !important;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%) !important;
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%) !important;
+}
+
+#modal-food-search #search-cuisine-chips .filter-chip {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 9px !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--muted) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+}
+
+#modal-food-search #search-cuisine-chips .filter-chip.is-active {
+    background: rgba(16, 185, 129, 0.12) !important;
+    color: var(--brand) !important;
+    font-weight: 700 !important;
+}
+
+#modal-food-search .filter-chip::before,
+#modal-food-search .action-grid .quick::before {
+    content: none !important;
+    display: none !important;
+}
+
+/* Compact Inline Action Strip (Scan, Describe, Quick add, Create, Recipes) */
+#modal-food-search .action-grid {
+    gap: 6px !important;
+    padding: 1px 28px 1px 0 !important;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%) !important;
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%) !important;
+}
+
+#modal-food-search .action-grid .quick {
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+    background: var(--ios-card-bg) !important;
+    border: 1px solid var(--ios-card-border) !important;
+    box-shadow: none !important;
+}
+
+/* Flatten Sources & Options Bubble into a Clean Hairline Disclosure Row */
+#modal-food-search details.options {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ios-hairline) !important;
+    border-bottom: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 4px 0 2px !important;
+}
+
+#modal-food-search details.options summary {
+    min-height: 34px !important;
+    padding: 0 2px !important;
+    background: transparent !important;
+    border: 0 !important;
+    font-size: 12px !important;
+    color: var(--muted) !important;
+}
+
+/* --- 8. + Log Sheet (#modal-log): Calm Uniform Frosted Tiles & Clean Hairline Rows --- */
+html #modal-log .log-scan-pill,
+html #modal-log .log-grid-c .act-describe,
+html #modal-log .log-grid-c .act-quick,
+html #modal-log .log-grid-c .act-custom,
+html #modal-log .log-grid-c .act-move {
+    background: var(--ios-sheet-tile-bg) !important;
+    border: 1px solid var(--ios-sheet-tile-border) !important;
+    box-shadow: none !important;
+}
+
+#modal-log .action::before,
+#modal-log .log-grid-c .act-small .act-ico::before,
+#modal-log .log-search-field::before,
+html #modal-log .log-water-quick::before,
+#modal-log .log-water-quick .chip::before,
+#modal-log #log-sheet-recent .repeat-row::before,
+#modal-log .log-recent-group::before,
+#modal-log .log-shortcuts-grid::before,
+#modal-log #log-sheet-close-footer::before {
+    content: none !important;
+    display: none !important;
+}
+
+html #modal-log .log-dock-4 .act-small {
+    border-radius: 14px !important;
+}
+
+#modal-log .log-grid-c .act-describe .act-ico,
+#modal-log .log-grid-c .act-quick .act-ico,
+#modal-log .log-grid-c .act-custom .act-ico,
+#modal-log .log-grid-c .act-move .act-ico {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+html #modal-log .log-dock-4 .act-small .act-ico svg {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+/* Tuck Activity Chevron Cleanly Inline Beside Label Instead of Floating in Corner */
+html #modal-log .log-dock-4 .act-move {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-content: center !important;
+    justify-content: center !important;
+    row-gap: 5px !important;
+    column-gap: 3px !important;
+}
+
+html #modal-log .log-dock-4 .act-move .act-ico {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+}
+
+html #modal-log .log-dock-4 .act-move .act-lbl {
+    flex: 0 1 auto !important;
+}
+
+html #modal-log .log-dock-4 .act-move .act-chev {
+    position: static !important;
+    width: 10px !important;
+    height: 10px !important;
+    margin: 0 !important;
+    opacity: 0.6 !important;
+}
+
+/* Flatten Water Strip, Repeat Row & More Tools into Clean Hairline Rows */
+html #modal-log .log-water-quick,
+#modal-log .repeat-row {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ios-hairline) !important;
+    border-bottom: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 8px 2px !important;
+}
+
+html #modal-log .log-water-quick .chip {
+    background: var(--ios-sheet-tile-bg) !important;
+    border: 1px solid var(--ios-sheet-tile-border) !important;
+    box-shadow: none !important;
+}
+
+#modal-log .log-more-tools-toggle {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ios-hairline) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 10px 2px !important;
+}
+
+/* Quiet Subtle Footer Dismissal Link (Preserves #log-sheet-close-footer Accessibility & Test Lock) */
+#modal-log #log-sheet-close-footer {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--muted) !important;
+    font-weight: 600 !important;
+}
+
+/* --- 9. Final Specificity & Micro-Polish Overrides (Zero Residual Slop) --- */
+/* Clear 2-class icon medallion backgrounds & Progress hero corner tint washes */
+#tab-content-progress .prog-icon.is-mint,
+#tab-content-progress .prog-icon.is-sky,
+#tab-content-progress .prog-icon.is-amber,
+#tab-content-progress .prog-icon.is-coral,
+#tab-content-progress .prog-tile-ico.is-mint,
+#tab-content-progress .prog-tile-ico.is-sky,
+#tab-content-progress .prog-tile-ico.is-amber,
+#tab-content-progress .prog-tile-ico.is-coral,
+#tab-content-progress .feel-ico.is-mint,
+#tab-content-progress .feel-ico.is-amber,
+#tab-content-progress .feel-ico.is-coral,
+#modal-settings .prof-icon.is-mint,
+#modal-settings .prof-icon.is-sky,
+#modal-settings .prof-icon.is-amber,
+#modal-settings .prof-icon.is-coral {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] #tab-content-progress .prog-hero-tiles .prog-tile-weight,
+:root[data-theme="dark"] #tab-content-progress .prog-hero-tiles .prog-tile-strength,
+:root[data-theme="dark"] #tab-content-progress .prog-hero-card,
+:root[data-theme="dark"] #tab-content-progress #cal-trend-card.prog-hero-card,
+#tab-content-progress .prog-hero-tiles .prog-tile-weight,
+#tab-content-progress .prog-hero-tiles .prog-tile-strength {
+    background: var(--ios-card-bg) !important;
+}
+
+/* Snap Food Search Cuisine Tabs Flush Left with Filter Chips & Action Strip */
+#modal-food-search #search-cuisine-chips {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 0 !important;
+}
+
+/* Calm Today Water Card Buttons & Understated Copy Utility Buttons */
+#water-section .water-btn,
+#water-section .water-btn:not(.water-btn-minus):not(.water-btn-primary),
+#water-section .water-btn-primary,
+#water-section .water-btn-minus {
+    box-shadow: none !important;
+}
+
+#water-section .water-btn::before,
+#water-section .water-btn::after {
+    content: none !important;
+    display: none !important;
+}
+
+#water-section .water-btn-primary {
+    background: rgba(56, 189, 248, 0.14) !important;
+    border: 1px solid rgba(56, 189, 248, 0.30) !important;
+    color: #38bdf8 !important;
+}
+
+html[data-theme="light"] #water-section .water-btn-primary {
+    background: rgba(2, 132, 199, 0.10) !important;
+    border-color: rgba(2, 132, 199, 0.24) !important;
+    color: #0284c7 !important;
+}
+
+html body #tab-content-nutrition .ledger-foot-actions .copy-day,
+html body #tab-content-nutrition .ledger-foot-actions .copy-day span {
+    color: var(--text-2) !important;
+}
+
+html body #tab-content-nutrition .ledger-foot-actions .copy-day svg {
+    color: var(--muted) !important;
+}
+
+/* Flatten Vitamins Summary Filter Pills into Calm Subtle Tabs */
+#ins-micro-advisor-card .micro-stat-pill {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+    padding: 3px 6px !important;
+    border-radius: 8px !important;
+}
+
+#ins-micro-advisor-card .micro-stat-pill[aria-pressed="true"] {
+    background: var(--ios-subtle-fill) !important;
+    border-color: var(--ios-hairline) !important;
+}
+
+/* Crisp Macro Vessel Label & Icon Legibility in Dark Mode */
+:root[data-theme="dark"] #tab-content-nutrition .macro-meters .hm .k svg {
+    opacity: 0.94 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) #tab-content-nutrition .macro-meters .hm .k svg {
+        opacity: 0.94 !important;
+    }
+}
+
+
