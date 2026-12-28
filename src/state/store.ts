@@ -137,6 +137,26 @@ function localDateKey(date: Date = new Date()): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+/** Keep only well-formed badge unlocks (id → YYYY-MM-DD) and the quest-celebration marker. */
+function sanitizeGameState(raw: unknown): GameState {
+    const out: GameState = { badges: {}, seeded: false };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    const r = raw as Record<string, unknown>;
+    const badges = r.badges;
+    if (badges && typeof badges === 'object' && !Array.isArray(badges)) {
+        Object.entries(badges as Record<string, unknown>).forEach(([id, when]): void => {
+            if (/^[a-z0-9_]{1,40}$/.test(id) && typeof when === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(when)) {
+                out.badges[id] = when;
+            }
+        });
+    }
+    out.seeded = r.seeded === true;
+    if (typeof r.questCelebrated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.questCelebrated)) {
+        out.questCelebrated = r.questCelebrated;
+    }
+    return out;
+}
+
 function localDayOffset(offset: number, date: Date = new Date()): Date {
     const shifted = new Date(date);
     shifted.setHours(12, 0, 0, 0);
@@ -321,6 +341,7 @@ function createDefaultState(): AppState {
         lastHealthSync: null,
         goalWeight: null,
         bestStreak: 0,
+        game: { badges: {}, seeded: false },
         activeTab: 'nutrition',
         calorieDisplayMode: 'consumed',
         expandedMeals: { breakfast: true, lunch: true, dinner: true, snacks: true },
@@ -1012,6 +1033,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
             typeof raw.bestStreak === 'number' && Number.isFinite(raw.bestStreak) && raw.bestStreak >= 0
                 ? raw.bestStreak
                 : 0,
+        game: sanitizeGameState(raw.game),
         activeTab: typeof raw.activeTab === 'string' && raw.activeTab ? raw.activeTab : 'nutrition',
         calorieDisplayMode: raw.calorieDisplayMode === 'remaining' ? 'remaining' : 'consumed',
         expandedMeals:

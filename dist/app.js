@@ -8539,6 +8539,10 @@ const SHELL_CUSTOM_MICRO_FIELDS=[
 {id:'chromium',label:'Chromium (mcg)'},
 {id:'molybdenum',label:'Molybdenum (mcg)'}
 ];
+const BADGE_TOTAL_LABEL=21;
+function renderQuestPillHtml(slot){
+return `                                <button type="button" id="quest-pill-${slot.key}" class="dq-pill mi-${slot.key}" data-meal="${slot.key}" onclick="openQuestMeal('${slot.key}')" aria-label="Log ${slot.label.toLowerCase()}"><span class="dq-pill-ico">${svgIcon(slot.icon)}<span class="dq-pill-check">${svgIcon('check')}</span></span><span class="dq-pill-lbl">${slot.label}</span></button>`;
+}
 function renderMealCardHtml(slot){
 const{key,label,icon}=slot;
 return `
@@ -8662,7 +8666,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                     </button>
                     <div class="topbar-actions" id="topbar-actions">
                         <button type="button" id="topbar-today-btn" class="chip hidden" onclick="jumpToToday()" aria-label="Jump to today">Today</button>
-                        <button type="button" id="topbar-streak" class="topbar-streak hidden" onclick="switchTab('dashboard')" aria-label="Logging streak" title="Logging streak">${svgIcon('fire')}<span id="topbar-streak-count" class="num">0</span></button>
+                        <button type="button" id="topbar-streak" class="topbar-streak hidden" onclick="openBadgesSheet()" aria-label="Logging streak" title="Streak &amp; badges">${svgIcon('fire')}<span id="topbar-streak-count" class="num">0</span></button>
                         <button type="button" class="icon-btn mobile-routine-btn" onclick="openRecurringModal()" aria-label="Daily routine" title="Daily routine">${svgIcon('repeat')}</button>
                         <button type="button" class="icon-btn mobile-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search" title="Quick log or search (⌘K)">${svgIcon('terminal')}</button>
                         <button type="button" class="icon-btn topbar-copy-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary">${svgIcon('copy')}<span class="topbar-copy-label">Copy</span></button>
@@ -8730,6 +8734,21 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="openWelcome()">Set up targets</button>
                                 <button type="button" class="btn btn-ghost btn-sm" id="load-demo-week-btn" onclick="loadSampleWeekDemo()">Load sample week</button>
                             </div>
+                        </section>
+
+                        <section id="daily-quest" class="daily-quest" aria-label="Daily meal quest">
+                            <div class="dq-head">
+                                <span class="dq-flag" aria-hidden="true">${svgIcon('flag-checkered')}</span>
+                                <div class="dq-copy">
+                                    <h2 id="quest-title" class="dq-title">Daily quest</h2>
+                                    <p id="quest-msg" class="dq-msg">Log 3 meals to win the day.</p>
+                                </div>
+                                <button type="button" id="quest-badges-btn" class="dq-trophy" onclick="openBadgesSheet()" aria-label="Badges">${svgIcon('trophy')}<b id="quest-badge-count" class="num">0</b><span class="dq-trophy-of">/${BADGE_TOTAL_LABEL}</span></button>
+                            </div>
+                            <div class="dq-pills" role="group" aria-label="Meals to log today">
+${SHELL_MEAL_SLOTS.map(renderQuestPillHtml).join('\n')}
+                            </div>
+                            <div class="dq-progress" aria-hidden="true"><span class="dq-bar"><i id="quest-progress-fill"></i></span><b id="quest-progress" class="dq-count num">0/3</b></div>
                         </section>
 
                         <div class="today-search">
@@ -9909,6 +9928,21 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 
 <div id="mf-chart-tooltip" class="mf-chart-tooltip hidden" role="tooltip" aria-hidden="true"></div>
 <div id="toast-container" aria-live="polite"></div>
+<div id="game-pop" class="game-pop hidden" role="alertdialog" aria-modal="true" aria-labelledby="game-pop-title" aria-describedby="game-pop-desc">
+    <div class="game-pop-scrim" onclick="dismissGamePop()"></div>
+    <div class="game-pop-card" tabindex="-1">
+        <div class="game-pop-rays" aria-hidden="true"></div>
+        <div id="game-pop-medal" class="game-pop-medal"></div>
+        <p id="game-pop-kicker" class="game-pop-kicker">Badge unlocked!</p>
+        <h3 id="game-pop-title" class="game-pop-title">First Bite</h3>
+        <p id="game-pop-desc" class="game-pop-desc"></p>
+        <p id="game-pop-meta" class="game-pop-meta"></p>
+        <div class="game-pop-actions">
+            <button type="button" id="game-pop-ok" class="gx-btn" onclick="dismissGamePop()">Nice!</button>
+            <button type="button" id="game-pop-more" class="gx-btn-link" onclick="dismissGamePop(true)">See all badges</button>
+        </div>
+    </div>
+</div>
 
 <!-- ==================== OVERLAYS ==================== -->
 
@@ -11726,6 +11760,29 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 </div>
 
 <!-- 22. ACCESSIBLE COPY FALLBACK SHEET -->
+<div id="modal-badges" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="badges-title">
+    <div class="overlay-backdrop" onclick="closeBadgesSheet()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="badges-title">Badges</h3>
+                <p id="badges-summary">0 of ${BADGE_TOTAL_LABEL} unlocked</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeBadgesSheet()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body gx-sheet-body">
+            <div class="gx-hero">
+                <div class="gx-streak"><span class="gx-streak-ico" aria-hidden="true">${svgIcon('fire')}</span><div><b id="badges-streak" class="num">0</b><span>day streak</span></div></div>
+                <div class="gx-streak gx-best"><span class="gx-streak-ico" aria-hidden="true">${svgIcon('trophy')}</span><div><b id="badges-best" class="num">0</b><span>best streak</span></div></div>
+            </div>
+            <span class="gx-bar gx-summary-bar" aria-hidden="true"><i id="badges-summary-fill"></i></span>
+            <div id="badge-detail" class="gx-detail" aria-live="polite"></div>
+            <div id="badges-grid" class="gx-cats"></div>
+        </div>
+    </div>
+</div>
+
 <div id="modal-text-copy" class="overlay center hidden" role="dialog" aria-modal="true" aria-labelledby="text-copy-title">
     <div class="overlay-backdrop" onclick="closeTextCopyModal()"></div>
     <div class="sheet">
@@ -13189,6 +13246,25 @@ return key||CONFIG.usdaApiKey||(allowDemo ? 'DEMO_KEY' :'');
 function localDateKey(date=new Date()){
 return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
+function sanitizeGameState(raw){
+const out={badges:{},seeded:false};
+if (!raw||typeof raw!=='object'||Array.isArray(raw))
+return out;
+const r=raw;
+const badges=r.badges;
+if (badges&&typeof badges==='object'&&!Array.isArray(badges)){
+Object.entries(badges).forEach(([id,when])=>{
+if (/^[a-z0-9_]{1,40}$/.test(id)&&typeof when==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(when)){
+out.badges[id]=when;
+}
+});
+}
+out.seeded=r.seeded===true;
+if (typeof r.questCelebrated==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.questCelebrated)){
+out.questCelebrated=r.questCelebrated;
+}
+return out;
+}
 function localDayOffset(offset,date=new Date()){
 const shifted=new Date(date);
 shifted.setHours(12,0,0,0);
@@ -13350,6 +13426,7 @@ lastHealthImport:null,
 lastHealthSync:null,
 goalWeight:null,
 bestStreak:0,
+game:{badges:{},seeded:false},
 activeTab:'nutrition',
 calorieDisplayMode:'consumed',
 expandedMeals:{breakfast:true,lunch:true,dinner:true,snacks:true},
@@ -13969,6 +14046,7 @@ Number(raw.goalWeight) > 0
 bestStreak:typeof raw.bestStreak==='number'&&Number.isFinite(raw.bestStreak)&&raw.bestStreak>=0
 ? raw.bestStreak
 :0,
+game:sanitizeGameState(raw.game),
 activeTab:typeof raw.activeTab==='string'&&raw.activeTab ? raw.activeTab :'nutrition',
 calorieDisplayMode:raw.calorieDisplayMode==='remaining' ? 'remaining' :'consumed',
 expandedMeals:raw.expandedMeals&&typeof raw.expandedMeals==='object'&&!Array.isArray(raw.expandedMeals)
@@ -15976,6 +16054,12 @@ updateMicronutrientsVisuals(microLogged);
 renderDailyInsights(totals,targets,microLogged);
 if (typeof calculateStreak==='function'){
 calculateStreak();
+}
+if (typeof renderDailyQuest==='function'){
+renderDailyQuest();
+}
+if (typeof scheduleBadgeCheck==='function'){
+scheduleBadgeCheck();
 }
 if (appState.activeTab==='dashboard'&&typeof renderDashboardTab==='function'){
 renderDashboardTab();
@@ -37570,6 +37654,630 @@ tone:'warn'
 }
 return out;
 }
+const QUEST_GOAL=3;
+const BADGE_CATEGORIES=[
+{id:'streak',label:'Streaks'},
+{id:'logging',label:'Logging'},
+{id:'goals',label:'Goals'},
+{id:'explorer',label:'Explorer'}
+];
+const BADGE_DEFS=[
+{id:'streak_3',name:'On a Roll',how:'Log food 3 days in a row.',quip:'Three days straight. Habits are forming. Science!',icon:'fire',cat:'streak',stat:'bestStreak',goal:3},
+{id:'streak_7',name:'Week Warrior',how:'Keep a 7-day logging streak.',quip:'A full week. Your diary is starting to trust you.',icon:'fire-flame-curved',cat:'streak',stat:'bestStreak',goal:7},
+{id:'streak_14',name:'Fortnight Fury',how:'Keep a 14-day logging streak.',quip:'Two weeks of logging. Absolutely unstoppable.',icon:'bolt',cat:'streak',stat:'bestStreak',goal:14},
+{id:'streak_30',name:'Monthly Machine',how:'Keep a 30-day logging streak.',quip:'Thirty days. This is officially a lifestyle now.',icon:'calendar-check',cat:'streak',stat:'bestStreak',goal:30},
+{id:'streak_100',name:'Centurion',how:'Keep a 100-day logging streak.',quip:'One hundred days. Legends are made of this.',icon:'trophy',cat:'streak',stat:'bestStreak',goal:100},
+{id:'first_bite',name:'First Bite',how:'Log your very first food.',quip:'Everybody starts somewhere. You started with food. Good choice.',icon:'utensils',cat:'logging',stat:'totalFoods',goal:1},
+{id:'full_house',name:'Full House',how:'Log breakfast, lunch and dinner on the same day.',quip:'Breakfast, lunch and dinner. The holy trinity.',icon:'bowl-food',cat:'logging',stat:'fullHouseDays',goal:1},
+{id:'quest_5',name:'Quest Crusher',how:'Win the daily quest on 5 days.',quip:'Five days won. Quests fear you now.',icon:'flag-checkered',cat:'logging',stat:'questDays',goal:5},
+{id:'early_bird',name:'Early Bird',how:'Log breakfast before 9 AM.',quip:'Logged before 9 AM. The worm never stood a chance.',icon:'sun',cat:'logging',stat:'earlyBirdDays',goal:1},
+{id:'foods_50',name:'Half Century',how:'Log 50 foods.',quip:'Fifty foods logged. Your thumbs deserve a protein shake.',icon:'list-check',cat:'logging',stat:'totalFoods',goal:50},
+{id:'foods_250',name:'Snack Historian',how:'Log 250 foods.',quip:'250 foods. Future historians will study this diary.',icon:'book-open',cat:'logging',stat:'totalFoods',goal:250},
+{id:'protein_1',name:'Protein Pro',how:'Hit your protein goal for a day.',quip:'Protein goal smashed. Your muscles say thanks.',icon:'drumstick-bite',cat:'goals',stat:'proteinDays',goal:1},
+{id:'protein_5',name:'Gains Train',how:'Hit your protein goal 5 days in a row.',quip:'Five protein days in a row. Choo choo!',icon:'dumbbell',cat:'goals',stat:'proteinRun',goal:5},
+{id:'bullseye_1',name:'Bullseye',how:'Finish a day within 10% of your calorie goal.',quip:'Right on target. Robin Hood would be proud.',icon:'bullseye',cat:'goals',stat:'bullseyeDays',goal:1},
+{id:'bullseye_7',name:'Sharpshooter',how:'Finish 7 days within 10% of your calorie goal.',quip:'Seven bullseyes. Precision is your middle name.',icon:'crosshairs',cat:'goals',stat:'bullseyeDays',goal:7},
+{id:'fiber_3',name:'Fiber Fan',how:'Hit your fiber goal on 3 days.',quip:'Fiber goal, three times. Your gut is throwing a party.',icon:'leaf',cat:'goals',stat:'fiberDays',goal:3},
+{id:'hydrated_7',name:'Hydro Homie',how:'Hit your water goal on 7 days.',quip:'Seven hydrated days. Basically a houseplant that thrives.',icon:'droplet',cat:'goals',stat:'waterDays',goal:7},
+{id:'variety_25',name:'Taste Explorer',how:'Log 25 different foods.',quip:'25 different foods. Variety is the spice of life.',icon:'apple-whole',cat:'explorer',stat:'distinctFoods',goal:25},
+{id:'scanner',name:'Barcode Bandit',how:'Scan a barcode and log it.',quip:'Beep! Scanning is the fastest way to log. Sneaky.',icon:'barcode',cat:'explorer',stat:'scans',goal:1},
+{id:'chef',name:"Chef's Kiss",how:'Save a meal or recipe.',quip:'Saved meal unlocked. One tap logging, chef.',icon:'pot-food',cat:'explorer',stat:'savedMeals',goal:1},
+{id:'weigh_in',name:'Scale Brave',how:'Log 5 weigh-ins.',quip:'Five weigh-ins. Data over drama.',icon:'weight-scale',cat:'explorer',stat:'weighIns',goal:5}
+];
+const GAME_LOCK_SVG='<svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+let lastGameStats=null;
+let questPrevState=null;
+let badgeCheckTimer=null;
+const gamePopQueue=[];
+let gamePopShowing=null;
+let gamePopReturnFocus=null;
+let selectedBadgeId='';
+function scheduleGameTask(fn,ms){
+if (typeof setTimeout!=='function')
+return;
+setTimeout(fn,ms);
+}
+function ensureGameState(){
+if (!appState.game||typeof appState.game!=='object'){
+appState.game={badges:{},seeded:false};
+}
+if (!appState.game.badges||typeof appState.game.badges!=='object')
+appState.game.badges={};
+return appState.game;
+}
+function unlockedBadgeCount(){
+const game=ensureGameState();
+return BADGE_DEFS.filter((d)=>Boolean(game.badges[d.id])).length;
+}
+function gameDayNumber(dateKey){
+const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+if (!m)
+return NaN;
+return Math.round(Date.UTC(Number(m[1]),Number(m[2]) - 1,Number(m[3])) / 86400000);
+}
+function gameTimestampHour(ts){
+const m=/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?/.exec(String(ts||'').trim());
+if (!m)
+return -1;
+let h=Number(m[1]) % 24;
+const ap=(m[3]||'').toUpperCase();
+if (ap==='PM'&&h < 12)
+h += 12;
+if (ap==='AM'&&h===12)
+h=0;
+return h;
+}
+function questStatusFor(dateKey){
+const meals=(getDayLog(dateKey).meals||{});
+const done={};
+let count=0;
+MEAL_KEYS.forEach((k)=>{
+const has=Array.isArray(meals[k])&&meals[k].length > 0;
+done[k]=has;
+if (has)
+count++;
+});
+return{done,count,complete:count>=QUEST_GOAL};
+}
+function computeGameStats(){
+const todayKey=localDateKey();
+const names=new Set();
+const proteinHitDays=[];
+const stats={
+totalFoods:0,
+distinctFoods:0,
+bestStreak:0,
+currentStreak:0,
+questDays:0,
+fullHouseDays:0,
+earlyBirdDays:0,
+proteinDays:0,
+proteinRun:0,
+bullseyeDays:0,
+waterDays:0,
+fiberDays:0,
+scans:0,
+savedMeals:Array.isArray(appState.savedMeals) ? appState.savedMeals.length :0,
+weighIns:Array.isArray(appState.weightHistory) ? appState.weightHistory.length :0
+};
+Object.keys(appState.dailyLogs||{}).forEach((dateKey)=>{
+if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)||dateKey > todayKey)
+return;
+const log=appState.dailyLogs[dateKey];
+if (!log||!log.meals)
+return;
+let entries=0;
+let slots=0;
+let kcal=0;
+let protein=0;
+let fiber=0;
+let early=false;
+MEAL_KEYS.forEach((k)=>{
+const list=Array.isArray(log.meals[k]) ? log.meals[k] :[];
+if (list.length > 0)
+slots++;
+list.forEach((f)=>{
+if (!f)
+return;
+entries++;
+kcal += Number(f.calories)||0;
+protein += Number(f.protein)||0;
+fiber += Number(f.fiber)||0;
+const nm=String(f.name||'').trim().toLowerCase();
+if (nm)
+names.add(nm);
+if (f.barcode&&String(f.barcode).trim())
+stats.scans++;
+if (k==='breakfast'&&!early){
+const h=gameTimestampHour(f.timestamp);
+if (h>=0&&h < 9)
+early=true;
+}
+});
+});
+if (entries===0)
+return;
+stats.totalFoods += entries;
+if (early)
+stats.earlyBirdDays++;
+if (slots>=QUEST_GOAL)
+stats.questDays++;
+const m=log.meals;
+if ((m.breakfast||[]).length&&(m.lunch||[]).length&&(m.dinner||[]).length)
+stats.fullHouseDays++;
+const targets=typeof activeTargetsForDate==='function' ? activeTargetsForDate(dateKey) :appState.targets;
+const pT=Number(targets.protein)||0;
+const fT=Number(targets.fiber)||0;
+const wT=Number(targets.water)||0;
+if (pT > 0&&protein>=pT * 0.95){
+stats.proteinDays++;
+proteinHitDays.push(gameDayNumber(dateKey));
+}
+if (fT > 0&&fiber>=fT * 0.95)
+stats.fiberDays++;
+if (wT > 0&&(Number(log.water)||0)>=wT)
+stats.waterDays++;
+const goal=typeof dayGoal==='function' ? Number(dayGoal(dateKey))||0 :Number(targets.calories)||0;
+const dayDone=dateKey < todayKey||slots>=QUEST_GOAL;
+if (goal > 0&&entries>=2&&dayDone&&Math.abs(kcal - goal)<=goal * 0.1)
+stats.bullseyeDays++;
+});
+stats.distinctFoods=names.size;
+proteinHitDays.sort((a,b)=>a - b);
+let run=0;
+let prev=NaN;
+proteinHitDays.forEach((n)=>{
+run=n===prev + 1 ? run + 1 :1;
+prev=n;
+if (run > stats.proteinRun)
+stats.proteinRun=run;
+});
+const cur=typeof lastStreakCurrent==='number' ? lastStreakCurrent :0;
+stats.currentStreak=cur;
+stats.bestStreak=Math.max(Number(appState.bestStreak)||0,cur);
+return stats;
+}
+function badgeProgress(def,stats){
+return [Math.min(def.goal,Math.max(0,Number(stats[def.stat])||0)),def.goal];
+}
+function badgeById(id){
+return BADGE_DEFS.find((d)=>d.id===id);
+}
+function checkBadges(){
+const game=ensureGameState();
+const stats=computeGameStats();
+lastGameStats=stats;
+const todayKey=localDateKey();
+const fresh=BADGE_DEFS.filter((d)=>!game.badges[d.id]&&(Number(stats[d.stat])||0)>=d.goal).map((d)=>d.id);
+if (!game.seeded){
+game.seeded=true;
+fresh.forEach((id)=>{
+game.badges[id]=todayKey;
+});
+saveStateToLocalStorage();
+renderQuestBadgeCount();
+if (fresh.length > 0){
+const n=fresh.length;
+scheduleGameTask(()=>{
+showToast(`You've already earned ${n} ${n===1 ? 'badge' :'badges'}!`,false,{
+label:'See',
+onClick:()=>openBadgesSheet()
+});
+},1400);
+}
+return fresh;
+}
+if (fresh.length===0)
+return fresh;
+fresh.forEach((id)=>{
+game.badges[id]=todayKey;
+});
+saveStateToLocalStorage();
+renderQuestBadgeCount();
+enqueueGamePop({kind:'badge',ids:fresh});
+if (typeof isOverlayOpen==='function'&&isOverlayOpen('modal-badges'))
+renderBadgesSheet();
+return fresh;
+}
+function scheduleBadgeCheck(){
+if (typeof setTimeout!=='function')
+return;
+if (badgeCheckTimer!==null&&typeof clearTimeout==='function')
+clearTimeout(badgeCheckTimer);
+badgeCheckTimer=setTimeout(()=>{
+badgeCheckTimer=null;
+checkBadges();
+},450);
+}
+function gamePick(pool,seed){
+let h=0;
+for (let i=0;i < seed.length;i++)
+h=(h * 31 + seed.charCodeAt(i)) >>> 0;
+return pool[h % pool.length];
+}
+function questMessage(st,dateKey,hour,streak){
+const seed=`${dateKey}|${st.count}`;
+if (st.count>=4){
+return gamePick(['All four logged. Overachiever!','Every meal logged. Chef’s kiss.','Clean sweep! Nothing gets past you.'],seed);
+}
+if (st.count>=QUEST_GOAL){
+return gamePick(['Day won! Extra logs are bonus points.','Quest complete. Look at you go!','Victory! See you tomorrow.'],seed);
+}
+if (st.count===2){
+const missing=['breakfast','lunch','dinner','snacks'].find((k)=>!st.done[k]&&(k!=='breakfast'||hour < 11));
+const label=missing ? MEAL_LABELS[missing] :'One more meal';
+return gamePick(['One more to win the day!',`${label} is the final boss. Log it!`,'So close! One more meal to go.'],seed);
+}
+if (st.count===1){
+return gamePick(['Nice start! Two more to win.','One down, two to go. You got this.','Off the mark! Keep logging.'],seed);
+}
+if (streak > 0&&hour>=18){
+return `Your ${streak}-day streak ends at midnight!`;
+}
+if (hour < 11){
+return gamePick(['Breakfast is quest #1. Go get it.','Your diary is hungry. Feed it!','New day, new quest. Log 3 meals.'],seed);
+}
+if (hour < 17){
+return gamePick(['Breakfast ghosted you? It still counts.','Lunch time! Tap a meal to start.','Log 3 meals today to win the day.'],seed);
+}
+return gamePick(['Still time! 3 quick logs wins it.','Dinner time. Log it to score!','Tap a meal below. It takes seconds.'],seed);
+}
+function renderQuestBadgeCount(){
+const n=unlockedBadgeCount();
+const countEl=domEl('quest-badge-count');
+if (countEl)
+countEl.innerText=String(n);
+const btn=byId('quest-badges-btn');
+if (btn&&typeof btn.setAttribute==='function'){
+btn.setAttribute('aria-label',`Badges: ${n} of ${BADGE_DEFS.length} unlocked`);
+}
+}
+function renderDailyQuest(){
+const card=byId('daily-quest');
+if (!card)
+return;
+const todayKey=localDateKey();
+const viewingToday=appState.currentDate===todayKey;
+card.classList.toggle('hidden',!viewingToday);
+renderQuestBadgeCount();
+if (!viewingToday)
+return;
+const st=questStatusFor(todayKey);
+const prev=questPrevState&&questPrevState.date===todayKey ? questPrevState :null;
+MEAL_KEYS.forEach((k)=>{
+const pill=byId(`quest-pill-${k}`);
+if (!pill)
+return;
+const isDone=Boolean(st.done[k]);
+pill.classList.toggle('is-done',isDone);
+if (typeof pill.setAttribute==='function'){
+pill.setAttribute('aria-label',isDone ? `${MEAL_LABELS[k]} logged. Add more` :`Log ${MEAL_LABELS[k].toLowerCase()}`);
+}
+if (prev&&isDone&&!prev.done[k]){
+pill.classList.add('is-pop');
+scheduleGameTask(()=>pill.classList.remove('is-pop'),900);
+}
+});
+const shown=Math.min(st.count,QUEST_GOAL);
+const fill=domEl('quest-progress-fill');
+if (fill&&fill.style)
+fill.style.width=`${Math.round((shown / QUEST_GOAL) * 100)}%`;
+const countEl=domEl('quest-progress');
+if (countEl)
+countEl.innerText=`${shown}/${QUEST_GOAL}`;
+const titleEl=domEl('quest-title');
+if (titleEl)
+titleEl.innerText=st.complete ? 'Day won!' :'Daily quest';
+const hour=new Date().getHours();
+const streak=typeof lastStreakCurrent==='number' ? lastStreakCurrent :0;
+const msgEl=domEl('quest-msg');
+if (msgEl)
+msgEl.innerText=questMessage(st,todayKey,hour,streak);
+card.classList.toggle('is-complete',st.complete);
+if (prev&&prev.count < QUEST_GOAL&&st.complete){
+const game=ensureGameState();
+if (game.questCelebrated!==todayKey){
+game.questCelebrated=todayKey;
+saveStateToLocalStorage();
+enqueueGamePop({kind:'quest',dateKey:todayKey});
+}
+}
+questPrevState={date:todayKey,done:{...st.done},count:st.count};
+}
+function openQuestMeal(meal){
+if (typeof triggerHaptic==='function')
+triggerHaptic('light');
+openLogSheet();
+setLogSheetMeal(MEAL_KEYS.includes(meal) ? meal :guessMealForNow());
+}
+function gamePrefersReducedMotion(){
+return (typeof window!=='undefined' &&
+typeof window.matchMedia==='function' &&
+Boolean(window.matchMedia('(prefers-reduced-motion: reduce)')?.matches));
+}
+function gameConfetti(count=110){
+if (typeof document==='undefined'||!document.body||gamePrefersReducedMotion())
+return;
+const box=document.createElement('div');
+box.className='game-confetti';
+document.body.appendChild(box);
+const colors=['#58CC02','#1CB0F6','#FFC800','#FF9600','#FF4B4B','#CE82FF'];
+for (let i=0;i < count;i++){
+const p=document.createElement('div');
+p.className='confetti-particle';
+const w=Math.random() * 7 + 6;
+p.style.left=`${Math.random() * 100}vw`;
+p.style.top='-6vh';
+p.style.width=`${w}px`;
+p.style.height=`${Math.random() > 0.5 ? w :w * 0.45}px`;
+p.style.backgroundColor=colors[i % colors.length];
+p.style.borderRadius=Math.random() > 0.6 ? '50%' :'2px';
+p.style.animation=`confetti-fall ${Math.random() * 1.4 + 1.8}s cubic-bezier(.2,.6,.4,1) ${Math.random() * 0.7}s forwards`;
+box.appendChild(p);
+}
+scheduleGameTask(()=>{
+if (typeof box.remove==='function')
+box.remove();
+},4200);
+}
+function gameMedalHtml(def,size,locked=false){
+return `<span class="gx-medal gx-${size} gx-cat-${def.cat}${locked ? ' is-locked' :''}" aria-hidden="true">${svgIcon(def.icon)}${locked ? `<span class="gx-lock">${GAME_LOCK_SVG}</span>` :''}</span>`;
+}
+function enqueueGamePop(item){
+const last=gamePopQueue[gamePopQueue.length - 1];
+if (item.kind==='badge'&&last&&last.kind==='badge'){
+item.ids.forEach((id)=>{
+if (!last.ids.includes(id))
+last.ids.push(id);
+});
+}
+else{
+gamePopQueue.push(item);
+}
+if (!gamePopShowing)
+scheduleGameTask(()=>void showNextGamePop(),650);
+}
+function showNextGamePop(){
+if (gamePopShowing||typeof document==='undefined')
+return false;
+const item=gamePopQueue.shift();
+if (!item)
+return false;
+const pop=byId('game-pop');
+if (!pop)
+return false;
+gamePopShowing=item;
+const medalEl=domEl('game-pop-medal');
+const kickerEl=domEl('game-pop-kicker');
+const titleEl=domEl('game-pop-title');
+const descEl=domEl('game-pop-desc');
+const metaEl=domEl('game-pop-meta');
+const okEl=domEl('game-pop-ok');
+const moreEl=byId('game-pop-more');
+const total=BADGE_DEFS.length;
+const have=unlockedBadgeCount();
+if (item.kind==='quest'){
+const streak=Math.max(1,typeof lastStreakCurrent==='number' ? lastStreakCurrent :1);
+if (pop.dataset)
+pop.dataset.kind='quest';
+if (medalEl)
+medalEl.innerHTML=`<span class="gx-medal gx-lg gx-cat-quest" aria-hidden="true">${svgIcon('flag-checkered')}</span>`;
+if (kickerEl)
+kickerEl.innerText='Daily quest complete';
+if (titleEl)
+titleEl.innerText='Day won!';
+if (descEl){
+descEl.innerText=gamePick(['Three meals logged. You absolute legend.','Consistency looks good on you.','That is how champions log. See you tomorrow!','Your future self just high-fived you.'],item.dateKey);
+}
+if (metaEl)
+metaEl.innerHTML=`${svgIcon('fire')}<span>${streak}-day streak</span>`;
+if (okEl)
+okEl.innerText='Keep it up';
+if (moreEl)
+moreEl.classList.add('hidden');
+}
+else{
+const defs=item.ids.map(badgeById).filter((d)=>Boolean(d));
+if (pop.dataset)
+pop.dataset.kind='badge';
+if (defs.length===1){
+const d=defs[0];
+if (medalEl)
+medalEl.innerHTML=gameMedalHtml(d,'lg');
+if (kickerEl)
+kickerEl.innerText='Badge unlocked!';
+if (titleEl)
+titleEl.innerText=d.name;
+if (descEl)
+descEl.innerText=d.quip;
+}
+else{
+if (medalEl){
+medalEl.innerHTML=`<span class="gx-medal-row">${defs
+.slice(0,4)
+.map((d)=>gameMedalHtml(d,'md'))
+.join('')}</span>`;
+}
+if (kickerEl)
+kickerEl.innerText='Badges unlocked!';
+if (titleEl)
+titleEl.innerText=`${defs.length} new badges`;
+if (descEl){
+const names=defs.map((d)=>d.name);
+descEl.innerText =
+names.length > 4 ? `${names.slice(0,3).join(', ')} and ${names.length - 3} more.` :`${names.slice(0,-1).join(', ')} and ${names[names.length - 1]}.`;
+}
+}
+if (metaEl)
+metaEl.innerHTML=`${svgIcon('trophy')}<span>${have} of ${total} collected</span>`;
+if (okEl)
+okEl.innerText='Nice!';
+if (moreEl)
+moreEl.classList.remove('hidden');
+}
+const docWithActive=document;
+gamePopReturnFocus=docWithActive.activeElement||null;
+pop.classList.remove('hidden');
+pop.classList.remove('is-in');
+scheduleGameTask(()=>pop.classList.add('is-in'),16);
+gameConfetti(item.kind==='quest' ? 130 :100);
+if (typeof triggerHaptic==='function')
+triggerHaptic('medium');
+const cardEl=typeof pop.querySelector==='function' ? pop.querySelector('.game-pop-card') :null;
+if (cardEl&&typeof cardEl.focus==='function'){
+try{
+cardEl.focus({preventScroll:true});
+}
+catch (_e){
+cardEl.focus();
+}
+}
+return true;
+}
+function dismissGamePop(openBadges=false){
+const pop=byId('game-pop');
+if (pop){
+pop.classList.add('hidden');
+pop.classList.remove('is-in');
+}
+gamePopShowing=null;
+const back=gamePopReturnFocus;
+gamePopReturnFocus=null;
+if (openBadges){
+gamePopQueue.length=0;
+openBadgesSheet();
+return;
+}
+if (back&&typeof back.focus==='function'){
+try{
+back.focus({preventScroll:true});
+}
+catch (_e){
+}
+}
+if (gamePopQueue.length > 0)
+scheduleGameTask(()=>void showNextGamePop(),320);
+}
+function formatBadgeDate(dateKey){
+const d=parseLocalDate(dateKey);
+return Number.isNaN(d.getTime()) ? '' :d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+}
+function nextUpBadge(stats){
+const game=ensureGameState();
+let best;
+let bestRatio=-1;
+BADGE_DEFS.forEach((d)=>{
+if (game.badges[d.id])
+return;
+const [cur,goal]=badgeProgress(d,stats);
+const ratio=goal > 0 ? cur / goal :0;
+if (ratio > bestRatio){
+bestRatio=ratio;
+best=d;
+}
+});
+return best;
+}
+function renderBadgeDetail(stats){
+const box=byId('badge-detail');
+if (!box)
+return;
+const game=ensureGameState();
+const def=badgeById(selectedBadgeId)||nextUpBadge(stats)||BADGE_DEFS[0];
+const when=game.badges[def.id];
+const [cur,goal]=badgeProgress(def,stats);
+const pct=Math.round((cur / Math.max(1,goal)) * 100);
+const kicker=when ? `Unlocked ${formatBadgeDate(when)}` :badgeById(selectedBadgeId) ? 'Locked' :'Next up';
+box.innerHTML=`
+        ${gameMedalHtml(def,'md',!when)}
+        <div class="gx-detail-copy">
+            <p class="gx-detail-kicker">${escapeHTML(kicker)}</p>
+            <p class="gx-detail-name">${escapeHTML(def.name)}</p>
+            <p class="gx-detail-desc">${escapeHTML(when ? def.quip :def.how)}</p>
+            ${when ? '' :`<div class="gx-detail-bar"><span class="gx-bar"><i style="width:${pct}%"></i></span><b>${cur}/${goal}</b></div>`}
+        </div>`;
+}
+function renderBadgesSheet(){
+const stats=lastGameStats||computeGameStats();
+lastGameStats=stats;
+const game=ensureGameState();
+const have=unlockedBadgeCount();
+const total=BADGE_DEFS.length;
+const sumEl=domEl('badges-summary');
+if (sumEl)
+sumEl.innerText=`${have} of ${total} unlocked`;
+const fill=domEl('badges-summary-fill');
+if (fill&&fill.style)
+fill.style.width=`${Math.round((have / total) * 100)}%`;
+const streakEl=domEl('badges-streak');
+if (streakEl)
+streakEl.innerText=String(stats.currentStreak);
+const bestEl=domEl('badges-best');
+if (bestEl)
+bestEl.innerText=String(stats.bestStreak);
+const grid=byId('badges-grid');
+if (grid){
+grid.innerHTML=BADGE_CATEGORIES.map((cat)=>{
+const defs=BADGE_DEFS.filter((d)=>d.cat===cat.id);
+const got=defs.filter((d)=>Boolean(game.badges[d.id])).length;
+const tiles=defs
+.map((d)=>{
+const when=game.badges[d.id];
+const [cur,goal]=badgeProgress(d,stats);
+const pct=Math.round((cur / Math.max(1,goal)) * 100);
+const sub=when
+? `<span class="gx-tile-sub">${escapeHTML(formatBadgeDate(when))}</span>`
+:goal > 1
+? `<span class="gx-mini-bar"><i style="width:${pct}%"></i></span>`
+:`<span class="gx-tile-sub">Locked</span>`;
+const label=when ? `${d.name}, unlocked` :`${d.name}, ${cur} of ${goal}`;
+return `<button type="button" class="gx-tile ${when ? 'is-earned' :'is-locked'}${selectedBadgeId===d.id ? ' is-selected' :''}" data-badge="${d.id}" onclick="selectBadge('${d.id}')" aria-label="${escapeHTML(label)}">${gameMedalHtml(d,'sm',!when)}<span class="gx-tile-name">${escapeHTML(d.name)}</span>${sub}</button>`;
+})
+.join('');
+return `<section class="gx-cat" aria-label="${cat.label}"><p class="gx-cat-head"><span>${cat.label}</span><b>${got}/${defs.length}</b></p><div class="gx-grid">${tiles}</div></section>`;
+}).join('');
+}
+renderBadgeDetail(stats);
+}
+function selectBadge(id){
+selectedBadgeId=badgeById(id) ? id :'';
+renderBadgesSheet();
+}
+function openBadgesSheet(){
+lastGameStats=computeGameStats();
+selectedBadgeId='';
+renderBadgesSheet();
+showOverlay('modal-badges');
+}
+function closeBadgesSheet(){
+hideOverlay('modal-badges');
+}
+if (typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+document.addEventListener('keydown',(event)=>{
+if (!gamePopShowing)
+return;
+if (event.key==='Escape'){
+event.preventDefault();
+if (typeof event.stopImmediatePropagation==='function')
+event.stopImmediatePropagation();
+dismissGamePop();
+}
+else if (event.key==='Tab'){
+const ok=byId('game-pop-ok');
+const more=byId('game-pop-more');
+const order=[ok,more].filter((el)=>Boolean(el)&&!el.classList.contains('hidden'));
+if (order.length===0)
+return;
+event.preventDefault();
+if (typeof event.stopImmediatePropagation==='function')
+event.stopImmediatePropagation();
+const docWithActive=document;
+const idx=order.indexOf(docWithActive.activeElement);
+const next=order[(idx + (event.shiftKey ? order.length - 1 :1)) % order.length]||order[0];
+next.focus();
+}
+});
+}
 function getCapacitorGlobal(){
 if (typeof window==='undefined')
 return null;
@@ -41418,7 +42126,8 @@ const OVERLAY_CLOSERS={
 'modal-grocery-list':()=>closeGroceryListModal(),
 'modal-fasting-edit':()=>closeFastingEditModal(),
 'modal-confirm':()=>closeConfirmDialog(),
-'modal-text-copy':()=>closeTextCopyModal()
+'modal-text-copy':()=>closeTextCopyModal(),
+'modal-badges':()=>closeBadgesSheet()
 };
 if (typeof document!=='undefined'&&typeof document.addEventListener==='function'){
 document.addEventListener('keydown',(event)=>{

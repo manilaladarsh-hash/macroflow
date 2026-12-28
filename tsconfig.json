@@ -28,6 +28,7 @@
     "src/features/power-tools.ts",
     "src/features/routines.ts",
     "src/features/v32-features.ts",
+    "src/features/gamification.ts",
     "src/features/android-native.ts",
     "src/features/settings-app.ts"
   ]

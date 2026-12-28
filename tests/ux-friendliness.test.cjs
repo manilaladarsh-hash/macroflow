@@ -168,7 +168,10 @@ test('v3.25.0 Bubbly Rings redesign: pastel tokens in Light & Dark, hero capsule
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const i = css.indexOf('v3.25.0 BUBBLY RINGS REDESIGN');
     assert.ok(i > css.indexOf('v3.24.0 BEAUTIFUL & FRIENDLY UI POLISH'), 'v3.25 block must come after the v3.24 polish');
-    const block = css.slice(i);
+    // Scope ends before the v3.76 gamification overlays (full-screen pop-up/confetti
+    // layers outside the shell legitimately use position: fixed).
+    const gameIdx = css.indexOf('v3.76.0: PLAYFUL GAMIFICATION');
+    const block = gameIdx > i ? css.slice(i, gameIdx) : css.slice(i);
 
     // Soft lavender canvas + pastel tints, overridden for both dark selectors
     assert.match(block, /--bg:\s*#F4F2FA/);

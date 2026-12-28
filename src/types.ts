@@ -441,6 +441,15 @@ interface AppSettings {
     goalRefeedDays?: number;
 }
 
+interface GameState {
+    /** Badge id → local date key (YYYY-MM-DD) it was unlocked on. Badges are permanent. */
+    badges: Record<string, string>;
+    /** True once the silent first-run pass has recorded already-earned badges. */
+    seeded: boolean;
+    /** Date key of the last day whose meal quest celebration was shown (once per day). */
+    questCelebrated?: string;
+}
+
 interface AppState {
     fasting: FastingState;
     multiAddEnabled: boolean;
@@ -469,6 +478,7 @@ interface AppState {
     healthBannerDismissed?: boolean;
     goalWeight?: number | null;
     bestStreak?: number;
+    game?: GameState;
     activeTab: string;
     calorieDisplayMode: CalorieDisplayMode;
     expandedMeals: Record<string, boolean>;

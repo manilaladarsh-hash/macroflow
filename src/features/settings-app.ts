@@ -3197,7 +3197,8 @@ const OVERLAY_CLOSERS: Readonly<Record<string, () => void>> = {
     'modal-grocery-list': () => closeGroceryListModal(),
     'modal-fasting-edit': () => closeFastingEditModal(),
     'modal-confirm': () => closeConfirmDialog(),
-    'modal-text-copy': () => closeTextCopyModal()
+    'modal-text-copy': () => closeTextCopyModal(),
+    'modal-badges': () => closeBadgesSheet()
 };
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

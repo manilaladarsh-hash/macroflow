@@ -53,6 +53,12 @@ const SHELL_CUSTOM_MICRO_FIELDS: readonly ShellMicroField[] = [
     { id: 'molybdenum', label: 'Molybdenum (mcg)' }
 ];
 
+const BADGE_TOTAL_LABEL = 21;
+
+function renderQuestPillHtml(slot: ShellMealSlot): string {
+    return `                                <button type="button" id="quest-pill-${slot.key}" class="dq-pill mi-${slot.key}" data-meal="${slot.key}" onclick="openQuestMeal('${slot.key}')" aria-label="Log ${slot.label.toLowerCase()}"><span class="dq-pill-ico">${svgIcon(slot.icon)}<span class="dq-pill-check">${svgIcon('check')}</span></span><span class="dq-pill-lbl">${slot.label}</span></button>`;
+}
+
 function renderMealCardHtml(slot: ShellMealSlot): string {
     const { key, label, icon } = slot;
     return `
@@ -181,7 +187,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     </button>
                     <div class="topbar-actions" id="topbar-actions">
                         <button type="button" id="topbar-today-btn" class="chip hidden" onclick="jumpToToday()" aria-label="Jump to today">Today</button>
-                        <button type="button" id="topbar-streak" class="topbar-streak hidden" onclick="switchTab('dashboard')" aria-label="Logging streak" title="Logging streak">${svgIcon('fire')}<span id="topbar-streak-count" class="num">0</span></button>
+                        <button type="button" id="topbar-streak" class="topbar-streak hidden" onclick="openBadgesSheet()" aria-label="Logging streak" title="Streak &amp; badges">${svgIcon('fire')}<span id="topbar-streak-count" class="num">0</span></button>
                         <button type="button" class="icon-btn mobile-routine-btn" onclick="openRecurringModal()" aria-label="Daily routine" title="Daily routine">${svgIcon('repeat')}</button>
                         <button type="button" class="icon-btn mobile-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search" title="Quick log or search (⌘K)">${svgIcon('terminal')}</button>
                         <button type="button" class="icon-btn topbar-copy-btn" onclick="copyDayLog()" aria-label="Copy day summary" title="Copy day summary">${svgIcon('copy')}<span class="topbar-copy-label">Copy</span></button>
@@ -249,6 +255,21 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="openWelcome()">Set up targets</button>
                                 <button type="button" class="btn btn-ghost btn-sm" id="load-demo-week-btn" onclick="loadSampleWeekDemo()">Load sample week</button>
                             </div>
+                        </section>
+
+                        <section id="daily-quest" class="daily-quest" aria-label="Daily meal quest">
+                            <div class="dq-head">
+                                <span class="dq-flag" aria-hidden="true">${svgIcon('flag-checkered')}</span>
+                                <div class="dq-copy">
+                                    <h2 id="quest-title" class="dq-title">Daily quest</h2>
+                                    <p id="quest-msg" class="dq-msg">Log 3 meals to win the day.</p>
+                                </div>
+                                <button type="button" id="quest-badges-btn" class="dq-trophy" onclick="openBadgesSheet()" aria-label="Badges">${svgIcon('trophy')}<b id="quest-badge-count" class="num">0</b><span class="dq-trophy-of">/${BADGE_TOTAL_LABEL}</span></button>
+                            </div>
+                            <div class="dq-pills" role="group" aria-label="Meals to log today">
+${SHELL_MEAL_SLOTS.map(renderQuestPillHtml).join('\n')}
+                            </div>
+                            <div class="dq-progress" aria-hidden="true"><span class="dq-bar"><i id="quest-progress-fill"></i></span><b id="quest-progress" class="dq-count num">0/3</b></div>
                         </section>
 
                         <div class="today-search">
@@ -1428,6 +1449,21 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
 <div id="mf-chart-tooltip" class="mf-chart-tooltip hidden" role="tooltip" aria-hidden="true"></div>
 <div id="toast-container" aria-live="polite"></div>
+<div id="game-pop" class="game-pop hidden" role="alertdialog" aria-modal="true" aria-labelledby="game-pop-title" aria-describedby="game-pop-desc">
+    <div class="game-pop-scrim" onclick="dismissGamePop()"></div>
+    <div class="game-pop-card" tabindex="-1">
+        <div class="game-pop-rays" aria-hidden="true"></div>
+        <div id="game-pop-medal" class="game-pop-medal"></div>
+        <p id="game-pop-kicker" class="game-pop-kicker">Badge unlocked!</p>
+        <h3 id="game-pop-title" class="game-pop-title">First Bite</h3>
+        <p id="game-pop-desc" class="game-pop-desc"></p>
+        <p id="game-pop-meta" class="game-pop-meta"></p>
+        <div class="game-pop-actions">
+            <button type="button" id="game-pop-ok" class="gx-btn" onclick="dismissGamePop()">Nice!</button>
+            <button type="button" id="game-pop-more" class="gx-btn-link" onclick="dismissGamePop(true)">See all badges</button>
+        </div>
+    </div>
+</div>
 
 <!-- ==================== OVERLAYS ==================== -->
 
@@ -3245,6 +3281,29 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 </div>
 
 <!-- 22. ACCESSIBLE COPY FALLBACK SHEET -->
+<div id="modal-badges" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="badges-title">
+    <div class="overlay-backdrop" onclick="closeBadgesSheet()"></div>
+    <div class="sheet">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+            <div>
+                <h3 id="badges-title">Badges</h3>
+                <p id="badges-summary">0 of ${BADGE_TOTAL_LABEL} unlocked</p>
+            </div>
+            <button type="button" class="icon-btn" onclick="closeBadgesSheet()" aria-label="Close">${svgIcon('xmark')}</button>
+        </div>
+        <div class="sheet-body gx-sheet-body">
+            <div class="gx-hero">
+                <div class="gx-streak"><span class="gx-streak-ico" aria-hidden="true">${svgIcon('fire')}</span><div><b id="badges-streak" class="num">0</b><span>day streak</span></div></div>
+                <div class="gx-streak gx-best"><span class="gx-streak-ico" aria-hidden="true">${svgIcon('trophy')}</span><div><b id="badges-best" class="num">0</b><span>best streak</span></div></div>
+            </div>
+            <span class="gx-bar gx-summary-bar" aria-hidden="true"><i id="badges-summary-fill"></i></span>
+            <div id="badge-detail" class="gx-detail" aria-live="polite"></div>
+            <div id="badges-grid" class="gx-cats"></div>
+        </div>
+    </div>
+</div>
+
 <div id="modal-text-copy" class="overlay center hidden" role="dialog" aria-modal="true" aria-labelledby="text-copy-title">
     <div class="overlay-backdrop" onclick="closeTextCopyModal()"></div>
     <div class="sheet">
