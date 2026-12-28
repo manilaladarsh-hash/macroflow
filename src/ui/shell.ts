@@ -65,6 +65,7 @@ function renderMealCardHtml(slot: ShellMealSlot): string {
                                     <h3>${label}</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-${key}" title="Meets ≥25g meal protein threshold"></span>
                                     <span class="meal-kcal" id="badge-${key}-cal"></span>
+                                    <button type="button" class="meal-repeat hidden" id="meal-repeat-${key}" onclick="event.stopPropagation(); repeatLastMealQuick('${key}')">${svgIcon('clock-rotate-left')}<span class="meal-repeat-text" id="meal-repeat-text-${key}">Repeat yesterday</span><span class="meal-repeat-kcal" id="meal-repeat-kcal-${key}"></span></button>
                                 </div>
                                 <span id="badge-${key}-protein" class="hidden"></span>
                                 <div class="meal-head-actions">
@@ -75,7 +76,7 @@ function renderMealCardHtml(slot: ShellMealSlot): string {
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
-                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('${key}')">${svgIcon('plus')}<span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')">${svgIcon('trash-can')}<span>Clear</span></button></div></div>
+                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')" title="Clear ${label}" aria-label="Clear all ${label} foods">${svgIcon('trash-can')}</button></div></div>
                         </section>`;
 }
 

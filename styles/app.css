@@ -27145,3 +27145,155 @@ html body #mf-root #modal-badges .gx-mini-bar > i { position: absolute; left: 0;
     html body #mf-root #game-pop.is-in .game-pop-medal { animation: none !important; }
     html body #mf-root #game-pop .game-pop-card { transition: opacity .15s ease; transform: none; }
 }
+
+/* ==========================================================================
+   v3.77.0: FRIENDLIER MEAL CARDS — repeat chip, quiet footer, no truncation
+   ========================================================================== */
+
+/* 1. Empty meal: one-tap "Repeat yesterday" chip replaces "Nothing logged yet" */
+html body #mf-root #meal-cards .meal.has-repeat .meal-kcal:empty { display: none !important; }
+html body #mf-root #meal-cards .meal-repeat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 30px;
+    margin-top: 3px;
+    padding: 0 11px 0 9px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--mf-cta-bg, #1B8750) 32%, transparent);
+    background: color-mix(in srgb, var(--mf-cta-bg, #1B8750) 10%, transparent);
+    color: var(--text-2, var(--text));
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .12s ease, background-color .12s ease;
+}
+html body #mf-root #meal-cards .meal-repeat.hidden { display: none !important; }
+html body #mf-root #meal-cards .meal-repeat svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    color: var(--mf-cta-bg, #1B8750);
+}
+html[data-theme="dark"] body #mf-root #meal-cards .meal-repeat svg { color: #34D399; }
+html body #mf-root #meal-cards .meal-repeat-text { overflow: hidden; text-overflow: ellipsis; }
+html body #mf-root #meal-cards .meal-repeat-kcal {
+    flex: none;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+html body #mf-root #meal-cards .meal-repeat-kcal::before { content: '· '; }
+html body #mf-root #meal-cards .meal-repeat-kcal:empty { display: none; }
+html body #mf-root #meal-cards .meal-repeat:active { transform: scale(.97); }
+html body #mf-root #meal-cards .meal-repeat:focus-visible {
+    outline: 2px solid var(--mf-cta-bg, #1B8750);
+    outline-offset: 2px;
+}
+
+/* 2. Footer: one add button lives in the header; Clear is a quiet icon (Undo toast stays) */
+html body #mf-root #meal-cards .meal-foot-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+html body #mf-root #meal-cards .meal-foot-bar.hidden { display: none !important; }
+html body #mf-root #meal-cards .meal-foot-btn.is-clear {
+    margin-left: auto !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    color: var(--faint) !important;
+    background: transparent !important;
+    border-color: transparent !important;
+}
+html body #mf-root #meal-cards .meal-foot-btn.is-clear svg { width: 15px; height: 15px; }
+html body #mf-root #meal-cards .meal-foot-btn.is-clear:hover,
+html body #mf-root #meal-cards .meal-foot-btn.is-clear:focus-visible,
+html body #mf-root #meal-cards .meal-foot-btn.is-clear:active {
+    color: var(--danger) !important;
+    background: color-mix(in srgb, var(--danger) 10%, transparent) !important;
+}
+
+/* 3. Portion steppers: press-and-hold friendly (no text selection / callout) */
+html body #mf-root .amount-row .stepper {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* 4. Phones (≤ 430px): meal header never truncates */
+@media (max-width: 430px) {
+    /* Header: macros drop to their own line instead of "12P · 30C · 1…" */
+    html body #mf-root #meal-cards .meal-head .meal-kcal {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        white-space: normal !important;
+        overflow: visible !important;
+    }
+    html body #mf-root #meal-cards .meal-kcal-macros {
+        display: block !important;
+        flex-basis: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    html body #mf-root #meal-cards .meal-kcal-macros .mk-sep { display: none; }
+    /* Open card: the header + becomes a compact circle so the title has room */
+    html body #mf-root #meal-cards .meal.has-entries.is-open .meal-plus {
+        width: 40px !important;
+        padding: 0 !important;
+        justify-content: center !important;
+    }
+    html body #mf-root #meal-cards .meal.has-entries.is-open .meal-plus .meal-action-label { display: none !important; }
+    /* Empty meal with a repeat chip: compact + so "Repeat yesterday" reads in full */
+    html body #mf-root #meal-cards .meal.has-repeat .meal-plus {
+        width: 40px !important;
+        padding: 0 !important;
+        justify-content: center !important;
+    }
+    html body #mf-root #meal-cards .meal.has-repeat .meal-plus .meal-action-label { display: none !important; }
+    html body #mf-root #meal-cards .meal-repeat-kcal { display: none; }
+}
+
+/* 5. Narrow phones (≤ 380px): food rows and the edit sheet fit without cutting text */
+@media (max-width: 380px) {
+    html body #mf-root #meal-cards .meal-repeat { gap: 4px; padding: 0 9px 0 7px; font-size: 12px; }
+    html body #mf-root #meal-cards .meal-repeat svg { width: 12px; height: 12px; }
+
+    /* Food rows: kcal sits above the − / + pill, giving the name ~70% more width */
+    html body #mf-root #meal-cards .meal .entry {
+        display: grid !important;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "ico main kcal" "ico main step";
+        column-gap: 10px;
+        row-gap: 4px;
+        align-items: center;
+    }
+    html body #mf-root #meal-cards .meal .entry > .fi { grid-area: ico; }
+    html body #mf-root #meal-cards .meal .entry > .entry-main { grid-area: main; min-width: 0; }
+    html body #mf-root #meal-cards .meal .entry > .entry-steppers { grid-area: step; justify-self: end; }
+    html body #mf-root #meal-cards .meal .entry > .entry-macros-cols {
+        grid-area: kcal;
+        justify-self: end;
+        align-self: end;
+    }
+    html body #mf-root #meal-cards .meal .entry-meta {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Edit sheet: macro labels and the meal switcher fit on one line */
+    html body #mf-root #modal-nutrition-facts .nutri-summary .nutri span { white-space: nowrap; font-size: 11.5px; }
+    html body #mf-root #modal-nutrition-facts #label-meal-seg button { padding-left: 4px; padding-right: 4px; font-size: 13px; min-width: 0; }
+}

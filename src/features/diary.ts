@@ -815,7 +815,7 @@ function renderAll(): void {
                 const calLabel: string = `${Math.round(mealCal).toLocaleString('en-US')} kcal`;
                 const macroSuffix: string = `${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F`;
                 kcalEl.innerText = `${calLabel} · ${macroSuffix}`;
-                kcalEl.innerHTML = `<span class="meal-kcal-total">${calLabel}</span><span class="meal-kcal-macros"> · ${macroSuffix}</span>`;
+                kcalEl.innerHTML = `<span class="meal-kcal-total">${calLabel}</span><span class="meal-kcal-macros"><span class="mk-sep" aria-hidden="true"> · </span>${macroSuffix}</span>`;
             } else {
                 kcalEl.innerText = '';
                 kcalEl.innerHTML = '';
@@ -1783,6 +1783,45 @@ function repeatMealFrom(fromKey: string, meal: MealSlot): FoodItem[] {
     return entries;
 }
 
+/** v3.77: how far back the Today-card "Repeat yesterday" chip looks (stale meals aren't offered). */
+const MEAL_REPEAT_CHIP_MAX_BACK = 6;
+
+/** Shows a one-tap "Repeat yesterday · 640 kcal" chip on an empty meal card's header. */
+function syncMealRepeatChip(meal: MealSlot, count: number): void {
+    const chip: any = domEl(`meal-repeat-${meal}`);
+    const card: any = domEl(`meal-${meal}`);
+    const last: LastMealMatch | null =
+        count > 0 ? null : lastMealBefore(meal, appState.currentDate, MEAL_REPEAT_CHIP_MAX_BACK);
+    const show: boolean = Boolean(last);
+    if (chip) chip.classList.toggle('hidden', !show);
+    if (card && card.classList) card.classList.toggle('has-repeat', show);
+    if (!last || !chip) return;
+    const kcal: number = last.foods.reduce(
+        (sum: number, f: FoodItem): number => sum + (Number(f.calories) || 0),
+        0
+    );
+    const names: string = groupMealEntries(last.foods)
+        .map((g: GroupedMealEntry): string => (g.count > 1 ? `${g.food.name} ×${g.count}` : g.food.name))
+        .join(', ');
+    const dayLabel: string = last.label === 'yesterday' ? 'yesterday' : last.label;
+    const textEl: any = domEl(`meal-repeat-text-${meal}`);
+    if (textEl) textEl.innerText = `Repeat ${dayLabel}`;
+    const kcalEl: any = domEl(`meal-repeat-kcal-${meal}`);
+    if (kcalEl) kcalEl.innerText = `${kcal.toLocaleString('en-US')} kcal`;
+    const label: string = `Repeat ${MEAL_LABELS[meal].toLowerCase()} from ${dayLabel}: ${names} (${kcal.toLocaleString('en-US')} kcal)`;
+    if (typeof chip.setAttribute === 'function') {
+        chip.setAttribute('aria-label', label);
+        chip.setAttribute('title', label);
+    }
+}
+
+/** One tap on the meal card chip: log last time's meal again (toast offers Undo). */
+function repeatLastMealQuick(meal: MealSlot): FoodItem[] {
+    const last: LastMealMatch | null = lastMealBefore(meal, appState.currentDate, MEAL_REPEAT_CHIP_MAX_BACK);
+    if (!last) return [];
+    return repeatMealFrom(last.key, meal);
+}
+
 let logSheetMeal: MealSlot = 'breakfast';
 
 function openLogSheet(): void {
@@ -1966,14 +2005,46 @@ function openUsualsManager(): void {
     }
 }
 
+/**
+ * v3.77 smarter recents: keep the meal-aware order from getMostUsualFoods, but sink foods
+ * you've already eaten today (you rarely have the same thing twice) and foods the
+ * "Repeat … from yesterday" row already offers. Pinned usuals never sink.
+ */
+function rankLogSheetRecents(foods: FoodItem[], repeatFoods: FoodItem[] = []): FoodItem[] {
+    const keyOf = (f: FoodItem): string =>
+        typeof normalizedFoodKey === 'function' ? normalizedFoodKey(f) : String(f?.name || '').trim().toLowerCase();
+    const eatenToday: Set<string> = new Set<string>();
+    const meals: Partial<Record<MealSlot, FoodItem[]>> = getDayLog().meals || {};
+    MEAL_KEYS.forEach((m: MealSlot): void => {
+        (meals[m] || []).forEach((f: FoodItem): void => {
+            eatenToday.add(keyOf(f));
+        });
+    });
+    const offered: Set<string> = new Set<string>(repeatFoods.map(keyOf));
+    const seen: Set<string> = new Set<string>();
+    const fresh: FoodItem[] = [];
+    const sunk: FoodItem[] = [];
+    foods.forEach((food: FoodItem): void => {
+        if (!food) return;
+        const key: string = keyOf(food);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        const pinned: boolean = typeof isFavoriteFood === 'function' && isFavoriteFood(food);
+        (!pinned && (eatenToday.has(key) || offered.has(key)) ? sunk : fresh).push(food);
+    });
+    return fresh.concat(sunk);
+}
+
 function renderLogSheetRecent(): void {
     const box: any = domEl('log-sheet-recent');
     if (!box) return;
-    const foods: FoodItem[] =
-        typeof getMostUsualFoods === 'function'
-            ? getMostUsualFoods(5, logSheetMeal).map((u: UsualFoodEntry): FoodItem => u.food)
-            : getRecentFoods(3);
     const last: LastMealMatch | null = lastMealBefore(logSheetMeal);
+    const foods: FoodItem[] = rankLogSheetRecents(
+        typeof getMostUsualFoods === 'function'
+            ? getMostUsualFoods(12, logSheetMeal).map((u: UsualFoodEntry): FoodItem => u.food)
+            : getRecentFoods(8),
+        last ? last.foods : []
+    ).slice(0, 5);
     box.innerHTML = '';
 
     if (last) {
@@ -2413,6 +2484,7 @@ function renderSmartSuggestionSlot(meal: MealSlot): void {
     if (footBar) {
         footBar.classList.toggle('hidden', count < 1);
     }
+    syncMealRepeatChip(meal, count);
     if (count > 0) return;
 
     const last: LastMealMatch | null = lastMealBefore(meal);
@@ -3311,6 +3383,74 @@ function stepDiaryPortion(direction: number): void {
     const next: number = Math.max(step, Math.round((cur + direction * step) / step) * step);
     input.value = formatAmount(next);
     previewDiaryPortion();
+}
+
+/** v3.77: press-and-hold delay and repeat rate for the portion − / + steppers. */
+const STEPPER_HOLD_DELAY_MS = 420;
+const STEPPER_HOLD_REPEAT_MS = 90;
+let stepperHoldTimer: ReturnType<typeof setTimeout> | null = null;
+let stepperHoldInterval: ReturnType<typeof setInterval> | null = null;
+let stepperHoldFired: boolean = false;
+let stepperHoldBound: boolean = false;
+
+function stopStepperHold(): void {
+    if (stepperHoldTimer !== null && typeof clearTimeout === 'function') clearTimeout(stepperHoldTimer);
+    if (stepperHoldInterval !== null && typeof clearInterval === 'function') clearInterval(stepperHoldInterval);
+    stepperHoldTimer = null;
+    stepperHoldInterval = null;
+}
+
+/**
+ * Press-and-hold on any `.amount-row .stepper` (food review + logged-food edit sheet) keeps
+ * stepping the amount, so 100 g → 250 g is one hold instead of 15 taps or the keyboard.
+ * A plain tap still steps once through the button's own onclick.
+ */
+function initStepperHoldRepeat(): void {
+    if (stepperHoldBound) return;
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    if (typeof setTimeout !== 'function' || typeof setInterval !== 'function') return;
+    stepperHoldBound = true;
+    document.addEventListener(
+        'pointerdown',
+        (ev: any): void => {
+            const btn: any = ev?.target?.closest?.('.amount-row .stepper');
+            stopStepperHold();
+            stepperHoldFired = false;
+            if (!btn || btn.disabled || typeof btn.onclick !== 'function') return;
+            if (typeof ev.button === 'number' && ev.button !== 0) return;
+            stepperHoldTimer = setTimeout((): void => {
+                stepperHoldFired = true;
+                btn.onclick.call(btn, ev);
+                stepperHoldInterval = setInterval((): void => {
+                    if (!btn.isConnected) {
+                        stopStepperHold();
+                        return;
+                    }
+                    btn.onclick.call(btn, ev);
+                }, STEPPER_HOLD_REPEAT_MS);
+            }, STEPPER_HOLD_DELAY_MS);
+        },
+        { passive: true }
+    );
+    ['pointerup', 'pointercancel'].forEach((type: string): void => {
+        document.addEventListener(type, stopStepperHold, { passive: true, capture: true });
+    });
+    // Element blur (focus leaving the amount input on press) must not cancel; only app/window blur.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('blur', stopStepperHold);
+    }
+    // The click that follows a hold must not add one extra step.
+    document.addEventListener(
+        'click',
+        (ev: any): void => {
+            if (!stepperHoldFired) return;
+            if (!ev?.target?.closest?.('.amount-row .stepper')) return;
+            stepperHoldFired = false;
+            ev.preventDefault();
+            ev.stopPropagation();
+        },
+        true
+    );
 }
 
 function applyDiaryPortionMultiplier(mult: number): void {

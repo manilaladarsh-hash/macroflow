@@ -8550,6 +8550,7 @@ return `
                                     <h3>${label}</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-${key}" title="Meets ≥25g meal protein threshold"></span>
                                     <span class="meal-kcal" id="badge-${key}-cal"></span>
+                                    <button type="button" class="meal-repeat hidden" id="meal-repeat-${key}" onclick="event.stopPropagation(); repeatLastMealQuick('${key}')">${svgIcon('clock-rotate-left')}<span class="meal-repeat-text" id="meal-repeat-text-${key}">Repeat yesterday</span><span class="meal-repeat-kcal" id="meal-repeat-kcal-${key}"></span></button>
                                 </div>
                                 <span id="badge-${key}-protein" class="hidden"></span>
                                 <div class="meal-head-actions">
@@ -8560,7 +8561,7 @@ return `
                                 </div>
                             </div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
-                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn is-add" onclick="openFoodSearchModal('${key}')">${svgIcon('plus')}<span>Add more</span></button><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')">${svgIcon('trash-can')}<span>Clear</span></button></div></div>
+                            <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')" title="Clear ${label}" aria-label="Clear all ${label} foods">${svgIcon('trash-can')}</button></div></div>
                         </section>`;
 }
 function renderCustomMicroInputsHtml(){
@@ -15747,7 +15748,7 @@ if (foods.length > 0){
 const calLabel=`${Math.round(mealCal).toLocaleString('en-US')} kcal`;
 const macroSuffix=`${Math.round(mealProt)}P · ${Math.round(mealCarb)}C · ${Math.round(mealFat)}F`;
 kcalEl.innerText=`${calLabel} · ${macroSuffix}`;
-kcalEl.innerHTML=`<span class="meal-kcal-total">${calLabel}</span><span class="meal-kcal-macros"> · ${macroSuffix}</span>`;
+kcalEl.innerHTML=`<span class="meal-kcal-total">${calLabel}</span><span class="meal-kcal-macros"><span class="mk-sep" aria-hidden="true"> · </span>${macroSuffix}</span>`;
 }
 else{
 kcalEl.innerText='';
@@ -16608,6 +16609,41 @@ saveStateToLocalStorage();
 });
 return entries;
 }
+const MEAL_REPEAT_CHIP_MAX_BACK=6;
+function syncMealRepeatChip(meal,count){
+const chip=domEl(`meal-repeat-${meal}`);
+const card=domEl(`meal-${meal}`);
+const last=count > 0 ? null :lastMealBefore(meal,appState.currentDate,MEAL_REPEAT_CHIP_MAX_BACK);
+const show=Boolean(last);
+if (chip)
+chip.classList.toggle('hidden',!show);
+if (card&&card.classList)
+card.classList.toggle('has-repeat',show);
+if (!last||!chip)
+return;
+const kcal=last.foods.reduce((sum,f)=>sum + (Number(f.calories)||0),0);
+const names=groupMealEntries(last.foods)
+.map((g)=>(g.count > 1 ? `${g.food.name} ×${g.count}` :g.food.name))
+.join(', ');
+const dayLabel=last.label==='yesterday' ? 'yesterday' :last.label;
+const textEl=domEl(`meal-repeat-text-${meal}`);
+if (textEl)
+textEl.innerText=`Repeat ${dayLabel}`;
+const kcalEl=domEl(`meal-repeat-kcal-${meal}`);
+if (kcalEl)
+kcalEl.innerText=`${kcal.toLocaleString('en-US')} kcal`;
+const label=`Repeat ${MEAL_LABELS[meal].toLowerCase()} from ${dayLabel}: ${names} (${kcal.toLocaleString('en-US')} kcal)`;
+if (typeof chip.setAttribute==='function'){
+chip.setAttribute('aria-label',label);
+chip.setAttribute('title',label);
+}
+}
+function repeatLastMealQuick(meal){
+const last=lastMealBefore(meal,appState.currentDate,MEAL_REPEAT_CHIP_MAX_BACK);
+if (!last)
+return [];
+return repeatMealFrom(last.key,meal);
+}
 let logSheetMeal='breakfast';
 function openLogSheet(){
 setLogSheetMeal(guessMealForNow(),{skipRecent:true});
@@ -16797,14 +16833,39 @@ if (typeof setSearchDensityFilter==='function'){
 setSearchDensityFilter('usuals');
 }
 }
+function rankLogSheetRecents(foods,repeatFoods=[]){
+const keyOf=(f)=>typeof normalizedFoodKey==='function' ? normalizedFoodKey(f) :String(f?.name||'').trim().toLowerCase();
+const eatenToday=new Set();
+const meals=getDayLog().meals||{};
+MEAL_KEYS.forEach((m)=>{
+(meals[m]||[]).forEach((f)=>{
+eatenToday.add(keyOf(f));
+});
+});
+const offered=new Set(repeatFoods.map(keyOf));
+const seen=new Set();
+const fresh=[];
+const sunk=[];
+foods.forEach((food)=>{
+if (!food)
+return;
+const key=keyOf(food);
+if (!key||seen.has(key))
+return;
+seen.add(key);
+const pinned=typeof isFavoriteFood==='function'&&isFavoriteFood(food);
+(!pinned&&(eatenToday.has(key)||offered.has(key)) ? sunk :fresh).push(food);
+});
+return fresh.concat(sunk);
+}
 function renderLogSheetRecent(){
 const box=domEl('log-sheet-recent');
 if (!box)
 return;
-const foods=typeof getMostUsualFoods==='function'
-? getMostUsualFoods(5,logSheetMeal).map((u)=>u.food)
-:getRecentFoods(3);
 const last=lastMealBefore(logSheetMeal);
+const foods=rankLogSheetRecents(typeof getMostUsualFoods==='function'
+? getMostUsualFoods(12,logSheetMeal).map((u)=>u.food)
+:getRecentFoods(8),last ? last.foods :[]).slice(0,5);
 box.innerHTML='';
 if (last){
 const kcal=last.foods.reduce((sum,f)=>sum + (Number(f.calories)||0),0);
@@ -17179,6 +17240,7 @@ const footBar=domEl(`meal-foot-${meal}`);
 if (footBar){
 footBar.classList.toggle('hidden',count < 1);
 }
+syncMealRepeatChip(meal,count);
 if (count > 0)
 return;
 const last=lastMealBefore(meal);
@@ -18009,6 +18071,64 @@ const cur=Number(input.value)||0;
 const next=Math.max(step,Math.round((cur + direction * step) / step) * step);
 input.value=formatAmount(next);
 previewDiaryPortion();
+}
+const STEPPER_HOLD_DELAY_MS=420;
+const STEPPER_HOLD_REPEAT_MS=90;
+let stepperHoldTimer=null;
+let stepperHoldInterval=null;
+let stepperHoldFired=false;
+let stepperHoldBound=false;
+function stopStepperHold(){
+if (stepperHoldTimer!==null&&typeof clearTimeout==='function')
+clearTimeout(stepperHoldTimer);
+if (stepperHoldInterval!==null&&typeof clearInterval==='function')
+clearInterval(stepperHoldInterval);
+stepperHoldTimer=null;
+stepperHoldInterval=null;
+}
+function initStepperHoldRepeat(){
+if (stepperHoldBound)
+return;
+if (typeof document==='undefined'||typeof document.addEventListener!=='function')
+return;
+if (typeof setTimeout!=='function'||typeof setInterval!=='function')
+return;
+stepperHoldBound=true;
+document.addEventListener('pointerdown',(ev)=>{
+const btn=ev?.target?.closest?.('.amount-row .stepper');
+stopStepperHold();
+stepperHoldFired=false;
+if (!btn||btn.disabled||typeof btn.onclick!=='function')
+return;
+if (typeof ev.button==='number'&&ev.button!==0)
+return;
+stepperHoldTimer=setTimeout(()=>{
+stepperHoldFired=true;
+btn.onclick.call(btn,ev);
+stepperHoldInterval=setInterval(()=>{
+if (!btn.isConnected){
+stopStepperHold();
+return;
+}
+btn.onclick.call(btn,ev);
+},STEPPER_HOLD_REPEAT_MS);
+},STEPPER_HOLD_DELAY_MS);
+},{passive:true});
+['pointerup','pointercancel'].forEach((type)=>{
+document.addEventListener(type,stopStepperHold,{passive:true,capture:true});
+});
+if (typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+window.addEventListener('blur',stopStepperHold);
+}
+document.addEventListener('click',(ev)=>{
+if (!stepperHoldFired)
+return;
+if (!ev?.target?.closest?.('.amount-row .stepper'))
+return;
+stepperHoldFired=false;
+ev.preventDefault();
+ev.stopPropagation();
+},true);
 }
 function applyDiaryPortionMultiplier(mult){
 if (!activeDiaryPortion)
@@ -42117,6 +42237,8 @@ openWelcome({autoFocus:false});
 initSwipeNavigation();
 initNavGlassBar();
 initLiquidGlassControls();
+if (typeof initStepperHoldRepeat==='function')
+initStepperHoldRepeat();
 registerServiceWorker();
 if (typeof initAndroidNativeRuntime==='function'){
 initAndroidNativeRuntime();

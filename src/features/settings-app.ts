@@ -3364,6 +3364,7 @@ function bootstrapMacroFlow(): void {
     initSwipeNavigation();
     initNavGlassBar();
     initLiquidGlassControls();
+    if (typeof initStepperHoldRepeat === 'function') initStepperHoldRepeat();
     registerServiceWorker();
     if (typeof initAndroidNativeRuntime === 'function') {
         initAndroidNativeRuntime();
