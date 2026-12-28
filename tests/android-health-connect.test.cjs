@@ -242,7 +242,7 @@ test('Android App Shortcuts deep links, daily reminders, native share, and SW su
     // Status bar sync on theme toggle
     run('setThemePreference("dark")');
     assert.ok(calls.statusBar.some(x => x.op === 'style' && x.style === 'DARK'));
-    assert.ok(calls.statusBar.some(x => x.op === 'bg' && x.color === '#0b0e13'));
+    assert.ok(calls.statusBar.some(x => x.op === 'bg' && x.color === '#000000'));
 });
 
 test('Play Store compliance files (privacy.html, capacitor.config.json, Manifest, PLAY_STORE_GUIDE.md) are properly configured', () => {

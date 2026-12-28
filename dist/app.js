@@ -14265,7 +14265,7 @@ return prefersDark ? 'dark' :'light';
 function applyTheme(pref){
 const chosen=isValidThemePreference(pref) ? pref :getThemePreference();
 const resolved=resolveTheme(chosen);
-const themeColor=resolved==='dark' ? '#0b0e13' :'#f3f5f8';
+const themeColor=resolved==='dark' ? '#000000' :'#f3f5f8';
 if (typeof document==='undefined')
 return;
 if (document.documentElement&&typeof document.documentElement.setAttribute==='function'){
@@ -38768,7 +38768,7 @@ return;
 const statusBar=getCapPlugin('StatusBar');
 if (!statusBar)
 return;
-const bgColor=resolvedTheme==='dark' ? '#0b0e13' :'#f3f5f8';
+const bgColor=resolvedTheme==='dark' ? '#000000' :'#f3f5f8';
 const style=resolvedTheme==='dark' ? 'DARK' :'LIGHT';
 try{
 if (typeof statusBar.setStyle==='function'){

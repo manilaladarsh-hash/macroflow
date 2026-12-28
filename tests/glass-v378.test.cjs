@@ -7,7 +7,8 @@ const path = require('path');
 
 const css = fs.readFileSync(path.resolve(__dirname, '..', 'styles/app.css'), 'utf8');
 const idx = css.indexOf('v3.78.0: UNIFIED LIQUID GLASS');
-const v378 = idx > 0 ? css.slice(idx) : '';
+const end = css.indexOf('v3.79.0: PURE BLACK LIQUID GLASS');
+const v378 = idx > 0 ? css.slice(idx, end > idx ? end : undefined) : '';
 
 test('v3.78 block exists and adds no new blur, fixed layers or dashed lines', () => {
     assert.ok(v378.length > 2000, 'v3.78 glass block present');

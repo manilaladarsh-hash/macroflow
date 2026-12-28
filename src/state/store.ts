@@ -1284,7 +1284,7 @@ function resolveTheme(pref: ThemePreference = getThemePreference()): 'light' | '
 function applyTheme(pref?: ThemePreference): void {
     const chosen: ThemePreference = isValidThemePreference(pref) ? pref : getThemePreference();
     const resolved = resolveTheme(chosen);
-    const themeColor = resolved === 'dark' ? '#0b0e13' : '#f3f5f8';
+    const themeColor = resolved === 'dark' ? '#000000' : '#f3f5f8';
 
     if (typeof document === 'undefined') return;
 

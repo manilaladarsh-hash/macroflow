@@ -565,7 +565,7 @@ function syncAndroidSystemBars(resolvedTheme: 'light' | 'dark'): void {
     if (!isNativeAndroid()) return;
     const statusBar = getCapPlugin('StatusBar');
     if (!statusBar) return;
-    const bgColor: string = resolvedTheme === 'dark' ? '#0b0e13' : '#f3f5f8';
+    const bgColor: string = resolvedTheme === 'dark' ? '#000000' : '#f3f5f8';
     // Capacitor StatusBar: Style.Dark = light text for dark backgrounds; Style.Light = dark text for light backgrounds
     const style: string = resolvedTheme === 'dark' ? 'DARK' : 'LIGHT';
     try {

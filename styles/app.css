@@ -27517,3 +27517,174 @@ html body #mf-root #toast-container .toast {
         --lg-toast-bg: #1A1E27;
     }
 }
+
+/* ============================================================================
+ * v3.79.0: PURE BLACK LIQUID GLASS
+ * Dark mode is true OLED black (#000000) with liquid glass on top:
+ * - Canvas, status bar, theme-color and splash are pure black.
+ * - Base surfaces use neutral graphite greys (no navy tint).
+ * - Cards: graphite glass with a specular rim, bright at the top with a soft
+ *   catch-light at the bottom. They stay opaque, so text stays easy to read.
+ * - Floating chrome is smoked glass with a bright edge; it reuses the blur it
+ *   already had, so no new blur layers are added.
+ * - Sheets are elevated graphite with a soft top sheen and no coloured glows.
+ * Light mode keeps the v3.78.0 glass; it only gains the bottom catch-light.
+ * ============================================================================ */
+
+:root[data-theme="dark"] {
+    /* Canvas and base surfaces: true OLED black, neutral (no navy) greys */
+    --bg: #000000;
+    --bar-bg: rgba(0, 0, 0, 0.985);
+    --surface: #121214;
+    --surface-2: #1C1C1E;
+    --surface-3: #2C2C2E;
+    --b-card: #121214;
+    --b-field: #1C1C1E;
+    --sidebar-bg: #000000;
+    --v24-nav-solid: #121214;
+    --brand-mark-bg: #1C1C1E;
+    --lg-ambient-canvas: linear-gradient(180deg, #000000 0%, #000000 100%);
+    --ios-card-bg: #121214;
+    --ios-card-subtle-bg: rgba(255, 255, 255, 0.045);
+    --ios-card-border: rgba(255, 255, 255, 0.09);
+    --ios-hairline: rgba(255, 255, 255, 0.09);
+
+    /* Glass cards: graphite fill + specular rim (bright top, soft bottom catch-light) */
+    --g-card-fill: linear-gradient(180deg, #161618 0%, #0E0E10 100%);
+    --g-card-edge: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.09) 28%, rgba(255, 255, 255, 0.05) 68%, rgba(255, 255, 255, 0.11) 100%);
+    --g-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 30px -20px rgba(0, 0, 0, 1);
+    --g-card-quiet-fill: rgba(255, 255, 255, 0.035);
+    --g-card-quiet-edge: rgba(255, 255, 255, 0.085);
+    --g-hero-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 22px 44px -24px rgba(0, 0, 0, 1);
+    --g-tile-rim: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    --g-tile-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+
+    /* Legacy liquid glass panes: navy tails swapped for black */
+    --lg-card-pane: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(0, 0, 0, 0.55) 56%, rgba(255, 255, 255, 0.05) 100%);
+    --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 38%, rgba(0, 0, 0, 0.5) 70%, rgba(255, 255, 255, 0.06) 100%);
+    --lg-ring-well-bg: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.09) 0%, rgba(0, 0, 0, 0.45) 68%, rgba(255, 255, 255, 0.05) 100%);
+    --lg-subtile-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 100%);
+    --lg-surface-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+    --hm-carb-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(56, 152, 255, 0.10) 46%, rgba(0, 0, 0, 0.5) 100%);
+    --hm-fib-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(16, 185, 129, 0.10) 46%, rgba(0, 0, 0, 0.5) 100%);
+
+    /* Floating chrome: smoked glass over black, bright specular edge */
+    --lg-topbar-bg: rgba(0, 0, 0, 0.72);
+    --lg-dock-bg: rgba(24, 24, 27, 0.6);
+    --lg-dock-border: rgba(255, 255, 255, 0.13);
+    --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px -10px rgba(0, 0, 0, 0.95);
+    --lg-dock-fade: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.26) 52%, transparent 100%);
+    --lg-toast-bg: linear-gradient(180deg, rgba(46, 46, 50, 0.82) 0%, rgba(28, 28, 30, 0.8) 100%);
+    --lg-toast-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 16px 36px -14px rgba(0, 0, 0, 0.95);
+
+    /* Sheets: elevated graphite with a top sheen, no coloured glows */
+    --lg-scrim-bg: rgba(0, 0, 0, 0.64);
+    --lg-sheet-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #1A1A1C 0%, #0E0E10 100%);
+    --lg-sheet-head-bg: rgba(22, 22, 24, 0.84);
+    --lg-log-sheet-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #1A1A1C 0%, #0E0E10 100%);
+    --lg-log-head-bg: rgba(22, 22, 24, 0.88);
+    --lg-log-foot-bg: linear-gradient(180deg, rgba(14, 14, 16, 0.4) 0%, rgba(14, 14, 16, 0.96) 100%);
+    --lg-log-tile-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+    --lg-log-group-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(168deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.025) 100%);
+
+    /* Glass buttons: clear, with a crisp specular top edge */
+    --lg-btn-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 100%);
+    --lg-btn-glass-border: rgba(255, 255, 255, 0.1);
+    --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 4px 12px -6px rgba(0, 0, 0, 0.8);
+    --lg-btn-glass-press: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        /* Canvas and base surfaces: true OLED black, neutral (no navy) greys */
+        --bg: #000000;
+        --bar-bg: rgba(0, 0, 0, 0.985);
+        --surface: #121214;
+        --surface-2: #1C1C1E;
+        --surface-3: #2C2C2E;
+        --b-card: #121214;
+        --b-field: #1C1C1E;
+        --sidebar-bg: #000000;
+        --v24-nav-solid: #121214;
+        --brand-mark-bg: #1C1C1E;
+        --lg-ambient-canvas: linear-gradient(180deg, #000000 0%, #000000 100%);
+        --ios-card-bg: #121214;
+        --ios-card-subtle-bg: rgba(255, 255, 255, 0.045);
+        --ios-card-border: rgba(255, 255, 255, 0.09);
+        --ios-hairline: rgba(255, 255, 255, 0.09);
+
+        /* Glass cards: graphite fill + specular rim (bright top, soft bottom catch-light) */
+        --g-card-fill: linear-gradient(180deg, #161618 0%, #0E0E10 100%);
+        --g-card-edge: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.09) 28%, rgba(255, 255, 255, 0.05) 68%, rgba(255, 255, 255, 0.11) 100%);
+        --g-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 30px -20px rgba(0, 0, 0, 1);
+        --g-card-quiet-fill: rgba(255, 255, 255, 0.035);
+        --g-card-quiet-edge: rgba(255, 255, 255, 0.085);
+        --g-hero-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 22px 44px -24px rgba(0, 0, 0, 1);
+        --g-tile-rim: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+        --g-tile-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+
+        /* Legacy liquid glass panes: navy tails swapped for black */
+        --lg-card-pane: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(0, 0, 0, 0.55) 56%, rgba(255, 255, 255, 0.05) 100%);
+        --lg-hero-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 38%, rgba(0, 0, 0, 0.5) 70%, rgba(255, 255, 255, 0.06) 100%);
+        --lg-ring-well-bg: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.09) 0%, rgba(0, 0, 0, 0.45) 68%, rgba(255, 255, 255, 0.05) 100%);
+        --lg-subtile-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 100%);
+        --lg-surface-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+        --hm-carb-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(56, 152, 255, 0.10) 46%, rgba(0, 0, 0, 0.5) 100%);
+        --hm-fib-empty: linear-gradient(162deg, rgba(255, 255, 255, 0.11) 0%, rgba(16, 185, 129, 0.10) 46%, rgba(0, 0, 0, 0.5) 100%);
+
+        /* Floating chrome: smoked glass over black, bright specular edge */
+        --lg-topbar-bg: rgba(0, 0, 0, 0.72);
+        --lg-dock-bg: rgba(24, 24, 27, 0.6);
+        --lg-dock-border: rgba(255, 255, 255, 0.13);
+        --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px -10px rgba(0, 0, 0, 0.95);
+        --lg-dock-fade: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.26) 52%, transparent 100%);
+        --lg-toast-bg: linear-gradient(180deg, rgba(46, 46, 50, 0.82) 0%, rgba(28, 28, 30, 0.8) 100%);
+        --lg-toast-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 16px 36px -14px rgba(0, 0, 0, 0.95);
+
+        /* Sheets: elevated graphite with a top sheen, no coloured glows */
+        --lg-scrim-bg: rgba(0, 0, 0, 0.64);
+        --lg-sheet-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #1A1A1C 0%, #0E0E10 100%);
+        --lg-sheet-head-bg: rgba(22, 22, 24, 0.84);
+        --lg-log-sheet-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #1A1A1C 0%, #0E0E10 100%);
+        --lg-log-head-bg: rgba(22, 22, 24, 0.88);
+        --lg-log-foot-bg: linear-gradient(180deg, rgba(14, 14, 16, 0.4) 0%, rgba(14, 14, 16, 0.96) 100%);
+        --lg-log-tile-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+        --lg-log-group-bg: radial-gradient(120% 42% at 22% -14%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(168deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.025) 100%);
+
+        /* Glass buttons: clear, with a crisp specular top edge */
+        --lg-btn-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 100%);
+        --lg-btn-glass-border: rgba(255, 255, 255, 0.1);
+        --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 4px 12px -6px rgba(0, 0, 0, 0.8);
+        --lg-btn-glass-press: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.2);
+    }
+}
+
+/* Light mode: same specular language, bottom catch-light on cards and tiles */
+:root,
+:root[data-theme="light"] {
+    --g-tile-rim: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Active segmented pills: clear glass instead of the old navy fill */
+:root[data-theme="dark"] body #mf-root .seg button.is-active,
+:root[data-theme="dark"] body #mf-root #tab-content-progress .underline-tabs button.is-active {
+    background: var(--lg-btn-glass-bg) !important;
+    box-shadow: var(--lg-btn-glass-shadow) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) body #mf-root .seg button.is-active,
+    :root:not([data-theme="light"]) body #mf-root #tab-content-progress .underline-tabs button.is-active {
+        background: var(--lg-btn-glass-bg) !important;
+        box-shadow: var(--lg-btn-glass-shadow) !important;
+    }
+}
+
+/* Reduce transparency: solid black chrome */
+@media (prefers-reduced-transparency: reduce) {
+    :root[data-theme="dark"] {
+        --lg-topbar-bg: #000000;
+        --lg-dock-bg: #1C1C1E;
+        --lg-toast-bg: #1C1C1E;
+    }
+}
