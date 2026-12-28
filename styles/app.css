@@ -27297,3 +27297,223 @@ html body #mf-root .amount-row .stepper {
     html body #mf-root #modal-nutrition-facts .nutri-summary .nutri span { white-space: nowrap; font-size: 11.5px; }
     html body #mf-root #modal-nutrition-facts #label-meal-seg button { padding-left: 4px; padding-right: 4px; font-size: 13px; min-width: 0; }
 }
+
+/* ============================================================================
+ * v3.78.0: UNIFIED LIQUID GLASS
+ * One shared glass language for every surface, tuned to be clear and crisp:
+ * - Floating chrome (dock, top bar, sticky section bars, toasts) is more
+ *   see-through, with a thin bright top edge and softer shadows. It reuses the
+ *   blur those bars already had; no new blur layers are added here.
+ * - Content cards look like frosted glass: a top-lit fill, a gradient edge
+ *   that is brighter at the top, and a soft ambient shadow. They stay opaque,
+ *   so text is as easy to read as before and scrolling stays smooth.
+ * - Buttons, chips and pills share one neutral glass pill (no lavender cast)
+ *   and one mint glass pill for green actions.
+ * - Respects "Reduce transparency" by making the floating chrome solid.
+ * ============================================================================ */
+
+:root,
+:root[data-theme="light"] {
+    --g-card-fill: linear-gradient(180deg, #FFFFFF 0%, #FAFBFD 100%);
+    --g-card-edge: linear-gradient(180deg, rgba(15, 23, 42, 0.045) 0%, rgba(15, 23, 42, 0.085) 100%);
+    --g-card-shadow: inset 0 1px 0 #FFFFFF, 0 1px 2px rgba(15, 23, 42, 0.035), 0 10px 26px -16px rgba(15, 23, 42, 0.16);
+    --g-card-quiet-fill: rgba(255, 255, 255, 0.62);
+    --g-card-quiet-edge: rgba(15, 23, 42, 0.07);
+    --g-hero-shadow: inset 0 1px 0 #FFFFFF, 0 2px 6px rgba(15, 23, 42, 0.04), 0 18px 36px -22px rgba(15, 23, 42, 0.22);
+    --g-tile-rim: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --g-tile-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.10);
+
+    --lg-topbar-bg: rgba(242, 244, 247, 0.8);
+    --lg-dock-bg: rgba(255, 255, 255, 0.72);
+    --lg-dock-border: rgba(255, 255, 255, 0.78);
+    --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 0.5px rgba(15, 23, 42, 0.10), 0 2px 6px -3px rgba(15, 23, 42, 0.10), 0 12px 30px -12px rgba(15, 23, 42, 0.22);
+    --lg-toast-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 250, 252, 0.74) 100%);
+    --lg-toast-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 0.5px rgba(15, 23, 42, 0.10), 0 14px 32px -14px rgba(15, 23, 42, 0.26);
+
+    --lg-btn-glass-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F6F9 100%);
+    --lg-btn-glass-border: rgba(15, 23, 42, 0.06);
+    --lg-btn-glass-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 0.5px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 10px -6px rgba(15, 23, 42, 0.18);
+    --lg-btn-glass-press: inset 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 0.5px rgba(15, 23, 42, 0.16);
+    --lg-btn-mint-bg: linear-gradient(180deg, #FFFFFF 0%, #E3F6EA 100%);
+    --lg-btn-mint-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 0.5px rgba(21, 128, 61, 0.22), 0 1px 2px rgba(21, 128, 61, 0.06), 0 4px 10px -6px rgba(21, 128, 61, 0.24);
+}
+
+:root[data-theme="dark"] {
+    --g-card-fill: linear-gradient(180deg, #171C25 0%, #12171F 100%);
+    --g-card-edge: linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.065) 42%, rgba(255, 255, 255, 0.045) 100%);
+    --g-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 14px 30px -20px rgba(0, 0, 0, 0.9);
+    --g-card-quiet-fill: rgba(255, 255, 255, 0.028);
+    --g-card-quiet-edge: rgba(255, 255, 255, 0.07);
+    --g-hero-shadow: 0 2px 8px rgba(0, 0, 0, 0.30), 0 20px 40px -22px rgba(0, 0, 0, 0.85);
+    --g-tile-rim: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --g-tile-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.45);
+
+    --lg-topbar-bg: rgba(9, 12, 16, 0.76);
+    --lg-dock-bg: rgba(30, 34, 43, 0.68);
+    --lg-dock-border: rgba(255, 255, 255, 0.10);
+    --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 32px -12px rgba(0, 0, 0, 0.72), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
+    --lg-toast-bg: linear-gradient(180deg, rgba(34, 40, 52, 0.78) 0%, rgba(22, 27, 36, 0.76) 100%);
+    --lg-toast-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 16px 36px -14px rgba(0, 0, 0, 0.8);
+
+    --lg-btn-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+    --lg-btn-glass-border: rgba(255, 255, 255, 0.09);
+    --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 4px 12px -6px rgba(0, 0, 0, 0.6);
+    --lg-btn-glass-press: inset 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(255, 255, 255, 0.18);
+    --lg-btn-mint-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(48, 209, 88, 0.17) 100%);
+    --lg-btn-mint-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 0 0 0.5px rgba(74, 222, 128, 0.26), 0 4px 12px -6px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --g-card-fill: linear-gradient(180deg, #171C25 0%, #12171F 100%);
+        --g-card-edge: linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.065) 42%, rgba(255, 255, 255, 0.045) 100%);
+        --g-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 14px 30px -20px rgba(0, 0, 0, 0.9);
+        --g-card-quiet-fill: rgba(255, 255, 255, 0.028);
+        --g-card-quiet-edge: rgba(255, 255, 255, 0.07);
+        --g-hero-shadow: 0 2px 8px rgba(0, 0, 0, 0.30), 0 20px 40px -22px rgba(0, 0, 0, 0.85);
+        --g-tile-rim: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        --g-tile-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.45);
+
+        --lg-topbar-bg: rgba(9, 12, 16, 0.76);
+        --lg-dock-bg: rgba(30, 34, 43, 0.68);
+        --lg-dock-border: rgba(255, 255, 255, 0.10);
+        --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 32px -12px rgba(0, 0, 0, 0.72), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
+        --lg-toast-bg: linear-gradient(180deg, rgba(34, 40, 52, 0.78) 0%, rgba(22, 27, 36, 0.76) 100%);
+        --lg-toast-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 16px 36px -14px rgba(0, 0, 0, 0.8);
+
+        --lg-btn-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+        --lg-btn-glass-border: rgba(255, 255, 255, 0.09);
+        --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 4px 12px -6px rgba(0, 0, 0, 0.6);
+        --lg-btn-glass-press: inset 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(255, 255, 255, 0.18);
+        --lg-btn-mint-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(48, 209, 88, 0.17) 100%);
+        --lg-btn-mint-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 0 0 0.5px rgba(74, 222, 128, 0.26), 0 4px 12px -6px rgba(0, 0, 0, 0.6);
+    }
+}
+
+/* 1. Frosted glass content cards: top-lit fill + gradient edge (bright at the top) */
+html body #mf-root #tab-content-nutrition .meal.has-entries,
+html body #mf-root #tab-content-nutrition .inspector-band:not(.hero),
+html body #mf-root #tab-content-nutrition .more-tools-btn,
+html body #mf-root #tab-content-dashboard .card,
+html body #mf-root #tab-content-dashboard .stat-tiles .tile,
+html body #mf-root #tab-content-progress .card,
+html body #mf-root #tab-content-progress .prog-hero-card,
+html body #mf-root #tab-content-progress #cal-trend-card.prog-hero-card,
+html body #mf-root #tab-content-progress .prog-hero-tiles .tile,
+html body #mf-root #modal-settings .settings-section:not(.prof-danger-card),
+html body #mf-root #modal-settings .prof-hero-card,
+html body #mf-root #modal-custom-food .cf-live-card,
+html body #mf-root #modal-recipe-builder .recipe-card,
+html body #mf-root #modal-recipe-builder .recipe-saved-card {
+    background: var(--g-card-fill) padding-box, var(--g-card-edge) border-box !important;
+    border: 1px solid transparent !important;
+    box-shadow: var(--g-card-shadow) !important;
+}
+
+/* Today hero: same glass, a touch more lift */
+html body #mf-root #tab-content-nutrition .hero-main {
+    background: var(--g-card-fill) padding-box, var(--g-card-edge) border-box !important;
+    border: 1px solid transparent !important;
+    box-shadow: var(--g-hero-shadow) !important;
+}
+
+/* Empty meals stay quieter: lighter frost, solid hairline, no lift */
+html body #mf-root #tab-content-nutrition .meal:not(.has-entries),
+html body #mf-root #tab-content-nutrition .meal.is-empty {
+    background: var(--g-card-quiet-fill) !important;
+    border: 1px solid var(--g-card-quiet-edge) !important;
+    border-style: solid !important;
+    box-shadow: none !important;
+}
+
+/* Macro water-fill tiles keep their liquid; they just get the shared glass rim */
+html body #mf-root #tab-content-nutrition .macro-meters .hm {
+    box-shadow: var(--g-tile-rim), var(--g-tile-shadow) !important;
+}
+
+/* 2. Search field: frosted glass field matching the cards */
+html body #mf-root #tab-content-nutrition #nlp-quick-input {
+    background: var(--g-card-fill) padding-box, var(--g-card-edge) border-box !important;
+    border: 1px solid transparent !important;
+    box-shadow: var(--g-card-shadow) !important;
+}
+
+html body #mf-root #tab-content-nutrition #nlp-quick-input:focus,
+html body #mf-root #tab-content-nutrition #nlp-quick-input:focus-visible {
+    border-color: rgba(16, 185, 129, 0.55) !important;
+    box-shadow: var(--g-card-shadow), 0 0 0 3px rgba(16, 185, 129, 0.16) !important;
+}
+
+/* 3. One neutral glass pill for secondary buttons and chips */
+html body #mf-root #tab-content-nutrition .today-search .log-scan,
+html body #mf-root #tab-content-nutrition .ql-item,
+html body #mf-root #tab-content-nutrition .ql-item.is-pinned,
+html body #mf-root #tab-content-nutrition .copy-day,
+html body #mf-root #meal-cards .meal-foot-btn:not(.is-clear),
+html body #mf-root .topbar-streak {
+    background: var(--lg-btn-glass-bg) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-btn-glass-shadow) !important;
+}
+
+html body #mf-root #tab-content-nutrition .today-search .log-scan:active,
+html body #mf-root #tab-content-nutrition .ql-item:active,
+html body #mf-root #tab-content-nutrition .copy-day:active,
+html body #mf-root #meal-cards .meal-foot-btn:not(.is-clear):active,
+html body #mf-root .topbar-streak:active {
+    box-shadow: var(--lg-btn-glass-press) !important;
+}
+
+/* One mint glass pill for green actions */
+html body #mf-root #tab-content-nutrition .ql-meal,
+html body #mf-root #tab-content-nutrition #hero-left-pill {
+    background: var(--lg-btn-mint-bg) !important;
+    border: 0 !important;
+    box-shadow: var(--lg-btn-mint-shadow) !important;
+}
+
+/* 4. Floating chrome: crisp bright top edge on the dock and sticky section bars */
+html body #mf-root #bottom-nav-inner {
+    background: var(--lg-dock-bg) !important;
+    border: 1px solid var(--lg-dock-border) !important;
+    box-shadow: var(--lg-dock-shadow) !important;
+}
+
+html body #mf-root #tab-content-dashboard .nutrition-jump-strip,
+html body #mf-root #tab-content-progress > #progress-subtab-bar,
+html body #mf-root #modal-settings #settings-section-bar {
+    background: var(--lg-dock-bg) !important;
+    border: 1px solid var(--lg-dock-border) !important;
+    box-shadow: var(--lg-dock-shadow) !important;
+}
+
+html body #mf-root #toast-container .toast {
+    background: var(--lg-toast-bg) !important;
+    box-shadow: var(--lg-toast-shadow) !important;
+}
+
+/* Dark toast: soften the bright ring so its edge matches the dock */
+:root[data-theme="dark"] body #mf-root #toast-container .toast::before {
+    opacity: 0.45;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) body #mf-root #toast-container .toast::before {
+        opacity: 0.45;
+    }
+}
+
+/* 5. Reduce transparency: make floating chrome solid */
+@media (prefers-reduced-transparency: reduce) {
+    :root,
+    :root[data-theme="light"] {
+        --lg-topbar-bg: #F2F4F7;
+        --lg-dock-bg: #FFFFFF;
+        --lg-toast-bg: #FFFFFF;
+    }
+    :root[data-theme="dark"] {
+        --lg-topbar-bg: #0B0E14;
+        --lg-dock-bg: #1A1E27;
+        --lg-toast-bg: #1A1E27;
+    }
+}
