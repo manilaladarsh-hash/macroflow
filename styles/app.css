@@ -27688,3 +27688,145 @@ html body #mf-root #toast-container .toast {
         --lg-toast-bg: #1C1C1E;
     }
 }
+
+/* ============================================================================
+ * v3.80.0: CLEAR LIQUID GLASS ON BLACK
+ * Dark mode swaps the graphite greys for clear liquid glass on pure black:
+ * - Cards, the search field and log tiles are see-through: a faint white
+ *   fill, a soft top sheen, a bright specular rim (top highlight, bottom
+ *   catch-light, 1px ring) and a gentle inner glow so edges stay visible.
+ * - Buttons, chips and selected tabs are clear glass pills with a bright rim.
+ * - Sheets are deep black glass, so the cards inside them read as glass too.
+ * - Base surfaces drop to near-black instead of mid grey.
+ * No new blur layers; the floating bars keep the blur they already had.
+ * ============================================================================ */
+
+:root[data-theme="dark"] {
+    /* Base surfaces: near-black instead of grey, so glass reads as clear */
+    --surface: #0B0B0D;
+    --surface-2: #131316;
+    --surface-3: #1C1C20;
+    --b-card: #0B0B0D;
+    --b-field: #131316;
+    --v24-nav-solid: #0B0B0D;
+    --brand-mark-bg: #131316;
+    --ios-card-bg: #0B0B0D;
+    --ios-card-subtle-bg: rgba(255, 255, 255, 0.03);
+    --ios-card-border: rgba(255, 255, 255, 0.11);
+
+    /* Clear glass cards: see-through fill, top sheen, bright rim and inner glow */
+    --g-card-fill: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.016) 100%);
+    --g-card-edge: linear-gradient(transparent, transparent);
+    --g-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 0 24px rgba(255, 255, 255, 0.028), 0 18px 36px -22px rgba(0, 0, 0, 1);
+    --g-hero-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 0 32px rgba(255, 255, 255, 0.035), 0 24px 48px -26px rgba(0, 0, 0, 1);
+    --g-card-quiet-fill: rgba(255, 255, 255, 0.018);
+    --g-card-quiet-edge: rgba(255, 255, 255, 0.10);
+
+    /* Clear glass buttons and selected tabs */
+    --lg-btn-glass-bg: radial-gradient(120% 90% at 30% -30%, rgba(255, 255, 255, 0.16) 0%, transparent 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.022) 100%);
+    --lg-btn-glass-border: rgba(255, 255, 255, 0.14);
+    --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+    --lg-btn-glass-press: inset 0 1px 3px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    --lg-btn-mint-bg: radial-gradient(120% 90% at 30% -30%, rgba(255, 255, 255, 0.16) 0%, transparent 62%), linear-gradient(180deg, rgba(74, 222, 128, 0.10) 0%, rgba(48, 209, 88, 0.16) 100%);
+    --lg-btn-mint-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(74, 222, 128, 0.28), 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+
+    /* Floating chrome: clear smoked glass, bright rim */
+    --lg-topbar-bg: rgba(0, 0, 0, 0.62);
+    --lg-dock-bg: rgba(14, 14, 16, 0.5);
+    --lg-dock-border: rgba(255, 255, 255, 0.15);
+    --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.07), 0 14px 34px -10px rgba(0, 0, 0, 1);
+    --lg-toast-bg: linear-gradient(180deg, rgba(36, 36, 40, 0.72) 0%, rgba(14, 14, 16, 0.72) 100%);
+    --lg-toast-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 16px 36px -14px rgba(0, 0, 0, 1);
+
+    /* Sheets: deep black glass with a sheen; cards inside read as clear glass */
+    --lg-sheet-bg: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #0C0C0E 0%, #050506 100%);
+    --lg-sheet-head-bg: rgba(8, 8, 10, 0.88);
+    --lg-log-sheet-bg: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #0C0C0E 0%, #050506 100%);
+    --lg-log-head-bg: rgba(8, 8, 10, 0.9);
+    --lg-log-foot-bg: linear-gradient(180deg, rgba(5, 5, 6, 0.4) 0%, rgba(5, 5, 6, 0.96) 100%);
+    --lg-log-tile-bg: radial-gradient(120% 90% at 30% -30%, rgba(255, 255, 255, 0.16) 0%, transparent 62%), linear-gradient(162deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.018) 100%);
+    --lg-log-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 6px 16px -10px rgba(0, 0, 0, 1);
+    --lg-log-group-bg: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(168deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 100%);
+    --lg-subtile-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%);
+    --lg-surface-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        /* Base surfaces: near-black instead of grey, so glass reads as clear */
+        --surface: #0B0B0D;
+        --surface-2: #131316;
+        --surface-3: #1C1C20;
+        --b-card: #0B0B0D;
+        --b-field: #131316;
+        --v24-nav-solid: #0B0B0D;
+        --brand-mark-bg: #131316;
+        --ios-card-bg: #0B0B0D;
+        --ios-card-subtle-bg: rgba(255, 255, 255, 0.03);
+        --ios-card-border: rgba(255, 255, 255, 0.11);
+
+        /* Clear glass cards: see-through fill, top sheen, bright rim and inner glow */
+        --g-card-fill: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.016) 100%);
+        --g-card-edge: linear-gradient(transparent, transparent);
+        --g-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 0 24px rgba(255, 255, 255, 0.028), 0 18px 36px -22px rgba(0, 0, 0, 1);
+        --g-hero-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 0 32px rgba(255, 255, 255, 0.035), 0 24px 48px -26px rgba(0, 0, 0, 1);
+        --g-card-quiet-fill: rgba(255, 255, 255, 0.018);
+        --g-card-quiet-edge: rgba(255, 255, 255, 0.10);
+
+        /* Clear glass buttons and selected tabs */
+        --lg-btn-glass-bg: radial-gradient(120% 90% at 30% -30%, rgba(255, 255, 255, 0.16) 0%, transparent 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.022) 100%);
+        --lg-btn-glass-border: rgba(255, 255, 255, 0.14);
+        --lg-btn-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+        --lg-btn-glass-press: inset 0 1px 3px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+        --lg-btn-mint-bg: radial-gradient(120% 90% at 30% -30%, rgba(255, 255, 255, 0.16) 0%, transparent 62%), linear-gradient(180deg, rgba(74, 222, 128, 0.10) 0%, rgba(48, 209, 88, 0.16) 100%);
+        --lg-btn-mint-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(74, 222, 128, 0.28), 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+
+        /* Floating chrome: clear smoked glass, bright rim */
+        --lg-topbar-bg: rgba(0, 0, 0, 0.62);
+        --lg-dock-bg: rgba(14, 14, 16, 0.5);
+        --lg-dock-border: rgba(255, 255, 255, 0.15);
+        --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.07), 0 14px 34px -10px rgba(0, 0, 0, 1);
+        --lg-toast-bg: linear-gradient(180deg, rgba(36, 36, 40, 0.72) 0%, rgba(14, 14, 16, 0.72) 100%);
+        --lg-toast-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 16px 36px -14px rgba(0, 0, 0, 1);
+
+        /* Sheets: deep black glass with a sheen; cards inside read as clear glass */
+        --lg-sheet-bg: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #0C0C0E 0%, #050506 100%);
+        --lg-sheet-head-bg: rgba(8, 8, 10, 0.88);
+        --lg-log-sheet-bg: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(180deg, #0C0C0E 0%, #050506 100%);
+        --lg-log-head-bg: rgba(8, 8, 10, 0.9);
+        --lg-log-foot-bg: linear-gradient(180deg, rgba(5, 5, 6, 0.4) 0%, rgba(5, 5, 6, 0.96) 100%);
+        --lg-log-tile-bg: radial-gradient(120% 90% at 30% -30%, rgba(255, 255, 255, 0.16) 0%, transparent 62%), linear-gradient(162deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.018) 100%);
+        --lg-log-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 6px 16px -10px rgba(0, 0, 0, 1);
+        --lg-log-group-bg: radial-gradient(130% 70% at 16% -12%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%), linear-gradient(168deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 100%);
+        --lg-subtile-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%);
+        --lg-surface-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+    }
+}
+
+/* Settings fields and form inputs: clear glass wells with a visible rim */
+:root[data-theme="dark"] body #mf-root .overlay input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+:root[data-theme="dark"] body #mf-root .overlay select,
+:root[data-theme="dark"] body #mf-root .overlay textarea {
+    background: rgba(255, 255, 255, 0.035) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) body #mf-root .overlay input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    :root:not([data-theme="light"]) body #mf-root .overlay select,
+    :root:not([data-theme="light"]) body #mf-root .overlay textarea {
+        background: rgba(255, 255, 255, 0.035) !important;
+        border-color: rgba(255, 255, 255, 0.14) !important;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+    }
+}
+
+/* Reduce transparency: glass cards get a solid near-black fill and a plain rim */
+@media (prefers-reduced-transparency: reduce) {
+    :root[data-theme="dark"] {
+        --g-card-fill: linear-gradient(#0E0E10, #0E0E10);
+        --lg-btn-glass-bg: linear-gradient(#18181B, #18181B);
+        --lg-dock-bg: #121214;
+    }
+}
