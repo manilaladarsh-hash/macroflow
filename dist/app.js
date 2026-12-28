@@ -8540,9 +8540,6 @@ const SHELL_CUSTOM_MICRO_FIELDS=[
 {id:'molybdenum',label:'Molybdenum (mcg)'}
 ];
 const BADGE_TOTAL_LABEL=21;
-function renderQuestPillHtml(slot){
-return `                                <button type="button" id="quest-pill-${slot.key}" class="dq-pill mi-${slot.key}" data-meal="${slot.key}" onclick="openQuestMeal('${slot.key}')" aria-label="Log ${slot.label.toLowerCase()}"><span class="dq-pill-ico">${svgIcon(slot.icon)}<span class="dq-pill-check">${svgIcon('check')}</span></span><span class="dq-pill-lbl">${slot.label}</span></button>`;
-}
 function renderMealCardHtml(slot){
 const{key,label,icon}=slot;
 return `
@@ -8734,21 +8731,6 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="openWelcome()">Set up targets</button>
                                 <button type="button" class="btn btn-ghost btn-sm" id="load-demo-week-btn" onclick="loadSampleWeekDemo()">Load sample week</button>
                             </div>
-                        </section>
-
-                        <section id="daily-quest" class="daily-quest" aria-label="Daily meal quest">
-                            <div class="dq-head">
-                                <span class="dq-flag" aria-hidden="true">${svgIcon('flag-checkered')}</span>
-                                <div class="dq-copy">
-                                    <h2 id="quest-title" class="dq-title">Daily quest</h2>
-                                    <p id="quest-msg" class="dq-msg">Log 3 meals to win the day.</p>
-                                </div>
-                                <button type="button" id="quest-badges-btn" class="dq-trophy" onclick="openBadgesSheet()" aria-label="Badges">${svgIcon('trophy')}<b id="quest-badge-count" class="num">0</b><span class="dq-trophy-of">/${BADGE_TOTAL_LABEL}</span></button>
-                            </div>
-                            <div class="dq-pills" role="group" aria-label="Meals to log today">
-${SHELL_MEAL_SLOTS.map(renderQuestPillHtml).join('\n')}
-                            </div>
-                            <div class="dq-progress" aria-hidden="true"><span class="dq-bar"><i id="quest-progress-fill"></i></span><b id="quest-progress" class="dq-count num">0/3</b></div>
                         </section>
 
                         <div class="today-search">
@@ -13260,9 +13242,6 @@ out.badges[id]=when;
 });
 }
 out.seeded=r.seeded===true;
-if (typeof r.questCelebrated==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.questCelebrated)){
-out.questCelebrated=r.questCelebrated;
-}
 return out;
 }
 function localDayOffset(offset,date=new Date()){
@@ -16054,9 +16033,6 @@ updateMicronutrientsVisuals(microLogged);
 renderDailyInsights(totals,targets,microLogged);
 if (typeof calculateStreak==='function'){
 calculateStreak();
-}
-if (typeof renderDailyQuest==='function'){
-renderDailyQuest();
 }
 if (typeof scheduleBadgeCheck==='function'){
 scheduleBadgeCheck();
@@ -37654,7 +37630,7 @@ tone:'warn'
 }
 return out;
 }
-const QUEST_GOAL=3;
+const THREE_MEAL_SLOTS=3;
 const BADGE_CATEGORIES=[
 {id:'streak',label:'Streaks'},
 {id:'logging',label:'Logging'},
@@ -37669,7 +37645,7 @@ const BADGE_DEFS=[
 {id:'streak_100',name:'Centurion',how:'Keep a 100-day logging streak.',quip:'One hundred days. Legends are made of this.',icon:'trophy',cat:'streak',stat:'bestStreak',goal:100},
 {id:'first_bite',name:'First Bite',how:'Log your very first food.',quip:'Everybody starts somewhere. You started with food. Good choice.',icon:'utensils',cat:'logging',stat:'totalFoods',goal:1},
 {id:'full_house',name:'Full House',how:'Log breakfast, lunch and dinner on the same day.',quip:'Breakfast, lunch and dinner. The holy trinity.',icon:'bowl-food',cat:'logging',stat:'fullHouseDays',goal:1},
-{id:'quest_5',name:'Quest Crusher',how:'Win the daily quest on 5 days.',quip:'Five days won. Quests fear you now.',icon:'flag-checkered',cat:'logging',stat:'questDays',goal:5},
+{id:'quest_5',name:'Square Meals',how:'Log 3 or more meals on 5 days.',quip:'Five well-fed days. Your diary is thriving.',icon:'flag-checkered',cat:'logging',stat:'threeMealDays',goal:5},
 {id:'early_bird',name:'Early Bird',how:'Log breakfast before 9 AM.',quip:'Logged before 9 AM. The worm never stood a chance.',icon:'sun',cat:'logging',stat:'earlyBirdDays',goal:1},
 {id:'foods_50',name:'Half Century',how:'Log 50 foods.',quip:'Fifty foods logged. Your thumbs deserve a protein shake.',icon:'list-check',cat:'logging',stat:'totalFoods',goal:50},
 {id:'foods_250',name:'Snack Historian',how:'Log 250 foods.',quip:'250 foods. Future historians will study this diary.',icon:'book-open',cat:'logging',stat:'totalFoods',goal:250},
@@ -37686,7 +37662,6 @@ const BADGE_DEFS=[
 ];
 const GAME_LOCK_SVG='<svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 let lastGameStats=null;
-let questPrevState=null;
 let badgeCheckTimer=null;
 const gamePopQueue=[];
 let gamePopShowing=null;
@@ -37727,18 +37702,6 @@ if (ap==='AM'&&h===12)
 h=0;
 return h;
 }
-function questStatusFor(dateKey){
-const meals=(getDayLog(dateKey).meals||{});
-const done={};
-let count=0;
-MEAL_KEYS.forEach((k)=>{
-const has=Array.isArray(meals[k])&&meals[k].length > 0;
-done[k]=has;
-if (has)
-count++;
-});
-return{done,count,complete:count>=QUEST_GOAL};
-}
 function computeGameStats(){
 const todayKey=localDateKey();
 const names=new Set();
@@ -37748,7 +37711,7 @@ totalFoods:0,
 distinctFoods:0,
 bestStreak:0,
 currentStreak:0,
-questDays:0,
+threeMealDays:0,
 fullHouseDays:0,
 earlyBirdDays:0,
 proteinDays:0,
@@ -37800,8 +37763,8 @@ return;
 stats.totalFoods += entries;
 if (early)
 stats.earlyBirdDays++;
-if (slots>=QUEST_GOAL)
-stats.questDays++;
+if (slots>=THREE_MEAL_SLOTS)
+stats.threeMealDays++;
 const m=log.meals;
 if ((m.breakfast||[]).length&&(m.lunch||[]).length&&(m.dinner||[]).length)
 stats.fullHouseDays++;
@@ -37818,7 +37781,7 @@ stats.fiberDays++;
 if (wT > 0&&(Number(log.water)||0)>=wT)
 stats.waterDays++;
 const goal=typeof dayGoal==='function' ? Number(dayGoal(dateKey))||0 :Number(targets.calories)||0;
-const dayDone=dateKey < todayKey||slots>=QUEST_GOAL;
+const dayDone=dateKey < todayKey||slots>=THREE_MEAL_SLOTS;
 if (goal > 0&&entries>=2&&dayDone&&Math.abs(kcal - goal)<=goal * 0.1)
 stats.bullseyeDays++;
 });
@@ -37855,7 +37818,6 @@ fresh.forEach((id)=>{
 game.badges[id]=todayKey;
 });
 saveStateToLocalStorage();
-renderQuestBadgeCount();
 if (fresh.length > 0){
 const n=fresh.length;
 scheduleGameTask(()=>{
@@ -37873,7 +37835,6 @@ fresh.forEach((id)=>{
 game.badges[id]=todayKey;
 });
 saveStateToLocalStorage();
-renderQuestBadgeCount();
 enqueueGamePop({kind:'badge',ids:fresh});
 if (typeof isOverlayOpen==='function'&&isOverlayOpen('modal-badges'))
 renderBadgesSheet();
@@ -37888,107 +37849,6 @@ badgeCheckTimer=setTimeout(()=>{
 badgeCheckTimer=null;
 checkBadges();
 },450);
-}
-function gamePick(pool,seed){
-let h=0;
-for (let i=0;i < seed.length;i++)
-h=(h * 31 + seed.charCodeAt(i)) >>> 0;
-return pool[h % pool.length];
-}
-function questMessage(st,dateKey,hour,streak){
-const seed=`${dateKey}|${st.count}`;
-if (st.count>=4){
-return gamePick(['All four logged. Overachiever!','Every meal logged. Chef’s kiss.','Clean sweep! Nothing gets past you.'],seed);
-}
-if (st.count>=QUEST_GOAL){
-return gamePick(['Day won! Extra logs are bonus points.','Quest complete. Look at you go!','Victory! See you tomorrow.'],seed);
-}
-if (st.count===2){
-const missing=['breakfast','lunch','dinner','snacks'].find((k)=>!st.done[k]&&(k!=='breakfast'||hour < 11));
-const label=missing ? MEAL_LABELS[missing] :'One more meal';
-return gamePick(['One more to win the day!',`${label} is the final boss. Log it!`,'So close! One more meal to go.'],seed);
-}
-if (st.count===1){
-return gamePick(['Nice start! Two more to win.','One down, two to go. You got this.','Off the mark! Keep logging.'],seed);
-}
-if (streak > 0&&hour>=18){
-return `Your ${streak}-day streak ends at midnight!`;
-}
-if (hour < 11){
-return gamePick(['Breakfast is quest #1. Go get it.','Your diary is hungry. Feed it!','New day, new quest. Log 3 meals.'],seed);
-}
-if (hour < 17){
-return gamePick(['Breakfast ghosted you? It still counts.','Lunch time! Tap a meal to start.','Log 3 meals today to win the day.'],seed);
-}
-return gamePick(['Still time! 3 quick logs wins it.','Dinner time. Log it to score!','Tap a meal below. It takes seconds.'],seed);
-}
-function renderQuestBadgeCount(){
-const n=unlockedBadgeCount();
-const countEl=domEl('quest-badge-count');
-if (countEl)
-countEl.innerText=String(n);
-const btn=byId('quest-badges-btn');
-if (btn&&typeof btn.setAttribute==='function'){
-btn.setAttribute('aria-label',`Badges: ${n} of ${BADGE_DEFS.length} unlocked`);
-}
-}
-function renderDailyQuest(){
-const card=byId('daily-quest');
-if (!card)
-return;
-const todayKey=localDateKey();
-const viewingToday=appState.currentDate===todayKey;
-card.classList.toggle('hidden',!viewingToday);
-renderQuestBadgeCount();
-if (!viewingToday)
-return;
-const st=questStatusFor(todayKey);
-const prev=questPrevState&&questPrevState.date===todayKey ? questPrevState :null;
-MEAL_KEYS.forEach((k)=>{
-const pill=byId(`quest-pill-${k}`);
-if (!pill)
-return;
-const isDone=Boolean(st.done[k]);
-pill.classList.toggle('is-done',isDone);
-if (typeof pill.setAttribute==='function'){
-pill.setAttribute('aria-label',isDone ? `${MEAL_LABELS[k]} logged. Add more` :`Log ${MEAL_LABELS[k].toLowerCase()}`);
-}
-if (prev&&isDone&&!prev.done[k]){
-pill.classList.add('is-pop');
-scheduleGameTask(()=>pill.classList.remove('is-pop'),900);
-}
-});
-const shown=Math.min(st.count,QUEST_GOAL);
-const fill=domEl('quest-progress-fill');
-if (fill&&fill.style)
-fill.style.width=`${Math.round((shown / QUEST_GOAL) * 100)}%`;
-const countEl=domEl('quest-progress');
-if (countEl)
-countEl.innerText=`${shown}/${QUEST_GOAL}`;
-const titleEl=domEl('quest-title');
-if (titleEl)
-titleEl.innerText=st.complete ? 'Day won!' :'Daily quest';
-const hour=new Date().getHours();
-const streak=typeof lastStreakCurrent==='number' ? lastStreakCurrent :0;
-const msgEl=domEl('quest-msg');
-if (msgEl)
-msgEl.innerText=questMessage(st,todayKey,hour,streak);
-card.classList.toggle('is-complete',st.complete);
-if (prev&&prev.count < QUEST_GOAL&&st.complete){
-const game=ensureGameState();
-if (game.questCelebrated!==todayKey){
-game.questCelebrated=todayKey;
-saveStateToLocalStorage();
-enqueueGamePop({kind:'quest',dateKey:todayKey});
-}
-}
-questPrevState={date:todayKey,done:{...st.done},count:st.count};
-}
-function openQuestMeal(meal){
-if (typeof triggerHaptic==='function')
-triggerHaptic('light');
-openLogSheet();
-setLogSheetMeal(MEAL_KEYS.includes(meal) ? meal :guessMealForNow());
 }
 function gamePrefersReducedMotion(){
 return (typeof window!=='undefined' &&
@@ -38056,27 +37916,6 @@ const okEl=domEl('game-pop-ok');
 const moreEl=byId('game-pop-more');
 const total=BADGE_DEFS.length;
 const have=unlockedBadgeCount();
-if (item.kind==='quest'){
-const streak=Math.max(1,typeof lastStreakCurrent==='number' ? lastStreakCurrent :1);
-if (pop.dataset)
-pop.dataset.kind='quest';
-if (medalEl)
-medalEl.innerHTML=`<span class="gx-medal gx-lg gx-cat-quest" aria-hidden="true">${svgIcon('flag-checkered')}</span>`;
-if (kickerEl)
-kickerEl.innerText='Daily quest complete';
-if (titleEl)
-titleEl.innerText='Day won!';
-if (descEl){
-descEl.innerText=gamePick(['Three meals logged. You absolute legend.','Consistency looks good on you.','That is how champions log. See you tomorrow!','Your future self just high-fived you.'],item.dateKey);
-}
-if (metaEl)
-metaEl.innerHTML=`${svgIcon('fire')}<span>${streak}-day streak</span>`;
-if (okEl)
-okEl.innerText='Keep it up';
-if (moreEl)
-moreEl.classList.add('hidden');
-}
-else{
 const defs=item.ids.map(badgeById).filter((d)=>Boolean(d));
 if (pop.dataset)
 pop.dataset.kind='badge';
@@ -38114,13 +37953,12 @@ if (okEl)
 okEl.innerText='Nice!';
 if (moreEl)
 moreEl.classList.remove('hidden');
-}
 const docWithActive=document;
 gamePopReturnFocus=docWithActive.activeElement||null;
 pop.classList.remove('hidden');
 pop.classList.remove('is-in');
 scheduleGameTask(()=>pop.classList.add('is-in'),16);
-gameConfetti(item.kind==='quest' ? 130 :100);
+gameConfetti(100);
 if (typeof triggerHaptic==='function')
 triggerHaptic('medium');
 const cardEl=typeof pop.querySelector==='function' ? pop.querySelector('.game-pop-card') :null;

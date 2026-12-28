@@ -137,7 +137,7 @@ function localDateKey(date: Date = new Date()): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-/** Keep only well-formed badge unlocks (id → YYYY-MM-DD) and the quest-celebration marker. */
+/** Keep only well-formed badge unlocks (id → YYYY-MM-DD) and the seeded flag. */
 function sanitizeGameState(raw: unknown): GameState {
     const out: GameState = { badges: {}, seeded: false };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -151,9 +151,6 @@ function sanitizeGameState(raw: unknown): GameState {
         });
     }
     out.seeded = r.seeded === true;
-    if (typeof r.questCelebrated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.questCelebrated)) {
-        out.questCelebrated = r.questCelebrated;
-    }
     return out;
 }
 

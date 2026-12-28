@@ -26871,7 +26871,7 @@ html body #mf-root #modal-log #log-sheet-recent .repeat-row .rr-main > span {
 }
 
 /* ==========================================================================
-   v3.76.0: PLAYFUL GAMIFICATION — daily meal quest, badges, celebrations
+   v3.76.0: PLAYFUL GAMIFICATION — badges, celebrations
    Chunky "3D" buttons (2px border + thicker bottom edge), bold game colors,
    springy motion. Solid surfaces only; motion is disabled for reduced-motion.
    ========================================================================== */
@@ -26888,144 +26888,8 @@ html body #mf-root {
     :root:not([data-theme="light"]) body #mf-root { --gx-edge: rgba(255, 255, 255, 0.12); }
 }
 
-/* ---- Daily quest card ---- */
-html body #mf-root #tab-content-nutrition #daily-quest { order: 2 !important; }
-html body #mf-root #daily-quest {
-    display: block;
-    position: relative;
-    margin: 0;
-    padding: 14px 14px 12px;
-    background: var(--surface) !important;
-    border: 2px solid var(--gx-edge) !important;
-    border-bottom-width: 4px !important;
-    border-radius: 22px !important;
-    box-shadow: none !important;
-}
-html body #mf-root #daily-quest.hidden { display: none !important; }
-html body #mf-root #daily-quest .dq-head {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-}
-html body #mf-root #daily-quest .dq-flag {
-    width: 40px; height: 40px;
-    border-radius: 14px;
-    display: grid; place-items: center;
-    color: #fff;
-    background: var(--gx-orange);
-    box-shadow: inset 0 -3px 0 var(--gx-orange-edge);
-}
-html body #mf-root #daily-quest .dq-flag svg { width: 21px; height: 21px; stroke-width: 2.2; }
-html body #mf-root #daily-quest .dq-copy { min-width: 0; }
-html body #mf-root #daily-quest .dq-title {
-    margin: 0 !important;
-    font-size: 16.5px !important;
-    line-height: 1.15 !important;
-    font-weight: 850 !important;
-    letter-spacing: -0.01em !important;
-    color: var(--text) !important;
-    text-transform: none !important;
-}
-html body #mf-root #daily-quest .dq-msg {
-    margin: 2px 0 0 !important;
-    font-size: 13px !important;
-    line-height: 1.3 !important;
-    font-weight: 600 !important;
-    color: var(--muted) !important;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-html body #mf-root #daily-quest .dq-trophy {
-    display: inline-flex; align-items: center; gap: 5px;
-    height: 38px; min-height: 38px;
-    padding: 0 11px !important;
-    border-radius: 14px !important;
-    font-size: 15px !important; font-weight: 850 !important;
-    color: #9A6A00 !important;
-    background: #FFF4C7 !important;
-    border: 2px solid #F5D66B !important;
-    border-bottom-width: 4px !important;
-    cursor: pointer;
-    transition: transform .12s ease, border-bottom-width .12s ease;
-}
-html body #mf-root #daily-quest .dq-trophy svg { width: 18px; height: 18px; stroke-width: 2.2; color: #E0A800; }
-html body #mf-root #daily-quest .dq-trophy .dq-trophy-of { font-size: 12px; font-weight: 750; opacity: .7; }
-:root[data-theme="dark"] body #mf-root #daily-quest .dq-trophy {
-    color: var(--gx-gold) !important;
-    background: rgba(255, 200, 0, 0.12) !important;
-    border-color: rgba(255, 200, 0, 0.34) !important;
-}
-:root[data-theme="dark"] body #mf-root #daily-quest .dq-trophy svg { color: var(--gx-gold); }
-html body #mf-root #daily-quest .dq-trophy:active { transform: translateY(2px); border-bottom-width: 2px !important; }
-
-html body #mf-root #daily-quest .dq-pills {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
-    margin-top: 12px;
-}
-html body #mf-root #daily-quest .dq-pill {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 6px;
-    min-width: 0;
-    min-height: 84px;
-    padding: 10px 2px 8px !important;
-    border-radius: 18px !important;
-    background: var(--surface-2) !important;
-    border: 2px solid var(--gx-edge) !important;
-    border-bottom-width: 4px !important;
-    color: var(--text) !important;
-    cursor: pointer;
-    transition: transform .12s ease, border-bottom-width .12s ease, background-color .25s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-html body #mf-root #daily-quest .dq-pill:active { transform: translateY(2px); border-bottom-width: 2px !important; }
-html body #mf-root #daily-quest .dq-pill-ico {
-    position: relative;
-    width: 38px; height: 38px;
-    border-radius: 999px;
-    display: grid; place-items: center;
-}
-html body #mf-root #daily-quest .dq-pill-ico > svg { width: 19px; height: 19px; stroke-width: 2.1; }
-html body #mf-root #daily-quest .mi-breakfast .dq-pill-ico { background: var(--b-peach, #FFE9DA); color: var(--b-peach-ink, #d9590c); }
-html body #mf-root #daily-quest .mi-lunch .dq-pill-ico { background: var(--b-mint, #E2F5E8); color: var(--b-mint-ink, #15803d); }
-html body #mf-root #daily-quest .mi-dinner .dq-pill-ico { background: var(--b-lav, #ECE8FB); color: var(--b-lav-ink, #6544d6); }
-html body #mf-root #daily-quest .mi-snacks .dq-pill-ico { background: var(--b-pink, #FDE6EE); color: var(--b-pink-ink, #d61f5a); }
-html body #mf-root #daily-quest .dq-pill-check {
-    position: absolute; right: -5px; bottom: -4px;
-    width: 19px; height: 19px;
-    border-radius: 999px;
-    display: grid; place-items: center;
-    background: #fff; color: var(--gx-green-edge);
-    box-shadow: 0 0 0 2px var(--gx-green);
-    transform: scale(0);
-    transition: transform .3s cubic-bezier(.34, 1.56, .64, 1);
-}
-html body #mf-root #daily-quest .dq-pill-check svg { width: 12px; height: 12px; stroke-width: 3.2; }
-html body #mf-root #daily-quest .dq-pill-lbl {
-    max-width: 100%;
-    font-size: 11.5px !important; font-weight: 800 !important; line-height: 1.1 !important;
-    letter-spacing: -0.015em !important;
-    white-space: nowrap; overflow: hidden; text-overflow: clip;
-}
-html body #mf-root #daily-quest .dq-pill.is-done {
-    background: var(--gx-green) !important;
-    border-color: var(--gx-green-edge) !important;
-    color: #fff !important;
-}
-html body #mf-root #daily-quest .dq-pill.is-done .dq-pill-ico { background: rgba(255, 255, 255, 0.24) !important; color: #fff !important; }
-html body #mf-root #daily-quest .dq-pill.is-done .dq-pill-check { transform: scale(1); }
-html body #mf-root #daily-quest .dq-pill.is-pop { animation: gx-pop .62s cubic-bezier(.34, 1.56, .64, 1); }
-
-html body #mf-root #daily-quest .dq-progress {
-    display: flex; align-items: center; gap: 10px;
-    margin-top: 12px;
-}
-html body #mf-root .gx-bar,
-html body #mf-root #daily-quest .dq-bar {
+/* ---- Progress bar (badges sheet) ---- */
+html body #mf-root .gx-bar {
     position: relative;
     flex: 1 1 auto;
     display: block;
@@ -27034,8 +26898,7 @@ html body #mf-root #daily-quest .dq-bar {
     overflow: hidden;
     background: var(--surface-3);
 }
-html body #mf-root .gx-bar > i,
-html body #mf-root #daily-quest .dq-bar > i {
+html body #mf-root .gx-bar > i {
     position: absolute; left: 0; top: 0; bottom: 0;
     display: block;
     width: 0;
@@ -27043,40 +26906,12 @@ html body #mf-root #daily-quest .dq-bar > i {
     background: linear-gradient(90deg, var(--gx-gold), var(--gx-orange));
     transition: width .6s cubic-bezier(.34, 1.3, .64, 1);
 }
-html body #mf-root .gx-bar > i::after,
-html body #mf-root #daily-quest .dq-bar > i::after {
+html body #mf-root .gx-bar > i::after {
     content: '';
     position: absolute; left: 6px; right: 6px; top: 3px;
     height: 3px; border-radius: 999px;
     background: rgba(255, 255, 255, 0.45);
 }
-html body #mf-root #daily-quest .dq-count { font-size: 13.5px !important; font-weight: 850 !important; color: var(--text) !important; min-width: 28px; text-align: right; }
-
-html body #mf-root #daily-quest.is-complete {
-    border-color: var(--gx-gold) !important;
-    border-bottom-color: var(--gx-gold-edge) !important;
-    background: linear-gradient(180deg, rgba(255, 200, 0, 0.10), rgba(255, 200, 0, 0) 70%), var(--surface) !important;
-}
-html body #mf-root #daily-quest.is-complete .dq-flag { background: var(--gx-gold); box-shadow: inset 0 -3px 0 var(--gx-gold-edge); color: #7A4F00; }
-html body #mf-root #daily-quest.is-complete .dq-bar > i { background: linear-gradient(90deg, #7AE01F, var(--gx-green)); }
-
-@keyframes gx-pop {
-    0% { transform: scale(1); }
-    35% { transform: scale(1.12) rotate(-3deg); }
-    65% { transform: scale(0.96) rotate(1deg); }
-    100% { transform: scale(1); }
-}
-
-@media (max-width: 350px) {
-    html body #mf-root #daily-quest { padding: 12px 10px 10px; }
-    html body #mf-root #daily-quest .dq-pills { gap: 5px; }
-    html body #mf-root #daily-quest .dq-pill { min-height: 76px; padding: 8px 1px 7px !important; border-radius: 16px !important; }
-    html body #mf-root #daily-quest .dq-pill-ico { width: 34px; height: 34px; }
-    html body #mf-root #daily-quest .dq-pill-lbl { font-size: 10px !important; letter-spacing: -0.025em !important; }
-    html body #mf-root #daily-quest .dq-trophy { padding: 0 8px !important; }
-    html body #mf-root #daily-quest .dq-trophy .dq-trophy-of { display: none; }
-}
-#tab-content-nutrition.is-diary-mode #daily-quest { display: none !important; }
 
 /* ---- Medals ---- */
 html body #mf-root .gx-medal {
@@ -27098,7 +26933,6 @@ html body #mf-root .gx-cat-streak { --gx-m-hi: #FFC266; --gx-m: var(--gx-orange)
 html body #mf-root .gx-cat-logging { --gx-m-hi: #9BEA4A; --gx-m: var(--gx-green); --gx-m-lo: #3F9600; --gx-m-ring: rgba(88, 204, 2, 0.26); }
 html body #mf-root .gx-cat-goals { --gx-m-hi: #7FD6FF; --gx-m: var(--gx-blue); --gx-m-lo: #0F86C2; --gx-m-ring: rgba(28, 176, 246, 0.26); }
 html body #mf-root .gx-cat-explorer { --gx-m-hi: #E7BDFF; --gx-m: var(--gx-purple); --gx-m-lo: #9A55CC; --gx-m-ring: rgba(206, 130, 255, 0.28); }
-html body #mf-root .gx-cat-quest { --gx-m-hi: #FFE277; --gx-m: var(--gx-gold); --gx-m-lo: #E09A00; --gx-m-ring: rgba(255, 200, 0, 0.30); color: #7A4F00; }
 html body #mf-root .gx-medal.is-locked {
     color: var(--faint);
     background: var(--surface-3);
@@ -27307,7 +27141,6 @@ html body #mf-root #modal-badges .gx-mini-bar > i { position: absolute; left: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html body #mf-root #daily-quest .dq-pill.is-pop,
     html body #mf-root #game-pop .game-pop-rays,
     html body #mf-root #game-pop.is-in .game-pop-medal { animation: none !important; }
     html body #mf-root #game-pop .game-pop-card { transition: opacity .15s ease; transform: none; }

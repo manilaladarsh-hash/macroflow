@@ -55,10 +55,6 @@ const SHELL_CUSTOM_MICRO_FIELDS: readonly ShellMicroField[] = [
 
 const BADGE_TOTAL_LABEL = 21;
 
-function renderQuestPillHtml(slot: ShellMealSlot): string {
-    return `                                <button type="button" id="quest-pill-${slot.key}" class="dq-pill mi-${slot.key}" data-meal="${slot.key}" onclick="openQuestMeal('${slot.key}')" aria-label="Log ${slot.label.toLowerCase()}"><span class="dq-pill-ico">${svgIcon(slot.icon)}<span class="dq-pill-check">${svgIcon('check')}</span></span><span class="dq-pill-lbl">${slot.label}</span></button>`;
-}
-
 function renderMealCardHtml(slot: ShellMealSlot): string {
     const { key, label, icon } = slot;
     return `
@@ -255,21 +251,6 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="openWelcome()">Set up targets</button>
                                 <button type="button" class="btn btn-ghost btn-sm" id="load-demo-week-btn" onclick="loadSampleWeekDemo()">Load sample week</button>
                             </div>
-                        </section>
-
-                        <section id="daily-quest" class="daily-quest" aria-label="Daily meal quest">
-                            <div class="dq-head">
-                                <span class="dq-flag" aria-hidden="true">${svgIcon('flag-checkered')}</span>
-                                <div class="dq-copy">
-                                    <h2 id="quest-title" class="dq-title">Daily quest</h2>
-                                    <p id="quest-msg" class="dq-msg">Log 3 meals to win the day.</p>
-                                </div>
-                                <button type="button" id="quest-badges-btn" class="dq-trophy" onclick="openBadgesSheet()" aria-label="Badges">${svgIcon('trophy')}<b id="quest-badge-count" class="num">0</b><span class="dq-trophy-of">/${BADGE_TOTAL_LABEL}</span></button>
-                            </div>
-                            <div class="dq-pills" role="group" aria-label="Meals to log today">
-${SHELL_MEAL_SLOTS.map(renderQuestPillHtml).join('\n')}
-                            </div>
-                            <div class="dq-progress" aria-hidden="true"><span class="dq-bar"><i id="quest-progress-fill"></i></span><b id="quest-progress" class="dq-count num">0/3</b></div>
                         </section>
 
                         <div class="today-search">

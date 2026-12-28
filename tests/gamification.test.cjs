@@ -1,6 +1,6 @@
 'use strict';
 
-// v3.76.0 — Playful gamification: daily meal quest + collectible badges.
+// v3.76.0 — Playful gamification: collectible badges (Daily Quest card removed in v3.76.1).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,18 +21,15 @@ function freshApp() {
     return a;
 }
 
-test('shell: quest card, pop-up and badges sheet are pre-rendered with stable ids', () => {
-    for (const id of ['daily-quest', 'quest-title', 'quest-msg', 'quest-progress', 'quest-progress-fill', 'quest-badges-btn', 'quest-badge-count', 'game-pop', 'game-pop-ok', 'game-pop-more', 'modal-badges', 'badges-grid', 'badge-detail']) {
+test('shell: pop-up and badges sheet are pre-rendered with stable ids; no Daily Quest card', () => {
+    for (const id of ['game-pop', 'game-pop-ok', 'game-pop-more', 'modal-badges', 'badges-grid', 'badge-detail', 'badges-summary']) {
         assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
     }
-    for (const k of ['breakfast', 'lunch', 'dinner', 'snacks']) {
-        assert.match(html, new RegExp(`id="quest-pill-${k}"[^>]*onclick="openQuestMeal\\('${k}'\\)"`));
-    }
-    // quest sits in the Today primary column, before the search bar
-    assert.ok(html.indexOf('id="daily-quest"') < html.indexOf('id="nlp-quick-form"'));
+    // v3.76.1: the Daily Quest card was removed from Today
+    assert.doesNotMatch(html, /id="daily-quest"|quest-pill-|openQuestMeal|quest-badge-count/);
     // the celebration pop-up lives outside the workspace so overlay inertness never blocks it
     assert.ok(html.indexOf('id="game-pop"') > html.indexOf('id="toast-container"'));
-    // streak flame opens the badges sheet
+    // streak flame opens the badges sheet (the only entry point now)
     assert.match(html, /id="topbar-streak"[^>]*onclick="openBadgesSheet\(\)"/);
 });
 
@@ -49,68 +46,32 @@ test('badge catalogue: 21 unique badges matching the shell total, 4 categories',
     }
 });
 
-test('quest: any 3 of 4 meal slots wins the day; pills reflect logged slots', () => {
-    const a = freshApp();
-    a.run(`logFood(${food('Oats')}, 'breakfast');`);
-    let st = JSON.parse(a.run('JSON.stringify(questStatusFor(localDateKey()))'));
-    assert.deepEqual([st.count, st.complete], [1, false]);
-    assert.equal(a.document.getElementById('quest-pill-breakfast').classes.has('is-done'), true);
-    assert.equal(a.document.getElementById('quest-pill-lunch').classes.has('is-done'), false);
-    assert.equal(a.document.getElementById('quest-progress').innerText, '1/3');
-
-    a.run(`logFood(${food('Apple')}, 'snacks');`);
-    assert.equal(a.run('gamePopQueue.length'), 0);
-    a.run(`logFood(${food('Dal rice')}, 'dinner');`);
-    st = JSON.parse(a.run('JSON.stringify(questStatusFor(localDateKey()))'));
-    assert.deepEqual([st.count, st.complete], [3, true]);
-    assert.equal(a.document.getElementById('quest-progress').innerText, '3/3');
-    assert.equal(a.document.getElementById('quest-title').innerText, 'Day won!');
-    assert.equal(a.document.getElementById('daily-quest').classes.has('is-complete'), true);
-    // transition queues exactly one celebration and marks the day as celebrated
-    assert.equal(a.run('gamePopQueue.filter(i => i.kind === "quest").length'), 1);
-    assert.equal(a.run('appState.game.questCelebrated'), a.run('localDateKey()'));
-    // a 4th meal or a re-render never celebrates twice
-    a.run(`logFood(${food('Sandwich')}, 'lunch'); renderAll();`);
-    assert.equal(a.run('gamePopQueue.filter(i => i.kind === "quest").length'), 1);
-    assert.equal(a.document.getElementById('quest-progress').innerText, '3/3');
-});
-
-test('quest: celebration pop-up renders day-won copy with the streak', () => {
+test('no quest: three meals in a day queue no quest celebration and quest helpers are gone', () => {
     const a = freshApp();
     for (const m of ['breakfast', 'lunch', 'dinner']) a.run(`logFood(${food('Meal ' + m)}, '${m}');`);
-    assert.equal(a.run('showNextGamePop()'), true);
-    assert.equal(a.document.getElementById('game-pop').classes.has('hidden'), false);
-    assert.equal(a.document.getElementById('game-pop-title').innerText, 'Day won!');
-    assert.match(a.document.getElementById('game-pop-meta').innerHTML, /1-day streak/);
-    a.run('dismissGamePop();');
-    assert.equal(a.document.getElementById('game-pop').classes.has('hidden'), true);
-});
-
-test('quest: no celebration on load for a day that was already complete', () => {
-    const a = app();
-    a.run(`['breakfast','lunch','dinner'].forEach(m => ensureDayLog(localDateKey()).meals[m].push(normalizeNutritionObject(${food('Pre')})));`);
-    a.run('questPrevState = null; renderAll();');
-    assert.equal(a.run('gamePopQueue.length'), 0);
-});
-
-test('quest: tapping a pill opens the log sheet aimed at that meal', () => {
-    const a = freshApp();
-    a.run("openQuestMeal('dinner');");
-    assert.equal(a.run('logSheetMeal'), 'dinner');
-    assert.equal(a.document.getElementById('log-title').innerText, 'Add to Dinner');
-    assert.equal(a.document.getElementById('modal-log').classes.has('hidden'), false);
-});
-
-test('quest: hidden when viewing another day; cheeky copy changes with progress', () => {
-    const a = freshApp();
     a.run('renderAll();');
-    const m0 = a.document.getElementById('quest-msg').innerText;
-    assert.ok(m0.length > 10);
-    a.run(`logFood(${food('Toast')}, 'breakfast');`);
-    const m1 = a.document.getElementById('quest-msg').innerText;
-    assert.notEqual(m1, m0);
-    a.run('appState.currentDate = "2026-09-01"; renderAll();');
-    assert.equal(a.document.getElementById('daily-quest').classes.has('hidden'), true);
+    assert.equal(a.run('gamePopQueue.length'), 0);
+    for (const fn of ['renderDailyQuest', 'openQuestMeal', 'questStatusFor', 'renderQuestBadgeCount']) {
+        assert.equal(a.run(`typeof ${fn}`), 'undefined', `${fn} should be removed`);
+    }
+});
+
+test('Square Meals badge: counts days with 3+ meal slots (id kept for saved unlocks)', () => {
+    const a = freshApp();
+    const def = JSON.parse(a.run("JSON.stringify(BADGE_DEFS.find(d => d.id === 'quest_5'))"));
+    assert.equal(def.name, 'Square Meals');
+    assert.equal(def.stat, 'threeMealDays');
+    assert.doesNotMatch(def.how + def.quip, /quest/i);
+    a.run(`
+        for (let i = 0; i < 5; i++) {
+            const log = ensureDayLog(localDateKey(localDayOffset(-i)));
+            ['breakfast', 'lunch', 'snacks'].forEach(m => log.meals[m].push(normalizeNutritionObject(${food('Day food')})));
+        }
+        ensureDayLog(localDateKey(localDayOffset(-6))).meals.lunch.push(normalizeNutritionObject(${food('One meal')}));
+        calculateStreak();
+    `);
+    assert.equal(JSON.parse(a.run('JSON.stringify(computeGameStats())')).threeMealDays, 5);
+    assert.ok(JSON.parse(a.run('JSON.stringify(checkBadges())')).includes('quest_5'));
 });
 
 test('badges: first pass seeds silently; later unlocks queue a pop-up', () => {
@@ -136,7 +97,7 @@ test('badges: first pass seeds silently; later unlocks queue a pop-up', () => {
     assert.match(b.document.getElementById('game-pop-meta').innerHTML, /1 of 21 collected/);
     // badges are permanent and never re-announced
     assert.deepEqual(JSON.parse(b.run('JSON.stringify(checkBadges())')), []);
-    assert.equal(b.document.getElementById('quest-badge-count').innerText, '1');
+    assert.equal(b.run('unlockedBadgeCount()'), 1);
 });
 
 test('badges: bulk unlocks (sample week) collapse into one pop-up', () => {
@@ -145,7 +106,6 @@ test('badges: bulk unlocks (sample week) collapse into one pop-up', () => {
     const got = JSON.parse(a.run('JSON.stringify(checkBadges())'));
     assert.ok(got.length >= 3, `expected several unlocks, got ${got}`);
     assert.equal(a.run('gamePopQueue.filter(i => i.kind === "badge").length'), 1);
-    a.run('for (let i = gamePopQueue.length - 1; i >= 0; i--) if (gamePopQueue[i].kind !== "badge") gamePopQueue.splice(i, 1);');
     assert.equal(a.run('showNextGamePop()'), true);
     assert.equal(a.document.getElementById('game-pop-kicker').innerText, 'Badges unlocked!');
     assert.match(a.document.getElementById('game-pop-title').innerText, /^\d+ new badges$/);
@@ -217,8 +177,8 @@ test('store: game state persists and is sanitized on load', () => {
 test('css: playful block is solid (no blur), handles 320px and reduced motion', () => {
     assert.ok(gxBlock.length > 1000);
     assert.doesNotMatch(gxBlock, /backdrop-filter/);
-    assert.match(gxBlock, /@media \(max-width: 350px\)[\s\S]*#daily-quest \.dq-pill-lbl/);
+    assert.match(gxBlock, /@media \(max-width: 350px\)[\s\S]*#modal-badges \.gx-tile/);
+    assert.doesNotMatch(gxBlock, /#daily-quest|\.dq-|gx-cat-quest/);
     assert.match(gxBlock, /@media \(prefers-reduced-motion: reduce\)/);
-    assert.match(gxBlock, /#daily-quest \.dq-pill\.is-done/);
     assert.match(gxBlock, /\.gx-medal\.is-locked/);
 });

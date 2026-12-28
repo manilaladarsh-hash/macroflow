@@ -446,8 +446,6 @@ interface GameState {
     badges: Record<string, string>;
     /** True once the silent first-run pass has recorded already-earned badges. */
     seeded: boolean;
-    /** Date key of the last day whose meal quest celebration was shown (once per day). */
-    questCelebrated?: string;
 }
 
 interface AppState {

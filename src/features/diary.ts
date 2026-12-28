@@ -1119,9 +1119,6 @@ function renderAll(): void {
     if (typeof calculateStreak === 'function') {
         calculateStreak();
     }
-    if (typeof renderDailyQuest === 'function') {
-        renderDailyQuest();
-    }
     if (typeof scheduleBadgeCheck === 'function') {
         scheduleBadgeCheck();
     }
