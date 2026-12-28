@@ -2891,7 +2891,7 @@ function renderFoodReview(): void {
         if (hint) {
             hint.innerText =
                 option.id === 'serving'
-                    ? `= ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
+                    ? `Total: ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
                     : '';
         }
         renderReviewDayImpact(portion);

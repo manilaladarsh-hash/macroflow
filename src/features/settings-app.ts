@@ -1371,7 +1371,8 @@ function switchTab(tabId: string): void {
         isOverlayOpen('modal-settings') ||
         (settingsEl && !settingsEl.classList.contains('hidden'))
     ) {
-        populateSettingsForm();
+        // v3.75.0: keep Profile edits when leaving through the dock (auto-save + Undo)
+        commitSettingsOnLeave();
         hideOverlay('modal-settings');
     }
 
@@ -2063,9 +2064,9 @@ function refreshDailyTargetsPreview(fromState: boolean = false): void {
     const fibChip = domEl('settings-chip-fiber');
     if (fibChip) fibChip.innerText = `${fib}g fiber`;
     const dietChip = domEl('settings-chip-diet');
-    if (dietChip) dietChip.innerText = dietLabel;
+    if (dietChip) dietChip.innerText = `Diet: ${dietLabel}`;
     const unitChip = domEl('settings-chip-unit');
-    if (unitChip) unitChip.innerText = unit;
+    if (unitChip) unitChip.innerText = `Units: ${unit}`;
 }
 
 function setSettingsDailyTargetsExpanded(expanded: boolean): void {
@@ -2136,9 +2137,10 @@ function openSettingsModal(): void {
             }
         });
     }
+    markSettingsFormClean();
 }
 
-function closeSettingsModal(): void {
+function applySettingsFormToState(): void {
     const t: MacroTargets = appState.targets;
     t.calories = readNumber('settings-target-cal', t.calories || 2000, {
         min: 500,
@@ -2253,7 +2255,86 @@ function closeSettingsModal(): void {
             }
         });
     }
+}
 
+// v3.75.0: Profile auto-save. Leaving Profile (Done, back arrow, Escape/Android back or
+// any dock tab) keeps edits instead of silently discarding them, with a 1-tap Undo.
+let settingsFormSnapshot: string = '';
+
+const SETTINGS_AUTOSAVE_FIELDS: readonly string[] = [
+    'settings-target-cal', 'settings-target-water', 'settings-target-protein', 'settings-target-carbs',
+    'settings-target-fats', 'settings-target-fiber', 'settings-target-sugar', 'settings-target-satfat',
+    'settings-profile-sex', 'settings-profile-age', 'settings-profile-height-cm', 'settings-profile-height-ft',
+    'settings-profile-height-in', 'settings-profile-weight', 'settings-profile-activity', 'settings-profile-goal',
+    'settings-diet-style', 'settings-weight-unit', 'settings-exercise-goal', 'settings-show-water'
+];
+
+function serializeSettingsForm(): string {
+    const parts: string[] = [];
+    SETTINGS_AUTOSAVE_FIELDS.forEach((id: string): void => {
+        const el: any = domEl(id);
+        if (!el) return;
+        const v: string =
+            el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : String(el.value ?? '');
+        parts.push(`${id}=${v}`);
+    });
+    try {
+        parts.push(`hu=${activeSettingsHeightUnit()}`);
+        parts.push(`wu=${settingsWeightUnit()}`);
+    } catch (_e: unknown) {
+        /* unit toggles unavailable */
+    }
+    return parts.join('&');
+}
+
+function markSettingsFormClean(): void {
+    settingsFormSnapshot = serializeSettingsForm();
+}
+
+function isSettingsFormDirty(): boolean {
+    return settingsFormSnapshot !== '' && serializeSettingsForm() !== settingsFormSnapshot;
+}
+
+function snapshotProfileState(): string {
+    return JSON.stringify({
+        targets: appState.targets,
+        bodyProfile: appState.bodyProfile,
+        settings: appState.settings,
+        goalWeight: appState.goalWeight ?? null
+    });
+}
+
+function restoreProfileState(json: string): void {
+    let snap: any;
+    try {
+        snap = JSON.parse(json);
+    } catch (_e: unknown) {
+        return;
+    }
+    const replaceInto = (dest: any, src: any): void => {
+        if (!dest || !src) return;
+        Object.keys(dest).forEach((k: string): void => {
+            if (!(k in src)) delete dest[k];
+        });
+        Object.assign(dest, src);
+    };
+    replaceInto(appState.targets, snap.targets);
+    replaceInto(appState.bodyProfile, snap.bodyProfile);
+    appState.settings = { ...(snap.settings || {}) };
+    (appState as any).goalWeight = snap.goalWeight === null ? undefined : snap.goalWeight;
+    populateSettingsForm();
+    if (isOverlayOpen('modal-settings')) markSettingsFormClean();
+    renderAll();
+    if (appState.activeTab === 'progress' && typeof renderProgressTab === 'function') renderProgressTab();
+    saveStateToLocalStorage();
+    showToast('Profile changes undone.');
+}
+
+function closeSettingsModal(): void {
+    const dirty: boolean = isSettingsFormDirty();
+    const before: string = snapshotProfileState();
+    applySettingsFormToState();
+    settingsFormSnapshot = '';
     syncNavButtons(appState.activeTab || 'nutrition');
     hideOverlay('modal-settings');
     renderAll();
@@ -2261,10 +2342,39 @@ function closeSettingsModal(): void {
         renderProgressTab();
     }
     saveStateToLocalStorage();
-    showToast('Settings saved.');
+    showToast(
+        'Settings saved.',
+        false,
+        dirty ? { label: 'Undo', onClick: (): void => restoreProfileState(before) } : null
+    );
+}
+
+// Called when the user leaves Profile through the dock: keep edits, never discard them.
+function commitSettingsOnLeave(): boolean {
+    if (!isSettingsFormDirty()) {
+        populateSettingsForm();
+        settingsFormSnapshot = '';
+        return false;
+    }
+    const before: string = snapshotProfileState();
+    applySettingsFormToState();
+    settingsFormSnapshot = '';
+    saveStateToLocalStorage();
+    renderAll();
+    showToast('Profile changes saved.', false, {
+        label: 'Undo',
+        onClick: (): void => restoreProfileState(before)
+    });
+    return true;
 }
 
 function cancelSettingsModal(): void {
+    // v3.75.0: back arrow / Escape / Android back now keep edits (auto-save) instead of discarding.
+    if (isSettingsFormDirty()) {
+        closeSettingsModal();
+        return;
+    }
+    settingsFormSnapshot = '';
     populateSettingsForm();
     syncNavButtons(appState.activeTab || 'nutrition');
     hideOverlay('modal-settings');

@@ -243,7 +243,7 @@
                             <div class="ql-head">
                                 <div class="ql-title-group">
                                     <h2>Quick add</h2>
-                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">→</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">Add to</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
                                 </div>
                                 <div class="ql-head-right">
                                     <div class="ql-meal-pills" id="ql-meal-pills" role="group" aria-label="Choose target meal">
@@ -399,6 +399,7 @@
                                         </div>
                                         <p class="hero-kcal" id="calorie-big-number" onclick="toggleCalorieDisplayMode()">0</p>
                                         <p class="hero-of" id="calorie-big-unit" onclick="toggleCalorieDisplayMode()">of 2,000 kcal</p>
+                                        <p class="hero-goal-note hidden" id="hero-goal-note"></p>
                                         <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
                                 </div>
@@ -1831,7 +1832,7 @@
                 <div class="review-repeat-row">
                     <label class="check" style="min-height:32px;flex:1">
                         <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
-                        <span>Repeat automatically</span>
+                        <span>Add automatically on a schedule</span>
                     </label>
                     <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
                         <option value="daily">Every day</option>
@@ -1844,7 +1845,7 @@
             </div>
         </div>
         <div class="sheet-sticky-bottom sheet-actions review-sticky-bottom">
-            <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg><span>Label</span></button>
+            <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto" aria-label="Show full nutrition label"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg><span>Full label</span></button>
             <button type="button" id="review-add-btn" class="btn btn-primary" onclick="confirmFoodReview()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span id="review-add-label">Add</span></button>
         </div>
     </div>
@@ -2150,9 +2151,9 @@
 <!-- 10. PROFILE & SETTINGS (full screen / desktop destination panel) -->
 <div id="modal-settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="screen-head">
-        <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Cancel"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+        <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Back (changes save automatically)"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
         <h2 id="settings-title">Profile &amp; Settings</h2>
-        <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Save</button>
+        <button type="button" class="btn btn-primary btn-sm" id="settings-done-btn" onclick="closeSettingsModal()" aria-label="Done — save profile">Done</button>
     </div>
     <div class="screen-body" id="settings-scroll-body">
         <div class="screen-inner">

@@ -26482,3 +26482,390 @@ html body #tab-content-nutrition .ledger-foot-actions .copy-day svg {
 }
 
 
+/* ==========================================================================
+ * v3.75.0: FRIENDLIER EVERYDAY USE
+ * Bigger tap targets (40-44px), readable text (12px+ for information),
+ * clearer Quick add target, goal note, empty-day tip, full food names.
+ * No new backdrop blur passes (calm surfaces only).
+ * ========================================================================== */
+
+/* 1. Today: Quick add strip ------------------------------------------------ */
+html body #mf-root .ql-meal {
+    min-height: 36px !important;
+    padding-inline: 12px !important;
+    gap: 4px !important;
+}
+html body #mf-root .ql-meal .ql-meal-arrow {
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    color: var(--muted) !important;
+    letter-spacing: 0 !important;
+}
+html body #mf-root .ql-meal #quick-log-meal {
+    font-size: 13px !important;
+}
+html body #mf-root .ql-add {
+    min-width: 32px !important;
+    min-height: 32px !important;
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+}
+html body #mf-root .ql-add svg {
+    width: 16px !important;
+    height: 16px !important;
+}
+html body #mf-root .ql-kcal {
+    font-size: 12px !important;
+}
+
+/* 2. Today: hero goal note -------------------------------------------------- */
+html body #mf-root .hero-goal-note {
+    margin: 2px 0 6px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+    color: var(--muted) !important;
+    font-variant-numeric: tabular-nums;
+}
+html body #mf-root .hero-goal-note.hidden {
+    display: none !important;
+}
+
+/* 3. Today: meal cards, food rows & footer --------------------------------- */
+html body #mf-root #meal-cards .meal-plus {
+    min-height: 40px !important;
+    min-width: 40px !important;
+}
+html body #mf-root #meal-cards .meal-toggle {
+    min-height: 40px !important;
+    min-width: 40px !important;
+}
+html body #mf-root #meal-cards .meal-kcal-macros {
+    font-size: 12.5px !important;
+}
+html body #mf-root #meal-cards .entry-name:not(.has-qty),
+html body #mf-root #meal-cards .entry-name-text {
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    line-height: 1.25 !important;
+}
+html body #mf-root #meal-cards .entry-meta {
+    font-size: 12.5px !important;
+}
+html body #mf-root #meal-cards .entry-step {
+    min-width: 40px !important;
+    min-height: 40px !important;
+}
+html body #mf-root #tab-content-nutrition .copy-day {
+    min-height: 44px !important;
+}
+html body #mf-root #tab-content-nutrition #copy-day-summary.is-empty-day {
+    display: none !important;
+}
+html body #mf-root #tab-content-nutrition .ledger-foot #ledger-protein-summary.is-empty-hint {
+    display: block !important;
+    margin: 4px 2px 10px !important;
+    padding: 12px 14px !important;
+    border-radius: 14px !important;
+    background: var(--ios-subtle-fill, rgba(127, 127, 127, 0.08)) !important;
+    border: 1px solid var(--ios-hairline, rgba(127, 127, 127, 0.16)) !important;
+    font-size: 13.5px !important;
+    line-height: 1.4 !important;
+    color: var(--muted) !important;
+    text-align: left !important;
+}
+html body #mf-root .water-btn {
+    min-height: 44px !important;
+}
+html body #mf-root .water-btn.water-btn-minus {
+    min-width: 44px !important;
+}
+html body #mf-root #topbar-streak {
+    min-height: 34px !important;
+}
+html body #mf-root .date-strip .dow,
+html body #mf-root .dow {
+    font-size: 12px !important;
+}
+
+/* 4. Today: macro tiles stay legible ---------------------------------------- */
+html body #mf-root .macro-meters .hm .k {
+    font-size: 12.5px !important;
+}
+html body #mf-root .macro-meters .hm small,
+html body #mf-root .macro-meters .hm [id$="-target-display"] {
+    font-size: 12px !important;
+}
+
+/* 5. Dock labels ----------------------------------------------------------- */
+html body #mf-root .nav-btn > span {
+    font-size: 11px !important;
+}
+@media (max-width: 350px) {
+    html body #mf-root .nav-btn > span {
+        font-size: 10px !important;
+        letter-spacing: -0.01em !important;
+    }
+}
+
+/* 6. Nutrition ------------------------------------------------------------- */
+html body #mf-root #tab-content-dashboard .nutrition-jump-pill {
+    min-height: 36px !important;
+}
+html body #mf-root #tab-content-dashboard [id^="insights-range-"] {
+    min-height: 34px !important;
+    min-width: 40px !important;
+    font-size: 12.5px !important;
+}
+html body #mf-root #tab-content-dashboard .mono-kicker {
+    font-size: 11.5px !important;
+}
+html body #mf-root #tab-content-dashboard .k,
+html body #mf-root #tab-content-dashboard #dash-day-label {
+    font-size: 12px !important;
+}
+html body #mf-root #tab-content-dashboard .s,
+html body #mf-root #tab-content-dashboard .s span,
+html body #mf-root #tab-content-dashboard #dash-protein,
+html body #mf-root #tab-content-dashboard #dash-remaining {
+    font-size: 12px !important;
+}
+html body #mf-root #tab-content-dashboard .nut-range-pill,
+html body #mf-root #tab-content-dashboard .nut-callout-date,
+html body #mf-root #tab-content-dashboard .nut-callout-metrics,
+html body #mf-root #tab-content-dashboard .nut-callout-metrics b,
+html body #mf-root #tab-content-dashboard .nut-callout-badge {
+    font-size: 12px !important;
+}
+html body #mf-root #tab-content-dashboard .chart-kpis span {
+    font-size: 10.5px !important;
+}
+html body #mf-root #tab-content-dashboard .chart-kpis small {
+    font-size: 11px !important;
+}
+html body #mf-root #tab-content-dashboard [id^="pie-"][id$="-grams"] {
+    font-size: 12px !important;
+}
+html body #mf-root #tab-content-dashboard [class*="is-seg-"] {
+    font-size: 11.5px !important;
+}
+html body #mf-root #tab-content-dashboard .nut-collapse-sub {
+    font-size: 12.5px !important;
+}
+html body #mf-root #tab-content-dashboard .icon-btn {
+    min-width: 40px !important;
+    min-height: 40px !important;
+}
+
+/* 7. Progress -------------------------------------------------------------- */
+html body #mf-root #tab-content-progress [id^="range-btn-"] {
+    min-height: 34px !important;
+    min-width: 44px !important;
+    font-size: 12.5px !important;
+}
+html body #mf-root #tab-content-progress .unit-inline-toggle {
+    min-height: 32px !important;
+    min-width: 32px !important;
+}
+html body #mf-root #tab-content-progress #weight-log-date,
+html body #mf-root #tab-content-progress #weight-log-input {
+    min-height: 44px !important;
+}
+html body #mf-root #tab-content-progress .chip {
+    min-height: 36px !important;
+}
+html body #mf-root #tab-content-progress .btn-block,
+html body #mf-root #tab-content-progress #meas-form-toggle {
+    min-height: 44px !important;
+}
+html body #mf-root #tab-content-progress .icon-btn {
+    min-width: 40px !important;
+    min-height: 40px !important;
+}
+html body #mf-root #tab-content-progress .s,
+html body #mf-root #tab-content-progress .pace-zone-badge,
+html body #mf-root #tab-content-progress #weight-goal-legend,
+html body #mf-root #tab-content-progress #weight-proj-legend {
+    font-size: 12px !important;
+}
+html body #mf-root #tab-content-progress .prog-collapse-sub,
+html body #mf-root #tab-content-progress .tiny.muted {
+    font-size: 12.5px !important;
+}
+
+/* 8. Profile --------------------------------------------------------------- */
+html body #mf-root #modal-settings .screen-head .btn-sm {
+    min-height: 40px !important;
+    min-width: 72px !important;
+}
+html body #mf-root #modal-settings .screen-head .icon-btn {
+    min-width: 40px !important;
+    min-height: 40px !important;
+}
+html body #mf-root #modal-settings .unit-inline-toggle {
+    min-height: 32px !important;
+    min-width: 32px !important;
+}
+html body #mf-root #modal-settings .prof-target-chip {
+    min-height: 30px !important;
+    font-size: 12.5px !important;
+}
+html body #mf-root #modal-settings .tiny.muted {
+    font-size: 12.5px !important;
+}
+
+/* 9. Log sheet ------------------------------------------------------------- */
+html body #mf-root #log-sheet-back-btn,
+html body #mf-root #log-sheet-close-btn {
+    min-width: 40px !important;
+    min-height: 40px !important;
+}
+html body #mf-root .log-search-mic {
+    min-width: 40px !important;
+    min-height: 40px !important;
+}
+html body #mf-root #log-water-minus {
+    min-width: 40px !important;
+    min-height: 40px !important;
+    font-size: 13px !important;
+}
+html body #mf-root .log-water-quick .chip {
+    min-height: 40px !important;
+    font-size: 13px !important;
+}
+html body #mf-root #log-sheet-close-footer {
+    min-height: 44px !important;
+}
+html body #mf-root .grabber-hit {
+    min-height: 24px !important;
+}
+html body #mf-root #log-sheet-budget {
+    font-size: 12px !important;
+}
+html body #mf-root .act-lbl {
+    font-size: 12px !important;
+}
+html body #mf-root .log-water-sub,
+html body #mf-root .log-recent-hint {
+    font-size: 12.5px !important;
+}
+html body #mf-root .entry-meta {
+    font-size: 12.5px !important;
+}
+
+/* 10. Extra reach: Progress sub-tabs, unit switch, Nutrition stat labels ---- */
+html body #mf-root #progress-subtab-bar button,
+html body #mf-root #tab-content-progress [id^="sub-tab-"][id$="-btn"] {
+    min-height: 36px !important;
+}
+html body #mf-root #prog-weight-unit-seg button {
+    min-height: 30px !important;
+    min-width: 36px !important;
+    font-size: 12.5px !important;
+}
+html body #mf-root #tab-content-progress .prog-goal-pct,
+html body #mf-root #tab-content-progress .prog-goal-progress .muted,
+html body #mf-root #tab-content-progress .prog-goal-progress b {
+    font-size: 12.5px !important;
+}
+
+/* 11. Specificity fixes: older 2-ID rules beat sections 1-10 -------------- */
+html body #mf-root #tab-content-nutrition #water-section .water-btn {
+    min-height: 44px !important;
+    height: 44px !important;
+}
+html body #mf-root #tab-content-dashboard #nutrition-jump-strip > button.nutrition-jump-pill {
+    min-height: 36px !important;
+    height: 36px !important;
+}
+html body #mf-root #tab-content-progress #progress-range-seg.seg.seg-compact button {
+    min-height: 34px !important;
+    height: 34px !important;
+    font-size: 12.5px !important;
+}
+html body #mf-root #tab-content-nutrition .ql-item .ql-kcal {
+    font-size: 12px !important;
+}
+html body #mf-root #modal-log .log-dock-4 .act-small .act-lbl,
+html body #mf-root #modal-log .act-lbl {
+    font-size: 12px !important;
+}
+html body #mf-root #modal-log .meal-plus {
+    min-width: 40px !important;
+    min-height: 40px !important;
+    width: 40px !important;
+    height: 40px !important;
+}
+html body #mf-root #modal-log .entry-meta {
+    font-size: 12.5px !important;
+}
+html body #mf-root #modal-log #log-sheet-recent .log-recent-group .meal-plus {
+    min-width: 40px !important;
+    min-height: 40px !important;
+    width: 40px !important;
+    height: 40px !important;
+}
+html body #mf-root #modal-log #log-sheet-recent .log-recent-group .entry-meta,
+html body #mf-root #modal-log #log-sheet-recent .log-recent-group .entry-name-text {
+    font-size: 12.5px !important;
+}
+html body #mf-root #modal-log #log-sheet-scroll-body .act-lbl {
+    font-size: 12px !important;
+}
+html body #mf-root #tab-content-nutrition #quick-log-list .ql-item .ql-kcal {
+    font-size: 12px !important;
+}
+html body #mf-root #tab-content-nutrition .macro-meters .hm-top .v small {
+    font-size: 12px !important;
+}
+html body #mf-root #modal-settings #settings-section-bar.prof-section-bar > button {
+    min-height: 36px !important;
+}
+html body #mf-root #modal-log #log-meal-seg.seg > button {
+    min-height: 36px !important;
+}
+html body #mf-root #settings-height-unit-pill.unit-pill-switch > button,
+html body #mf-root #settings-weight-unit-pill.unit-pill-switch > button,
+html body #mf-root #meas-unit-seg.unit-pill-switch > button,
+html body #mf-root #prog-weight-unit-seg.unit-pill-switch > button {
+    min-height: 30px !important;
+    min-width: 36px !important;
+    font-size: 12.5px !important;
+}
+html body #mf-root #modal-log #log-sheet-recent .repeat-row .rr-main > span {
+    font-size: 12.5px !important;
+}
+@media (max-width: 350px) {
+    html body #mf-root #modal-log .log-water-quick .log-water-lbl,
+    html body #mf-root #modal-log .log-water-quick .log-water-meta {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+    }
+    html body #mf-root #modal-log .log-water-quick .log-water-sub,
+    html body #mf-root #modal-log .log-water-quick #log-water-live {
+        font-size: 12.5px !important;
+        line-height: 1.2 !important;
+        white-space: normal !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow-wrap: anywhere !important;
+    }
+    html body #mf-root #modal-log .log-water-quick .log-water-btns {
+        flex: 0 0 auto !important;
+        gap: 6px !important;
+    }
+    html body #mf-root #modal-log .log-water-quick .chip {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+    html body #mf-root #modal-log #log-water-minus {
+        min-width: 40px !important;
+        width: 40px !important;
+        padding: 0 !important;
+    }
+}

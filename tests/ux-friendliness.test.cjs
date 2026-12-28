@@ -116,13 +116,14 @@ test('v3.21 UX: Progress tape form toggles cleanly, Key Lifts placeholder follow
     a.run('appState.bodyProfile.unit = "lbs"; renderLiftTracker();');
     assert.equal(a.document.getElementById('lift-weight-input').placeholder, '185');
 
-    // Settings header has clean single Back + Save (no duplicate Cancel)
+    // Settings header has clean single Back + Done (no duplicate Cancel). v3.75.0: Profile auto-saves, so the
+    // primary header button reads "Done" instead of "Save".
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const settingsHeadMatch = html.match(/<div id="modal-settings"[\s\S]*?<div class="screen-head">([\s\S]*?)<\/div>/);
     assert.ok(settingsHeadMatch, 'Settings screen-head not found');
     const btnCount = (settingsHeadMatch[1].match(/<button\b/g) || []).length;
-    assert.equal(btnCount, 2, `Expected 2 header buttons in Profile & Settings (Back + Save), got ${btnCount}`);
-    assert.match(settingsHeadMatch[1], />Save</);
+    assert.equal(btnCount, 2, `Expected 2 header buttons in Profile & Settings (Back + Done), got ${btnCount}`);
+    assert.match(settingsHeadMatch[1], />Done</);
 
     // Top non-blocking toast contract in CSS
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
@@ -1786,3 +1787,73 @@ test('v3.74.0: Crisp Apple iOS Liquid Glass de-slop layer flattens nested cards,
     assert.match(v374, /#modal-log #log-sheet-close-footer[\s\S]*?background:\s*transparent\s*!important/, 'Log Sheet footer Back to Today renders as calm link');
 });
 
+
+test('v3.75.0: Profile auto-saves on back/dock with Undo, Today explains goal changes, empty-day tip, clearer review wording, bigger tap targets', () => {
+    const a = app();
+    a.run('loadSampleWeekDemo();');
+
+    // 1. Profile auto-save: editing calories then leaving via the dock keeps the change
+    a.run('openSettingsModal();');
+    const done = a.document.getElementById('settings-done-btn');
+    assert.ok(done, 'Profile header has a Done button');
+    assert.match(fs.readFileSync(path.resolve(__dirname, '..', 'src/ui/shell.ts'), 'utf8'), /id="settings-done-btn"[^>]*>Done<\/button>/);
+    const before = a.run('appState.targets.calories');
+    const next = before + 111;
+    const tc = a.document.getElementById('toast-container');
+    tc.children = [];
+    a.run(`document.getElementById('settings-target-cal').value = '${next}'; switchTab('progress');`);
+    assert.equal(a.run('appState.targets.calories'), next, 'Leaving Profile via the dock keeps edits');
+    // Undo restores the previous goal
+    const saveToast = tc.children[tc.children.length - 1];
+    const undoBtn = saveToast.querySelector('.toast-action');
+    assert.equal(undoBtn.textContent, 'Undo');
+    undoBtn.onclick();
+    assert.equal(a.run('appState.targets.calories'), before, 'Undo restores the previous Profile values');
+
+    // 2. Back arrow (cancelSettingsModal) also keeps edits now
+    a.run(`openSettingsModal(); document.getElementById('settings-target-cal').value = '${before + 50}'; cancelSettingsModal();`);
+    assert.equal(a.run('appState.targets.calories'), before + 50, 'Back arrow keeps Profile edits');
+    // Unchanged form: back arrow is a plain close, nothing changes
+    a.run('openSettingsModal(); cancelSettingsModal();');
+    assert.equal(a.run('appState.targets.calories'), before + 50);
+
+    // 3. Daily Targets chips are labelled
+    a.run('openSettingsModal();');
+    assert.match(a.document.getElementById('settings-chip-diet').innerText, /^Diet: /);
+    assert.match(a.document.getElementById('settings-chip-unit').innerText, /^Units: (kg|lbs)$/);
+    a.run('cancelSettingsModal();');
+
+    // 4. Today hero explains exercise added to the goal
+    a.run(`appState.settings.exerciseAddsToGoal = true; switchTab('nutrition'); renderAll();`);
+    const note = a.document.getElementById('hero-goal-note');
+    assert.ok(note, '#hero-goal-note exists');
+    const exKcal = a.run('exerciseCaloriesFor(appState.currentDate)');
+    if (exKcal > 0) {
+        assert.match(note.innerText, /exercise/);
+        assert.equal(note.classList.contains('hidden'), false);
+    }
+
+    // 5. Empty-day tip for newer users
+    const b = app();
+    b.run('renderAll();');
+    const tip = b.document.getElementById('ledger-protein-summary');
+    assert.match(tip.innerText, /tap \+ Add/i);
+    assert.equal(tip.classList.contains('is-empty-hint'), true);
+
+    // 6. Quick add target reads "Add to <meal>" and review sheet uses plain words
+    const shellSrc = fs.readFileSync(path.resolve(__dirname, '..', 'src/ui/shell.ts'), 'utf8');
+    assert.match(shellSrc, /class="ql-meal-arrow" aria-hidden="true">Add to<\/span>/);
+    assert.match(shellSrc, /Add automatically on a schedule/);
+    assert.match(shellSrc, /<span>Full label<\/span>/);
+
+    // 7. v3.75.0 CSS: bigger tap targets, readable text, no new backdrop-filter
+    const cssSrc = fs.readFileSync(path.resolve(__dirname, '..', 'styles/app.css'), 'utf8');
+    const idx = cssSrc.indexOf('v3.75.0: FRIENDLIER EVERYDAY USE');
+    assert.ok(idx > 0, 'Missing v3.75.0 CSS section');
+    const v375 = cssSrc.slice(idx);
+    assert.ok(!/\bbackdrop-filter\s*:/i.test(v375), 'v3.75.0 must not add backdrop-filter');
+    assert.match(v375, /#meal-cards \.meal-plus \{[^}]*min-height:\s*40px/);
+    assert.match(v375, /\.water-btn \{[^}]*min-height:\s*44px/);
+    assert.match(v375, /\.ql-add \{[^}]*min-width:\s*32px/);
+    assert.match(v375, /#meal-cards \.entry-name-text \{[^}]*-webkit-line-clamp:\s*2/);
+});

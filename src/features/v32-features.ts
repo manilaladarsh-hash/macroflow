@@ -1341,7 +1341,7 @@ function renderReviewFitPills(): void {
     }
     if (rem.calories >= 40 && Number(unitPortion.calories) >= 20) {
         pills.push(
-            `<button type="button" class="fit-pill-btn" onclick="autoScaleReviewPortion('calories')">${svgIcon('fire')}<span>Fit remaining ${rem.calories} kcal</span></button>`
+            `<button type="button" class="fit-pill-btn" onclick="autoScaleReviewPortion('calories')">${svgIcon('fire')}<span>Fit remaining ${Number(rem.calories).toLocaleString('en-US')} kcal</span></button>`
         );
     }
     box.innerHTML = pills.join('');

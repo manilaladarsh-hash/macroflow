@@ -269,7 +269,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <div class="ql-head">
                                 <div class="ql-title-group">
                                     <h2>Quick add</h2>
-                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">→</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
+                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">Add to</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
                                 </div>
                                 <div class="ql-head-right">
                                     <div class="ql-meal-pills" id="ql-meal-pills" role="group" aria-label="Choose target meal">
@@ -346,6 +346,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                         </div>
                                         <p class="hero-kcal" id="calorie-big-number" onclick="toggleCalorieDisplayMode()">0</p>
                                         <p class="hero-of" id="calorie-big-unit" onclick="toggleCalorieDisplayMode()">of 2,000 kcal</p>
+                                        <p class="hero-goal-note hidden" id="hero-goal-note"></p>
                                         <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
                                 </div>
@@ -1778,7 +1779,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div class="review-repeat-row">
                     <label class="check" style="min-height:32px;flex:1">
                         <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
-                        <span>Repeat automatically</span>
+                        <span>Add automatically on a schedule</span>
                     </label>
                     <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
                         <option value="daily">Every day</option>
@@ -1791,7 +1792,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </div>
         </div>
         <div class="sheet-sticky-bottom sheet-actions review-sticky-bottom">
-            <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto">${svgIcon('list')}<span>Label</span></button>
+            <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto" aria-label="Show full nutrition label">${svgIcon('list')}<span>Full label</span></button>
             <button type="button" id="review-add-btn" class="btn btn-primary" onclick="confirmFoodReview()">${svgIcon('plus')}<span id="review-add-label">Add</span></button>
         </div>
     </div>
@@ -2072,9 +2073,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 10. PROFILE & SETTINGS (full screen / desktop destination panel) -->
 <div id="modal-settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="screen-head">
-        <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Cancel">${svgIcon('arrow-left')}</button>
+        <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Back (changes save automatically)">${svgIcon('arrow-left')}</button>
         <h2 id="settings-title">Profile &amp; Settings</h2>
-        <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Save</button>
+        <button type="button" class="btn btn-primary btn-sm" id="settings-done-btn" onclick="closeSettingsModal()" aria-label="Done — save profile">Done</button>
     </div>
     <div class="screen-body" id="settings-scroll-body">
         <div class="screen-inner">

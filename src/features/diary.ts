@@ -852,7 +852,20 @@ function renderAll(): void {
     if (ledgerProEl) {
         ledgerProEl.innerText = totals.itemCount > 0
             ? `Protein timing: ${proteinHitMeals} of 4 meals ≥ 25g P · ${totals.itemCount} ${totals.itemCount === 1 ? 'item' : 'items'}`
-            : 'Tap + Add on any meal, scan a barcode, or type what you ate above.';
+            : 'Tip: tap + Add on a meal, or the green + button, to search, scan a barcode, or describe what you ate.';
+        if (ledgerProEl.classList) {
+            let loggedDays: number = 0;
+            if (totals.itemCount === 0) {
+                for (const k of Object.keys(appState.dailyLogs || {})) {
+                    const meals: any = (appState.dailyLogs as any)[k]?.meals || {};
+                    if (Object.values(meals).some((arr: any): boolean => Array.isArray(arr) && arr.length > 0)) {
+                        loggedDays += 1;
+                        if (loggedDays >= 5) break;
+                    }
+                }
+            }
+            ledgerProEl.classList.toggle('is-empty-hint', totals.itemCount === 0 && loggedDays < 5);
+        }
     }
 
     // Rings + calorie equation
@@ -914,6 +927,25 @@ function renderAll(): void {
                 : `${fmt(Math.abs(remaining))} over`
             : `${fmt(totalKcal)} eaten`;
         if (leftPillEl.classList) leftPillEl.classList.toggle('is-over', consumedMode && remaining < 0);
+    }
+
+    // v3.75.0: plain-English note when today's goal differs from the Profile goal
+    const goalNoteEl: any = domEl('hero-goal-note');
+    if (goalNoteEl) {
+        const baseCal: number = Math.round(Number(appState.targets?.calories) || 0);
+        const dayCal: number = Math.round(Number(targets.calories) || 0);
+        const dayType: string = typeof getDayType === 'function' ? String(getDayType(dateKey)) : 'standard';
+        const dayLabels: Record<string, string> = { training: 'Training day', rest: 'Rest day', refeed: 'Refeed day' };
+        const bits: string[] = [];
+        if (dayType !== 'standard' && dayLabels[dayType] && dayCal !== baseCal && baseCal > 0) {
+            const diff: number = dayCal - baseCal;
+            bits.push(`${dayLabels[dayType]} ${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}`);
+        }
+        if (exerciseBonus > 0) bits.push(`+${fmt(Math.round(exerciseBonus))} exercise`);
+        const note: string = bits.length ? bits.join(' · ') : '';
+        goalNoteEl.innerText = note;
+        goalNoteEl.classList.toggle('hidden', !note);
+        goalNoteEl.setAttribute('title', note ? `Your Profile goal is ${fmt(baseCal)} kcal` : '');
     }
 
     // Batch compute all 4 rings + 4 liquid macro fills in 1 single Rust WASM call

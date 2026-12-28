@@ -8750,7 +8750,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                             <div class="ql-head">
                                 <div class="ql-title-group">
                                     <h2>Quick add</h2>
-                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">→</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
+                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">Add to</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
                                 </div>
                                 <div class="ql-head-right">
                                     <div class="ql-meal-pills" id="ql-meal-pills" role="group" aria-label="Choose target meal">
@@ -8827,6 +8827,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                                         </div>
                                         <p class="hero-kcal" id="calorie-big-number" onclick="toggleCalorieDisplayMode()">0</p>
                                         <p class="hero-of" id="calorie-big-unit" onclick="toggleCalorieDisplayMode()">of 2,000 kcal</p>
+                                        <p class="hero-goal-note hidden" id="hero-goal-note"></p>
                                         <span class="hero-left-pill num" id="hero-left-pill">2,000 left</span>
                                     </div>
                                 </div>
@@ -10259,7 +10260,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 <div class="review-repeat-row">
                     <label class="check" style="min-height:32px;flex:1">
                         <input type="checkbox" id="review-repeat-daily" onchange="onReviewRepeatToggle(this.checked)">
-                        <span>Repeat automatically</span>
+                        <span>Add automatically on a schedule</span>
                     </label>
                     <select id="review-repeat-schedule" class="select recurring-select hidden" aria-label="Repeat schedule">
                         <option value="daily">Every day</option>
@@ -10272,7 +10273,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
             </div>
         </div>
         <div class="sheet-sticky-bottom sheet-actions review-sticky-bottom">
-            <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto">${svgIcon('list')}<span>Label</span></button>
+            <button type="button" class="btn btn-ghost" onclick="showReviewLabel()" style="flex:0 0 auto" aria-label="Show full nutrition label">${svgIcon('list')}<span>Full label</span></button>
             <button type="button" id="review-add-btn" class="btn btn-primary" onclick="confirmFoodReview()">${svgIcon('plus')}<span id="review-add-label">Add</span></button>
         </div>
     </div>
@@ -10553,9 +10554,9 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 <!-- 10. PROFILE & SETTINGS (full screen / desktop destination panel) -->
 <div id="modal-settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="screen-head">
-        <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Cancel">${svgIcon('arrow-left')}</button>
+        <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Back (changes save automatically)">${svgIcon('arrow-left')}</button>
         <h2 id="settings-title">Profile &amp; Settings</h2>
-        <button type="button" class="btn btn-primary btn-sm" onclick="closeSettingsModal()">Save</button>
+        <button type="button" class="btn btn-primary btn-sm" id="settings-done-btn" onclick="closeSettingsModal()" aria-label="Done — save profile">Done</button>
     </div>
     <div class="screen-body" id="settings-scroll-body">
         <div class="screen-inner">
@@ -15725,7 +15726,21 @@ const ledgerProEl=domEl('ledger-protein-summary');
 if (ledgerProEl){
 ledgerProEl.innerText=totals.itemCount > 0
 ? `Protein timing: ${proteinHitMeals} of 4 meals ≥ 25g P · ${totals.itemCount} ${totals.itemCount===1 ? 'item' :'items'}`
-:'Tap + Add on any meal, scan a barcode, or type what you ate above.';
+:'Tip: tap + Add on a meal, or the green + button, to search, scan a barcode, or describe what you ate.';
+if (ledgerProEl.classList){
+let loggedDays=0;
+if (totals.itemCount===0){
+for (const k of Object.keys(appState.dailyLogs||{})){
+const meals=appState.dailyLogs[k]?.meals||{};
+if (Object.values(meals).some((arr)=>Array.isArray(arr)&&arr.length > 0)){
+loggedDays += 1;
+if (loggedDays>=5)
+break;
+}
+}
+}
+ledgerProEl.classList.toggle('is-empty-hint',totals.itemCount===0&&loggedDays < 5);
+}
 }
 const target=dayGoal(dateKey)||1;
 const exerciseBonus=target - (targets.calories||0);
@@ -15791,6 +15806,24 @@ leftPillEl.innerText=consumedMode
 :`${fmt(totalKcal)} eaten`;
 if (leftPillEl.classList)
 leftPillEl.classList.toggle('is-over',consumedMode&&remaining < 0);
+}
+const goalNoteEl=domEl('hero-goal-note');
+if (goalNoteEl){
+const baseCal=Math.round(Number(appState.targets?.calories)||0);
+const dayCal=Math.round(Number(targets.calories)||0);
+const dayType=typeof getDayType==='function' ? String(getDayType(dateKey)) :'standard';
+const dayLabels={training:'Training day',rest:'Rest day',refeed:'Refeed day'};
+const bits=[];
+if (dayType!=='standard'&&dayLabels[dayType]&&dayCal!==baseCal&&baseCal > 0){
+const diff=dayCal - baseCal;
+bits.push(`${dayLabels[dayType]} ${diff > 0 ? '+' :'−'}${fmt(Math.abs(diff))}`);
+}
+if (exerciseBonus > 0)
+bits.push(`+${fmt(Math.round(exerciseBonus))} exercise`);
+const note=bits.length ? bits.join(' · ') :'';
+goalNoteEl.innerText=note;
+goalNoteEl.classList.toggle('hidden',!note);
+goalNoteEl.setAttribute('title',note ? `Your Profile goal is ${fmt(baseCal)} kcal` :'');
 }
 const batchMetrics=rustWasm&&typeof rustWasm.batchTodayRingAndVesselMetrics==='function'
 ? rustWasm.batchTodayRingAndVesselMetrics(totalKcal,target,totalP,targets.protein||1,shownCarbs,activeCarbTarget||1,totalF,targets.fats||1,totals.fiber,fiberTarget)
@@ -22479,7 +22512,7 @@ satEl.innerText=formatAmount(Number(portion.saturatedFat)||0);
 if (hint){
 hint.innerText =
 option.id==='serving'
-? `= ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
+? `Total: ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
 :'';
 }
 renderReviewDayImpact(portion);
@@ -37370,7 +37403,7 @@ if (rem.protein>=5&&Number(unitPortion.protein)>=3){
 pills.push(`<button type="button" class="fit-pill-btn is-protein" onclick="autoScaleReviewPortion('protein')">${svgIcon('bullseye')}<span>Fit remaining ${rem.protein}g protein</span></button>`);
 }
 if (rem.calories>=40&&Number(unitPortion.calories)>=20){
-pills.push(`<button type="button" class="fit-pill-btn" onclick="autoScaleReviewPortion('calories')">${svgIcon('fire')}<span>Fit remaining ${rem.calories} kcal</span></button>`);
+pills.push(`<button type="button" class="fit-pill-btn" onclick="autoScaleReviewPortion('calories')">${svgIcon('fire')}<span>Fit remaining ${Number(rem.calories).toLocaleString('en-US')} kcal</span></button>`);
 }
 box.innerHTML=pills.join('');
 box.classList.toggle('hidden',pills.length===0);
@@ -39691,7 +39724,7 @@ resetWorkspaceScroll();
 const settingsEl=domEl('modal-settings');
 if (isOverlayOpen('modal-settings') ||
 (settingsEl&&!settingsEl.classList.contains('hidden'))){
-populateSettingsForm();
+commitSettingsOnLeave();
 hideOverlay('modal-settings');
 }
 appState.activeTab=resolvedTab;
@@ -40346,10 +40379,10 @@ if (fibChip)
 fibChip.innerText=`${fib}g fiber`;
 const dietChip=domEl('settings-chip-diet');
 if (dietChip)
-dietChip.innerText=dietLabel;
+dietChip.innerText=`Diet: ${dietLabel}`;
 const unitChip=domEl('settings-chip-unit');
 if (unitChip)
-unitChip.innerText=unit;
+unitChip.innerText=`Units: ${unit}`;
 }
 function setSettingsDailyTargetsExpanded(expanded){
 const card=domEl('settings-daily-targets-card');
@@ -40421,8 +40454,9 @@ syncSegsInContainer(domEl('modal-settings'),false);
 }
 });
 }
+markSettingsFormClean();
 }
-function closeSettingsModal(){
+function applySettingsFormToState(){
 const t=appState.targets;
 t.calories=readNumber('settings-target-cal',t.calories||2000,{
 min:500,
@@ -40527,6 +40561,81 @@ Number.isFinite(parsed)&&parsed>=0 ? parsed :0;
 }
 });
 }
+}
+let settingsFormSnapshot='';
+const SETTINGS_AUTOSAVE_FIELDS=[
+'settings-target-cal','settings-target-water','settings-target-protein','settings-target-carbs',
+'settings-target-fats','settings-target-fiber','settings-target-sugar','settings-target-satfat',
+'settings-profile-sex','settings-profile-age','settings-profile-height-cm','settings-profile-height-ft',
+'settings-profile-height-in','settings-profile-weight','settings-profile-activity','settings-profile-goal',
+'settings-diet-style','settings-weight-unit','settings-exercise-goal','settings-show-water'
+];
+function serializeSettingsForm(){
+const parts=[];
+SETTINGS_AUTOSAVE_FIELDS.forEach((id)=>{
+const el=domEl(id);
+if (!el)
+return;
+const v=el.type==='checkbox'||el.type==='radio' ? (el.checked ? '1' :'0') :String(el.value ?? '');
+parts.push(`${id}=${v}`);
+});
+try{
+parts.push(`hu=${activeSettingsHeightUnit()}`);
+parts.push(`wu=${settingsWeightUnit()}`);
+}
+catch (_e){
+}
+return parts.join('&');
+}
+function markSettingsFormClean(){
+settingsFormSnapshot=serializeSettingsForm();
+}
+function isSettingsFormDirty(){
+return settingsFormSnapshot!==''&&serializeSettingsForm()!==settingsFormSnapshot;
+}
+function snapshotProfileState(){
+return JSON.stringify({
+targets:appState.targets,
+bodyProfile:appState.bodyProfile,
+settings:appState.settings,
+goalWeight:appState.goalWeight ?? null
+});
+}
+function restoreProfileState(json){
+let snap;
+try{
+snap=JSON.parse(json);
+}
+catch (_e){
+return;
+}
+const replaceInto=(dest,src)=>{
+if (!dest||!src)
+return;
+Object.keys(dest).forEach((k)=>{
+if (!(k in src))
+delete dest[k];
+});
+Object.assign(dest,src);
+};
+replaceInto(appState.targets,snap.targets);
+replaceInto(appState.bodyProfile,snap.bodyProfile);
+appState.settings={...(snap.settings||{})};
+appState.goalWeight=snap.goalWeight===null ? undefined :snap.goalWeight;
+populateSettingsForm();
+if (isOverlayOpen('modal-settings'))
+markSettingsFormClean();
+renderAll();
+if (appState.activeTab==='progress'&&typeof renderProgressTab==='function')
+renderProgressTab();
+saveStateToLocalStorage();
+showToast('Profile changes undone.');
+}
+function closeSettingsModal(){
+const dirty=isSettingsFormDirty();
+const before=snapshotProfileState();
+applySettingsFormToState();
+settingsFormSnapshot='';
 syncNavButtons(appState.activeTab||'nutrition');
 hideOverlay('modal-settings');
 renderAll();
@@ -40534,9 +40643,31 @@ if (appState.activeTab==='progress'){
 renderProgressTab();
 }
 saveStateToLocalStorage();
-showToast('Settings saved.');
+showToast('Settings saved.',false,dirty ?{label:'Undo',onClick:()=>restoreProfileState(before)} :null);
+}
+function commitSettingsOnLeave(){
+if (!isSettingsFormDirty()){
+populateSettingsForm();
+settingsFormSnapshot='';
+return false;
+}
+const before=snapshotProfileState();
+applySettingsFormToState();
+settingsFormSnapshot='';
+saveStateToLocalStorage();
+renderAll();
+showToast('Profile changes saved.',false,{
+label:'Undo',
+onClick:()=>restoreProfileState(before)
+});
+return true;
 }
 function cancelSettingsModal(){
+if (isSettingsFormDirty()){
+closeSettingsModal();
+return;
+}
+settingsFormSnapshot='';
 populateSettingsForm();
 syncNavButtons(appState.activeTab||'nutrition');
 hideOverlay('modal-settings');
