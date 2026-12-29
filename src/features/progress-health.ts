@@ -74,8 +74,6 @@ function switchAppWeightUnit(nextUnit: WeightUnit): void {
 
     const sel = domEl('settings-weight-unit') as HTMLSelectElement | null;
     if (sel) sel.value = target;
-    const chip = domEl('settings-chip-unit');
-    if (chip) chip.innerText = target;
 
     saveStateToLocalStorage();
     renderProgressTab(true);
@@ -169,11 +167,14 @@ function setProgressSubTab(sub: string): void {
     saveStateToLocalStorage();
 }
 
+function chooseProgressRange(value: string): void {
+    setProgressRange(Number(value));
+}
+
 function setProgressRange(val: number): void {
     appState.progressRange = val;
-    [14, 30, 90].forEach((r: number): void => {
-        byId(`range-btn-${r}`)?.classList.toggle('is-active', r === val);
-    });
+    const range = byId<HTMLSelectElement>('progress-range-seg');
+    if (range) range.value = String(val);
     setProgressSubTab(appState.progressSubTab || 'weight');
 }
 
@@ -400,6 +401,7 @@ function drawWeightChart(): void {
     const kpisEl: HTMLElement | null = byId('weight-kpis');
     const goal: number | null = Number(appState.goalWeight) || null;
     byId('weight-goal-legend')?.classList.toggle('hidden', !goal);
+    byId('weight-trend-card')?.classList.toggle('needs-data', pts.length < 2);
 
     if (pts.length < 2) {
         if (kpisEl) kpisEl.innerHTML = '';
@@ -411,7 +413,9 @@ function drawWeightChart(): void {
         const gpEmpty: HTMLElement | null = byId('weight-goal-progress');
         if (gpEmpty) gpEmpty.classList.add('hidden');
         renderBodyFatLine();
-        chartEl.innerHTML = chartEmpty('weight-scale', 'Log at least two weigh-ins to see your trend.');
+        chartEl.innerHTML = chartEmpty('weight-scale', pts.length === 1
+            ? 'Add a weigh-in on another day to see your trend.'
+            : 'Log your weight on two days in this period to see your trend.');
         return;
     }
 
@@ -445,7 +449,7 @@ function drawWeightChart(): void {
             {
                 value: `${sign(last.trend - first.trend)}${Math.abs(last.trend - first.trend).toFixed(1)}`,
                 unit,
-                label: `${appState.progressRange || 30}d change`
+                label: 'Change'
             }
         ];
         if (goal) {
@@ -925,13 +929,14 @@ function renderProgressTab(force = false): void {
 
     const allWeightPts = weightPointsInUnit(appState.weightHistory, unit);
     const lastPt = allWeightPts.length > 0 ? allWeightPts[allWeightPts.length - 1] : null;
+    byId('weight-nudge-chips')?.classList.toggle('hidden', !lastPt);
     const lastHintEl: HTMLElement | null = byId('weight-last-hint');
     if (lastHintEl) {
-        lastHintEl.innerText = lastPt ? `Last: ${lastPt.value.toFixed(1)} ${unit}` : 'Tap a chip or type';
+        lastHintEl.innerText = lastPt ? `Last weigh-in · ${lastPt.value.toFixed(1)} ${unit}` : '';
     }
     const weightInput = domEl('weight-log-input') as HTMLInputElement | null;
     if (weightInput) {
-        weightInput.placeholder = lastPt ? `Last: ${lastPt.value.toFixed(1)}` : 'Weight';
+        weightInput.placeholder = lastPt ? lastPt.value.toFixed(1) : 'Weight';
     }
 
     const dateInput = domEl('weight-log-date') as HTMLInputElement | null;
@@ -2057,12 +2062,15 @@ async function onHealthFilesChosen(event: Event): Promise<void> {
     await processHealthFileList(files);
 }
 
-function openHealthImportPreview(summary: MergedHealthSummary, skipped: string[] = []): void {
+function openHealthImportPreview(summary: MergedHealthSummary, skipped: string[] = [], isSample = false): void {
     const fmt = (d: string | null): string => (d ? formatDateShort(d) : '');
     const lines: [string, string][] = [];
-    if (summary.counts.steps) lines.push(['Steps', `${summary.counts.steps} days`]);
-    if (summary.counts.calories) lines.push(['Calories burned', `${summary.counts.calories} days`]);
-    if (summary.counts.weight) lines.push(['Weight', `${summary.counts.weight} entries`]);
+    if (summary.counts.steps) lines.push(['Steps', `${summary.counts.steps} ${summary.counts.steps === 1 ? 'day' : 'days'}`]);
+    if (summary.counts.calories) lines.push(['Calories burned', `${summary.counts.calories} ${summary.counts.calories === 1 ? 'day' : 'days'}`]);
+    if (summary.counts.weight) lines.push(['Weight', `${summary.counts.weight} ${summary.counts.weight === 1 ? 'entry' : 'entries'}`]);
+    // Older importers include water readings without a separate day count.
+    const waterDays = Object.values(summary.days || {}).filter(day => day.waterMl !== undefined).length;
+    if (waterDays) lines.push(['Water', `${waterDays} ${waterDays === 1 ? 'day' : 'days'}`]);
     if (summary.counts.bodyFat) {
         lines.push([
             'Body fat',
@@ -2070,9 +2078,16 @@ function openHealthImportPreview(summary: MergedHealthSummary, skipped: string[]
         ]);
     }
 
+    const title = byId('health-title');
+    if (title) title.textContent = isSample ? 'Sample health data' : 'Import health data';
+    const confirm = byId('health-import-confirm');
+    if (confirm) confirm.textContent = isSample ? 'Import sample' : 'Import';
+    byId('health-sample-note')?.classList.toggle('hidden', !isSample);
+    byId('health-import-note')?.classList.toggle('hidden', isSample);
     const rangeEl: HTMLElement | null = byId('health-preview-range');
     if (rangeEl) {
-        rangeEl.innerText = `${fmt(summary.from)} – ${fmt(summary.to)} · from ${summary.files.length} file${summary.files.length === 1 ? '' : 's'}`;
+        const range = summary.from === summary.to ? fmt(summary.from) : `${fmt(summary.from)} – ${fmt(summary.to)}`;
+        rangeEl.innerText = isSample ? range : `${range} · ${summary.files.length} file${summary.files.length === 1 ? '' : 's'}`;
     }
 
     const listEl: HTMLElement | null = byId('health-preview-list');
@@ -2106,6 +2121,7 @@ function openHealthImportPreview(summary: MergedHealthSummary, skipped: string[]
                 v.steps !== undefined ? `${Math.round(v.steps).toLocaleString('en-US')} steps` : '',
                 calVal !== undefined ? `${Math.round(calVal).toLocaleString('en-US')} kcal` : '',
                 v.weight !== undefined ? `${v.weight} ${summary.weightUnit || 'kg'}` : '',
+                v.waterMl !== undefined ? `${v.waterMl.toLocaleString('en-US')} ml water` : '',
                 v.bodyFat !== undefined ? `${v.bodyFat}% body fat` : ''
             ].filter(Boolean);
             return `<div class="row"><span>${escapeHTML(fmt(date))}</span><span>${escapeHTML(parts.join(' · '))}</span></div>`;
@@ -2131,7 +2147,7 @@ function confirmHealthImport(): void {
         caloriesKind: calKindSelect?.value || pendingHealthImport.caloriesKind || 'total',
         weightUnit: weightUnitSelect?.value || pendingHealthImport.weightUnit || 'kg'
     };
-    const counts: HealthCounts = pendingHealthImport.counts;
+    const days = Object.keys(pendingHealthImport.days).length;
     applyHealthImport(pendingHealthImport, options);
     closeHealthImport();
     renderAll();
@@ -2143,13 +2159,7 @@ function confirmHealthImport(): void {
     if (appState.activeTab === 'dashboard') {
         renderDashboardTab();
     }
-    const summaryParts: string[] = [
-        counts.steps ? `${counts.steps} days of steps` : '',
-        counts.calories ? `${counts.calories} days of calories` : '',
-        counts.weight ? `${counts.weight} weights` : '',
-        counts.bodyFat ? `${counts.bodyFat} body fat reading${counts.bodyFat === 1 ? '' : 's'}` : ''
-    ].filter(Boolean);
-    showToast(`Imported ${summaryParts.join(', ')}.`);
+    showToast(`Imported health data for ${days} ${days === 1 ? 'day' : 'days'}.`);
 }
 
 function renderHealthImportStatus(): void {
@@ -2341,7 +2351,7 @@ function updateHealthShortcutBuilder(): void {
 async function copyHealthAutoSyncUrl(): Promise<void> {
     await copyTextWithFallback(
         buildHealthAutoSyncUrlPrefix(),
-        'Auto-Sync URL prefix copied! Paste it in Shortcuts → URL action followed by URL-Encoded Text.',
+        'URL copied. Append URL Encoded Text in Shortcuts.',
         'Copy Auto-Sync URL'
     );
 }
@@ -2349,7 +2359,7 @@ async function copyHealthAutoSyncUrl(): Promise<void> {
 async function copyHealthQueryUrlTemplate(): Promise<void> {
     await copyTextWithFallback(
         buildHealthQuerySyncTemplate(),
-        'Quick query URL template copied! Replace the placeholders with Health Sample values in Shortcuts.',
+        'Template copied. Replace the placeholders with your Health samples.',
         'Copy Quick URL Template'
     );
 }
@@ -2360,8 +2370,8 @@ function testHealthAutoSyncDemo(): ShortcutPayloadSummary | null {
     const demoHash: string = `#health-sync?steps=8940&active=545&resting=1710&weight=${wt}&unit=${unit}&bf=16.4&water=2250&date=${localDateKey()}`;
     const summary: ShortcutPayloadSummary | null = parseHealthSyncUrlPayload(demoHash);
     if (!summary) return null;
-    closeHealthSync();
-    return applyShortcutSync(summary);
+    previewSampleHealthImport(summary, 'Sample shortcut');
+    return summary;
 }
 
 async function copyShortcutTemplate(): Promise<void> {
@@ -2696,7 +2706,10 @@ function setHealthHubTab(tab: 'sync' | 'file' | 'export'): void {
     activeHealthHubTab = valid;
     (['sync', 'file', 'export'] as const).forEach((t): void => {
         const panel: HTMLElement | null = byId(`health-hub-panel-${t}`);
-        if (panel) panel.classList.toggle('hidden', t !== valid);
+        if (panel) {
+            panel.classList.toggle('hidden', t !== valid);
+            if (t === valid) panel.scrollTop = 0;
+        }
         const btn: HTMLElement | null = byId(`health-hub-tab-${t}`);
         if (btn) {
             btn.classList.toggle('is-active', t === valid);
@@ -2781,6 +2794,11 @@ function loadSampleHealthAutoExportJson(): void {
     const sampleFileName: string = nativeAndroid
         ? 'SamsungHealth-Fitbit-Sample.json'
         : 'HealthAutoExport-Sample.json';
+    previewSampleHealthImport(parsed, sampleFileName);
+}
+
+// A sample should only update the diary if the user confirms the preview.
+function previewSampleHealthImport(parsed: ShortcutPayloadSummary, sampleFileName: string): void {
     const summary: MergedHealthSummary = mergeHealthResults([
         summaryToHealthFileResult(parsed, sampleFileName)
     ]);
@@ -2788,7 +2806,7 @@ function loadSampleHealthAutoExportJson(): void {
     if (overlayStack.includes('modal-health-sync')) {
         closeHealthSync();
     }
-    openHealthImportPreview(summary, []);
+    openHealthImportPreview(summary, [], true);
 }
 
 function buildTodayAppleHealthExportPayload(
@@ -2883,7 +2901,7 @@ async function launchAppleHealthWriteShortcut(): Promise<void> {
 function openHealthSync(reason: string = 'guide', prefillText: string = ''): void {
     const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
     const androidMsg: string =
-        '2-way Google Health Connect sync for Samsung Health, Fitbit, Google Fit, Pixel Watch & Wear OS — 100% private and on-device.';
+        'Use Google Health Connect to share data with Samsung Health, Fitbit, Google Fit and Wear OS on this device.';
     const messages: Record<string, string> = nativeAndroid
         ? {
               'no-data': androidMsg,
@@ -2893,17 +2911,21 @@ function openHealthSync(reason: string = 'guide', prefillText: string = ''): voi
           }
         : {
               'no-data':
-                  'Your clipboard doesn\'t have Apple Health lines yet. Use Zero-Paste Auto-Sync above, paste Shortcut lines below, or tap Load sample to test.',
+                  'Your clipboard doesn\'t have Apple Health lines yet. Run your shortcut, paste its output below or tap Load sample.',
               paste:
                   'Run your "MacroFlow Health" Shortcut on iPhone (Auto-Sync URL or Clipboard), or paste lines below.',
               diagnose: 'Found Apple Health text on your clipboard, but some lines need attention:',
-              guide: 'Connect Apple Health in 60 seconds with Zero-Paste Auto-Sync, drag-and-drop file import, or 2-way Nutrition write-back.'
+              guide: 'Sync activity, weight and nutrition with Apple Health.'
           };
     const msgEl: HTMLElement | null = byId('health-sync-message');
     if (msgEl) msgEl.innerText = messages[reason] || messages.guide;
 
     const pasteEl = domEl('health-sync-paste') as HTMLTextAreaElement | null;
     if (pasteEl) pasteEl.value = prefillText;
+    const pasteSection = byId<HTMLDetailsElement>('health-apple-paste-wrap');
+    if (pasteSection) {
+        pasteSection.open = !nativeAndroid && (Boolean(prefillText) || ['paste', 'no-data', 'diagnose'].includes(reason));
+    }
     previewPastedHealthData();
 
     const guide: HTMLElement | null = byId('health-sync-guide');

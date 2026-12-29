@@ -4,7 +4,6 @@
 interface ShellMealSlot {
     readonly key: 'breakfast' | 'lunch' | 'dinner' | 'snacks';
     readonly label: string;
-    readonly icon: string;
 }
 
 interface ShellMicroField {
@@ -18,10 +17,10 @@ interface ToastAction {
 }
 
 const SHELL_MEAL_SLOTS: readonly ShellMealSlot[] = [
-    { key: 'breakfast', label: 'Breakfast', icon: 'mug-hot' },
-    { key: 'lunch', label: 'Lunch', icon: 'bowl-food' },
-    { key: 'dinner', label: 'Dinner', icon: 'utensils' },
-    { key: 'snacks', label: 'Snacks', icon: 'cookie-bite' }
+    { key: 'breakfast', label: 'Breakfast' },
+    { key: 'lunch', label: 'Lunch' },
+    { key: 'dinner', label: 'Dinner' },
+    { key: 'snacks', label: 'Snacks' }
 ];
 
 const SHELL_CUSTOM_MICRO_FIELDS: readonly ShellMicroField[] = [
@@ -56,11 +55,11 @@ const SHELL_CUSTOM_MICRO_FIELDS: readonly ShellMicroField[] = [
 const BADGE_TOTAL_LABEL = 21;
 
 function renderMealCardHtml(slot: ShellMealSlot): string {
-    const { key, label, icon } = slot;
+    const { key, label } = slot;
     return `
                         <section class="meal" id="meal-${key}">
                             <div class="meal-head">
-                                <span class="meal-ico mi-${key}" aria-hidden="true" onclick="toggleMealCard('${key}')">${svgIcon(icon)}</span>
+                                <span class="meal-ico mi-${key}" aria-hidden="true" onclick="toggleMealCard('${key}')">${mealIllustration(key)}</span>
                                 <div class="meal-title" onclick="toggleMealCard('${key}')">
                                     <h3>${label}</h3>
                                     <span class="meal-pro-dot hidden" id="meal-pro-hit-${key}" title="Meets ≥25g meal protein threshold"></span>
@@ -141,7 +140,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" onclick="openMealPlannerModal()" id="rail-planner" class="rail-nav-btn rail-tool-btn" title="Meal Plan &amp; Day Templates">
                     ${svgIcon('calendar-check')}<span class="lbl-full">Meal Plan</span><span class="lbl-short">Plan</span>
                 </button>
-                <button type="button" onclick="openGroceryListModal()" id="rail-groceries" class="rail-nav-btn rail-tool-btn" title="Smart Grocery List">
+                <button type="button" onclick="openGroceryListModal()" id="rail-groceries" class="rail-nav-btn rail-tool-btn" title="Grocery list">
                     ${svgIcon('cart-shopping')}<span class="lbl-full">Groceries</span><span class="lbl-short">List</span>
                 </button>
                 <button type="button" onclick="openHealthSync('guide')" id="rail-health" class="rail-nav-btn rail-tool-btn" title="Health Integration Hub">
@@ -177,11 +176,36 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <header class="topbar">
             <div class="topbar-composite">
                 <div class="topbar-row">
-                    <button type="button" class="title-btn" onclick="jumpToToday()" aria-label="Go to today">
+                    <button type="button" class="title-btn" id="page-title-button" onclick="jumpToToday()" aria-label="Go to today">
                         <span class="page-brand" aria-hidden="true">MacroFlow</span>
                         <h1 class="page-title" id="header-title">Today</h1>
-                        <p class="page-sub" id="header-eyebrow">Sunday, October 11</p>
                     </button>
+                    <label class="diary-date">
+                        ${svgIcon('calendar-range')}
+                        <span id="header-eyebrow"></span>
+                        <input type="date" id="diary-date-input" min="1900-01-01" max="2200-12-31" required aria-label="Choose diary date" onchange="selectDate(this.value)">
+                    </label>
+                    <label class="report-period" id="nutrition-period">
+                        ${svgIcon('calendar-range')}
+                        <select id="insights-range-seg" aria-label="Nutrition date range" onchange="chooseNutritionRange(this.value)">
+                            <option value="today" hidden>Back to today</option>
+                            <option value="1">Today</option>
+                            <option value="7" selected>Last 7 days</option>
+                            <option value="14">Last 14 days</option>
+                            <option value="30">Last 30 days</option>
+                            <option value="custom">Custom dates</option>
+                        </select>
+                        ${svgIcon('chevron-down')}
+                    </label>
+                    <label class="report-period" id="progress-period">
+                        ${svgIcon('calendar-range')}
+                        <select id="progress-range-seg" aria-label="Progress date range" onchange="chooseProgressRange(this.value)">
+                            <option value="14">Last 14 days</option>
+                            <option value="30" selected>Last 30 days</option>
+                            <option value="90">Last 90 days</option>
+                        </select>
+                        ${svgIcon('chevron-down')}
+                    </label>
                     <div class="topbar-actions" id="topbar-actions">
                         <button type="button" id="topbar-today-btn" class="chip hidden" onclick="jumpToToday()" aria-label="Jump to today">Today</button>
                         <button type="button" id="topbar-streak" class="topbar-streak hidden" onclick="openBadgesSheet()" aria-label="Logging streak" title="Streak &amp; badges">${svgIcon('fire')}<span id="topbar-streak-count" class="num">0</span></button>
@@ -243,8 +267,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex-1 min-w-0">
                                     <p class="mono-kicker">GET STARTED</p>
-                                    <h3 class="mt-1">Set your daily nutrition baseline</h3>
-                                    <p class="small muted mt-1">Set your daily calorie, protein, carb, fat, and fiber goals in 30 seconds — or explore with a sample week.</p>
+                                    <h3 class="mt-1">Set your daily targets</h3>
+                                    <p class="small muted mt-1">Estimate your calorie and nutrient goals in two steps. You can update them later in Profile.</p>
                                 </div>
                                 <button type="button" class="icon-btn" onclick="dismissSetupCard()" aria-label="Dismiss">${svgIcon('xmark')}</button>
                             </div>
@@ -257,9 +281,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="today-search">
                             <form id="nlp-quick-form" class="nlp-quick-form" onsubmit="event.preventDefault(); submitNaturalQuickLog()">
                                 <span class="nlp-lead-ico" aria-hidden="true">${svgIcon('magnifying-glass')}</span>
-                                <input type="text" id="nlp-quick-input" class="nlp-quick-input" placeholder="Search or type a meal (e.g. &quot;2 eggs, toast&quot;)" oninput="previewNaturalQuickLog(this.value)" autocomplete="off" aria-label="Quick food search and natural language logger">
+                                <input type="search" id="nlp-quick-input" class="nlp-quick-input" placeholder="Search or type a meal (e.g. &quot;2 eggs, toast&quot;)" oninput="previewNaturalQuickLog(this.value)" autocomplete="off" aria-label="Search foods or type a meal">
                                 <div class="nlp-quick-actions">
-                                    <button type="submit" id="nlp-quick-submit" class="btn btn-primary btn-sm hidden">Log</button>
                                     <button type="button" id="nlp-voice-btn" class="voice-btn icon-btn" onclick="toggleVoiceMealLogging('quick')" title="Voice meal logging" aria-label="Speak meal to log" aria-pressed="false">${svgIcon('microphone')}</button>
                                     <button type="button" class="log-search icon-btn" onclick="openFoodSearchModal(guessMealForNow())" title="Full food database (/)" aria-label="Search food database">${svgIcon('sliders')}</button>
                                     <button type="button" class="log-scan icon-btn" onclick="openScannerModal(guessMealForNow())" title="Scan barcode" aria-label="Scan a barcode">${svgIcon('barcode')}</button>
@@ -272,7 +295,13 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <div class="ql-head">
                                 <div class="ql-title-group">
                                     <h2>Quick add</h2>
-                                    <button type="button" class="ql-meal" onclick="cycleQuickLogMeal()" aria-label="Choose the meal quick log adds to"><span class="ql-meal-arrow" aria-hidden="true">Add to</span> <b id="quick-log-meal">Lunch</b><span class="ql-meal-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
+                                    <label class="ql-meal">
+                                        <span class="ql-meal-arrow" aria-hidden="true">Add to</span>
+                                        <span id="quick-log-meal">Lunch</span>${svgIcon('chevron-down')}
+                                        <select id="quick-log-target" aria-label="Quick add to meal" onchange="setQuickLogMeal(this.value)">
+                                            ${SHELL_MEAL_SLOTS.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}
+                                        </select>
+                                    </label>
                                 </div>
                                 <div class="ql-head-right">
                                     <div class="ql-meal-pills" id="ql-meal-pills" role="group" aria-label="Choose target meal">
@@ -291,11 +320,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <button type="button" data-ql-filter="favorites" onclick="setQuickLogFilter('favorites')">Favorites</button>
                                 <button type="button" data-ql-filter="saved" onclick="setQuickLogFilter('saved')">Recipes</button>
                             </div>
-                            <div class="ql-list" id="quick-log-list"></div>
+                            <div class="ql-list" id="quick-log-list" role="group" aria-label="Recent foods and saved meals"></div>
                         </section>
 
-                        <div class="ledger-col-head" aria-hidden="true">
-                            <span>Daily meals</span>
+                        <div class="ledger-col-head">
+                            <h2>Meals</h2>
                             <div class="ledger-col-labels">
                                 <span>Pro</span><span>Carb</span><span>Fat</span><span class="col-kcal">Kcal</span>
                             </div>
@@ -318,7 +347,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <section class="more-tools" id="more-tools" aria-label="More tools">
                             <button type="button" id="more-tools-btn" class="more-tools-btn" onclick="toggleMoreTools()" aria-expanded="false" aria-controls="more-tools-panel">
                                 <span class="more-tools-ico" aria-hidden="true">${svgIcon('sliders')}</span>
-                                <span class="more-tools-text"><b id="more-tools-label">More tools</b><small>Training days, caffeine, fasting, coaching &amp; more</small></span>
+                                <span class="more-tools-text"><b id="more-tools-label">More tools</b><small>Training days, caffeine and fasting</small></span>
                                 <span class="more-tools-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
                             </button>
                             <div id="more-tools-panel" class="more-tools-panel hidden">
@@ -335,15 +364,15 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </section>
                     </div>
 
-                    <!-- PRECISION NUTRITION DASHBOARD & TELEMETRY COLUMN -->
-                    <div class="today-rail" aria-label="Daily nutrition summary and telemetry">
+                    <!-- Daily nutrition summary -->
+                    <div class="today-rail" aria-label="Daily nutrition summary">
                         <section class="hero inspector-band" aria-label="Calories and macros">
                             <div class="hero-main">
                                 <div class="hero-stats">
                                     <div class="hero-cal-head">
                                         <div class="hero-kicker-row">
                                             <button type="button" class="kcal-label" onclick="toggleCalorieDisplayMode()" aria-label="Switch between calories eaten and remaining">
-                                                <span id="calorie-state-subtitle">Eaten</span>${svgIcon('arrow-right-arrow-left')}
+                                                <span id="calorie-state-subtitle">Calories eaten</span>${svgIcon('arrow-right-arrow-left')}
                                             </button>
                                             <span class="hero-pct-pill num" id="hero-goal-pct">0%</span>
                                         </div>
@@ -647,112 +676,100 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <!-- ===================== NUTRITION & INSIGHTS ===================== -->
             <section id="tab-content-dashboard" class="tab-panel hidden">
-                <div class="view-toolbar view-toolbar-wrap">
-                    <span class="mono-kicker">Show data for</span>
-                    <div class="view-toolbar-controls">
-                        <div class="seg seg-compact" id="insights-range-seg" role="group" aria-label="Nutrition date range">
-                            <button type="button" onclick="setInsightsRange(1)" id="insights-range-1">Today</button>
-                            <button type="button" onclick="setInsightsRange(7)" id="insights-range-7" class="is-active">7D</button>
-                            <button type="button" onclick="setInsightsRange(14)" id="insights-range-14">14D</button>
-                            <button type="button" onclick="setInsightsRange(30)" id="insights-range-30">30D</button>
-                            <button type="button" onclick="openCustomInsightsRange()" id="insights-range-custom">Custom</button>
-                        </div>
-                    </div>
+                <div class="nutrition-jump-strip" id="nutrition-jump-strip" role="navigation" aria-label="Nutrition view">
+                    <button type="button" class="nutrition-jump-pill is-active" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Overview</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Tips</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="ins-tdee-card" onclick="scrollToNutritionSection('ins-tdee-card')">Burn</button>
+                    <button type="button" class="nutrition-jump-pill" data-jump="ins-micro-advisor-card" onclick="scrollToNutritionSection('ins-micro-advisor-card')">Vitamins</button>
                 </div>
 
                 <form id="insights-custom-bar" class="custom-range-bar hidden" onsubmit="event.preventDefault(); applyCustomInsightsRange()">
-                    <span class="tiny muted shrink-0">Custom range</span>
-                    <input type="date" id="insights-custom-start" class="input input-sm" aria-label="Start date">
-                    <span class="tiny faint">to</span>
-                    <input type="date" id="insights-custom-end" class="input input-sm" aria-label="End date">
-                    <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                    <label>From<input type="date" id="insights-custom-start" class="input" aria-label="Start date" required></label>
+                    <label>To<input type="date" id="insights-custom-end" class="input" aria-label="End date" required></label>
+                    <button type="submit" class="btn btn-primary btn-sm">Apply dates</button>
                 </form>
-
-                <div class="stat-tiles">
-                    <div class="tile streak">
-                        <div class="k">Logging streak</div>
-                        <div class="v"><span id="streak-count">0</span> <small id="streak-unit">days</small></div>
-                        <div class="s">Best: <span id="streak-best">0</span><span id="streak-best-unit"> days</span></div>
-                    </div>
-                    <div class="tile today">
-                        <div class="k"><span id="dash-day-label">Eaten today</span></div>
-                        <div class="v"><span id="dash-cal">0</span> <small>kcal</small></div>
-                        <div class="s"><span id="dash-protein">0</span>g protein · <span id="dash-remaining">0</span> kcal left</div>
-                    </div>
-                </div>
-
-                <div class="nutrition-jump-strip" id="nutrition-jump-strip" role="navigation" aria-label="Jump to nutrition section">
-                    <button type="button" class="nutrition-jump-pill is-active" data-jump="ins-calories-card" onclick="scrollToNutritionSection('ins-calories-card')">Charts</button>
-                    <button type="button" class="nutrition-jump-pill" data-jump="nutrition-insights-card" onclick="scrollToNutritionSection('nutrition-insights-card')">Tips</button>
-                    <button type="button" class="nutrition-jump-pill" data-jump="ins-tdee-card" onclick="scrollToNutritionSection('ins-tdee-card')">Daily Burn</button>
-                    <button type="button" class="nutrition-jump-pill" data-jump="ins-micro-advisor-card" onclick="scrollToNutritionSection('ins-micro-advisor-card')">Vitamins</button>
-                </div>
 
                 <div class="insights-grid">
                     <div class="card nut-graph-card" id="ins-calories-card">
                         <div class="card-head">
                             <div class="nut-head-left">
                                 <span class="nut-head-ico is-emerald" aria-hidden="true">${svgIcon('fire')}</span>
-                                <h3 class="card-title"><span>Daily Calories</span></h3>
+                                <h3 class="card-title" id="calorie-summary-title">Daily calories</h3>
                             </div>
-                            <span class="nut-range-pill" id="ins-cal-range">last 7 days</span>
+                            <span class="nut-range-pill" id="ins-cal-range"></span>
                         </div>
                         <div class="chart-kpis nut-kpi-3" id="ins-cal-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-cal-callout" aria-live="polite"></div>
+                        <div id="nutrition-start" class="hidden">
+                            <p id="nutrition-start-copy"></p>
+                            <button type="button" class="btn btn-primary" onclick="openFoodSearchModal()">${svgIcon('plus')}<span id="nutrition-start-label">Add food</span></button>
+                        </div>
                         <div class="chart nut-chart-stage" id="ins-cal-chart"></div>
                         <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Protein</span><span><i style="background:var(--carbs)"></i>Carbs</span><span><i style="background:var(--fat)"></i>Fat</span><span><i class="is-dash"></i>Goal</span></div>
+                        <div class="nut-chart-callout hidden" id="ins-cal-callout" aria-live="polite"></div>
                     </div>
 
                     <div class="card nut-graph-card" id="ins-macro-split-card">
-                        <div class="card-head">
-                            <div class="nut-head-left">
-                                <span class="nut-head-ico is-sky" aria-hidden="true">${svgIcon('chart-pie')}</span>
-                                <h3 class="card-title"><span>Macro Balance</span></h3>
-                            </div>
-                            <span class="nut-range-pill" id="ins-split-range">average, last 7 days</span>
+                        <div class="macro-overview-head">
+                            <h3 class="card-title" id="macro-overview-title">Daily nutrients</h3>
+                            <span>Intake / goal</span>
                         </div>
-                        <div class="macro-split-hero">
-                            <div class="shrink-0 macro-donut-wrap" id="ins-split-donut" style="width:118px;height:118px"></div>
-                            <div class="legend macro-split-legend flex-1 min-w-0">
-                                <div class="legend-row">
-                                    <span class="sw is-pro" style="background:var(--protein)"></span>
-                                    <span class="macro-leg-name"><b>Protein</b><small id="pie-protein-grams" class="num muted">0g / 150g</small></span>
-                                    <span class="macro-leg-vals"><b class="num"><span id="pie-protein-pct">0</span>%</b><em id="pie-protein-delta" class="macro-delta-pill"></em></span>
-                                </div>
-                                <div class="legend-row">
-                                    <span class="sw is-carb" style="background:var(--carbs)"></span>
-                                    <span class="macro-leg-name"><b>Carbs</b><small id="pie-carbs-grams" class="num muted">0g / 200g</small></span>
-                                    <span class="macro-leg-vals"><b class="num"><span id="pie-carbs-pct">0</span>%</b><em id="pie-carbs-delta" class="macro-delta-pill"></em></span>
-                                </div>
-                                <div class="legend-row">
-                                    <span class="sw is-fat" style="background:var(--fat)"></span>
-                                    <span class="macro-leg-name"><b>Fat</b><small id="pie-fats-grams" class="num muted">0g / 65g</small></span>
-                                    <span class="macro-leg-vals"><b class="num"><span id="pie-fats-pct">0</span>%</b><em id="pie-fats-delta" class="macro-delta-pill"></em></span>
+                        <div id="macro-overview"></div>
+                        <details class="report-fold">
+                            <summary>Calorie breakdown${svgIcon('chevron-down')}</summary>
+                            <p class="small muted">How much of your calorie intake comes from protein, carbs and fat?</p>
+                            <div class="macro-split-hero">
+                                <div class="shrink-0 macro-donut-wrap" id="ins-split-donut" style="width:118px;height:118px"></div>
+                                <div class="legend macro-split-legend flex-1 min-w-0">
+                                    <div class="legend-row">
+                                        <span class="sw is-pro" style="background:var(--protein)"></span>
+                                        <span class="macro-leg-name"><b>Protein</b><small id="pie-protein-grams" class="num muted">0g / 150g</small></span>
+                                        <span class="macro-leg-vals"><b class="num"><span id="pie-protein-pct">0</span>%</b><em id="pie-protein-delta" class="macro-delta-pill"></em></span>
+                                    </div>
+                                    <div class="legend-row">
+                                        <span class="sw is-carb" style="background:var(--carbs)"></span>
+                                        <span class="macro-leg-name"><b>Carbs</b><small id="pie-carbs-grams" class="num muted">0g / 200g</small></span>
+                                        <span class="macro-leg-vals"><b class="num"><span id="pie-carbs-pct">0</span>%</b><em id="pie-carbs-delta" class="macro-delta-pill"></em></span>
+                                    </div>
+                                    <div class="legend-row">
+                                        <span class="sw is-fat" style="background:var(--fat)"></span>
+                                        <span class="macro-leg-name"><b>Fat</b><small id="pie-fats-grams" class="num muted">0g / 65g</small></span>
+                                        <span class="macro-leg-vals"><b class="num"><span id="pie-fats-pct">0</span>%</b><em id="pie-fats-delta" class="macro-delta-pill"></em></span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="mt-3" id="ins-split-bars"></div>
+                            <div class="mt-3" id="ins-split-bars"></div>
+                        </details>
                     </div>
 
-                    <div class="card nut-graph-card" id="ins-protein-card">
+                    <details class="card report-fold nut-graph-card" id="ins-protein-card">
+                        <summary><span class="prog-icon is-mint" aria-hidden="true">${svgIcon('chart-column')}</span>Protein by day${svgIcon('chevron-down')}</summary>
                         <div class="card-head">
-                            <div class="nut-head-left">
-                                <span class="nut-head-ico is-coral" aria-hidden="true">${svgIcon('drumstick-bite')}</span>
-                                <h3 class="card-title"><span>Daily Protein</span></h3>
-                            </div>
                             <span class="nut-range-pill" id="ins-protein-target">goal 150 g</span>
                         </div>
                         <div class="chart-kpis nut-kpi-2" id="ins-protein-kpis"></div>
                         <div class="nut-chart-callout hidden" id="ins-protein-callout" aria-live="polite"></div>
                         <div class="chart nut-chart-stage" id="ins-protein-chart"></div>
                         <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Goal hit (90%+)</span><span><i class="is-soft-pro"></i>Below target</span><span><i class="is-dash"></i>Target</span></div>
+                    </details>
+
+                    <div class="stat-tiles" id="tip-day-summary">
+                        <div class="tile streak">
+                            <div class="k">Logging streak</div>
+                            <div class="v"><span id="streak-count">0</span> <small id="streak-unit">days</small></div>
+                            <div class="s">Best: <span id="streak-best">0</span><span id="streak-best-unit"> days</span></div>
+                        </div>
+                        <div class="tile today">
+                            <div class="k"><span id="dash-day-label">Eaten today</span></div>
+                            <div class="v"><span id="dash-cal">0</span> <small>kcal</small></div>
+                            <div class="s"><span id="dash-protein">0</span>g protein · <span id="dash-remaining">0</span> kcal left</div>
+                        </div>
                     </div>
 
                     <div class="card span-full insights-card" id="nutrition-insights-card">
                         <div class="card-head insights-card-head">
                             <div class="min-w-0">
-                                <h3 class="card-title"><span>Smart Takeaways</span></h3>
-                                <p class="tiny muted mt-0.5">Helpful tips from your recent meals</p>
+                                <h3 class="card-title"><span>Meal tips</span></h3>
+                                <p class="tiny muted mt-0.5">Based on your food log</p>
                             </div>
                             <span class="insights-count-pill num hidden" id="nutrition-insights-count"></span>
                         </div>
@@ -772,25 +789,28 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                         <h3 class="card-title"><span>Daily Calorie Burn</span></h3>
                                         <span class="badge shrink-0" id="ins-tdee-confidence">Learning</span>
                                     </div>
-                                    <p class="tiny muted mt-0.5">Learns how many calories your body burns each day</p>
+                                    <p class="tiny muted mt-0.5">Estimated from your meals and weigh-ins</p>
                                 </div>
                             </div>
                         </div>
+                        <div class="chart-kpis nut-kpi-2x2" id="ins-tdee-kpis"></div>
                         <div id="ins-checkin-banner" class="coaching-banner hidden">
                             <div class="min-w-0 flex-1">
-                                <b class="small block">Weekly target check-in ready</b>
-                                <span class="tiny muted">Update your daily calorie &amp; macro goals based on your recent meals and weight trend.</span>
+                                <b class="small block">Review your weekly targets</b>
+                                <span class="tiny muted">Use your recent meals and weight trend to adjust your calorie and nutrient goals.</span>
                             </div>
                             <div class="coaching-banner-actions">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="acceptCoachingCheckIn()">Update goals</button>
                                 <button type="button" class="btn btn-soft btn-sm" onclick="dismissCoachingCheckIn()">Dismiss</button>
                             </div>
                         </div>
-                        <div class="chart-kpis nut-kpi-2x2" id="ins-tdee-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
-                        <div class="chart nut-chart-stage" id="ins-tdee-chart"></div>
-                        <div class="chart-legend nut-legend" id="ins-tdee-legend"><span><i class="is-line-amber"></i>Daily Burn</span><span><i class="is-ring-emerald"></i>Daily Eaten</span><span><i class="is-dash"></i>Profile Est.</span></div>
-                        <p class="small muted mt-2" id="ins-tdee-note">Learned from your logged meals and weight trend.</p>
+                        <details class="report-fold">
+                            <summary>Burn chart &amp; estimate details${svgIcon('chevron-down')}</summary>
+                            <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
+                            <div class="chart nut-chart-stage" id="ins-tdee-chart"></div>
+                            <div class="chart-legend nut-legend" id="ins-tdee-legend"><span><i class="is-line-amber"></i>Daily Burn</span><span><i class="is-ring-emerald"></i>Daily Eaten</span><span><i class="is-dash"></i>Profile Est.</span></div>
+                            <p class="small muted mt-2" id="ins-tdee-note">Learned from your logged meals and weight trend.</p>
+                        </details>
                     </div>
 
                     <div class="card span-full micro-advisor-card nut-graph-card" id="ins-micro-advisor-card">
@@ -798,7 +818,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <div class="nut-head-left min-w-0 flex-1">
                                 <span class="nut-head-ico is-mint" aria-hidden="true">${svgIcon('shield-check')}</span>
                                 <div class="min-w-0">
-                                    <h3 class="card-title"><span id="ins-micro-advisor-title">Vitamins &amp; Minerals (7D)</span></h3>
+                                    <h3 class="card-title"><span id="ins-micro-advisor-title">Vitamins &amp; minerals</span></h3>
                                     <p class="tiny muted mt-0.5" id="micro-score-sub">How well your meals cover 25 essential nutrients</p>
                                 </div>
                             </div>
@@ -823,23 +843,21 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <span id="micro-bars-toggle-text">Show all vitamins &amp; minerals</span>
                             <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
                         </button>
-                        <div class="micro-gaps-section" id="micro-gaps-section">
-                            <div class="micro-gaps-head" id="micro-gaps-head">
-                                <h4>Easy foods to fill gaps</h4>
-                                <span class="tiny muted">Tap + to log</span>
-                            </div>
+                        <details class="report-fold" id="micro-gaps-section">
+                            <summary>Food suggestions${svgIcon('chevron-down')}</summary>
+                            <p class="small muted" id="micro-gaps-head">Tap Add to log a food.</p>
                             <div id="micro-gaps-list" class="micro-gaps-list"></div>
                             <button type="button" id="micro-gaps-toggle" class="btn btn-soft btn-sm btn-block insights-expand-btn hidden" onclick="toggleMicroGapsExpanded()" aria-expanded="false" aria-controls="micro-gaps-list">
                                 <span id="micro-gaps-toggle-text">Show more nutrient gaps</span>
                                 <span class="chevron-wrap">${svgIcon('chevron-down')}</span>
                             </button>
-                        </div>
+                        </details>
                     </div>
 
                     <div class="card span-full nut-collapsible-card is-collapsed" id="ins-averages-card">
                         <button type="button" class="nut-collapse-head" id="ins-averages-toggle" onclick="toggleNutritionCard('ins-averages-card')" aria-expanded="false" aria-controls="ins-averages-body">
                             <div class="nut-collapse-title-wrap">
-                                <h3 class="card-title">${svgIcon('calendar-range')}<span>Nutrient Averages</span></h3>
+                                <h3 class="card-title">${svgIcon('calendar-range')}<span>Nutrient averages</span></h3>
                                 <span class="tiny muted nut-collapse-sub" id="ins-averages-sub">7D &amp; 30D averages vs goals</span>
                             </div>
                             <span class="nut-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
@@ -951,59 +969,37 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-strength" onclick="setProgressSubTab('strength')" id="sub-tab-strength-btn">Strength</button>
                     <button type="button" role="tab" aria-selected="false" aria-controls="sub-panel-calories" onclick="setProgressSubTab('calories')" id="sub-tab-calories-btn">Calories</button>
                 </div>
-                <div class="view-toolbar prog-range-row">
-                    <span class="tiny muted prog-range-label">Timeframe</span>
-                    <div class="seg seg-compact" id="progress-range-seg" role="group" aria-label="Time range">
-                        <button type="button" onclick="setProgressRange(14)" id="range-btn-14">14D</button>
-                        <button type="button" onclick="setProgressRange(30)" id="range-btn-30" class="is-active">30D</button>
-                        <button type="button" onclick="setProgressRange(90)" id="range-btn-90">90D</button>
-                    </div>
-                </div>
-
-                <div class="stat-tiles prog-hero-tiles">
-                    <div class="tile prog-tile-weight" onclick="setProgressSubTab('weight')">
-                        <div class="prog-tile-head">
-                            <span class="prog-tile-ico is-mint" aria-hidden="true">${svgIcon('weight-scale')}</span>
-                            <div class="k">Weight change</div>
-                        </div>
-                        <div class="v" id="weight-change-summary">--</div>
-                        <div class="s" id="weight-change-sub">Log 2+ weigh-ins to see trend</div>
-                    </div>
-                    <div class="tile prog-tile-strength" onclick="setProgressSubTab('strength')">
-                        <div class="prog-tile-head">
-                            <span class="prog-tile-ico is-amber" aria-hidden="true">${svgIcon('dumbbell')}</span>
-                            <div class="k">Workout strength</div>
-                        </div>
-                        <div class="v" id="strength-change-summary">--</div>
-                        <div class="s" id="strength-change-sub">Log a lift or workout feel</div>
-                    </div>
-                </div>
-
                 <!-- Weight Sub-Panel -->
                 <div id="sub-panel-weight" role="tabpanel" aria-labelledby="sub-tab-weight-btn" class="progress-grid">
                     <div class="card span-full prog-hero-card" id="weight-trend-card">
                         <div class="card-head">
                             <div class="prog-card-title-row">
                                 <span class="prog-icon is-mint" aria-hidden="true">${svgIcon('chart-line')}</span>
-                                <h3 class="card-title"><span>Weight Trend</span></h3>
+                                <h3 class="card-title"><span>Weight trend</span></h3>
                             </div>
                             <span class="prog-rate-pill hidden" id="weight-trend-rate"></span>
                         </div>
                         <div class="chart-kpis prog-kpi-strip" id="weight-kpis"></div>
-                        <div class="prog-goal-progress hidden" id="weight-goal-progress"></div>
-                        <p class="small muted hidden" id="weight-bodyfat" style="margin:0 0 8px"></p>
                         <div class="chart" id="weight-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
+                        <details class="report-fold" id="weight-explanation">
+                            <summary>Trend &amp; goal details${svgIcon('chevron-down')}</summary>
+                            <p class="small muted">The green line smooths out daily changes. The dots show the weights you logged.</p>
+                            <div class="prog-goal-progress hidden" id="weight-goal-progress"></div>
+                            <p class="small muted hidden" id="weight-bodyfat" style="margin:0 0 8px"></p>
+                        </details>
                     </div>
 
                     <div class="card prog-scale-card" id="log-weight-card">
                         <div class="card-head">
                             <div class="prog-card-title-row">
                                 <span class="prog-icon is-mint" aria-hidden="true">${svgIcon('weight-scale')}</span>
-                                <h3 class="card-title"><span>Quick Log Weight</span></h3>
+                                <div>
+                                    <h3 class="card-title"><span>Log weight</span></h3>
+                                    <span class="log-previous" id="weight-last-hint"></span>
+                                </div>
                             </div>
                             <div class="prog-weight-head-right">
-                                <span class="prog-meta-pill" id="weight-last-hint">Tap a chip or type</span>
                                 <span class="unit-pill-switch" id="prog-weight-unit-seg" role="group" aria-label="Weight unit">
                                     <button type="button" data-unit="lbs" class="is-active" onclick="switchAppWeightUnit('lbs')">lbs</button>
                                     <button type="button" data-unit="kg" onclick="switchAppWeightUnit('kg')">kg</button>
@@ -1012,11 +1008,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </div>
                         <form class="weight-log-form" onsubmit="event.preventDefault(); logCurrentWeight()">
                             <div class="weight-log-row">
-                                <input type="date" id="weight-log-date" class="input" aria-label="Weigh-in date">
-                                <div class="input-unit prog-weight-field">
-                                    <input type="number" id="weight-log-input" step="0.1" inputmode="decimal" placeholder="Weight" class="input" aria-label="Weight">
+                                <label>Date<input type="date" id="weight-log-date" class="input" aria-label="Weigh-in date" required></label>
+                                <div><label for="weight-log-input">Weight</label><div class="input-unit prog-weight-field">
+                                    <input type="number" id="weight-log-input" step="0.1" inputmode="decimal" required placeholder="Weight" class="input" aria-label="Weight">
                                     <button type="button" id="weight-input-unit-label" class="unit-inline-toggle" onclick="toggleAppWeightUnit()" title="Tap to switch lbs / kg" aria-label="Switch weight unit">lbs</button>
-                                </div>
+                                </div></div>
                             </div>
                             <div class="weight-nudge-chips" id="weight-nudge-chips" role="group" aria-label="Quick adjust weight from last weigh-in">
                                 <button type="button" class="chip" onclick="nudgeWeightLogInput(-0.5)">−0.5</button>
@@ -1095,15 +1091,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </div>
                     </div>
 
-                    <div class="card span-full" id="measurements-card">
+                    <details class="card report-fold span-full" id="measurements-card">
+                        <summary><span class="prog-icon is-mint" aria-hidden="true">${svgIcon('ruler')}</span>Body measurements${svgIcon('chevron-down')}</summary>
                         <div class="card-head">
-                            <div class="prog-card-title-row min-w-0">
-                                <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('ruler')}</span>
-                                <div class="min-w-0">
-                                    <h3 class="card-title"><span>Body Measurements &amp; Body Fat</span></h3>
-                                    <p class="tiny muted mt-0.5">Body fat %, lean mass &amp; waist size</p>
-                                </div>
-                            </div>
+                            <span class="small muted">Body fat, lean mass &amp; waist</span>
                             <span class="unit-pill-switch" id="meas-unit-seg" role="group" aria-label="Measurement unit">
                                 <button type="button" data-unit="cm" class="is-active" onclick="switchTapeUnit('cm')">cm</button>
                                 <button type="button" data-unit="in" onclick="switchTapeUnit('in')">in</button>
@@ -1159,18 +1150,26 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <button type="submit" class="btn btn-primary btn-block">Save measurements</button>
                         </form>
                         <div id="meas-history-list" class="meas-history-list mt-3"></div>
-                    </div>
+                    </details>
 
                     <div class="card prog-collapsible-card is-collapsed" id="weight-history-card">
                         <button type="button" class="prog-collapse-head" id="weight-history-toggle" onclick="toggleProgressCard('weight-history-card')" aria-expanded="false" aria-controls="weight-history-body">
                             <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('clock-rotate-left')}</span>
                             <div class="prog-collapse-title-wrap">
-                                <h3 class="card-title"><span>Weigh-in History</span></h3>
+                                <h3 class="card-title"><span>Weigh-in history</span></h3>
                                 <span class="tiny muted prog-collapse-sub" id="weight-history-summary">No weigh-ins logged yet</span>
                             </div>
                             <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
                         </button>
                         <div id="weight-history-body" class="prog-collapse-body hidden">
+                            <div class="history-summary prog-tile-weight">
+                                <div class="prog-tile-head">
+                                    <span class="prog-tile-ico is-mint" aria-hidden="true">${svgIcon('weight-scale')}</span>
+                                    <div class="k">Weight change</div>
+                                </div>
+                                <div class="v" id="weight-change-summary">--</div>
+                                <div class="s" id="weight-change-sub">Log 2+ weigh-ins to see trend</div>
+                            </div>
                             <div id="weight-history-list" class="max-h-[320px] overflow-y-auto"></div>
                         </div>
                     </div>
@@ -1179,7 +1178,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <button type="button" class="prog-collapse-head" id="weekly-averages-toggle" onclick="toggleProgressCard('weekly-averages-card')" aria-expanded="false" aria-controls="weekly-averages-body">
                             <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('calendar-week')}</span>
                             <div class="prog-collapse-title-wrap">
-                                <h3 class="card-title"><span>Weekly Averages</span></h3>
+                                <h3 class="card-title"><span>Weekly averages</span></h3>
                                 <span class="tiny muted prog-collapse-sub" id="weekly-averages-summary">Week-by-week weight averages</span>
                             </div>
                             <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
@@ -1201,40 +1200,32 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="card-head">
                             <div class="prog-card-title-row min-w-0">
                                 <span class="prog-icon is-amber" aria-hidden="true">${svgIcon('trophy')}</span>
-                                <div class="min-w-0">
-                                    <h3 class="card-title"><span>Strength Lifts &amp; Personal Bests</span></h3>
-                                    <p class="tiny muted mt-0.5">Track your best sets, personal records &amp; estimated max</p>
-                                </div>
+                                <h3 class="card-title"><span>Log a lift</span></h3>
                             </div>
                             <span class="unit-pill-switch" id="lift-weight-unit-seg" role="group" aria-label="Lift weight unit">
                                 <button type="button" data-unit="lbs" class="is-active" onclick="switchAppWeightUnit('lbs')">lbs</button>
                                 <button type="button" data-unit="kg" onclick="switchAppWeightUnit('kg')">kg</button>
                             </span>
                         </div>
-                        <div id="lift-pr-grid" class="lift-pr-grid"></div>
-                        <div id="lift-chart-wrap" class="lift-chart-wrap pt-1">
-                            <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="tiny muted" id="lift-chart-title">Estimated max</span>
-                                <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
-                            </div>
-                            <div class="chart" id="lift-1rm-chart"></div>
-                        </div>
-                        <form class="space-y-2 pt-2" style="border-top:1px solid var(--line)" onsubmit="event.preventDefault(); logLiftEntry()">
+                        <form class="space-y-2" onsubmit="event.preventDefault(); logLiftEntry()">
                             <div class="lift-form-grid">
                                 <div class="field lift-name-field">
                                     <div class="lift-label-row">
                                         <label for="lift-name-select">Exercise</label>
                                         <span class="tiny muted" id="lift-count-hint">48 exercises</span>
                                     </div>
-                                    <div class="lift-cat-chips" id="lift-cat-chips" role="group" aria-label="Filter lifts by muscle group">
-                                        <button type="button" class="chip is-active" data-cat="all" onclick="filterLiftCategory('all')">All</button>
-                                        <button type="button" class="chip" data-cat="chest" onclick="filterLiftCategory('chest')">Chest</button>
-                                        <button type="button" class="chip" data-cat="legs" onclick="filterLiftCategory('legs')">Legs</button>
-                                        <button type="button" class="chip" data-cat="back" onclick="filterLiftCategory('back')">Back</button>
-                                        <button type="button" class="chip" data-cat="shoulders" onclick="filterLiftCategory('shoulders')">Shoulders</button>
-                                        <button type="button" class="chip" data-cat="arms" onclick="filterLiftCategory('arms')">Arms</button>
-                                        <button type="button" class="chip" data-cat="core" onclick="filterLiftCategory('core')">Core</button>
-                                    </div>
+                                    <details class="lift-filters">
+                                        <summary>Filter by muscle group${svgIcon('chevron-down')}</summary>
+                                        <div class="lift-cat-chips" id="lift-cat-chips" role="group" aria-label="Filter lifts by muscle group">
+                                            <button type="button" class="chip is-active" data-cat="all" onclick="filterLiftCategory('all')">All</button>
+                                            <button type="button" class="chip" data-cat="chest" onclick="filterLiftCategory('chest')">Chest</button>
+                                            <button type="button" class="chip" data-cat="legs" onclick="filterLiftCategory('legs')">Legs</button>
+                                            <button type="button" class="chip" data-cat="back" onclick="filterLiftCategory('back')">Back</button>
+                                            <button type="button" class="chip" data-cat="shoulders" onclick="filterLiftCategory('shoulders')">Shoulders</button>
+                                            <button type="button" class="chip" data-cat="arms" onclick="filterLiftCategory('arms')">Arms</button>
+                                            <button type="button" class="chip" data-cat="core" onclick="filterLiftCategory('core')">Core</button>
+                                        </div>
+                                    </details>
                                     <select id="lift-name-select" class="select" onchange="onLiftSelectChange(this.value)">
                                         <optgroup label="Chest">
                                             <option value="Bench Press">Bench Press</option>
@@ -1315,7 +1306,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 </div>
                             </div>
                             <div class="lift-rep-chips" id="lift-rep-chips" role="group" aria-label="Quick reps presets">
-                                <span class="tiny muted shrink-0">Quick reps:</span>
+                                <span class="tiny muted shrink-0">Quick reps</span>
                                 <button type="button" class="chip" data-reps="3" onclick="setQuickLiftReps(3)">3</button>
                                 <button type="button" class="chip is-active" data-reps="5" onclick="setQuickLiftReps(5)">5</button>
                                 <button type="button" class="chip" data-reps="8" onclick="setQuickLiftReps(8)">8</button>
@@ -1327,15 +1318,26 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                                 <button type="submit" class="btn btn-primary btn-block">${svgIcon('plus')}<span>Save lift</span></button>
                             </div>
                         </form>
-                        <div id="lift-history-list" class="max-h-[220px] overflow-y-auto"></div>
+                        <details class="report-fold">
+                            <summary>Personal bests &amp; history${svgIcon('chevron-down')}</summary>
+                            <div id="lift-pr-grid" class="lift-pr-grid"></div>
+                            <div id="lift-chart-wrap" class="lift-chart-wrap pt-1">
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <span class="tiny muted" id="lift-chart-title">Estimated max</span>
+                                    <span class="tiny num muted" id="lift-chart-bw-ratio"></span>
+                                </div>
+                                <div class="chart" id="lift-1rm-chart"></div>
+                            </div>
+                            <div id="lift-history-list" class="max-h-[220px] overflow-y-auto"></div>
+                        </details>
                     </div>
 
                     <div class="card space-y-3" id="strength-checkin-card">
                         <div class="prog-card-title-row">
                             <span class="prog-icon is-coral" aria-hidden="true">${svgIcon('heart-pulse')}</span>
                             <div>
-                                <h3 class="card-title"><span>How Did Workouts Feel?</span></h3>
-                                <p class="tiny muted mt-0.5">Quick pulse on your gym strength &amp; energy</p>
+                                <h3 class="card-title"><span>How did your workout feel?</span></h3>
+                                <p class="tiny muted mt-0.5">Compare with your last workout.</p>
                             </div>
                         </div>
                         <div class="rating-grid prog-feel-grid">
@@ -1353,7 +1355,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <div class="card-head">
                             <div class="prog-card-title-row">
                                 <span class="prog-icon is-coral" aria-hidden="true">${svgIcon('heart-pulse')}</span>
-                                <h3 class="card-title"><span>Strength Pulse Trend</span></h3>
+                                <h3 class="card-title"><span>Workout ratings</span></h3>
                             </div>
                         </div>
                         <div class="chart" id="strength-chart"></div>
@@ -1363,12 +1365,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <button type="button" class="prog-collapse-head" id="strength-history-toggle" onclick="toggleProgressCard('strength-history-card')" aria-expanded="false" aria-controls="strength-history-body">
                             <span class="prog-icon is-sky" aria-hidden="true">${svgIcon('clock-rotate-left')}</span>
                             <div class="prog-collapse-title-wrap">
-                                <h3 class="card-title"><span>Check-in History</span></h3>
+                                <h3 class="card-title"><span>Check-in history</span></h3>
                                 <span class="tiny muted prog-collapse-sub" id="strength-history-summary">No check-ins in this period yet</span>
                             </div>
                             <span class="prog-collapse-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
                         </button>
                         <div id="strength-history-body" class="prog-collapse-body hidden">
+                            <div class="history-summary prog-tile-strength">
+                                <div class="prog-tile-head">
+                                    <span class="prog-tile-ico is-amber" aria-hidden="true">${svgIcon('dumbbell')}</span>
+                                    <div class="k">Workout strength</div>
+                                </div>
+                                <div class="v" id="strength-change-summary">--</div>
+                                <div class="s" id="strength-change-sub">Log a lift or workout feel</div>
+                            </div>
                             <div id="strength-inputs-list" class="max-h-[320px] overflow-y-auto"></div>
                         </div>
                     </div>
@@ -1381,7 +1391,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <div class="prog-card-title-row min-w-0">
                                 <span class="prog-icon is-coral" aria-hidden="true">${svgIcon('fire')}</span>
                                 <div class="min-w-0">
-                                    <h3 class="card-title"><span>Daily Calories</span></h3>
+                                    <h3 class="card-title"><span>Daily calories</span></h3>
                                     <p class="tiny muted mt-0.5">Daily intake vs 7-day average</p>
                                 </div>
                             </div>
@@ -1431,114 +1441,132 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
 <div id="mf-chart-tooltip" class="mf-chart-tooltip hidden" role="tooltip" aria-hidden="true"></div>
 <div id="toast-container" aria-live="polite"></div>
-<div id="game-pop" class="game-pop hidden" role="alertdialog" aria-modal="true" aria-labelledby="game-pop-title" aria-describedby="game-pop-desc">
-    <div class="game-pop-scrim" onclick="dismissGamePop()"></div>
-    <div class="game-pop-card" tabindex="-1">
-        <div class="game-pop-rays" aria-hidden="true"></div>
-        <div id="game-pop-medal" class="game-pop-medal"></div>
-        <p id="game-pop-kicker" class="game-pop-kicker">Badge unlocked!</p>
-        <h3 id="game-pop-title" class="game-pop-title">First Bite</h3>
-        <p id="game-pop-desc" class="game-pop-desc"></p>
-        <p id="game-pop-meta" class="game-pop-meta"></p>
-        <div class="game-pop-actions">
-            <button type="button" id="game-pop-ok" class="gx-btn" onclick="dismissGamePop()">Nice!</button>
-            <button type="button" id="game-pop-more" class="gx-btn-link" onclick="dismissGamePop(true)">See all badges</button>
-        </div>
+<div id="game-pop" class="game-pop hidden">
+    <div id="game-pop-medal" aria-hidden="true"></div>
+    <div class="game-pop-copy" role="status" aria-atomic="true">
+        <span id="game-pop-kicker"></span>
+        <strong id="game-pop-title"></strong>
+        <span id="game-pop-desc" class="sr-only"></span>
+        <span id="game-pop-meta" class="sr-only"></span>
     </div>
+    <button type="button" id="game-pop-more" onclick="dismissGamePop(true)" aria-label="View badges">View</button>
+    <button type="button" id="game-pop-ok" onclick="dismissGamePop()" aria-label="Dismiss badge">${svgIcon('xmark')}</button>
 </div>
 
 <!-- ==================== OVERLAYS ==================== -->
 
 <!-- 1. FIRST-RUN SETUP -->
-<div id="modal-welcome" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-    <div class="overlay-backdrop" onclick="closeWelcome()"></div>
-    <div class="sheet">
-        <div class="grabber"></div>
-        <div class="sheet-head">
-            <div><h3 id="welcome-title">Welcome to MacroFlow</h3><p>Set your height, weight &amp; goal in 20 seconds — editable anytime in Profile.</p></div>
-            <button type="button" class="icon-btn" onclick="closeWelcome()" aria-label="Close">${svgIcon('xmark')}</button>
+<div id="modal-welcome" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-title" aria-describedby="welcome-intro">
+    <div class="welcome-panel">
+        <div class="welcome-art">
+            <div class="welcome-brand"><img src="icons/icon.svg" alt="" width="32" height="32">MacroFlow</div>
+            ${welcomeBowlSvg()}
+            <p class="welcome-privacy">${svgIcon('shield-check')}Your profile stays on this device</p>
         </div>
-        <div class="sheet-body" oninput="renderWelcomePreview()" onchange="renderWelcomePreview()">
-            <div class="seg" id="welcome-unit-seg" role="group" aria-label="Units">
-                <button type="button" data-meal="metric" onclick="setWelcomeUnits('metric')">kg · cm</button>
-                <button type="button" data-meal="us" onclick="setWelcomeUnits('us')">lb · ft</button>
+        <form class="welcome-form" novalidate onsubmit="event.preventDefault(); submitWelcomeStep()" oninput="renderWelcomePreview()">
+            <div class="welcome-scroll" id="welcome-scroll">
+                <div class="welcome-progress">
+                    <ol aria-label="Setup progress">
+                        <li id="welcome-step-details" aria-current="step"><span>1</span>Details</li>
+                        <li id="welcome-step-goals"><span>2</span>Goals</li>
+                    </ol>
+                    <button type="button" class="welcome-close" onclick="closeWelcome()" aria-label="Close setup">${svgIcon('xmark')}</button>
+                </div>
+                <h2 id="welcome-title" tabindex="-1">Your details</h2>
+                <p id="welcome-intro">MacroFlow uses these details to estimate your daily calorie and nutrient targets.</p>
+                <div id="welcome-details" class="welcome-fields">
+                    <div class="grid-2">
+                        <div class="field">
+                            <label for="welcome-age">Age</label>
+                            <div class="input-unit"><input type="number" id="welcome-age" min="13" max="100" required inputmode="numeric" class="input" placeholder="30" aria-describedby="welcome-age-error"><span>years</span></div>
+                            <p class="welcome-error" id="welcome-age-error"></p>
+                        </div>
+                        <div class="field"><label for="welcome-sex">Sex</label><select id="welcome-sex" class="select"><option value="female">Female</option><option value="male">Male</option></select></div>
+                    </div>
+                    <div class="field">
+                        <label for="welcome-height-cm" id="welcome-height-label">Height</label>
+                        <div class="welcome-measure">
+                            <div id="welcome-metric-height">
+                                <input type="number" id="welcome-height-cm" min="120" max="230" required inputmode="numeric" class="input" placeholder="175" aria-label="Height in centimeters" aria-describedby="welcome-height-error">
+                            </div>
+                            <div class="grid-2 hidden" id="welcome-us-height">
+                                <div class="input-unit"><input type="number" id="welcome-height-ft" min="3" max="7" required inputmode="numeric" class="input" placeholder="5" aria-label="Height in feet" aria-describedby="welcome-height-error"><span>ft</span></div>
+                                <div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="0" aria-label="Additional inches" aria-describedby="welcome-height-error"><span>in</span></div>
+                            </div>
+                            <div class="welcome-units" id="welcome-height-unit-pill" role="group" aria-label="Height unit">
+                                <button type="button" data-unit="cm" onclick="setWelcomeHeightUnit('cm')">cm</button>
+                                <button type="button" data-unit="ft" onclick="setWelcomeHeightUnit('ft')">ft / in</button>
+                            </div>
+                        </div>
+                        <p class="welcome-error" id="welcome-height-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="welcome-weight-kg" id="welcome-weight-label">Weight</label>
+                        <div class="welcome-measure">
+                            <div id="welcome-weight-kg-wrap">
+                                <input type="number" id="welcome-weight-kg" min="27" max="320" step="0.1" required inputmode="decimal" class="input" placeholder="75" aria-label="Weight in kilograms" aria-describedby="welcome-weight-error">
+                            </div>
+                            <div class="hidden" id="welcome-weight-lb-wrap">
+                                <input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" required inputmode="decimal" class="input" placeholder="165" aria-label="Weight in pounds" aria-describedby="welcome-weight-error">
+                            </div>
+                            <div class="welcome-units" id="welcome-weight-unit-pill" role="group" aria-label="Weight unit">
+                                <button type="button" data-unit="kg" onclick="setWelcomeWeightUnit('kg')">kg</button>
+                                <button type="button" data-unit="lbs" onclick="setWelcomeWeightUnit('lbs')">lb</button>
+                            </div>
+                        </div>
+                        <p class="welcome-error" id="welcome-weight-error"></p>
+                    </div>
+                </div>
+                <div id="welcome-goals" class="welcome-fields hidden">
+                    <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
+                        <optgroup label="Fat Loss">
+                            <option value="aggressive">Faster weight loss (−25%)</option>
+                            <option value="moderate_loss">Moderate weight loss (−20%)</option>
+                            <option value="recomp">Lose fat, keep muscle (−15%)</option>
+                            <option value="mild_cut">Gradual weight loss (−10%)</option>
+                        </optgroup>
+                        <optgroup label="Maintain &amp; Rebuild">
+                            <option value="maintenance">Maintain weight (0%)</option>
+                            <option value="reverse_diet">Reverse diet (+3%)</option>
+                        </optgroup>
+                        <optgroup label="Muscle Gain &amp; Bulking">
+                            <option value="slow_bulk">Gradual muscle gain (+5%)</option>
+                            <option value="lean_bulk">Lean muscle gain (+10%)</option>
+                            <option value="bulk">Bulking (+15%)</option>
+                            <option value="aggressive_bulk">Aggressive bulk (+20%)</option>
+                        </optgroup>
+                    </select></div>
+                    <div class="grid-2">
+                        <div class="field"><label for="welcome-activity">Activity level</label><select id="welcome-activity" class="select">
+                            <option value="sedentary">Sedentary</option>
+                            <option value="light">1–3 days/week</option>
+                            <option value="moderate">3–5 days/week</option>
+                            <option value="very">Very active</option>
+                            <option value="extreme">Athlete</option>
+                        </select></div>
+                        <div class="field"><label for="welcome-diet-style">Diet style</label><select id="welcome-diet-style" class="select">
+                            <option value="balanced" selected>Balanced</option>
+                            <option value="high_protein">High protein</option>
+                            <option value="low_carb">Low carb</option>
+                            <option value="keto">Keto</option>
+                            <option value="plant_forward">Plant-forward</option>
+                        </select></div>
+                    </div>
+                    <div class="field">
+                        <label for="welcome-goal-weight">Goal weight <span>(optional)</span></label>
+                        <div class="input-unit"><input type="number" id="welcome-goal-weight" step="0.1" inputmode="decimal" class="input" placeholder="Leave blank to skip" aria-describedby="welcome-goal-error"><button type="button" id="welcome-goal-weight-unit" class="unit-inline-toggle" onclick="toggleWelcomeWeightUnit()" title="Switch weight units" aria-label="Switch weight units">kg</button></div>
+                        <p class="welcome-error" id="welcome-goal-error" aria-live="polite"></p>
+                    </div>
+                </div>
+                <div id="welcome-result" aria-live="polite"></div>
             </div>
-            <div class="grid-2">
-                <div class="field"><label for="welcome-sex">Sex</label><select id="welcome-sex" class="select"><option value="female">Female</option><option value="male">Male</option></select></div>
-                <div class="field"><label for="welcome-age">Age</label><input type="number" id="welcome-age" min="13" max="100" inputmode="numeric" class="input" placeholder="30"></div>
+            <div class="welcome-actions">
+                <button type="button" class="welcome-secondary" id="welcome-skip" onclick="skipWelcome()">Skip for now</button>
+                <button type="button" class="welcome-secondary hidden" id="welcome-back" onclick="showWelcomeStep('details')">${svgIcon('arrow-left')}Back</button>
+                <button type="submit" class="welcome-primary" id="welcome-next">Continue${svgIcon('arrow-right')}</button>
+                <button type="submit" class="welcome-primary hidden" id="welcome-apply" disabled>Save &amp; start${svgIcon('check')}</button>
             </div>
-            <div class="field">
-                <div class="unit-field-head">
-                    <label for="welcome-height-cm">Height</label>
-                    <span class="unit-pill-switch" id="welcome-height-unit-pill" role="group" aria-label="Height unit">
-                        <button type="button" data-unit="cm" class="is-active" onclick="setWelcomeHeightUnit('cm')">cm</button>
-                        <button type="button" data-unit="ft" onclick="setWelcomeHeightUnit('ft')">ft·in</button>
-                    </span>
-                </div>
-                <div id="welcome-metric-height">
-                    <div class="input-unit"><input type="number" id="welcome-height-cm" min="120" max="230" inputmode="numeric" class="input" placeholder="175"><span>cm</span></div>
-                </div>
-                <div class="grid-2 hidden" id="welcome-us-height">
-                    <div class="input-unit"><input type="number" id="welcome-height-ft" min="3" max="8" inputmode="numeric" class="input" placeholder="5"><span>ft</span></div>
-                    <div class="input-unit"><input type="number" id="welcome-height-in" min="0" max="11" inputmode="numeric" class="input" placeholder="9"><span>in</span></div>
-                </div>
-            </div>
-            <div class="field">
-                <div class="unit-field-head">
-                    <label for="welcome-weight-kg">Weight</label>
-                    <span class="unit-pill-switch" id="welcome-weight-unit-pill" role="group" aria-label="Weight unit">
-                        <button type="button" data-unit="kg" class="is-active" onclick="setWelcomeWeightUnit('kg')">kg</button>
-                        <button type="button" data-unit="lbs" onclick="setWelcomeWeightUnit('lbs')">lb</button>
-                    </span>
-                </div>
-                <div id="welcome-weight-kg-wrap">
-                    <div class="input-unit"><input type="number" id="welcome-weight-kg" min="27" max="320" step="0.1" inputmode="decimal" class="input" placeholder="75"><span>kg</span></div>
-                </div>
-                <div class="hidden" id="welcome-weight-lb-wrap">
-                    <div class="input-unit"><input type="number" id="welcome-weight-lb" min="60" max="700" step="0.1" inputmode="decimal" class="input" placeholder="165"><span>lb</span></div>
-                </div>
-            </div>
-            <div class="field"><label for="welcome-goal">Goal</label><select id="welcome-goal" class="select">
-                <optgroup label="Fat Loss">
-                    <option value="aggressive">Aggressive cut (−25%)</option>
-                    <option value="moderate_loss">Moderate cut (−20%)</option>
-                    <option value="recomp">Body recomp (−15%)</option>
-                    <option value="mild_cut">Gentle cut (−10%)</option>
-                </optgroup>
-                <optgroup label="Maintain &amp; Rebuild">
-                    <option value="maintenance">Maintain weight (0%)</option>
-                    <option value="reverse_diet">Reverse diet (+3%)</option>
-                </optgroup>
-                <optgroup label="Muscle Gain &amp; Bulking">
-                    <option value="slow_bulk">Slow lean bulk (+5%)</option>
-                    <option value="lean_bulk">Lean bulk (+10%)</option>
-                    <option value="bulk">Bulking (+15%)</option>
-                    <option value="aggressive_bulk">Aggressive bulk (+20%)</option>
-                </optgroup>
-            </select></div>
-            <div class="grid-2">
-                <div class="field"><label for="welcome-activity">Activity level</label><select id="welcome-activity" class="select">
-                    <option value="sedentary">Sedentary</option>
-                    <option value="light">Light (1–3 d)</option>
-                    <option value="moderate">Moderate (3–5 d)</option>
-                    <option value="very">Very active</option>
-                    <option value="extreme">Athlete</option>
-                </select></div>
-                <div class="field"><label for="welcome-diet-style">Diet preference</label><select id="welcome-diet-style" class="select">
-                    <option value="balanced" selected>Balanced</option>
-                    <option value="high_protein">High protein</option>
-                    <option value="low_carb">Low carb</option>
-                    <option value="keto">Keto</option>
-                    <option value="plant_forward">Plant-forward</option>
-                </select></div>
-            </div>
-            <div class="field"><label for="welcome-goal-weight">Goal weight (optional)</label><div class="input-unit"><input type="number" id="welcome-goal-weight" min="27" max="700" step="0.1" inputmode="decimal" class="input" placeholder="Optional"><button type="button" id="welcome-goal-weight-unit" class="unit-inline-toggle" onclick="toggleWelcomeWeightUnit()" title="Tap to switch kg / lb" aria-label="Switch goal weight unit">kg</button></div></div>
-            <div class="welcome-result" id="welcome-result" aria-live="polite"></div>
-        </div>
-        <div class="sheet-actions">
-            <button type="button" class="btn btn-soft" onclick="skipWelcome()">Skip for now</button>
-            <button type="button" class="btn btn-primary" id="welcome-apply" onclick="applyWelcome()">Save &amp; start</button>
-        </div>
+        </form>
     </div>
 </div>
 
@@ -1650,11 +1678,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <!-- 3. ADD FOOD (full screen / desktop modal) -->
 <div id="modal-food-search" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="food-search-title">
     <div class="screen-head">
-        <button type="button" class="icon-btn" onclick="closeFoodSearchModal()" aria-label="Close">${svgIcon('arrow-left')}</button>
+        <button type="button" class="icon-btn" onclick="backFromFoodSearch()" aria-label="Back">${svgIcon('arrow-left')}</button>
         <h2 id="food-search-title">Add food</h2>
         <span id="search-budget-pill" class="log-budget-pill search-budget-pill hidden"></span>
     </div>
-    <div class="screen-body">
+    <div class="screen-body" id="search-scroll">
         <div class="screen-inner">
             <div class="seg" id="search-meal-seg" role="group" aria-label="Meal">
                 <button type="button" data-meal="breakfast" onclick="setSearchMeal('breakfast')">Breakfast</button>
@@ -1666,34 +1694,61 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <form class="search-box" onsubmit="event.preventDefault(); triggerMainSearch()" role="search">
                 ${svgIcon('magnifying-glass')}
-                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 63,000+ Indian &amp; world foods" aria-label="Search foods">
+                <input type="search" id="food-search-input" oninput="onFoodSearchInput(this)" enterkeyhint="search" autocomplete="off" placeholder="Search 63,000+ Indian &amp; world foods" aria-label="Search foods or enter a barcode" aria-describedby="search-help">
                 <button type="button" id="food-search-clear-btn" class="search-clear-btn hidden" onclick="clearFoodSearchInput()" aria-label="Clear search">${svgIcon('xmark')}</button>
                 <button class="btn btn-primary btn-sm search-submit-btn" type="submit" aria-label="Search">${svgIcon('arrow-right')}</button>
             </form>
             <div id="search-recent-chips" class="search-recent-chips hidden" role="group" aria-label="Recent searches"></div>
 
-            <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
-                <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>
-                <button type="button" class="filter-chip" data-filter="usuals" onclick="setSearchDensityFilter('usuals')">Usuals</button>
-                <button type="button" class="filter-chip" data-filter="packaged" onclick="setSearchDensityFilter('packaged')">Packaged</button>
-                <button type="button" class="filter-chip" data-filter="high_protein" onclick="setSearchDensityFilter('high_protein')">High protein / kcal</button>
-                <button type="button" class="filter-chip" data-filter="high_fiber" onclick="setSearchDensityFilter('high_fiber')">High fiber</button>
-                <button type="button" class="filter-chip" data-filter="low_carb" onclick="setSearchDensityFilter('low_carb')">Low carb</button>
-                <button type="button" class="filter-chip" data-filter="custom" onclick="setSearchDensityFilter('custom')">My foods</button>
+            <div class="search-toolbar">
+                <button type="button" id="search-filter-toggle" aria-expanded="false" aria-controls="search-options-panel" onclick="toggleSearchOptions()">
+                    ${svgIcon('sliders')}<span id="search-filter-label">Filters</span>${svgIcon('chevron-down')}
+                </button>
+                <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
             </div>
+            <div id="search-active-filters" class="hidden">
+                <span id="search-filter-summary" aria-live="polite"></span>
+                <button type="button" onclick="resetSearchFilters()" aria-label="Clear food and cuisine filters">Clear ${svgIcon('xmark')}</button>
+            </div>
+            <div id="search-options-panel" class="hidden">
+                <p class="list-label">Food type &amp; nutrition</p>
+                <div class="filter-chips" id="search-filter-chips" role="group" aria-label="Filter or sort foods">
+                    <button type="button" class="filter-chip is-active" data-filter="all" onclick="setSearchDensityFilter('all')">All</button>
+                    <button type="button" class="filter-chip" data-filter="usuals" onclick="setSearchDensityFilter('usuals')">Usuals</button>
+                    <button type="button" class="filter-chip" data-filter="packaged" onclick="setSearchDensityFilter('packaged')">Packaged</button>
+                    <button type="button" class="filter-chip" data-filter="high_protein" onclick="setSearchDensityFilter('high_protein')">High protein / kcal</button>
+                    <button type="button" class="filter-chip" data-filter="high_fiber" onclick="setSearchDensityFilter('high_fiber')">High fiber</button>
+                    <button type="button" class="filter-chip" data-filter="low_carb" onclick="setSearchDensityFilter('low_carb')">Low carb</button>
+                    <button type="button" class="filter-chip" data-filter="custom" onclick="setSearchDensityFilter('custom')">My foods</button>
+                </div>
 
-            <div class="filter-chips cuisine-chips" id="search-cuisine-chips" role="group" aria-label="Filter by cuisine">
-                <button type="button" class="filter-chip cuisine-chip is-active" data-cuisine="all" aria-pressed="true" onclick="setSearchCuisineFilter('all')">All cuisines</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Indian" aria-pressed="false" onclick="setSearchCuisineFilter('Indian')">Indian</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="East Asian" aria-pressed="false" onclick="setSearchCuisineFilter('East Asian')">East Asian</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Southeast Asian" aria-pressed="false" onclick="setSearchCuisineFilter('Southeast Asian')">Southeast Asian</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="South Asian" aria-pressed="false" onclick="setSearchCuisineFilter('South Asian')">South Asian</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Middle Eastern" aria-pressed="false" onclick="setSearchCuisineFilter('Middle Eastern')">Middle Eastern</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="European" aria-pressed="false" onclick="setSearchCuisineFilter('European')">European</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="African" aria-pressed="false" onclick="setSearchCuisineFilter('African')">African</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Latin American &amp; Caribbean" aria-pressed="false" onclick="setSearchCuisineFilter('Latin American &amp; Caribbean')">Latin &amp; Caribbean</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="North American &amp; Oceanian" aria-pressed="false" onclick="setSearchCuisineFilter('North American &amp; Oceanian')">N. America &amp; Oceania</button>
-                <button type="button" class="filter-chip cuisine-chip" data-cuisine="Global Staple" aria-pressed="false" onclick="setSearchCuisineFilter('Global Staple')">Basics</button>
+                <p class="list-label">Cuisine</p>
+                <div class="filter-chips cuisine-chips" id="search-cuisine-chips" role="group" aria-label="Filter by cuisine">
+                    <button type="button" class="filter-chip cuisine-chip is-active" data-cuisine="all" aria-pressed="true" onclick="setSearchCuisineFilter('all')">All cuisines</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="Indian" aria-pressed="false" onclick="setSearchCuisineFilter('Indian')">Indian</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="East Asian" aria-pressed="false" onclick="setSearchCuisineFilter('East Asian')">East Asian</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="Southeast Asian" aria-pressed="false" onclick="setSearchCuisineFilter('Southeast Asian')">Southeast Asian</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="South Asian" aria-pressed="false" onclick="setSearchCuisineFilter('South Asian')">South Asian</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="Middle Eastern" aria-pressed="false" onclick="setSearchCuisineFilter('Middle Eastern')">Middle Eastern</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="European" aria-pressed="false" onclick="setSearchCuisineFilter('European')">European</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="African" aria-pressed="false" onclick="setSearchCuisineFilter('African')">African</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="Latin American &amp; Caribbean" aria-pressed="false" onclick="setSearchCuisineFilter('Latin American &amp; Caribbean')">Latin &amp; Caribbean</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="North American &amp; Oceanian" aria-pressed="false" onclick="setSearchCuisineFilter('North American &amp; Oceanian')">N. America &amp; Oceania</button>
+                    <button type="button" class="filter-chip cuisine-chip" data-cuisine="Global Staple" aria-pressed="false" onclick="setSearchCuisineFilter('Global Staple')">Basics</button>
+                </div>
+
+                <details class="options">
+                    <summary><span>${svgIcon('filter', 'mr-2')}Food sources</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
+                    <div class="opts">
+                        <label class="check"><input type="checkbox" id="source-toggle-staples" onchange="onSearchSourceToggleChange()" checked>Built-in foods</label>
+                        <label class="check"><input type="checkbox" id="source-toggle-custom" onchange="onSearchSourceToggleChange()" checked>My foods</label>
+                        <label class="check"><input type="checkbox" id="source-toggle-off" onchange="onSearchSourceToggleChange()" checked>Open Food Facts</label>
+                        <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA FoodData Central</label>
+                        <label class="check ai-key-only"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
+                    </div>
+                </details>
+
+                <button type="button" id="search-show-results" onclick="toggleSearchOptions(false)">Show results</button>
             </div>
 
             <div class="action-grid">
@@ -1705,18 +1760,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <button type="button" class="quick" id="food-search-new-recipe-btn" onclick="openRecipeBuilderModal()"><span class="qi">${svgIcon('pot-food')}</span>Recipes</button>
             </div>
 
-            <details class="options">
-                <summary><span>${svgIcon('filter', 'mr-2')}Sources &amp; options</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
-                <div class="opts">
-                    <label class="check"><input type="checkbox" id="source-toggle-staples" onchange="onSearchSourceToggleChange()" checked>Built-in foods</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-custom" onchange="onSearchSourceToggleChange()" checked>My foods</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-off" onchange="onSearchSourceToggleChange()" checked>Open Food Facts</label>
-                    <label class="check"><input type="checkbox" id="source-toggle-usda" onchange="onSearchSourceToggleChange()" checked>USDA FoodData Central</label>
-                    <label class="check ai-key-only"><input type="checkbox" id="source-toggle-ai" onchange="onSearchSourceToggleChange()" checked>AI suggestions</label>
-                    <label class="check"><input type="checkbox" id="enable-multi-add" onchange="toggleMultiAddMode(this.checked)">Select several</label>
-                </div>
-            </details>
-
+            <p id="search-help"></p>
             <div id="smart-search-debug" class="hidden small muted px-1"></div>
 
             <div id="often-logged-panel">
@@ -1776,9 +1820,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div>
                     <div class="nutri-summary">
                         <div class="nutri kcal"><b id="review-kcal">0</b><span>kcal</span></div>
-                        <div class="nutri"><b id="review-protein">0</b><span>protein g</span></div>
-                        <div class="nutri"><b id="review-carbs">0</b><span>carbs g</span></div>
-                        <div class="nutri"><b id="review-fats">0</b><span>fat g</span></div>
+                        <div class="nutri"><b id="review-protein">0</b><small>g</small><span>Protein</span></div>
+                        <div class="nutri"><b id="review-carbs">0</b><small>g</small><span>Carbs</span></div>
+                        <div class="nutri"><b id="review-fats">0</b><small>g</small><span>Fat</span></div>
                     </div>
                     <div class="nutri-sub-row">
                         <span>Fiber <b id="review-fiber">0</b>g</span>
@@ -1823,12 +1867,12 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="sheet-sticky-top">
             <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
             <div class="sheet-head">
-                <div><h3 id="ai-results-title">Review AI estimate</h3><p>Untick anything that's wrong. Tap an item to adjust it.</p></div>
+                <div><h3 id="ai-results-title">Review AI estimate</h3><p>Uncheck foods to leave them out. Tap a food to edit it.</p></div>
                 <button type="button" class="icon-btn sheet-close-pill" onclick="closeAiResults()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
         </div>
         <div class="sheet-scroll-body">
-            <div class="note ai">${svgIcon('circle-info')}<span>These are AI estimates, not measured values. Check portions before logging.</span></div>
+            <div class="note ai">${svgIcon('circle-info')}<span>AI estimates can be inaccurate. Check the portions before logging.</span></div>
             <div id="ai-results-list" class="mt-3"></div>
             <p class="small muted mt-3 text-right" id="ai-results-total"></p>
         </div>
@@ -1846,7 +1890,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="sheet-sticky-top">
             <button type="button" class="grabber-hit" aria-label="Drag down to close"><span class="grabber"></span></button>
             <div class="sheet-head">
-                <div><h3 id="describe-title">Describe your meal</h3><p id="describe-subtitle">Type or speak what you ate — parses instantly offline from built-in foods.</p></div>
+                <div><h3 id="describe-title">Describe your meal</h3><p id="describe-subtitle">Include the portion of each food. Separate foods with commas.</p></div>
                 <button type="button" class="icon-btn sheet-close-pill" onclick="closeDescribeModal()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
         </div>
@@ -1866,7 +1910,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <span class="tiny faint" id="describe-char-count">0/500</span>
                         </div>
                     </div>
-                    <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="e.g. 2 rotis, 1 katori dal tadka, 100g paneer — or 3 idlis, 1 bowl sambar" class="textarea"></textarea>
+                    <textarea id="describe-meal-textarea" oninput="onDescribeMealInput(this)" maxlength="500" placeholder="2 rotis, 1 bowl of dal, 100 g paneer" class="textarea"></textarea>
                     <div class="describe-examples" aria-label="Example meals">
                         <button type="button" class="chip" onclick="fillDescribeExample('3 eggs, 2 slices sourdough toast, 1 banana')">Breakfast plate</button>
                         <button type="button" class="chip" onclick="fillDescribeExample('200g chicken breast, 150g white rice, 100g broccoli')">Lunch bowl</button>
@@ -1879,7 +1923,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         </div>
         <div class="sheet-sticky-bottom sheet-actions">
             <button type="button" class="btn btn-soft ai-key-only" id="describe-submit-btn" onclick="processDescribeMealAI()" style="flex:0 0 auto">${svgIcon('wand-magic-sparkles')}<span>Gemini AI</span></button>
-            <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span id="describe-offline-label">Log parsed meal</span></button>
+            <button type="button" class="btn btn-primary" id="describe-offline-btn" onclick="logDescribeOfflineMeal()">${svgIcon('plus')}<span id="describe-offline-label">Log meal</span></button>
         </div>
     </div>
 </div>
@@ -1890,13 +1934,13 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
     <div class="sheet">
         <div class="grabber"></div>
         <div class="sheet-head">
-            <div><h3 id="vision-title">Analyze meal photo</h3><p>Splits thalis &amp; plates into editable dishes using Google Gemini.</p></div>
+            <div><h3 id="vision-title">Analyze meal photo</h3><p>Gemini estimates each dish in the photo. You can edit the portions before logging.</p></div>
             <button type="button" class="icon-btn" onclick="closeVisionConfirmModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center"><img id="vision-preview-img" src="" alt="Selected meal photo" class="w-full h-full object-cover"></div>
         <div class="field mt-4">
             <label for="vision-confirm-description">Add details (optional)</label>
-            <textarea id="vision-confirm-description" rows="2" placeholder="e.g. 2 phulkas, 1 katori dal tadka, home-cooked less oil — or grilled salmon, rice" class="textarea" style="min-height:70px"></textarea>
+            <textarea id="vision-confirm-description" rows="2" placeholder="2 phulkas, 1 bowl of dal, cooked with less oil" class="textarea" style="min-height:70px"></textarea>
         </div>
         <div class="sheet-actions">
             <button type="button" id="vision-confirm-btn" onclick="executeVisionScan()" class="btn btn-ai">${svgIcon('wand-magic-sparkles')}<span>Estimate nutrition</span></button>
@@ -1910,7 +1954,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
     <div class="sheet">
         <div class="grabber"></div>
         <div class="sheet-head">
-            <div><h3 id="quick-title">Quick add</h3><p>Log calories and macros directly.</p></div>
+            <div><h3 id="quick-title">Quick add</h3><p>Enter calories or use the nutrient amounts below.</p></div>
             <button type="button" class="icon-btn" onclick="closeQuickLogModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <form class="sheet-body" onsubmit="event.preventDefault(); saveQuickLog()">
@@ -1981,7 +2025,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     </div>
                     <div class="field">
                         <label for="custom-food-name">Food name *</label>
-                        <input type="text" id="custom-food-name" placeholder="e.g. Mom's Dal Tadka or Greek Yogurt" class="input" required>
+                        <input type="text" id="custom-food-name" placeholder="e.g. Dal tadka" class="input" required>
                     </div>
                     <div class="grid-2 cf-row-gap">
                         <div class="field">
@@ -2092,29 +2136,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 <div id="modal-settings" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="screen-head">
         <button type="button" class="icon-btn" onclick="cancelSettingsModal()" aria-label="Back (changes save automatically)">${svgIcon('arrow-left')}</button>
-        <h2 id="settings-title">Profile &amp; Settings</h2>
+        <h2 id="settings-title">Profile</h2>
         <button type="button" class="btn btn-primary btn-sm" id="settings-done-btn" onclick="closeSettingsModal()" aria-label="Done — save profile">Done</button>
     </div>
     <div class="screen-body" id="settings-scroll-body">
         <div class="screen-inner">
-            <section class="settings-section settings-profile-card prof-hero-card" id="settings-profile-summary" aria-label="Profile overview">
-                <div class="profile-head-row">
-                    <span class="profile-avatar" aria-hidden="true">${svgIcon('user-circle')}</span>
-                    <div class="min-w-0 flex-1">
-                        <b class="profile-title" id="settings-profile-headline">Daily Nutrition Profile</b>
-                        <p class="tiny muted mt-0.5" id="settings-profile-stats">Personalize your daily goals, units &amp; wearables</p>
-                        <p class="sr-only" id="settings-profile-meta">Balanced · 2,000 kcal · 150g P · 200g C · 65g F · 28g Fiber</p>
-                    </div>
-                </div>
-                <div class="prof-macro-pills" id="settings-profile-macro-pills" aria-label="Current daily macro targets">
-                    <div class="prof-macro-pill is-kcal"><b class="num">2,000</b><span>kcal</span></div>
-                    <div class="prof-macro-pill is-pro"><b class="num">150g</b><span>Protein</span></div>
-                    <div class="prof-macro-pill is-carb"><b class="num">200g</b><span>Carbs</span></div>
-                    <div class="prof-macro-pill is-fat"><b class="num">65g</b><span>Fat</span></div>
-                    <div class="prof-macro-pill is-fib"><b class="num">28g</b><span>Fiber</span></div>
-                </div>
-            </section>
-
             <nav class="prof-section-bar" id="settings-section-bar" role="tablist" aria-label="Profile sections">
                 <button type="button" role="tab" aria-selected="true" class="is-active" data-sec="goals" onclick="setSettingsSection('goals')">Goals</button>
                 <button type="button" role="tab" aria-selected="false" data-sec="app" onclick="setSettingsSection('app')">App</button>
@@ -2123,73 +2149,17 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </nav>
 
             <!-- ===== SECTION 1: GOALS ===== -->
-            <section class="settings-section prof-targets-card" id="settings-daily-targets-card" data-settings-section="goals">
-                <button type="button" class="prof-targets-toggle" id="settings-targets-toggle" onclick="toggleSettingsDailyTargets()" aria-expanded="false" aria-controls="settings-targets-editor">
-                    <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('bullseye')}</span>
-                    <div class="min-w-0 flex-1 text-left">
-                        <h3><span>Daily Targets</span></h3>
-                        <p class="tiny muted num prof-targets-summary" id="settings-targets-summary">2,000 kcal · 150P · 200C · 65F</p>
-                    </div>
-                    <span class="prof-targets-edit-pill" id="settings-targets-edit-pill">
-                        <span id="settings-targets-btn-label">Edit</span>
-                        <span class="prof-targets-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
-                    </span>
-                </button>
-                <div class="prof-targets-chips" id="settings-targets-chips" onclick="toggleSettingsDailyTargets(true)" aria-label="Hydration, fiber, diet style, and units summary">
-                    <span class="prof-target-chip"><i class="macro-dot is-water"></i><span id="settings-chip-water">2,500 ml</span></span>
-                    <span class="prof-target-chip"><i class="macro-dot is-fib"></i><span id="settings-chip-fiber">28g fiber</span></span>
-                    <span class="prof-target-chip" id="settings-chip-diet">Balanced</span>
-                    <span class="prof-target-chip" id="settings-chip-unit">lbs</span>
-                </div>
-                <div id="settings-targets-editor" class="prof-targets-editor hidden">
-                    <div class="grid-2 prof-targets-core-grid">
-                        <div class="field"><label for="settings-target-cal"><i class="macro-dot is-kcal"></i>Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>kcal</span></div></div>
-                        <div class="field"><label for="settings-target-protein"><i class="macro-dot is-pro"></i>Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="10" max="500" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
-                        <div class="field"><label for="settings-target-carbs"><i class="macro-dot is-carb"></i>Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="10" max="1000" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
-                        <div class="field"><label for="settings-target-fats"><i class="macro-dot is-fat"></i>Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="5" max="300" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
-                    </div>
-                    <button type="button" class="prof-targets-more-btn" id="settings-targets-more-toggle" onclick="toggleSettingsMoreTargets()" aria-expanded="false" aria-controls="settings-targets-more-body">
-                        <span class="min-w-0 text-left">
-                            <b>More targets &amp; units</b>
-                            <small class="tiny muted block">Water, fiber, sugar, sat fat, unit &amp; diet style</small>
-                        </span>
-                        <span class="prof-targets-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
-                    </button>
-                    <div id="settings-targets-more-body" class="prof-targets-more-body hidden">
-                        <div class="grid-2">
-                            <div class="field"><label for="settings-target-water"><i class="macro-dot is-water"></i>Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500" oninput="refreshDailyTargetsPreview()"><span>ml</span></div></div>
-                            <div class="field"><label for="settings-target-fiber"><i class="macro-dot is-fib"></i>Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
-                            <div class="field"><label for="settings-target-sugar">Sugar limit</label><div class="input-unit"><input type="number" id="settings-target-sugar" min="0" max="300" inputmode="numeric" class="input" placeholder="50"><span>g</span></div></div>
-                            <div class="field"><label for="settings-target-satfat">Sat fat limit</label><div class="input-unit"><input type="number" id="settings-target-satfat" min="0" max="150" inputmode="numeric" class="input" placeholder="22"><span>g</span></div></div>
-                            <div class="field"><label for="settings-weight-unit">Weight unit</label>
-                                <select id="settings-weight-unit" class="select" onchange="onSettingsWeightUnitChange(); refreshDailyTargetsPreview();"><option value="lbs">Pounds (lbs)</option><option value="kg">Kilograms (kg)</option></select>
-                            </div>
-                            <div class="field"><label for="settings-diet-style">Diet style</label>
-                                <select id="settings-diet-style" class="select" onchange="refreshDailyTargetsPreview()">
-                                    <option value="balanced" selected>Balanced (standard)</option>
-                                    <option value="high_protein">High protein</option>
-                                    <option value="low_carb">Low carb</option>
-                                    <option value="keto">Keto</option>
-                                    <option value="plant_forward">Plant-forward</option>
-                                </select>
-                            </div>
-                        </div>
-                        <label class="settings-switch-row mt-2">
-                            <span>Show water tracker on Today</span>
-                            <input type="checkbox" id="settings-show-water" checked>
-                        </label>
-                    </div>
-                </div>
-            </section>
-
-            <section class="settings-section" data-settings-section="goals">
-                <div class="prof-sec-head">
-                    <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('calculator')}</span>
+            <details class="settings-section profile-fold" id="settings-profile-summary" data-settings-section="goals">
+                <summary class="prof-sec-head">
+                    <span class="profile-avatar" aria-hidden="true">${svgIcon('user-circle')}</span>
                     <div class="min-w-0">
-                        <h3><span>Goal Calculator</span></h3>
-                        <p class="tiny muted">Auto-calculate calories &amp; macros from your body stats</p>
+                        <h3>Personal details &amp; goal</h3>
+                        <p id="settings-profile-stats"></p>
+                        <p id="settings-profile-headline"></p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
+                <p class="small muted">You can update your details without changing your targets. Use the calculator to set new ones.</p>
                 <div class="grid-2">
                     <div class="field"><label for="settings-profile-sex">Sex</label><select id="settings-profile-sex" class="select"><option value="male">Male</option><option value="female">Female</option></select></div>
                     <div class="field"><label for="settings-profile-age">Age</label><input type="number" id="settings-profile-age" min="13" max="100" inputmode="numeric" class="input"></div>
@@ -2254,22 +2224,79 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <p class="tiny muted mt-1" id="settings-profile-goal-hint"></p>
                 </div>
                 <button type="button" onclick="calculateTDEETargets()" class="btn btn-primary btn-block">${svgIcon('bolt')}<span>Calculate &amp; apply goals</span></button>
-            </section>
+            </details>
 
-            <section class="settings-section" data-settings-section="goals">
-                <div class="prof-sec-head">
-                    <span class="prof-icon is-amber" aria-hidden="true">${svgIcon('person-running')}</span>
-                    <div class="min-w-0">
-                        <h3><span>Exercise Calories</span></h3>
-                        <p class="tiny muted">Choose whether burned workout calories add back to your daily goal</p>
+            <section class="settings-section prof-targets-card" id="settings-daily-targets-card" data-settings-section="goals">
+                <button type="button" class="prof-targets-toggle" id="settings-targets-toggle" onclick="toggleSettingsDailyTargets()" aria-expanded="false" aria-controls="settings-targets-editor">
+                    <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('bullseye')}</span>
+                    <div class="min-w-0 flex-1 text-left">
+                        <h3><span>Daily targets</span></h3>
+                    </div>
+                    <span class="prof-targets-edit-pill" id="settings-targets-edit-pill">
+                        <span id="settings-targets-btn-label">Edit</span>
+                        <span class="prof-targets-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                    </span>
+                </button>
+                <div id="settings-targets-chips">
+                    <div id="settings-profile-macro-pills" class="target-values"></div>
+                </div>
+                <div id="settings-targets-editor" class="prof-targets-editor hidden">
+                    <p class="target-context small muted"><span id="settings-chip-diet"></span><span id="settings-chip-unit"></span></p>
+                    <div class="grid-2 prof-targets-core-grid">
+                        <div class="field"><label for="settings-target-cal"><i class="macro-dot is-kcal"></i>Calories</label><div class="input-unit"><input type="number" id="settings-target-cal" min="500" max="10000" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>kcal</span></div></div>
+                        <div class="field"><label for="settings-target-protein"><i class="macro-dot is-pro"></i>Protein</label><div class="input-unit"><input type="number" id="settings-target-protein" min="0" max="600" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                        <div class="field"><label for="settings-target-carbs"><i class="macro-dot is-carb"></i>Carbs</label><div class="input-unit"><input type="number" id="settings-target-carbs" min="0" max="1500" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                        <div class="field"><label for="settings-target-fats"><i class="macro-dot is-fat"></i>Fat</label><div class="input-unit"><input type="number" id="settings-target-fats" min="0" max="400" inputmode="numeric" class="input" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                    </div>
+                    <button type="button" class="prof-targets-more-btn" id="settings-targets-more-toggle" onclick="toggleSettingsMoreTargets()" aria-expanded="false" aria-controls="settings-targets-more-body">
+                        <span class="min-w-0 text-left">
+                            <b>More targets &amp; units</b>
+                            <small class="tiny muted block">Water, fiber, sugar, sat fat, unit &amp; diet style</small>
+                        </span>
+                        <span class="prof-targets-chev" aria-hidden="true">${svgIcon('chevron-down')}</span>
+                    </button>
+                    <div id="settings-targets-more-body" class="prof-targets-more-body hidden">
+                        <div class="grid-2">
+                            <div class="field"><label for="settings-target-water"><i class="macro-dot is-water"></i>Water goal</label><div class="input-unit"><input type="number" id="settings-target-water" min="500" max="10000" step="100" inputmode="numeric" class="input" placeholder="2500" oninput="refreshDailyTargetsPreview()"><span>ml</span></div></div>
+                            <div class="field"><label for="settings-target-fiber"><i class="macro-dot is-fib"></i>Fiber target</label><div class="input-unit"><input type="number" id="settings-target-fiber" min="0" max="150" inputmode="numeric" class="input" placeholder="30" oninput="refreshDailyTargetsPreview()"><span>g</span></div></div>
+                            <div class="field"><label for="settings-target-sugar">Sugar limit</label><div class="input-unit"><input type="number" id="settings-target-sugar" min="0" max="300" inputmode="numeric" class="input" placeholder="50"><span>g</span></div></div>
+                            <div class="field"><label for="settings-target-satfat">Sat fat limit</label><div class="input-unit"><input type="number" id="settings-target-satfat" min="0" max="150" inputmode="numeric" class="input" placeholder="22"><span>g</span></div></div>
+                            <div class="field"><label for="settings-weight-unit">Weight unit</label>
+                                <select id="settings-weight-unit" class="select" onchange="onSettingsWeightUnitChange(); refreshDailyTargetsPreview();"><option value="lbs">Pounds (lbs)</option><option value="kg">Kilograms (kg)</option></select>
+                            </div>
+                            <div class="field"><label for="settings-diet-style">Diet style</label>
+                                <select id="settings-diet-style" class="select" onchange="refreshDailyTargetsPreview()">
+                                    <option value="balanced" selected>Balanced (standard)</option>
+                                    <option value="high_protein">High protein</option>
+                                    <option value="low_carb">Low carb</option>
+                                    <option value="keto">Keto</option>
+                                    <option value="plant_forward">Plant-forward</option>
+                                </select>
+                            </div>
+                        </div>
+                        <label class="settings-switch-row mt-2">
+                            <span>Show water tracker on Today</span>
+                            <input type="checkbox" id="settings-show-water" checked>
+                        </label>
                     </div>
                 </div>
+            </section>
+
+            <details class="settings-section" name="profile-tools" data-settings-section="goals">
+                <summary class="prof-sec-head">
+                    <span class="prof-icon is-amber" aria-hidden="true">${svgIcon('person-running')}</span>
+                    <div class="min-w-0">
+                        <h3><span>Exercise calories</span></h3>
+                        <p class="tiny muted">Adjust your food target after workouts</p>
+                    </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <label class="settings-switch-row">
                     <span>Add exercise calories to my daily goal</span>
                     <input type="checkbox" id="settings-exercise-goal">
                 </label>
                 <p class="tiny muted">Leave off if your daily target already accounts for your activity level.</p>
-            </section>
+            </details>
 
             <!-- ===== SECTION 2: APP ===== -->
             <section class="settings-section prof-sec-hidden" data-settings-section="app">
@@ -2277,7 +2304,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <span class="prof-icon is-amber" aria-hidden="true">${svgIcon('sun')}</span>
                     <div class="min-w-0">
                         <h3><span>Appearance</span></h3>
-                        <p class="tiny muted">Match your phone or pick Light / Dark theme</p>
+                        <p class="tiny muted">Match your device or choose a theme</p>
                     </div>
                 </div>
                 <div class="seg" id="settings-theme-seg" role="group" aria-label="Theme preference">
@@ -2287,28 +2314,30 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
             </section>
 
-            <section class="settings-section prof-sec-hidden" data-settings-section="app">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-sec-hidden" name="profile-tools" data-settings-section="app">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('repeat')}</span>
                     <div class="min-w-0">
-                        <h3><span>Daily Routine &amp; Supplements</span></h3>
-                        <p class="tiny muted">Auto-log multivitamins or morning staples every day</p>
+                        <h3><span>Daily routine</span></h3>
+                        <p class="tiny muted">Log regular foods and supplements</p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <button type="button" onclick="openRecurringModal()" class="btn btn-soft btn-block">${svgIcon('repeat')}<span>Manage daily routine</span></button>
-            </section>
+            </details>
 
-            <section class="settings-section prof-sec-hidden" id="settings-reminders-section" data-settings-section="app">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-sec-hidden" id="settings-reminders-section" name="profile-tools" data-settings-section="app">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-coral" aria-hidden="true">${svgIcon('clock')}</span>
                     <div class="min-w-0 flex-1">
                         <div class="prof-sec-title-line">
-                            <h3><span>Daily Reminders</span></h3>
+                            <h3><span>Meal and water reminders</span></h3>
                             <span id="rem-status-badge" class="status-pill off shrink-0">Off</span>
                         </div>
-                        <p class="tiny muted">Private on-device meal &amp; water nudges</p>
+                        <p class="tiny muted">Choose which reminders to receive</p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <label class="settings-switch-row">
                     <span>Enable daily reminders</span>
                     <input type="checkbox" id="rem-master-toggle" onchange="updateReminderPreference('enabled', this.checked)">
@@ -2319,16 +2348,17 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <label class="settings-switch-row is-compact"><span>Dinner · 6:30 PM</span><input type="checkbox" id="rem-dinner" checked onchange="updateReminderPreference('dinner', this.checked)"></label>
                     <label class="settings-switch-row is-compact"><span>Hydration · 3:00 PM</span><input type="checkbox" id="rem-water" onchange="updateReminderPreference('water', this.checked)"></label>
                 </div>
-            </section>
+            </details>
 
-            <section class="settings-section prof-sec-hidden" data-settings-section="app">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-sec-hidden" name="profile-tools" data-settings-section="app">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('capsules')}</span>
                     <div class="min-w-0">
-                        <h3><span>Vitamins &amp; Minerals (RDA)</span></h3>
-                        <p class="tiny muted">Pick an age/sex preset or customize individual goals</p>
+                        <h3><span>Vitamins &amp; minerals</span></h3>
+                        <p class="tiny muted">Set recommended or custom targets</p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <div class="flex gap-2">
                     <select id="rda-profile-selector" class="select flex-1" aria-label="RDA profile">
                         <option value="male_19_50">Adult male (19–50)</option>
@@ -2340,18 +2370,19 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
                 <button type="button" class="disclosure" onclick="toggleSettingsMicros()" aria-expanded="false" id="settings-micros-toggle" style="margin-top:6px"><span>Edit individual targets</span><span id="settings-micros-chevron" class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
                 <div id="form-micros-panel" class="hidden"><div class="grid-2" id="form-micros-grid"></div></div>
-            </section>
+            </details>
 
             <!-- ===== SECTION 3: SYNC ===== -->
-            <section class="settings-section prof-sec-hidden" data-settings-section="sync">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-sec-hidden" name="profile-tools" data-settings-section="sync">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-coral" aria-hidden="true">${svgIcon('heart-pulse')}</span>
                     <div class="min-w-0">
-                        <h3><span id="settings-health-heading">Apple Health &amp; Wearables</span></h3>
-                        <p class="tiny muted" id="settings-health-sub">Sync steps, active burn, weight &amp; nutrition on-device</p>
+                        <h3><span id="settings-health-heading">Apple Health & wearables</span></h3>
+                        <p class="tiny muted" id="settings-health-sub">Steps, activity, weight and nutrition</p>
                     </div>
-                </div>
-                <p class="small muted" id="settings-health-desc"><b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.</p>
+                    ${svgIcon('chevron-down')}
+                </summary>
+                <p class="small muted" id="settings-health-desc">Use an iPhone shortcut to sync Apple Health, or import a health file. You can also send your nutrition log to Apple Health.</p>
                 <div class="settings-health-actions">
                     <button type="button" class="btn btn-primary btn-block" onclick="openHealthSync('guide')">${svgIcon('heart-pulse')}<span id="settings-health-open-label">Apple Health Hub</span></button>
                     <button type="button" class="btn btn-soft btn-block" onclick="syncFromAppleHealth()">${svgIcon('rotate')}<span>Quick sync</span></button>
@@ -2363,19 +2394,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <button type="button" class="btn btn-ghost btn-sm hidden" id="health-remove-btn" onclick="removeImportedHealthData()">Remove imported</button>
                 </div>
                 <input type="file" id="health-file-input" accept=".zip,.csv,.json,.xml,.txt,application/zip,text/csv,application/json,application/xml,text/xml" multiple class="hidden" onchange="onHealthFilesChosen(event)">
-            </section>
+            </details>
 
-            <section class="settings-section prof-sec-hidden" data-settings-section="sync">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-sec-hidden" name="profile-tools" data-settings-section="sync">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('barcode')}</span>
                     <div class="min-w-0 flex-1">
                         <div class="prof-sec-title-line">
-                            <h3><span>Offline Food Databases</span></h3>
+                            <h3><span>Food databases</span></h3>
                             <span id="usda-status-badge" class="status-pill on shrink-0" style="white-space:nowrap">No key needed</span>
                         </div>
-                        <p class="tiny muted">Built-in global &amp; USDA nutrition archives</p>
+                        <p class="tiny muted">Offline foods and online search</p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <div class="prof-db-stats" aria-label="Built-in offline food catalog counts">
                     <div><b class="num">63,000+</b><span>Offline foods</span></div>
                     <div><b class="num">30,083</b><span>Lab records</span></div>
@@ -2383,9 +2415,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
                 <p class="tiny muted">Includes USDA, Canada CNF, UK CoFID, EU CIQUAL, Australia FSANZ, India IFCT/INDB, FAO Africa &amp; Brazil TACO, plus free Open Food Facts online search.</p>
                 <details class="options">
-                    <summary><span>${svgIcon('sliders', 'mr-2')}Optional personal USDA API key (not required)</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
+                    <summary><span>${svgIcon('sliders', 'mr-2')}USDA API key (optional)</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></summary>
                     <div class="mt-2 flex flex-col gap-2">
-                        <p class="small muted">Only needed if you also want live online queries against USDA's US Branded API (<a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">api.data.gov</a>). Everything built in already works without a key.</p>
+                        <p class="small muted">You can get a key for online searches of USDA branded foods from <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">api.data.gov</a>. Offline search works without one.</p>
                         <form class="flex gap-2" onsubmit="event.preventDefault(); saveUsdaKeyFromSettings()">
                             <input type="password" id="settings-usda-key" class="input flex-1 mono" placeholder="Optional USDA API key" autocomplete="off" aria-label="USDA API key">
                             <button class="btn btn-soft" type="submit">Save</button>
@@ -2393,36 +2425,36 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         <button type="button" class="btn btn-ghost btn-sm" onclick="removeUsdaKey()" id="usda-remove-btn">${svgIcon('trash-can')}<span>Remove USDA key</span></button>
                     </div>
                 </details>
-            </section>
+            </details>
 
-            <section class="settings-section prof-sec-hidden" id="settings-ai-section" data-settings-section="sync">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-sec-hidden" id="settings-ai-section" name="profile-tools" data-settings-section="sync">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('wand-magic-sparkles')}</span>
                     <div class="min-w-0 flex-1">
                         <div class="prof-sec-title-line">
-                            <h3><span>AI Photo &amp; Meal Scan</span></h3>
+                            <h3><span>AI meal scanning</span></h3>
                             <span id="gemini-status-badge" class="status-pill off shrink-0">Not set up</span>
                         </div>
-                        <p class="tiny muted">Optional Google Gemini key · auto-picks latest low-cost Flash-Lite</p>
+                        <p class="tiny muted">Optional photo and label recognition</p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <div id="gemini-setup-guide" class="gemini-guide">
                     <ol class="gemini-steps">
-                        <li><span class="gemini-step-num">1</span><span>Open Google AI Studio and tap <b>Create API key</b> (free tier available)</span></li>
-                        <li><span class="gemini-step-num">2</span><span>Copy the key, then tap <b>Paste</b> and <b>Save key</b> below</span></li>
-                        <li><span class="gemini-step-num">3</span><span>Snap a Photo, label scan &amp; AI estimates unlock automatically</span></li>
+                        <li><span class="gemini-step-num">1</span><span>Choose <b>Create API key</b> in Google AI Studio.</span></li>
+                        <li><span class="gemini-step-num">2</span><span>Copy the key, paste it here and tap <b>Save key</b>.</span></li>
                     </ol>
                     <a class="btn btn-soft btn-sm gemini-get-key-btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
-                        <span>Get free Gemini key</span>${svgIcon('arrow-up-right')}
+                        <span>Open Google AI Studio</span>${svgIcon('arrow-up-right')}
                     </a>
-                    <p class="tiny muted">AI options stay hidden until you add a key. Stored on this device only.</p>
+                    <p class="tiny muted">Your key is saved on this device. When you use an AI estimate, Google Gemini receives the photo or meal description.</p>
                 </div>
                 <div id="gemini-active-card" class="gemini-active-card hidden">
                     <div class="gemini-active-row">
                         <span id="gemini-key-masked" class="gemini-key-masked mono"></span>
                         <span id="gemini-active-model-pill" class="gemini-model-pill mono">Auto · gemini-flash-lite-latest</span>
                     </div>
-                    <p class="tiny muted">Snap a Photo, label scan &amp; AI meal estimates are active in <b>+ Log</b>. Stays on this device only.</p>
+                    <p class="tiny muted">You can now scan meals and labels from <b>+</b>. Google Gemini receives photos and descriptions you submit for AI estimates.</p>
                 </div>
                 <form id="gemini-key-form" class="gemini-key-form" onsubmit="event.preventDefault(); saveGeminiKeyFromSettings()">
                     <div class="gemini-input-wrap">
@@ -2437,20 +2469,20 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <button type="button" class="btn btn-ghost btn-sm" onclick="toggleGeminiKeyEditor()" id="gemini-edit-btn" aria-expanded="false">${svgIcon('pen')}<span>Change</span></button>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="removeGeminiKey()" id="gemini-remove-btn">${svgIcon('trash-can')}<span>Remove</span></button>
                 </div>
-            </section>
+            </details>
 
             <!-- ===== SECTION 4: DATA ===== -->
             <section class="settings-section prof-sec-hidden" data-settings-section="data">
                 <div class="prof-sec-head">
                     <span class="prof-icon is-sky" aria-hidden="true">${svgIcon('database')}</span>
                     <div class="min-w-0">
-                        <h3><span>Backup &amp; Export</span></h3>
-                        <p class="tiny muted">Everything stays 100% private on this device</p>
+                        <h3><span>Backup &amp; export</span></h3>
+                        <p class="tiny muted">Save a copy before switching phones or browsers.</p>
                     </div>
                 </div>
-                <div class="grid-2">
-                    <button type="button" onclick="exportData()" class="btn btn-soft">${svgIcon('file-export')}<span>Export JSON</span></button>
-                    <button type="button" onclick="triggerImport()" class="btn btn-soft">${svgIcon('file-import')}<span>Import JSON</span></button>
+                <div class="grid-2 backup-actions">
+                    <button type="button" onclick="exportData()" class="btn btn-soft">${svgIcon('file-export')}<span>Back up (JSON)</span></button>
+                    <button type="button" onclick="triggerImport()" class="btn btn-soft">${svgIcon('file-import')}<span>Restore (JSON)</span></button>
                 </div>
                 <div class="grid-2">
                     <button type="button" onclick="exportNutritionCsv()" class="btn btn-soft">${svgIcon('file-csv')}<span>Export CSV</span></button>
@@ -2459,29 +2491,31 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <input type="file" id="import-file-input" accept="application/json,.json" onchange="importData(event)" class="hidden">
             </section>
 
-            <section class="settings-section prof-sec-hidden" data-settings-section="data">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-sec-hidden" name="profile-tools" data-settings-section="data">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-mint" aria-hidden="true">${svgIcon('circle-info')}</span>
                     <div class="min-w-0">
-                        <h3><span>Privacy &amp; Disclosures</span></h3>
-                        <p class="tiny muted">Local-first storage, zero accounts, zero tracking</p>
+                        <h3><span>Privacy</span></h3>
+                        <p class="tiny muted">How MacroFlow stores and shares your data</p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <button type="button" onclick="openPrivacyPolicy()" class="btn btn-soft btn-block">${svgIcon('circle-info')}<span>Privacy &amp; Health Connect Policy</span></button>
-            </section>
+            </details>
 
-            <section class="settings-section prof-danger-card prof-sec-hidden" data-settings-section="data">
-                <div class="prof-sec-head">
+            <details class="settings-section prof-danger-card prof-sec-hidden" name="profile-tools" data-settings-section="data">
+                <summary class="prof-sec-head">
                     <span class="prof-icon is-coral" aria-hidden="true">${svgIcon('trash-can')}</span>
                     <div class="min-w-0">
-                        <h3><span>Reset App Data</span></h3>
-                        <p class="tiny muted">Permanently clear all logs, recipes &amp; targets on this device</p>
+                        <h3><span>Erase app data</span></h3>
+                        <p class="tiny muted">Delete logs, recipes and goals on this device</p>
                     </div>
-                </div>
+                    ${svgIcon('chevron-down')}
+                </summary>
                 <button type="button" onclick="clearStateData()" class="btn btn-danger btn-block">${svgIcon('trash-can')}<span>Erase all data</span></button>
-            </section>
+            </details>
 
-            <p class="tiny faint text-center mt-1">MacroFlow · Local-first nutrition · Open Food Facts &amp; USDA</p>
+            <p class="tiny faint text-center mt-1">Food data from Open Food Facts &amp; USDA</p>
         </div>
     </div>
 </div>
@@ -2534,9 +2568,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <div class="nutri-summary">
                 <div class="nutri kcal"><b id="label-calories">0</b><span>kcal</span></div>
-                <div class="nutri"><b id="label-protein">0</b><span>protein g</span></div>
-                <div class="nutri"><b id="label-carbs">0</b><span>carbs g</span></div>
-                <div class="nutri"><b id="label-fat">0</b><span>fat g</span></div>
+                <div class="nutri"><b id="label-protein">0</b><span>Protein</span></div>
+                <div class="nutri"><b id="label-carbs">0</b><span>Carbs</span></div>
+                <div class="nutri"><b id="label-fat">0</b><span>Fat</span></div>
             </div>
             <div class="nutri-sub-row">
                 <span>Fiber <b id="label-fiber">0</b>g</span>
@@ -2660,23 +2694,24 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <button type="button" class="icon-btn" onclick="closeHealthImport()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="detail-list" id="health-preview-list"></div>
-        <p class="list-label mt-5 mb-1">Most recent days</p>
+        <p class="list-label mt-5 mb-1">Latest readings</p>
         <div class="detail-list" id="health-preview-sample"></div>
         <div class="sheet-body mt-5">
-            <div class="field" id="health-calories-field"><label for="health-calories-kind">The calorie numbers are…</label>
+            <div class="field" id="health-calories-field"><label for="health-calories-kind">Calories burned</label>
                 <select id="health-calories-kind" class="select">
                     <option value="total">Total burned, incl. resting</option>
                     <option value="active">Active / exercise only</option>
                 </select>
             </div>
-            <div class="field" id="health-weight-field"><label for="health-weight-unit">Weights in the file are in…</label>
+            <div class="field" id="health-weight-field"><label for="health-weight-unit">Weight unit</label>
                 <select id="health-weight-unit" class="select"><option value="kg">Kilograms (kg)</option><option value="lbs">Pounds (lbs)</option></select>
             </div>
-            <p class="small faint">Total calories are shown as your energy balance on Insights; active calories are logged as exercise. Days already imported are updated, and your food log is not changed.</p>
+            <p class="small faint" id="health-import-note">This updates readings for the dates shown. Your meals and manual weigh-ins stay the same.</p>
+            <p class="small faint hidden" id="health-sample-note">These are example readings. Importing them will add them to your diary and may replace synced readings.</p>
         </div>
         <div class="sheet-actions">
             <button type="button" class="btn btn-ghost" onclick="closeHealthImport()">Cancel</button>
-            <button type="button" class="btn btn-primary" onclick="confirmHealthImport()">Import</button>
+            <button type="button" class="btn btn-primary" id="health-import-confirm" onclick="confirmHealthImport()">Import</button>
         </div>
     </div>
 </div>
@@ -2692,7 +2727,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <h3 id="health-sync-title" class="flex items-center gap-1.5">${svgIcon('heart-pulse')}<span id="health-sync-title-text">Apple Health Hub</span></h3>
                     <span id="health-hub-status-pill" class="status-pill off">Ready to connect</span>
                 </div>
-                <p id="health-sync-message" class="mt-1">Connect Apple Health in 60 seconds with Zero-Paste Auto-Sync, file import, or 2-way Nutrition write-back.</p>
+                <p id="health-sync-message" class="mt-1">Sync activity, weight and nutrition with Apple Health.</p>
             </div>
             <button type="button" class="icon-btn" onclick="closeHealthSync()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
@@ -2707,10 +2742,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div id="health-hub-panel-sync" class="sheet-body health-hub-panel mt-3">
             <div id="health-connect-native-box" class="health-feature-box hc-native-card hidden">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="mono-kicker">${svgIcon('heart-pulse')}<span>GOOGLE HEALTH CONNECT · ON-DEVICE</span></span>
+                    <span class="mono-kicker">${svgIcon('heart-pulse')}<span>Health Connect</span></span>
                     <span id="hc-sdk-status-badge" class="status-pill off">Ready to connect</span>
                 </div>
-                <p id="hc-status-hint" class="small muted mt-2">Tap Connect Google Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration &amp; Daily Nutrition write-back.</p>
+                <p id="hc-status-hint" class="small muted mt-2">Choose which activity and body measurements to import. You can also allow MacroFlow to write daily nutrition totals.</p>
                 <div class="hc-eco-strip mt-2" aria-label="Compatible Android health apps and wearables">
                     <span class="hc-eco-chip is-primary">${svgIcon('heart-pulse')}<span>Google Health Connect</span></span>
                     <span class="hc-eco-chip">Samsung Health</span>
@@ -2748,17 +2783,14 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     </ol>
                 </div>
                 <div class="flex items-center justify-between gap-2 flex-wrap mt-2 pt-2 hc-native-foot">
-                    <span class="tiny faint">100% private · stays on your Android device</span>
+                    <span class="tiny faint">Processed on this Android device</span>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="openPrivacyPolicy()">${svgIcon('circle-info')}<span>Privacy disclosure</span></button>
                 </div>
             </div>
 
             <div id="health-apple-autosync-box" class="health-feature-box">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="mono-kicker">${svgIcon('bolt')}<span>RECOMMENDED · ZERO-PASTE MAGIC URL</span></span>
-                    <button type="button" class="btn btn-primary btn-sm" id="health-test-autosync-btn" onclick="testHealthAutoSyncDemo()">${svgIcon('flask')}<span>Test Auto-Sync Now</span></button>
-                </div>
-                <p class="small muted mt-1">End your iPhone Shortcut with <b>Open URLs</b> pointing to your MacroFlow Auto-Sync link. Tapping your Shortcut opens MacroFlow and syncs automatically — zero copy or paste.</p>
+                <h4>Choose what to sync</h4>
+                <p class="small muted mt-1">Select the Apple Health data to include in your iPhone shortcut.</p>
                 <div class="health-metric-grid mt-2" id="health-metric-checks" role="group" aria-label="Metrics to include">
                     <label class="check"><input type="checkbox" id="hs-opt-steps" checked onchange="updateHealthShortcutBuilder()">Steps</label>
                     <label class="check"><input type="checkbox" id="hs-opt-active" checked onchange="updateHealthShortcutBuilder()">Active kcal</label>
@@ -2767,22 +2799,25 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <label class="check"><input type="checkbox" id="hs-opt-bf" checked onchange="updateHealthShortcutBuilder()">Body fat %</label>
                     <label class="check"><input type="checkbox" id="hs-opt-water" onchange="updateHealthShortcutBuilder()">Water (ml)</label>
                 </div>
-                <div class="health-url-box mt-2">
-                    <div class="tiny faint">Auto-Sync URL prefix (append URL-Encoded Shortcut Text)</div>
+                <button type="button" class="btn btn-primary btn-block mt-2" onclick="copyHealthAutoSyncUrl()">${svgIcon('copy')}<span>Copy Auto-Sync URL</span></button>
+                <details class="health-links">
+                    <summary>View URL and single-day template</summary>
+                    <p class="small muted">In Shortcuts, append URL Encoded Text to this prefix.</p>
                     <code id="health-autosync-url" class="health-url-code mono"></code>
-                    <div class="tiny faint mt-2">Or single-day quick query URL</div>
+                    <p class="small muted mt-2">For a single day, replace the values in this template.</p>
                     <code id="health-autosync-query-hint" class="health-url-code mono"></code>
                     <div class="flex flex-wrap gap-2 mt-2">
-                        <button type="button" class="btn btn-soft btn-sm" onclick="copyHealthAutoSyncUrl()">${svgIcon('copy')}<span>Copy Auto-Sync URL</span></button>
-                        <button type="button" class="btn btn-ghost btn-sm" onclick="copyHealthQueryUrlTemplate()">${svgIcon('link')}<span>Copy Query Template</span></button>
+                        <button type="button" class="btn btn-soft btn-sm" onclick="copyHealthQueryUrlTemplate()">${svgIcon('link')}<span>Copy template</span></button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="health-test-autosync-btn" onclick="testHealthAutoSyncDemo()">${svgIcon('flask')}<span>Preview sample</span></button>
                     </div>
-                </div>
+                </details>
             </div>
 
-            <div id="health-apple-paste-wrap">
+            <details id="health-apple-paste-wrap">
+                <summary>Paste health data</summary>
                 <div class="field">
                     <div class="flex items-center justify-between gap-2">
-                        <label for="health-sync-paste">Clipboard / Paste sync (Shortcut text, Health Auto Export JSON, or URL)</label>
+                        <label for="health-sync-paste">Shortcut text, JSON or URL</label>
                         <button type="button" class="btn btn-ghost btn-sm shrink-0" style="white-space:nowrap" onclick="loadSampleHealthData()">${svgIcon('flask')}<span>Load sample</span></button>
                     </div>
                     <textarea id="health-sync-paste" rows="3" class="textarea mono" style="min-height:84px;font-size:12.5px" placeholder="MacroFlow Health&#10;steps&#10;Nov 8, 2026 at 12:00 AM&#10;8,432" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="previewPastedHealthData()"></textarea>
@@ -2790,16 +2825,16 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
                 <div class="grid-2 mt-2">
                     <button type="button" class="btn btn-soft" onclick="syncFromAppleHealth()">${svgIcon('clipboard')}<span>Read clipboard</span></button>
-                    <button type="button" class="btn btn-primary" onclick="syncPastedHealthData()">${svgIcon('rotate')}<span>Sync pasted</span></button>
+                    <button type="button" class="btn btn-primary" onclick="syncPastedHealthData()">${svgIcon('rotate')}<span>Sync data</span></button>
                 </div>
-            </div>
+            </details>
 
-            <button type="button" class="disclosure" id="health-sync-guide-toggle" onclick="toggleHealthSyncGuide()" aria-expanded="false" aria-controls="health-sync-guide"><span>60-second iPhone Shortcut setup guide (step-by-step)</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
+            <button type="button" class="disclosure" id="health-sync-guide-toggle" onclick="toggleHealthSyncGuide()" aria-expanded="false" aria-controls="health-sync-guide"><span>Set up an iPhone shortcut</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
             <div id="health-sync-guide" class="hidden">
-                <p class="small muted mb-3">Apple Watch, iPhone, Fitbit, and Google Health all sync into Apple Health. Build this tiny Repeat-free Shortcut once and optionally automate it daily at 6 AM.</p>
+                <p class="small muted mb-3">First, check that the readings you want appear in the Health app on your iPhone.</p>
                 <ol class="steps-list">
-                    <li><b>New Shortcut:</b> open <b>Shortcuts</b> on iPhone, tap <b>+</b>, and name it <b>MacroFlow Health</b>.</li>
-                    <li><b>Find Health Samples:</b> add one <b>Find Health Samples</b> action per metric checked above (set <b>Start Date is in the last 7 days</b> and <b>Group by Day</b> for Steps &amp; Energy).
+                    <li>Open <b>Shortcuts</b>, tap <b>+</b> and name the shortcut <b>MacroFlow Health</b>.</li>
+                    <li>Add <b>Find Health Samples</b> for each metric you chose. Select the last 7 days and use <b>Group by Day</b> for steps and energy.
                         <div class="hs-types">
                             <span>${svgIcon('shoe-prints')}Steps <em>Group by Day</em></span>
                             <span>${svgIcon('fire')}Active Energy <em>Group by Day</em></span>
@@ -2807,7 +2842,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <span>${svgIcon('percent')}Body Fat %</span>
                         </div>
                     </li>
-                    <li><b>One Text action:</b> add <b>Text</b> and lay out your selected metrics:
+                    <li>Add a <b>Text</b> action and paste the template for your selected metrics.
                         <div class="hs-text" id="health-shortcut-text-preview" aria-label="Text action layout">
                             <div class="hs-word">MacroFlow Health</div>
                             <div class="hs-word">steps</div><div><span class="hs-chip c1">Health Samples · Start Date</span></div><div><span class="hs-chip c1">Health Samples · Value</span></div>
@@ -2817,8 +2852,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </div>
                         <button type="button" class="btn btn-soft btn-sm mt-2" onclick="copyShortcutTemplate()">${svgIcon('copy')}<span>Copy Text template</span></button>
                     </li>
-                    <li><b>Zero-Paste Auto-Sync (Recommended):</b> add <b>URL Encode</b> (input: Text), then <b>Open URLs</b> set to your copied Auto-Sync URL prefix + <em>URL Encoded Text</em>. <span class="faint">(Or simply end with <b>Copy to Clipboard</b>.)</span></li>
-                    <li><b>Hands-free daily sync:</b> in Shortcuts → <b>Automation → + → Time of Day</b> (e.g. 6:30 AM) → <b>Run Immediately</b> → select <b>MacroFlow Health</b>.</li>
+                    <li>To sync by URL, add <b>URL Encode</b> with Text as the input. In <b>Open URLs</b>, paste your Auto-Sync URL prefix and append <em>URL Encoded Text</em>. For manual imports, end with <b>Copy to Clipboard</b> instead.</li>
+                    <li>For daily sync, open <b>Automation</b> in Shortcuts. Tap <b>+</b>, choose <b>Time of Day</b>, then select <b>Run Immediately</b> and <b>MacroFlow Health</b>.</li>
                 </ol>
             </div>
         </div>
@@ -2828,7 +2863,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <button type="button" id="health-file-dropzone" class="health-dropzone" onclick="triggerHealthImport()">
                 <span class="health-drop-ico" aria-hidden="true">${svgIcon('upload')}</span>
                 <b class="small">Drop Health files here or tap to browse</b>
-                <p class="tiny muted mt-1">100% private local parsing — nothing leaves your device. Preview before importing.</p>
+                <p class="tiny muted mt-1">Files are read on this device. You can review each entry before importing.</p>
                 <div id="health-file-pills-apple" class="health-format-pills mt-2">
                     <span class="badge">Health Auto Export .json</span>
                     <span class="badge">Apple Health export.zip / .xml</span>
@@ -2961,7 +2996,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div class="sheet-head">
                 <div>
                     <h3 id="recipe-builder-title">Recipes &amp; meal prep</h3>
-                    <p>Batch cook once, log by serving or bowl weight.</p>
+                    <p>Log a serving or weigh your portion.</p>
                 </div>
                 <button type="button" class="icon-btn" onclick="if (typeof closeRecipeBuilderModal === 'function') closeRecipeBuilderModal(); else hideOverlay('modal-recipe-builder')" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
@@ -3014,7 +3049,6 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <label for="recipe-servings">Total servings</label>
                             <div class="input-unit">
                                 <input type="number" id="recipe-servings" class="input num" min="0.5" max="100" step="0.5" value="4" inputmode="decimal" oninput="if (typeof updateRecipeMacroSummary === 'function') updateRecipeMacroSummary(); else if (typeof renderRecipeBuilder === 'function') renderRecipeBuilder()">
-                                <span>srv</span>
                             </div>
                         </div>
                         <div class="field">
@@ -3063,8 +3097,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="grabber"></div>
         <div class="sheet-head">
             <div>
-                <h3 id="recurring-title">Daily routine &amp; recurring items</h3>
-                <p>Auto-log daily vitamins, supplements, or morning staples — pause or resume anytime.</p>
+                <h3 id="recurring-title">Daily routine</h3>
+                <p>Choose which foods and supplements to log each day.</p>
             </div>
             <button type="button" class="icon-btn" onclick="if (typeof closeRecurringModal === 'function') closeRecurringModal(); else hideOverlay('modal-recurring')" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
@@ -3075,11 +3109,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </div>
 
             <div class="field">
-                <label for="recurring-search-input">Add any food or supplement to repeat daily</label>
+                <label for="recurring-search-input">Add a food or supplement</label>
                 <div class="recurring-adder-row">
                     <div class="recipe-search-wrap">
                         ${svgIcon('magnifying-glass')}
-                        <input type="search" id="recurring-search-input" class="input" autocomplete="off" placeholder="Search Costco multivitamin, eggs, coffee, custom foods…" oninput="searchRecurringFood(this.value)">
+                        <input type="search" id="recurring-search-input" class="input" autocomplete="off" placeholder="Search foods or supplements" oninput="searchRecurringFood(this.value)">
                     </div>
                     <select id="recurring-add-meal" class="select recurring-select" aria-label="Default meal slot">
                         <option value="breakfast">Breakfast</option>
@@ -3159,27 +3193,27 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="grabber"></div>
         <div class="sheet-head">
             <div>
-                <h3 id="meal-planner-title" class="flex items-center gap-1.5">${svgIcon('calendar-check')}<span>Meal plan &amp; day templates</span></h3>
-                <p>Save a full day of meals once and apply it to Today, Tomorrow, or any upcoming day in one tap.</p>
+                <h3 id="meal-planner-title" class="flex items-center gap-1.5">${svgIcon('calendar-check')}<span>Meal templates</span></h3>
+                <p>Save a day of meals to use again on another date.</p>
             </div>
             <button type="button" class="icon-btn" onclick="closeMealPlannerModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="sheet-body">
             <form class="planner-save-box" onsubmit="event.preventDefault(); saveCurrentDayAsTemplate()">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="mono-kicker">SAVE CURRENT DAY AS TEMPLATE</span>
-                    <button type="button" class="link-btn tiny" onclick="closeMealPlannerModal(); openGroceryListModal()">Open grocery list →</button>
+                    <span class="mono-kicker">Save this day</span>
+                    <button type="button" class="link-btn tiny" onclick="closeMealPlannerModal(); openGroceryListModal()">Grocery list</button>
                 </div>
                 <p id="planner-current-summary" class="tiny muted mt-1"></p>
                 <div class="planner-save-row mt-2">
-                    <input type="text" id="planner-template-name" class="input flex-1" maxlength="60" placeholder="e.g. High-Protein Training Day, Cut Weekday…" aria-label="Day template name">
+                    <input type="text" id="planner-template-name" class="input flex-1" maxlength="60" placeholder="Name, e.g. Training day" aria-label="Day template name">
                     <button type="submit" class="btn btn-primary btn-sm" id="planner-save-btn">${svgIcon('floppy-disk')}<span>Save day</span></button>
                 </div>
             </form>
 
             <div class="planner-target-bar">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="mono-kicker">APPLY TARGET</span>
+                    <span class="mono-kicker">Use a template</span>
                     <div class="flex items-center gap-1.5">
                         <button type="button" class="chip" onclick="setPlannerTargetPreset(0)">Today</button>
                         <button type="button" class="chip" onclick="setPlannerTargetPreset(1)">Tomorrow</button>
@@ -3187,11 +3221,11 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     </div>
                 </div>
                 <div class="grid-2 mt-2">
-                    <div class="field"><label for="planner-target-date">Target date</label><input type="date" id="planner-target-date" class="input" onchange="renderMealPlannerModal()"></div>
-                    <div class="field"><label for="planner-apply-mode">Mode</label>
+                    <div class="field"><label for="planner-target-date">Date</label><input type="date" id="planner-target-date" class="input" onchange="renderMealPlannerModal()"></div>
+                    <div class="field"><label for="planner-apply-mode">Meals on this date</label>
                         <select id="planner-apply-mode" class="select" onchange="renderMealPlannerModal()">
-                            <option value="append">Append to existing meals</option>
-                            <option value="replace">Replace target day’s meals</option>
+                            <option value="append">Add to existing meals</option>
+                            <option value="replace">Replace existing meals</option>
                         </select>
                     </div>
                 </div>
@@ -3212,14 +3246,14 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="grabber"></div>
         <div class="sheet-head">
             <div>
-                <h3 id="grocery-list-title" class="flex items-center gap-1.5">${svgIcon('cart-shopping')}<span>Smart grocery list</span></h3>
-                <p id="grocery-list-summary">Generate a categorized shopping list from your meals, recipes, or day templates.</p>
+                <h3 id="grocery-list-title" class="flex items-center gap-1.5">${svgIcon('cart-shopping')}<span>Grocery list</span></h3>
+                <p id="grocery-list-summary">Choose which meals or recipes to shop for.</p>
             </div>
             <button type="button" class="icon-btn" onclick="closeGroceryListModal()" aria-label="Close">${svgIcon('xmark')}</button>
         </div>
         <div class="sheet-body">
             <div>
-                <span class="mono-kicker">BUILD FROM</span>
+                <span class="mono-kicker">Include ingredients from</span>
                 <div class="grocery-source-row mt-2" role="group" aria-label="Generate grocery list source">
                     <button type="button" class="chip" id="grocery-gen-today" onclick="generateGroceryList('today')">Today’s meals</button>
                     <button type="button" class="chip" id="grocery-gen-week" onclick="generateGroceryList('week')">Last 7 days</button>
@@ -3229,8 +3263,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </div>
 
             <form class="grocery-add-row" onsubmit="event.preventDefault(); addCustomGroceryItem()">
-                <input type="text" id="grocery-custom-name" class="input flex-1" placeholder="Add custom item (e.g. Spinach, Eggs)…" aria-label="Custom grocery item name">
-                <input type="text" id="grocery-custom-amount" class="input" style="width:96px" placeholder="Qty (opt)" aria-label="Custom item quantity">
+                <input type="text" id="grocery-custom-name" class="input flex-1" placeholder="Add an item" aria-label="Custom grocery item name">
+                <input type="text" id="grocery-custom-amount" class="input" style="width:96px" placeholder="Quantity" aria-label="Custom item quantity">
                 <button type="submit" class="btn btn-soft btn-sm">${svgIcon('plus')}<span>Add</span></button>
             </form>
 
@@ -3262,7 +3296,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
     </div>
 </div>
 
-<!-- 22. ACCESSIBLE COPY FALLBACK SHEET -->
+<!-- Badges -->
 <div id="modal-badges" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="badges-title">
     <div class="overlay-backdrop" onclick="closeBadgesSheet()"></div>
     <div class="sheet">
@@ -3722,6 +3756,7 @@ function showOverlay(id: string, options?: { focus?: boolean }): void {
     const el: HTMLElement | null = document.getElementById(id);
     if (!el) return;
     resetSheetDragTransform(el);
+    if (gamePopShowing) dismissGamePop();
 
     if (!overlayStack.includes(id) && typeof document !== 'undefined') {
         const docWithActive = document as Document & { activeElement?: Element | null };
@@ -3799,6 +3834,7 @@ function hideOverlay(id: string): void {
 
     if (overlayStack.length === 0) {
         scheduleOverlayHistoryCleanup();
+        scheduleBadgeNotice();
         if (typeof document !== 'undefined' && document.body) {
             document.body.classList.remove('has-overlay');
             if (document.body.style) document.body.style.overflow = '';
@@ -4334,7 +4370,7 @@ function installCspEventFallbackIfNeeded(): void {
         }
         if (!submitExpr) return false;
         if (typeof event.preventDefault === 'function') event.preventDefault();
-        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+        if (!form.noValidate && typeof form.checkValidity === 'function' && !form.checkValidity()) {
             if (typeof form.reportValidity === 'function') form.reportValidity();
             return true;
         }
@@ -4524,7 +4560,7 @@ function installInteractiveChartTooltips(): void {
 // ============================================================================
 
 const MORE_TOOLS_STORAGE_KEY: string = 'mf_more_tools_open';
-const SIMPLE_SEARCH_PLACEHOLDER: string = 'Search food';
+const SIMPLE_SEARCH_PLACEHOLDER: string = 'Search or type a meal';
 
 function isCompactPhoneViewport(): boolean {
     return true;

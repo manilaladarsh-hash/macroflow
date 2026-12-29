@@ -1128,9 +1128,9 @@ function nutMacroDonutSvg(kcalP: number, kcalC: number, kcalF: number, avgDailyK
 function coachingConfidenceLabel(conf: CoachingConfidence): string {
     switch (conf) {
         case 'high':
-            return 'High accuracy';
+            return 'High confidence';
         case 'medium':
-            return 'Good estimate';
+            return 'Moderate confidence';
         case 'low':
             return 'Early estimate';
         default:
@@ -1404,13 +1404,13 @@ function renderAdaptiveInsightsCard(): void {
     const legendEl: HTMLElement | null = byId('ins-tdee-legend');
     if (chartEl) {
         if (report.loggedDays < 4 || report.weighInCount < 2 || report.spanDays < 4 || report.series.length < 2) {
-            const msg: string = `Still learning (${Math.min(report.loggedDays, 4)}/4 food days, ${Math.min(report.weighInCount, 2)}/2 weigh-ins). Keep logging meals and weight to unlock your personal burn chart.`;
+            const msg: string = `The chart needs at least 4 days of meals and 2 weigh-ins across 4 days. You have ${report.loggedDays} days of meals and ${report.weighInCount} weigh-ins.`;
             chartEl.innerHTML = chartEmpty('activity', msg);
             calloutEl?.classList.add('hidden');
             legendEl?.classList.add('hidden');
         } else {
-            const windowDays: number = Math.max(7, appState.insightsRange || 7);
-            const visible: AdaptiveSeriesPoint[] = report.series.slice(-windowDays);
+            const win = activeInsightsWindow();
+            const visible = report.series.filter(pt => pt.date >= win.startKey && pt.date <= win.endKey);
             const selectedKey: string = appState.currentDate || localDateKey();
             const points: NutBurnPoint[] = visible.map((pt: AdaptiveSeriesPoint): NutBurnPoint => {
                 const d: Date = parseLocalDate(pt.date);
@@ -1440,13 +1440,13 @@ function renderAdaptiveInsightsCard(): void {
                 calloutEl.innerHTML = `<span class="nut-callout-date">${escapeHTML(activePt.fullDate)}</span><span class="nut-callout-metrics num"><b style="color:var(--nut-burn-ink)">${fmt(activePt.burn)}</b> burn${activePt.intake !== null ? ` · <b style="color:var(--ink-kcal)">${fmt(activePt.intake)}</b> eaten` : ''}</span>${netPill}`;
                 calloutEl.classList.remove('hidden');
             }
-            legendEl?.classList.remove('hidden');
-            chartEl.innerHTML = nutAdaptiveBurnSplineSvg(
-                chartWidthOf(chartEl),
-                172,
-                points,
-                report.baselineTdee
-            );
+            if (!activePt) calloutEl?.classList.add('hidden');
+            legendEl?.classList.toggle('hidden', points.length < 2);
+            chartEl.innerHTML = points.length > 1
+                ? nutAdaptiveBurnSplineSvg(chartWidthOf(chartEl), 172, points, report.baselineTdee)
+                : chartEmpty('activity', activePt
+                    ? 'Choose a longer period to see the trend.'
+                    : 'No burn estimates for these dates. Choose a more recent period.');
         }
     }
 
@@ -1684,6 +1684,17 @@ function activeInsightsWindow(): InsightsWindowInfo {
     return { days, startKey, endKey: defaultEnd, isCustom: false, rangeLabel };
 }
 
+function chooseNutritionRange(value: string): void {
+    if (value === 'custom') {
+        openCustomInsightsRange();
+    } else if (value === 'today') {
+        jumpToToday();
+        setInsightsRange(appState.insightsRange || 7);
+    } else {
+        setInsightsRange(Number(value));
+    }
+}
+
 function setInsightsRange(days: number): void {
     appState.insightsRange = [1, 7, 14, 30].includes(days) ? days : 7;
     appState.settings = {
@@ -1703,14 +1714,8 @@ function openCustomInsightsRange(): void {
     const win = activeInsightsWindow();
     if (startEl && !startEl.value) startEl.value = win.startKey;
     if (endEl && !endEl.value) endEl.value = win.endKey;
-    if (bar) {
-        const opening: boolean = bar.classList.contains('hidden');
-        bar.classList.toggle('hidden', !opening);
-    }
-    [1, 7, 14, 30].forEach((d: number): void => {
-        byId(`insights-range-${d}`)?.classList.remove('is-active');
-    });
-    byId('insights-range-custom')?.classList.add('is-active');
+    bar?.classList.remove('hidden');
+    startEl?.focus();
 }
 
 function applyCustomInsightsRange(): void {
@@ -1718,6 +1723,11 @@ function applyCustomInsightsRange(): void {
     const endVal: string = String(domEl('insights-custom-end')?.value || '').trim();
     if (!startVal || !endVal) {
         showToast('Choose both a start date and an end date.', true);
+        return;
+    }
+    const span = Math.abs(parseLocalDate(endVal).getTime() - parseLocalDate(startVal).getTime());
+    if (Math.round(span / 86400000) >= 90) {
+        showToast('Choose a date range of up to 90 days.', true);
         return;
     }
     appState.settings = {
@@ -1780,6 +1790,7 @@ const NUTRITION_SECTION_JUMP_TARGET: Record<'charts' | 'tips' | 'burn' | 'vitami
 };
 
 function applyNutritionSectionFilter(animatePill: boolean = false): void {
+    byId('tip-day-summary')?.classList.toggle('hidden', activeNutritionSection !== 'tips');
     const visibleSet = new Set<string>(NUTRITION_SECTION_CARDS[activeNutritionSection] || NUTRITION_SECTION_CARDS.charts);
     Object.values(NUTRITION_SECTION_CARDS).forEach((ids: readonly string[]): void => {
         ids.forEach((id: string): void => {
@@ -1995,10 +2006,20 @@ function renderInsightsCharts(): void {
     const days: number = win.days;
     const endKey: string = win.endKey;
 
-    [1, 7, 14, 30].forEach((d: number): void => {
-        byId(`insights-range-${d}`)?.classList.toggle('is-active', !win.isCustom && d === days);
-    });
-    byId('insights-range-custom')?.classList.toggle('is-active', win.isCustom);
+    const range = byId<HTMLSelectElement>('insights-range-seg');
+    if (range) {
+        range.value = win.isCustom ? 'custom' : String(days);
+        const anchor = insightsEndDateKey();
+        const isToday = anchor === localDateKey();
+        const back = range.querySelector<HTMLOptionElement>('option[value="today"]');
+        if (back) back.hidden = isToday;
+        const singleDay = range.querySelector<HTMLOptionElement>('option[value="1"]');
+        if (singleDay) singleDay.textContent = isToday ? 'Today' : formatDateShort(anchor);
+        for (const n of [7, 14, 30]) {
+            const item = range.querySelector<HTMLOptionElement>(`option[value="${n}"]`);
+            if (item) item.textContent = isToday ? `Last ${n} days` : `${n} days`;
+        }
+    }
     byId('insights-custom-bar')?.classList.toggle('hidden', !win.isCustom);
     if (win.isCustom) {
         const startEl = domEl('insights-custom-start');
@@ -2045,16 +2066,27 @@ function renderInsightsCharts(): void {
               list.length
             : 0;
 
-    const rangeText: string = win.rangeLabel;
-    const calRangeEl: HTMLElement | null = byId('ins-cal-range');
-    if (calRangeEl) calRangeEl.innerText = rangeText;
-    const splitRangeEl: HTMLElement | null = byId('ins-split-range');
-    if (splitRangeEl) {
-        const endShort =
-            endKey === today
-                ? `${days}D avg`
-                : `${days}d avg · ${parseLocalDate(endKey).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
-        splitRangeEl.innerText = endShort;
+    const overview = byId('tab-content-dashboard');
+    overview?.classList.toggle('no-food', !logged.length);
+    overview?.classList.toggle('single-day', days === 1);
+    byId('nutrition-start')?.classList.toggle('hidden', logged.length > 0);
+    const startCopy = byId('nutrition-start-copy');
+    if (startCopy) {
+        startCopy.innerText = win.isCustom || endKey !== today
+            ? 'No meals in this period. Choose another date range or add food to your diary.'
+            : 'Add your first food to see how your calories and nutrients compare with your goals.';
+    }
+    const addLabel = byId('nutrition-start-label');
+    if (addLabel) {
+        const day = appState.currentDate;
+        addLabel.innerText = day !== today ? `Add food for ${formatDateShort(day)}` : win.isCustom ? 'Add food for today' : 'Add food';
+    }
+    const heading = byId('calorie-summary-title');
+    if (heading) heading.innerText = days === 1 ? 'Calories eaten' : 'Daily calories';
+    const calRangeEl = byId('ins-cal-range');
+    if (calRangeEl) {
+        const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+        calRangeEl.innerText = date.formatRange(series[0].date, series[series.length - 1].date);
     }
 
     const selectedDay: DailySeriesEntry | undefined =
@@ -2068,24 +2100,17 @@ function renderInsightsCharts(): void {
     ).length;
     const calKpisEl: HTMLElement | null = byId('ins-cal-kpis');
     if (calKpisEl) {
-        calKpisEl.innerHTML = kpisHtml([
-            {
-                value: logged.length ? fmt(avg(logged, 'kcal')) : '—',
-                unit: logged.length ? 'kcal' : undefined,
-                label: 'daily avg',
-                tone: 'var(--ink-kcal)'
-            },
-            {
-                value: onTarget,
-                unit: `/ ${logged.length}`,
-                label: 'on target'
-            },
-            {
-                value: logged.length,
-                unit: `/ ${days}`,
-                label: 'days logged'
-            }
-        ]);
+        const dayCount = logged.length === 1 ? 'day' : 'days';
+        const label = days === 1
+            ? `${Math.round(100 * series[0].kcal / Math.max(1, series[0].goal))}% of your goal`
+            : `Average over ${logged.length} logged ${dayCount}`;
+        calKpisEl.innerHTML = logged.length
+            ? kpisHtml([{ value: fmt(avg(logged, 'kcal')), unit: 'kcal', label }])
+            : '';
+        if (days > 1 && logged.length) {
+            const hits = onTarget === 1 ? 'day' : 'days';
+            calKpisEl.innerHTML += `<p>${onTarget} ${hits} within 10%<br>of your goal</p>`;
+        }
     }
     if (calCalloutEl) {
         if (logged.length && selectedDay) {
@@ -2094,8 +2119,8 @@ function renderInsightsCharts(): void {
             calCalloutEl.innerHTML =
                 selectedDay.kcal > 0
                     ? `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span>` +
-                      `<span class="nut-callout-metrics num"><b>${fmt(selectedDay.kcal)}</b> kcal · ${Math.round(selectedDay.protein)}P ${Math.round(selectedDay.carbs)}C ${Math.round(selectedDay.fats)}F</span>` +
-                      `<span class="nut-callout-badge${isHit ? ' is-hit' : ''}">${isHit ? 'On target' : `${pctGoal}%`}</span>`
+                      `<span class="nut-callout-metrics num"><b>${fmt(selectedDay.kcal)}</b> kcal</span>` +
+                      `<span class="nut-callout-badge${isHit ? ' is-hit' : ''}">${isHit ? 'On target' : `${pctGoal}% of goal`}</span>`
                     : `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span><span class="nut-callout-metrics">No meals · tap any bar</span>`;
             calCalloutEl.classList.remove('hidden');
         } else {
@@ -2252,6 +2277,25 @@ function renderInsightsCharts(): void {
     const avgF: number = avg(logged, 'fats');
     const avgDailyKcal: number = logged.length ? avg(logged, 'kcal') : 0;
     renderMacroPieChart(avgP, avgC, avgF, avgDailyKcal);
+    const macroTitle = byId('macro-overview-title');
+    if (macroTitle) macroTitle.innerText = days === 1 ? 'Nutrients' : 'Daily averages';
+    const overviewBars = byId('macro-overview');
+    if (overviewBars) {
+        const nutrients: [string, number, number, string][] = [
+            ['Protein', avgP, appState.targets.protein, 'protein'],
+            ['Carbs', avgC, appState.targets.carbs, 'carbs'],
+            ['Fat', avgF, appState.targets.fats, 'fat']
+        ];
+        overviewBars.innerHTML = nutrients.map(([label, intake, target, colour]) => {
+            const width = target > 0 ? Math.min(100, Math.max(0, intake / target * 100)) : 0;
+            const goal = target > 0 ? ` / ${fmt(target)} g` : '';
+            return `<div class="nutrient-row">
+                <span>${label}</span>
+                <span class="nutrient-track" aria-hidden="true"><i style="width:${width}%;background:var(--${colour})"></i></span>
+                <span><b>${fmt(intake)} g</b>${goal}</span>
+            </div>`;
+        }).join('');
+    }
 
     const t: MacroTargets = appState.targets;
     const targetKcal: number = (t.protein || 0) * 4 + (t.carbs || 0) * 4 + (t.fats || 0) * 9;
@@ -2710,7 +2754,7 @@ function toggleFastingState(): void {
     if (!appState.fasting.isFasting) {
         appState.fasting.isFasting = true;
         appState.fasting.startDate = new Date().toISOString();
-        showToast('Fast started. Stay hydrated!');
+        showToast('Fast started.');
     } else {
         const endIso: string = new Date().toISOString();
         if (appState.fasting.startDate) {
@@ -2737,7 +2781,7 @@ function toggleFastingState(): void {
         appState.fasting.isFasting = false;
         appState.fasting.startDate = null;
         stopFastingInterval();
-        showToast('Fast ended. Nice work.');
+        showToast('Fast ended.');
     }
     renderFastingUI();
     saveStateToLocalStorage();

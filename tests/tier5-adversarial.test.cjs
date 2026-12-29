@@ -2030,13 +2030,13 @@ test('T5-I5-C2-GAP-01: Sanitize imported food numeric fields & harden 4 innerHTM
         }
         assert.ok(out.migratedHtmls.suggestion.includes('Safe Fav') && out.migratedHtmls.suggestion.includes('+ 0 kcal'));
         assert.ok(out.migratedHtmls.recipe.includes('Item1') && out.migratedHtmls.recipe.includes('value="0"'));
-        assert.ok(out.migratedHtmls.resultRow.includes('Evil Pack') && out.migratedHtmls.resultRow.includes('<b>0</b><span>kcal · 0g P</span>'));
+        assert.ok(out.migratedHtmls.resultRow.includes('Evil Pack') && out.migratedHtmls.resultRow.includes('<b>0 kcal</b> · 0 g protein'));
         assert.ok(out.migratedHtmls.recurringSearch.includes('Evil Pack') && out.migratedHtmls.recurringSearch.includes('0 kcal'));
         assert.ok(out.migratedHtmls.recurringList.includes('Evil Rec') && out.migratedHtmls.recurringList.includes('0 kcal · 0 g'));
         assert.ok(out.migratedHtmls.exerciseList.includes('Run') && out.migratedHtmls.exerciseList.includes('\u22120') && !out.migratedHtmls.exerciseList.includes('min'));
         assert.ok(out.directHtmls.suggestion.includes('Direct Evil') && out.directHtmls.suggestion.includes('+ 0 kcal'));
         assert.ok(out.directHtmls.recipe.includes('Direct Evil') && out.directHtmls.recipe.includes('value="0"'));
-        assert.ok(out.directHtmls.resultRow.includes('Direct Evil') && out.directHtmls.resultRow.includes('<b>0</b><span>kcal · 0g P</span>'));
+        assert.ok(out.directHtmls.resultRow.includes('Direct Evil') && out.directHtmls.resultRow.includes('<b>0 kcal</b> · 0 g protein'));
         assert.ok(out.directHtmls.recurringSearch.includes('Direct Evil') && out.directHtmls.recurringSearch.includes('0 kcal'));
         assert.ok(out.directHtmls.recurringList.includes('Direct Evil') && out.directHtmls.recurringList.includes('0 kcal · 0 g'));
     }

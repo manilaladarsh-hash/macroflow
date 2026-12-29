@@ -482,16 +482,18 @@ async function queryGeminiBarcodeDigits(image: {
 function requireGemini(): boolean {
     if (getGeminiKey()) return true;
     showToast(
-        'Gemini AI needs a free API key in Settings → AI features.',
+        'Add a Gemini key in Profile → Sync & AI to use this feature.',
         'warn',
         typeof openSettingsModal === 'function'
             ? {
                   label: 'Set up key',
                   onClick: (): void => {
                       openSettingsModal();
-                      const aiSec = domEl('settings-ai-section');
-                      if (aiSec && typeof aiSec.scrollIntoView === 'function') {
-                          setTimeout((): void => aiSec.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                      setSettingsSection('sync');
+                      const aiSec = byId<HTMLDetailsElement>('settings-ai-section');
+                      if (aiSec) {
+                          aiSec.open = true;
+                          aiSec.scrollIntoView?.({ block: 'start' });
                       }
                   }
               }
@@ -570,7 +572,40 @@ function normalizeCuisineRegionFilter(rawRegion: unknown): string {
     return 'all';
 }
 
+function backFromFoodSearch(): void {
+    if (domEl('search-options-panel').classList.contains('hidden')) closeFoodSearchModal();
+    else toggleSearchOptions(false);
+}
+
+function toggleSearchOptions(expand?: boolean): void {
+    const panel = domEl('search-options-panel');
+    const toggle = domEl('search-filter-toggle');
+    const open = expand ?? panel.classList.contains('hidden');
+    if (!open && panel.contains?.(document.activeElement)) toggle.focus({ preventScroll: true });
+    panel.classList.toggle('hidden', !open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (!open) domEl('search-scroll').scrollTop = 0;
+}
+
+function syncSearchFilterSummary(): void {
+    const labels: string[] = [];
+    if (activeSearchDensityFilter !== 'all') {
+        const names: Record<Exclude<SearchDensityFilter, 'all'>, string> = {
+            usuals: 'Usuals', packaged: 'Packaged', high_protein: 'High protein',
+            high_fiber: 'High fiber', low_carb: 'Low carb', custom: 'My foods'
+        };
+        labels.push(names[activeSearchDensityFilter]);
+    }
+    if (activeSearchCuisineFilter !== 'all') {
+        labels.push(activeSearchCuisineFilter === 'Global Staple' ? 'Basics' : activeSearchCuisineFilter);
+    }
+    domEl('search-filter-label').innerText = currentSearchSourceKey().includes('0') ? 'Filters · Sources' : 'Filters';
+    domEl('search-active-filters').classList.toggle('hidden', !labels.length);
+    domEl('search-filter-summary').innerText = labels.join(' · ');
+}
+
 function syncDensityChipsUI(): void {
+    syncSearchFilterSummary();
     const chipsWrap: any = domEl('search-filter-chips');
     if (chipsWrap && typeof chipsWrap.querySelectorAll === 'function') {
         chipsWrap.querySelectorAll('button[data-filter]').forEach((b: any): void => {
@@ -587,6 +622,7 @@ function syncDensityChipsUI(): void {
 }
 
 function syncCuisineChipsUI(): void {
+    syncSearchFilterSummary();
     const chipsWrap: any = domEl('search-cuisine-chips');
     if (chipsWrap && typeof chipsWrap.querySelectorAll === 'function') {
         chipsWrap.querySelectorAll('button[data-cuisine]').forEach((b: any): void => {
@@ -649,6 +685,7 @@ function refreshActiveSearchModalAfterMutation(): void {
 }
 
 function onSearchSourceToggleChange(): void {
+    syncSearchFilterSummary();
     refreshActiveSearchModalAfterMutation();
 }
 
@@ -801,6 +838,7 @@ function clearSearchMacroHint(): void {
 
 function handleMacroVesselKey(event: KeyboardEvent, macro: MacroHelperKind): void {
     if (!event) return;
+    if ((event.target as HTMLElement | null)?.id === 'carb-mode-toggle') return;
     if (event.key === 'Enter' || event.key === ' ') {
         if (typeof event.preventDefault === 'function') event.preventDefault();
         openMacroHelperSearch(macro);
@@ -906,6 +944,11 @@ function renderRecentSearchChips(): void {
 }
 
 function resetSearchFilters(): void {
+    if (domEl('search-active-filters').contains?.(document.activeElement)) {
+        domEl('search-filter-toggle').focus({ preventScroll: true });
+    }
+    activeSearchMacroHint = null;
+    renderSearchMacroHint();
     activeSearchDensityFilter = 'all';
     activeSearchCuisineFilter = 'all';
     visibleSearchResultLimit = SEARCH_PAGE_SIZE;
@@ -936,6 +979,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
     currentSearchMealSlot = meal && MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
     const shouldFocusInput: boolean = prefersPointer();
     showOverlay('modal-food-search', { focus: !shouldFocusInput });
+    toggleSearchOptions(false);
     const searchInput: any = domEl('food-search-input');
     if (searchInput) searchInput.value = '';
     domEl('modal-food-search')?.classList?.remove('is-searching');
@@ -1224,8 +1268,6 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
     const rowMeta = getFoodRowDisplayMeta(food);
     const row: any = document.createElement('div');
     row.className = 'result';
-    if (typeof row.setAttribute === 'function') row.setAttribute('role', 'button');
-    row.tabIndex = 0;
     const foodKey: string = searchFoodIdentityKey(food);
     const selected: boolean = Boolean(
         foodKey && selectedSearchFoods.some((f: FoodItem): boolean => searchFoodIdentityKey(f) === foodKey)
@@ -1247,33 +1289,29 @@ function renderFoodResultRow(food: FoodItem, container: any): void {
             : 'square'
         : 'plus';
 
+    const pressed = appState.multiAddEnabled ? ` aria-pressed="${selected}"` : '';
+    const portion = rowMeta.portionDesc.replace(/^1 serving · /, '');
     row.innerHTML = `
-        ${rowMeta.iconHtml}
-        <div class="result-main">
-            <p class="result-name">${escapeHTML(food.name)}</p>
-            <p class="result-meta">${rowMeta.sourceBadgeHtml}${rowMeta.cuisineBadgeHtml}<span>${escapeHTML(rowMeta.portionDesc)}</span>${countTag}</p>
-        </div>
-        <div class="result-kcal"><b>${rowMeta.kcal}</b><span>kcal · ${rowMeta.protein}g P</span></div>
+        <button type="button" class="result-open"${pressed}>
+            ${rowMeta.iconHtml}
+            <span class="result-main">
+                <span class="result-name">${escapeHTML(food.name)}</span>
+                <span class="result-meta">${rowMeta.sourceBadgeHtml}${rowMeta.cuisineBadgeHtml}<span>${escapeHTML(portion)}</span>${countTag}</span>
+                <span class="result-nutrients"><b>${rowMeta.kcal} kcal</b> · ${rowMeta.protein} g protein</span>
+            </span>
+        </button>
         ${favBtnHtml}
         ${editBtnHtml}
-        <button type="button" class="result-add" aria-label="${appState.multiAddEnabled ? 'Select' : 'Quick add'} ${escapeHTML(food.name)}">${svgIcon(actionIcon)}</button>
+        <button type="button" class="result-add"${pressed} aria-label="${appState.multiAddEnabled ? 'Select' : 'Quick add'} ${escapeHTML(food.name)}">${svgIcon(actionIcon)}</button>
     `;
 
-    const open = (): void => {
+    row.onclick = (): void => {
         if (appState.multiAddEnabled) {
             toggleSearchFoodSelection(food, row);
             return;
         }
         openFoodReview(food, { meal: currentSearchMealSlot, closeSearchOnAdd: true });
     };
-    row.onclick = open;
-    row.onkeydown = (e: KeyboardEvent): void => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            open();
-        }
-    };
-
     const favBtn: any = row.querySelector('.result-fav');
     if (favBtn) {
         favBtn.onclick = (e: Event): void => {
@@ -1493,7 +1531,7 @@ function renderSearchResults(
             ? `No matches for “${escapeHTML(shortQ)}”`
             : 'No matching foods found';
         const subHtml: string = hasFilter
-            ? 'A filter or cuisine chip is active — show all foods, or create it in seconds.'
+            ? 'Clear the filters to search more foods, or create your own.'
             : 'Try a simpler name, scan a barcode, or log it right away.';
         const filterBtnHtml: string = hasFilter
             ? `<button type="button" id="search-reset-filters-btn" class="btn btn-primary btn-sm" onclick="resetSearchFilters()">${svgIcon('filter')}<span>Show all foods</span></button>`
@@ -1831,6 +1869,7 @@ function setSearchDensityFilter(rawMode: string): void {
 }
 
 function onFoodSearchInput(inputEl: { value?: string } | null): void {
+    toggleSearchOptions(false);
     const rawVal: string = String(inputEl?.value ?? domEl('food-search-input')?.value ?? '');
     domEl('food-search-clear-btn')?.classList?.toggle('hidden', rawVal.length === 0);
     const q: string = rawVal.trim();
@@ -1847,11 +1886,20 @@ function onFoodSearchInput(inputEl: { value?: string } | null): void {
 
     const digitOnly: string = q.replace(/[\s-]/g, '');
     const isBarcodeQuery: boolean = /^\d{8,14}$/.test(digitOnly);
-    if (q.length < 2 && digitOnly.length < 6) return;
-
     searchRequestId++;
     visibleSearchResultLimit = SEARCH_PAGE_SIZE;
     domEl('often-logged-panel')?.classList?.add('hidden');
+    if (q.length < 2) {
+        lastSearchQueryText = '';
+        lastSearchResults = [];
+        lastMatchedMeals = [];
+        lastRenderedFoods = [];
+        lastRenderedPending = false;
+        lastRenderedMatchedMeals = [];
+        domEl('smart-search-debug').classList.add('hidden');
+        domEl('search-results-container').innerHTML = '<p class="state-msg">Type one more character to see matches.</p>';
+        return;
+    }
 
     const isFssaiQuery: boolean =
         isBarcodeQuery &&
@@ -2599,13 +2647,18 @@ function toggleSearchFoodSelection(food: FoodItem, element: any): void {
 
     if (element) {
         element.classList?.toggle('is-selected', selected);
+        element.querySelector?.('.result-open')?.setAttribute?.('aria-pressed', String(selected));
         const addBtn: any = element.querySelector?.('.result-add');
+        addBtn?.setAttribute?.('aria-pressed', String(selected));
         if (addBtn) addBtn.innerHTML = svgIcon(selected ? 'check' : 'square');
     }
     updateMultiAddBar();
 }
 
 function updateMultiAddBar(): void {
+    domEl('search-help').innerText = appState.multiAddEnabled
+        ? 'Select foods, then tap Log selected to add them together.'
+        : 'Tap a food to edit its portion, or + to add it now.';
     const bar: any = domEl('multi-add-floating-bar');
     if (bar) bar.classList.toggle('hidden', selectedSearchFoods.length === 0);
     const badge: any = domEl('multi-add-count-badge');
@@ -3144,7 +3197,7 @@ function syncDescribeOfflineCta(): void {
         );
         lbl.innerText = `Log ${count} ${count === 1 ? 'item' : 'items'} (${totalKcal.toLocaleString('en-US')} kcal) to ${MEAL_LABELS[targetMeal]}`;
     } else {
-        lbl.innerText = `Log parsed meal`;
+        lbl.innerText = `Log meal`;
     }
 }
 
@@ -3223,8 +3276,8 @@ function renderDescribeOfflinePreview(rawText: string): void {
 
     if (matched.length === 0) {
         previewEl.innerHTML = hasAiKey
-            ? `<p class="tiny muted">No built-in staple match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or tap <b>Gemini AI</b> for complex dishes.</p>`
-            : `<p class="tiny muted">No built-in match yet. Try specific quantities like <b>"3 eggs, 80g oats, 1 banana"</b> — or search foods directly.</p>`;
+            ? `<p class="tiny muted">No matching foods. Include a portion like <b>80 g oats</b>, or tap <b>Gemini AI</b> for an estimate.</p>`
+            : `<p class="tiny muted">No matching foods. Include a portion like <b>80 g oats</b>, or search for each food.</p>`;
         syncDescribeOfflineCta();
         return;
     }
@@ -3255,12 +3308,12 @@ function renderDescribeOfflinePreview(rawText: string): void {
 
     const missHtml: string =
         unmatched.length > 0
-            ? `<p class="tiny faint mt-1.5">Unmatched offline: ${escapeHTML(unmatched.join(', '))} (${hasAiKey ? 'use Gemini AI or log separately' : 'search and log separately'})</p>`
+            ? `<p class="tiny faint mt-1.5">No match for ${escapeHTML(unmatched.join(', '))} (${hasAiKey ? 'use Gemini AI or log separately' : 'search and log separately'})</p>`
             : '';
 
     previewEl.innerHTML = `
         <div class="describe-preview-head">
-            <span class="mono-kicker">Matched (${matched.length})</span>
+            <span class="mono-kicker">Matched foods (${matched.length})</span>
             <span class="tiny num describe-preview-totals"><b>${totalKcal.toLocaleString('en-US')} kcal</b><span class="dp-m dp-p">${totalP}P</span><span class="dp-m dp-c">${totalC}C</span><span class="dp-m dp-f">${totalF}F</span></span>
         </div>
         <div class="describe-preview-list">${rowsHtml}</div>
@@ -4292,20 +4345,7 @@ function logSavedMeal(
     showToast(
         `Added ${saved.name} (${portionNote}) to ${MEAL_LABELS[targetMeal].toLowerCase()}.`,
         false,
-        {
-            label: 'Undo',
-            onClick: (): void => {
-                const log: DayLog = ensureDayLog();
-                const ids: Set<string | undefined> = new Set(
-                    loggedEntries.map((e: FoodItem): string | undefined => e.id)
-                );
-                log.meals[targetMeal] = (log.meals[targetMeal] || []).filter(
-                    (e: FoodItem): boolean => !ids.has(e.id)
-                );
-                renderAll();
-                saveStateToLocalStorage();
-            }
-        }
+        mealAdditionUndo(loggedEntries.map((entry) => entry.id), targetMeal)
     );
 
     if (isOverlayOpen('modal-food-search')) closeFoodSearchModal();
@@ -4360,7 +4400,7 @@ function renderSavedMealRow(m: SavedMeal, container: any): void {
         .slice(0, 3)
         .join(', ');
     const yieldMeta: string =
-        yieldServings !== 1 ? `yields ${formatAmount(yieldServings)} srv · ` : '';
+        yieldServings !== 1 ? `${formatAmount(yieldServings)} servings · ` : '';
 
     const row: any = document.createElement('div');
     row.className = 'result result-recipe';

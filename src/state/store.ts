@@ -133,6 +133,16 @@ function getUsdaKey({ allowDemo = false }: { allowDemo?: boolean } = {}): string
     return key || CONFIG.usdaApiKey || (allowDemo ? 'DEMO_KEY' : '');
 }
 
+function isValidDateKey(s: unknown): s is string {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const y = Number(s.slice(0, 4));
+    const m = Number(s.slice(5, 7));
+    const d = Number(s.slice(8, 10));
+    if (y < 1900 || y > 2200) return false;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 function localDateKey(date: Date = new Date()): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -461,15 +471,6 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
         Boolean(x && typeof x === 'object' && !Array.isArray(x));
     const isProtoKey = (k: string): boolean =>
         k === '__proto__' || k === 'constructor' || k === 'prototype';
-    const isValidDateKey = (s: unknown): s is string => {
-        if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-        const y = Number(s.slice(0, 4));
-        const m = Number(s.slice(5, 7));
-        const d = Number(s.slice(8, 10));
-        if (y < 1900 || y > 2200) return false;
-        const dt = new Date(Date.UTC(y, m - 1, d));
-        return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-    };
     const toNonNeg = (v: unknown): number => {
         if (v === null || v === undefined || (typeof v === 'string' && !v.trim())) return 0;
         const n = Number(v);
@@ -1043,7 +1044,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                 : 30,
         progressSubTab:
             typeof raw.progressSubTab === 'string' && raw.progressSubTab ? raw.progressSubTab : 'weight',
-        insightsRange: [7, 14, 30].includes(Number(raw.insightsRange))
+        insightsRange: [1, 7, 14, 30].includes(Number(raw.insightsRange))
             ? Number(raw.insightsRange)
             : 7
     };

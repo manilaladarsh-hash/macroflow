@@ -158,8 +158,9 @@ test('v3.24.0 UI polish: native typography, solid tab bar with active pill, frie
     assert.match(block, /#tab-content-nutrition \.meal-plus\s*\{[\s\S]*background:\s*var\(--v24-tint-brand\)/);
     assert.match(block, /#water-section \.water-btn,\s*#modal-log \.log-water-quick \.chip\s*\{/);
 
-    // Plain-language range label instead of shouty kicker
-    assert.match(html, /<span class="mono-kicker">Show data for<\/span>/);
+    // Both date controls have accessible names even when the toolbar is compact.
+    assert.match(html, /<select id="insights-range-seg" aria-label="Nutrition date range"/);
+    assert.match(html, /<select id="progress-range-seg" aria-label="Progress date range"/);
     assert.doesNotMatch(html, /NUTRITION ANALYTICS/);
 });
 
@@ -249,15 +250,17 @@ test('v3.29.0 compact topbars & above-the-fold priority: week strip hidden on su
         'Macro distribution should appear above Micronutrients'
     );
 
-    // Progress puts Weight trend chart ahead of Log weight & Goal pace forms; Strength puts PRs ahead of form
+    // Weight opens with its trend. Strength opens with the form, with records available below it.
     assert.ok(
         html.indexOf('id="weight-trend-card"') < html.indexOf('id="log-weight-card"'),
         'Weight trend chart should appear above Log weight form'
     );
     assert.ok(
-        html.indexOf('id="lift-pr-grid"') < html.indexOf('id="lift-name-select"'),
-        'Key Lift PRs should appear above the lift entry form'
+        html.indexOf('id="lift-name-select"') < html.indexOf('id="lift-pr-grid"'),
+        'Lift entry should be accessible before personal records'
     );
+    const liftCard = html.slice(html.indexOf('id="lift-tracker-card"'), html.indexOf('id="strength-checkin-card"'));
+    assert.match(liftCard, /<details class="report-fold">\s*<summary>Personal bests &amp; history[\s\S]*?id="lift-pr-grid"[\s\S]*?<\/details>/);
 
     // Switching tabs hides the week strip on Nutrition and Progress, and shows it on Today
     const a = app();
@@ -495,8 +498,8 @@ test('v3.44.0 user-friendliness: plain-English Nutrition tab, collapsible second
     // Plain-English headings instead of technical jargon
     assert.match(html, />Daily Calorie Burn</);
     assert.match(html, />Daily Burn</);
-    assert.match(html, />Macro Balance</);
-    assert.match(html, />Smart Takeaways</);
+    assert.match(html, /id="macro-overview-title">Daily nutrients</);
+    assert.match(html, />Meal tips</);
     assert.doesNotMatch(html, /Adaptive Expenditure \(TDEE\)/);
     assert.doesNotMatch(html, /empirical intake/);
     assert.doesNotMatch(html, /Mifflin–St Jeor equation/);
@@ -547,10 +550,11 @@ test('v3.45.0 Progress tab user-friendliness: plain English, 1-tap weight nudges
 
     // Plain-English Progress titles & zero intimidating acronyms in headings
     assert.match(html, />Weight change</);
-    assert.match(html, />Quick Log Weight</);
+    assert.match(html, />Log weight</);
     assert.match(html, />Weight Goal Planner</);
-    assert.match(html, />Strength Lifts &amp; Personal Bests</);
-    assert.match(html, />How Did Workouts Feel\?</);
+    assert.match(html, />Log a lift</);
+    assert.match(html, /<summary>Personal bests &amp; history</);
+    assert.match(html, />How did your workout feel\?</);
     assert.match(html, />4-Week Consistency</);
     assert.doesNotMatch(html, />Raw scale change</);
     assert.doesNotMatch(html, /Auto Epley 1RM/);
@@ -684,7 +688,7 @@ test('v3.47.0 Progress UI visual overhaul: pastel icon medallions, Goal Journey 
     assert.match(a.document.getElementById('lift-1rm-chart').innerHTML, /lift-chart-hint/);
 });
 
-test('v3.48.0 Profile & Settings visual overhaul: Hero macro pills, sticky 4-section switcher (Goals · App · Sync · Data), pastel medallions & iOS toggle rows', () => {
+test('v3.48.0 Profile & Settings visual overhaul: Daily target summary, sticky 4-section switcher (Goals · App · Sync · Data), pastel medallions & iOS toggle rows', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
 
@@ -947,7 +951,7 @@ test('v3.54.0 Nutrition graphs Liquid Glass overhaul: bespoke SVG charts, anti-c
     assert.match(spline, /^M0\.00,100\.00 C/, 'Monotone spline produces smooth cubic Bezier segments');
 });
 
-test('Minimized Daily Targets card in Profile: collapsed by default with live summary/chips, 1-tap Edit expands core-4 macros & nested More targets disclosure', () => {
+test('Minimized Daily Targets card in Profile: collapsed by default with labeled targets, 1-tap Edit expands core-4 macros & nested More targets disclosure', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
 
@@ -963,13 +967,14 @@ test('Minimized Daily Targets card in Profile: collapsed by default with live su
     const a = app();
     a.run('loadSampleWeekDemo(); openSettingsModal();');
 
-    // Collapsed by default on open with live summary & chips visible
+    // Collapsed by default on open with labeled targets visible
     assert.equal(a.document.getElementById('settings-targets-editor').classList.contains('hidden'), true);
     assert.equal(a.document.getElementById('settings-targets-chips').classList.contains('hidden'), false);
     assert.equal(a.document.getElementById('settings-targets-btn-label').innerText, 'Edit');
-    assert.match(a.document.getElementById('settings-targets-summary').innerText, /kcal · \d+P · \d+C · \d+F/);
-    assert.match(a.document.getElementById('settings-chip-water').innerText, /ml/);
-    assert.match(a.document.getElementById('settings-chip-fiber').innerText, /g fiber/);
+    const summary = () => a.document.getElementById('settings-profile-macro-pills').innerHTML;
+    assert.match(summary(), /<span>Calories<\/span><b>[\d,]+ kcal<\/b>/);
+    assert.match(summary(), /<span>Water<\/span><b>[\d,]+ ml<\/b>/);
+    assert.match(summary(), /<span>Fiber<\/span><b>\d+g<\/b>/);
 
     // 1-tap Edit expands core-4 while keeping More targets & units collapsed
     a.run('toggleSettingsDailyTargets();');
@@ -982,10 +987,10 @@ test('Minimized Daily Targets card in Profile: collapsed by default with live su
     a.run('toggleSettingsMoreTargets();');
     assert.equal(a.document.getElementById('settings-targets-more-body').classList.contains('hidden'), false);
 
-    // Live editing updates summary & chips immediately
+    // Live editing updates the target rows immediately
     a.run(`document.getElementById('settings-target-cal').value = '2450'; document.getElementById('settings-target-water').value = '3200'; refreshDailyTargetsPreview();`);
-    assert.match(a.document.getElementById('settings-targets-summary').innerText, /2,450 kcal/);
-    assert.equal(a.document.getElementById('settings-chip-water').innerText, '3,200 ml');
+    assert.match(summary(), /<span>Calories<\/span><b>2,450 kcal<\/b>/);
+    assert.match(summary(), /<span>Water<\/span><b>3,200 ml<\/b>/);
 
     // Collapsing again hides both editor and nested More targets cleanly
     a.run('toggleSettingsDailyTargets(false);');

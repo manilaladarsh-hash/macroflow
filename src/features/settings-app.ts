@@ -48,7 +48,12 @@ function jumpToToday(): void {
 }
 
 function selectDate(dateKey: string): void {
-    if (!dateKey || dateKey === appState.currentDate) return;
+    if (!isValidDateKey(dateKey)) {
+        const picker = byId<HTMLInputElement>('diary-date-input');
+        if (picker) picker.value = appState.currentDate;
+        return;
+    }
+    if (dateKey === appState.currentDate) return;
     appState.currentDate = dateKey;
     if (typeof syncRecurringItemsForDate === 'function') {
         syncRecurringItemsForDate(dateKey);
@@ -101,39 +106,26 @@ function renderDateNavigator(): void {
     const dateStr: string = appState.currentDate;
     const todayKey: string = localDateKey();
     const d: Date = parseLocalDate(dateStr);
-    const fullDate: string = `${MF_DOW_LONG[d.getDay()]}, ${MF_MONTH_LONG[d.getMonth()]} ${d.getDate()}`;
     const tab: string = appState.activeTab || 'nutrition';
     const resolvedPanel: string = tab === 'diary' ? 'nutrition' : tab;
     if (typeof document !== 'undefined' && document.body && document.body.dataset) {
         document.body.dataset.activeTab = resolvedPanel;
     }
     const titleEl = domEl('header-title');
-    const eyebrowEl = domEl('header-eyebrow');
-
-    if (tab === 'nutrition') {
-        const rel: string = relativeDayLabel(dateStr);
-        if (titleEl && titleEl.innerText !== rel) titleEl.innerText = rel;
-        if (eyebrowEl) {
-            const subText: string =
-                /day$/.test(rel) && !['Today', 'Yesterday'].includes(rel)
-                    ? `${MF_MONTH_LONG[d.getMonth()]} ${d.getDate()}${d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : ''}`
-                    : fullDate;
-            if (eyebrowEl.innerText !== subText) eyebrowEl.innerText = subText;
-        }
-    } else if (tab === 'diary') {
-        if (titleEl && titleEl.innerText !== 'Food Diary') titleEl.innerText = 'Food Diary';
-        if (eyebrowEl && eyebrowEl.innerText !== fullDate) eyebrowEl.innerText = fullDate;
-    } else {
-        const nextTitle: string = TAB_TITLES[tab] || 'Today';
-        if (titleEl && titleEl.innerText !== nextTitle) titleEl.innerText = nextTitle;
-        if (eyebrowEl) {
-            const nextSub: string =
-                tab === 'progress'
-                    ? `Last ${appState.progressRange || 30} days`
-                    : `${relativeDayLabel(dateStr)} · ${MF_MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
-            if (eyebrowEl.innerText !== nextSub) eyebrowEl.innerText = nextSub;
-        }
+    const titleButton = byId<HTMLButtonElement>('page-title-button');
+    if (titleButton) {
+        titleButton.disabled = tab === 'dashboard' || tab === 'progress';
+        titleButton.setAttribute('aria-label', titleButton.disabled ? TAB_TITLES[tab] : 'Go to today');
     }
+    const eyebrow = domEl('header-eyebrow');
+    const picker = byId<HTMLInputElement>('diary-date-input');
+    if (picker) picker.value = dateStr;
+    if (eyebrow) {
+        const year = d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : '';
+        eyebrow.innerText = `${MF_MONTH_SHORT[d.getMonth()]} ${d.getDate()}${year}`;
+    }
+    const heading = tab === 'nutrition' ? relativeDayLabel(dateStr) : TAB_TITLES[tab] || 'Today';
+    if (titleEl && titleEl.innerText !== heading) titleEl.innerText = heading;
 
     const todayBtn = domEl('topbar-today-btn');
     if (todayBtn) {
@@ -177,14 +169,10 @@ function renderWeekStrip(): void {
     // so the strip never jumps while tapping between visible days.
     const todayKey: string = localDateKey();
     const selectedKey: string = appState.currentDate;
-    const end: Date = parseLocalDate(todayKey);
-    while (localDateKey(end) < selectedKey) end.setDate(end.getDate() + 7);
-    const start: Date = new Date(end);
-    start.setDate(end.getDate() - 6);
-    while (localDateKey(start) > selectedKey) {
-        start.setDate(start.getDate() - 7);
-        end.setDate(end.getDate() - 7);
-    }
+    const today: Date = parseLocalDate(todayKey);
+    // Round local noon differences so daylight saving changes don't shift the selected week.
+    const distance = Math.round((parseLocalDate(selectedKey).getTime() - today.getTime()) / 86400000);
+    const start = localDayOffset(7 * Math.ceil(distance / 7) - 6, today);
 
     const daysData: {
         day: Date;
@@ -1463,8 +1451,8 @@ function syncAiFeatureVisibility(): boolean {
     const descSub = domEl('describe-subtitle');
     if (descSub) {
         descSub.innerText = active
-            ? 'Parses instantly offline from built-in staples, or estimate complex dishes with Gemini AI.'
-            : 'Type or speak what you ate — parses instantly offline from built-in foods.';
+            ? 'Foods are matched on this device. Tap Gemini AI to send the description to Google for an estimate.'
+            : 'Include the portion of each food. Separate foods with commas.';
     }
     return active;
 }
@@ -1617,7 +1605,7 @@ function saveGeminiKeyFromSettings(): void {
     showToast(
         res.sandboxed
             ? 'Gemini key saved for this preview session.'
-            : 'Gemini AI unlocked! Tap Test anytime to verify.'
+            : 'Gemini key saved. Tap Test to check the connection.'
     );
 }
 
@@ -1886,6 +1874,7 @@ function populateSettingsForm(): void {
     if (waterCheck) waterCheck.checked = appState.settings?.showWaterTracker !== false;
 
     updateSettingsProfileSummary();
+    refreshDailyTargetsPreview(true);
     updateSettingsGoalHint(p.goal || 'recomp');
 
     showProfileWeight(p.weight || 165, unit);
@@ -1975,229 +1964,8 @@ function setSettingsSection(section: string, scrollTopReset: boolean = true): vo
     }
 }
 
-function updateSettingsProfileSummary(): void {
-    const t: MacroTargets = appState.targets;
-    const p: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
-    const headEl = domEl('settings-profile-headline');
-    const metaEl = domEl('settings-profile-meta');
-    const statsEl = domEl('settings-profile-stats');
-    const pillsEl = domEl('settings-profile-macro-pills');
-
-    if (headEl) {
-        headEl.innerText = `${SETTINGS_GOAL_LABELS[p.goal] || 'Daily Nutrition'} · ${SETTINGS_DIET_LABELS[p.dietStyle || 'balanced'] || 'Balanced'}`;
-    }
-    if (metaEl) {
-        metaEl.innerText = `${Number(t.calories || 2000).toLocaleString('en-US')} kcal · ${t.protein}g P · ${t.carbs}g C · ${t.fats}g F · ${t.fiber ?? 28}g Fiber`;
-    }
-    if (statsEl) {
-        const parts: string[] = [];
-        if (p.sex) parts.push(p.sex === 'female' ? 'Female' : 'Male');
-        if (Number(p.age) > 0) parts.push(`${Math.round(Number(p.age))}y`);
-        const unit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
-        const hUnit: 'cm' | 'ft' =
-            p.heightUnit === 'cm' || p.heightUnit === 'ft'
-                ? p.heightUnit
-                : unit === 'kg'
-                  ? 'cm'
-                  : 'ft';
-        if (hUnit === 'cm') {
-            const heightInVal =
-                p.heightIn !== undefined && p.heightIn !== null && Number.isFinite(Number(p.heightIn))
-                    ? Number(p.heightIn)
-                    : 10;
-            const cm = Number(p.heightCm) || Math.round(ftInToCm(Number(p.heightFt) || 5, heightInVal));
-            if (cm > 0) parts.push(`${Math.round(cm)} cm`);
-        } else if (Number(p.heightFt) > 0) {
-            parts.push(`${Number(p.heightFt)}'${Number(p.heightIn) || 0}"`);
-        }
-        if (Number(p.weight) > 0) {
-            const wVal = unit === 'kg' ? weightToUnit(Number(p.weight), 'lbs', 'kg') : Number(p.weight);
-            parts.push(`${wVal.toFixed(1)} ${unit}`);
-        }
-        statsEl.innerText = parts.length ? parts.join(' · ') : 'Personalize your daily goals, units & wearables';
-    }
-    if (pillsEl) {
-        const kcalStr = Number(t.calories || 2000).toLocaleString('en-US');
-        pillsEl.innerHTML =
-            `<div class="prof-macro-pill is-kcal"><b class="num">${kcalStr}</b><span>kcal</span></div>` +
-            `<div class="prof-macro-pill is-pro"><b class="num">${Math.round(Number(t.protein) || 0)}g</b><span>Protein</span></div>` +
-            `<div class="prof-macro-pill is-carb"><b class="num">${Math.round(Number(t.carbs) || 0)}g</b><span>Carbs</span></div>` +
-            `<div class="prof-macro-pill is-fat"><b class="num">${Math.round(Number(t.fats) || 0)}g</b><span>Fat</span></div>` +
-            `<div class="prof-macro-pill is-fib"><b class="num">${Math.round(Number(t.fiber ?? 28))}g</b><span>Fiber</span></div>`;
-    }
-    refreshDailyTargetsPreview(true);
-}
-
-function refreshDailyTargetsPreview(fromState: boolean = false): void {
-    const t: MacroTargets = appState.targets;
-    const p: BodyProfile = appState.bodyProfile || ({} as BodyProfile);
-    const readVal = (id: string, fallback: number): number => {
-        if (fromState) return fallback;
-        const raw = Number(domEl(id)?.value);
-        return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : fallback;
-    };
-    const defaultWaterMl: number =
-        typeof waterTargetMl === 'function' ? waterTargetMl() : Math.round((t.water || 2.5) * 1000);
-    const cal = readVal('settings-target-cal', Math.round(Number(t.calories) || 2000));
-    const pro = readVal('settings-target-protein', Math.round(Number(t.protein) || 150));
-    const carb = readVal('settings-target-carbs', Math.round(Number(t.carbs) || 200));
-    const fat = readVal('settings-target-fats', Math.round(Number(t.fats) || 65));
-    const fib = readVal('settings-target-fiber', Math.round(Number(t.fiber ?? 28)));
-    const water = readVal('settings-target-water', defaultWaterMl);
-    const unitRaw = !fromState && domEl('settings-weight-unit')?.value
-        ? String(domEl('settings-weight-unit').value)
-        : p.unit === 'kg'
-          ? 'kg'
-          : 'lbs';
-    const unit: WeightUnit = unitRaw === 'kg' ? 'kg' : 'lbs';
-    const dietRaw = !fromState && domEl('settings-diet-style')?.value
-        ? String(domEl('settings-diet-style').value)
-        : p.dietStyle || 'balanced';
-    const dietLabel: string = SETTINGS_DIET_LABELS[dietRaw] || 'Balanced';
-
-    const sumEl = domEl('settings-targets-summary');
-    if (sumEl) {
-        sumEl.innerText = `${cal.toLocaleString('en-US')} kcal · ${pro}P · ${carb}C · ${fat}F`;
-    }
-    const waterChip = domEl('settings-chip-water');
-    if (waterChip) waterChip.innerText = `${water.toLocaleString('en-US')} ml`;
-    const fibChip = domEl('settings-chip-fiber');
-    if (fibChip) fibChip.innerText = `${fib}g fiber`;
-    const dietChip = domEl('settings-chip-diet');
-    if (dietChip) dietChip.innerText = `Diet: ${dietLabel}`;
-    const unitChip = domEl('settings-chip-unit');
-    if (unitChip) unitChip.innerText = `Units: ${unit}`;
-}
-
-function setSettingsDailyTargetsExpanded(expanded: boolean): void {
-    const card = domEl('settings-daily-targets-card');
-    const editor = domEl('settings-targets-editor');
-    const chips = domEl('settings-targets-chips');
-    const toggle = domEl('settings-targets-toggle');
-    const label = domEl('settings-targets-btn-label');
-    if (card && card.classList) card.classList.toggle('is-expanded', expanded);
-    if (editor && editor.classList) editor.classList.toggle('hidden', !expanded);
-    if (chips && chips.classList) chips.classList.toggle('hidden', expanded);
-    if (toggle && typeof toggle.setAttribute === 'function') {
-        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    }
-    if (label) label.innerText = expanded ? 'Done' : 'Edit';
-    if (!expanded) {
-        setSettingsMoreTargetsExpanded(false);
-        refreshDailyTargetsPreview(false);
-    }
-}
-
-function toggleSettingsDailyTargets(forceState?: boolean): void {
-    const editor = domEl('settings-targets-editor');
-    const currentlyExpanded = Boolean(editor && !editor.classList.contains('hidden'));
-    const next = typeof forceState === 'boolean' ? forceState : !currentlyExpanded;
-    setSettingsDailyTargetsExpanded(next);
-}
-
-function setSettingsMoreTargetsExpanded(expanded: boolean): void {
-    const body = domEl('settings-targets-more-body');
-    const toggle = domEl('settings-targets-more-toggle');
-    if (body && body.classList) body.classList.toggle('hidden', !expanded);
-    if (toggle && toggle.classList) toggle.classList.toggle('is-open', expanded);
-    if (toggle && typeof toggle.setAttribute === 'function') {
-        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    }
-}
-
-function toggleSettingsMoreTargets(forceState?: boolean): void {
-    const body = domEl('settings-targets-more-body');
-    const currentlyExpanded = Boolean(body && !body.classList.contains('hidden'));
-    const next = typeof forceState === 'boolean' ? forceState : !currentlyExpanded;
-    setSettingsMoreTargetsExpanded(next);
-}
-
-function updateSettingsGoalHint(explicitGoal?: string): void {
-    const hintEl = domEl('settings-profile-goal-hint');
-    if (!hintEl) return;
-    const goal = String(explicitGoal ?? domEl('settings-profile-goal')?.value ?? appState.bodyProfile?.goal ?? 'recomp')
-        .trim()
-        .toLowerCase();
-    hintEl.innerText = SETTINGS_GOAL_HINTS[goal] || '';
-}
-
-function openSettingsModal(): void {
-    populateSettingsForm();
-    setSettingsDailyTargetsExpanded(false);
-    if (typeof renderAndroidHealthConnectUI === 'function') {
-        renderAndroidHealthConnectUI();
-    }
-    syncNavButtons('settings');
-    showOverlay('modal-settings');
-    setSettingsSection('goals', true);
-    if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame((): void => {
-            if (typeof syncSegsInContainer === 'function') {
-                syncSegsInContainer(domEl('modal-settings'), false);
-            }
-        });
-    }
-    markSettingsFormClean();
-}
-
-function applySettingsFormToState(): void {
-    const t: MacroTargets = appState.targets;
-    t.calories = readNumber('settings-target-cal', t.calories || 2000, {
-        min: 500,
-        max: 10000,
-        integer: true
-    });
-    const curWaterMl: number =
-        typeof waterTargetMl === 'function' ? waterTargetMl() : Math.round((t.water || 2.5) * 1000);
-    const nextWaterMl: number = readNumber('settings-target-water', curWaterMl, {
-        min: 500,
-        max: 10000,
-        integer: true
-    });
-    t.water = Math.round((nextWaterMl / 1000) * 1000) / 1000;
-    t.protein = readNumber('settings-target-protein', t.protein || 150, {
-        min: 0,
-        max: 600,
-        integer: true
-    });
-    t.carbs = readNumber('settings-target-carbs', t.carbs || 200, {
-        min: 0,
-        max: 1500,
-        integer: true
-    });
-    t.fats = readNumber('settings-target-fats', t.fats || 65, {
-        min: 0,
-        max: 400,
-        integer: true
-    });
-    t.fiber = readNumber('settings-target-fiber', t.fiber ?? 28, {
-        min: 0,
-        max: 150,
-        integer: true
-    });
-    t.sugarMax = readNumber('settings-target-sugar', t.sugarMax ?? 50, {
-        min: 0,
-        max: 300,
-        integer: true
-    });
-    t.saturatedFatMax = readNumber('settings-target-satfat', t.saturatedFatMax ?? 22, {
-        min: 0,
-        max: 150,
-        integer: true
-    });
-
-    const p: BodyProfile = appState.bodyProfile;
-    const prevUnit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
-    const unit: WeightUnit = settingsWeightUnit();
-    p.unit = unit;
-    if (
-        unit !== prevUnit &&
-        typeof appState.goalWeight === 'number' &&
-        Number.isFinite(appState.goalWeight) &&
-        appState.goalWeight > 0
-    ) {
-        appState.goalWeight = Math.round(weightToUnit(appState.goalWeight, prevUnit, unit) * 10) / 10;
-    }
+function readSettingsProfile(): BodyProfile {
+    const p = { ...appState.bodyProfile, unit: settingsWeightUnit() };
     p.sex = domEl('settings-profile-sex')?.value === 'female' ? 'female' : 'male';
     p.age = readNumber('settings-profile-age', p.age || 25, { min: 13, max: 100, integer: true });
 
@@ -2236,6 +2004,185 @@ function applySettingsFormToState(): void {
 
     const rawDiet: unknown = domEl('settings-diet-style')?.value;
     p.dietStyle = isValidDietStyle(rawDiet) ? rawDiet : p.dietStyle || 'balanced';
+
+    return p;
+}
+
+function updateSettingsProfileSummary(p: BodyProfile = appState.bodyProfile): void {
+    const headEl = domEl('settings-profile-headline');
+    const statsEl = domEl('settings-profile-stats');
+
+    if (headEl) {
+        headEl.innerText = `${SETTINGS_GOAL_LABELS[p.goal] || 'Daily Nutrition'} · ${SETTINGS_DIET_LABELS[p.dietStyle || 'balanced'] || 'Balanced'}`;
+    }
+    if (statsEl) {
+        const parts: string[] = [];
+        if (p.sex) parts.push(p.sex === 'female' ? 'Female' : 'Male');
+        if (Number(p.age) > 0) parts.push(`${Math.round(Number(p.age))}y`);
+        const unit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
+        const hUnit: 'cm' | 'ft' =
+            p.heightUnit === 'cm' || p.heightUnit === 'ft'
+                ? p.heightUnit
+                : unit === 'kg'
+                  ? 'cm'
+                  : 'ft';
+        if (hUnit === 'cm') {
+            const heightInVal =
+                p.heightIn !== undefined && p.heightIn !== null && Number.isFinite(Number(p.heightIn))
+                    ? Number(p.heightIn)
+                    : 10;
+            const cm = Number(p.heightCm) || Math.round(ftInToCm(Number(p.heightFt) || 5, heightInVal));
+            if (cm > 0) parts.push(`${Math.round(cm)} cm`);
+        } else if (Number(p.heightFt) > 0) {
+            parts.push(`${Number(p.heightFt)}'${Number(p.heightIn) || 0}"`);
+        }
+        if (Number(p.weight) > 0) {
+            const wVal = unit === 'kg' ? weightToUnit(Number(p.weight), 'lbs', 'kg') : Number(p.weight);
+            parts.push(`${wVal.toFixed(1)} ${unit}`);
+        }
+        statsEl.innerText = parts.length ? parts.join(' · ') : 'Personalize your daily goals, units & wearables';
+    }
+}
+
+// Keep the collapsed summary in sync with the values Save will apply.
+function dailyTargetValues(fromState: boolean = false) {
+    const t = appState.targets;
+    const value = (field: string, fallback: number, min: number, max: number): number =>
+        fromState ? Math.round(fallback) : readNumber('settings-target-' + field, fallback, { min, max, integer: true });
+    return {
+        calories: value('cal', t.calories || 2000, 500, 10000),
+        protein: value('protein', t.protein ?? 150, 0, 600),
+        carbs: value('carbs', t.carbs ?? 200, 0, 1500),
+        fats: value('fats', t.fats ?? 65, 0, 400),
+        fiber: value('fiber', t.fiber ?? 28, 0, 150),
+        waterMl: value('water', waterTargetMl(), 500, 10000)
+    };
+}
+
+function refreshDailyTargetsPreview(fromState: boolean = false): void {
+    const values = byId('settings-profile-macro-pills');
+    if (!values) return;
+    const t = dailyTargetValues(fromState);
+    const profile = fromState ? appState.bodyProfile : readSettingsProfile();
+    const dietLabel = byId('settings-chip-diet');
+    const unitLabel = byId('settings-chip-unit');
+    if (dietLabel) dietLabel.innerText = `Diet: ${SETTINGS_DIET_LABELS[profile.dietStyle || 'balanced'] || 'Balanced'}`;
+    if (unitLabel) unitLabel.innerText = `Units: ${profile.unit === 'kg' ? 'kg' : 'lbs'}`;
+    values.innerHTML = `
+        <div><span>Calories</span><b>${t.calories.toLocaleString('en-US')} kcal</b></div>
+        <div><span>Protein</span><b>${t.protein}g</b></div>
+        <div><span>Carbs</span><b>${t.carbs}g</b></div>
+        <div><span>Fat</span><b>${t.fats}g</b></div>
+        <div><span>Fiber</span><b>${t.fiber}g</b></div>
+        <div><span>Water</span><b>${t.waterMl.toLocaleString('en-US')} ml</b></div>`;
+}
+
+function setSettingsDailyTargetsExpanded(expanded: boolean): void {
+    const card = domEl('settings-daily-targets-card');
+    const editor = domEl('settings-targets-editor');
+    const chips = domEl('settings-targets-chips');
+    const toggle = domEl('settings-targets-toggle');
+    const label = domEl('settings-targets-btn-label');
+    if (card && card.classList) card.classList.toggle('is-expanded', expanded);
+    if (editor && editor.classList) editor.classList.toggle('hidden', !expanded);
+    if (chips && chips.classList) chips.classList.toggle('hidden', expanded);
+    if (toggle && typeof toggle.setAttribute === 'function') {
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
+    if (label) label.innerText = expanded ? 'Done' : 'Edit';
+    if (!expanded) {
+        setSettingsMoreTargetsExpanded(false);
+        refreshDailyTargetsPreview(false);
+    }
+}
+
+function toggleSettingsDailyTargets(forceState?: boolean): void {
+    const editor = domEl('settings-targets-editor');
+    const currentlyExpanded = Boolean(editor && !editor.classList.contains('hidden'));
+    const next = typeof forceState === 'boolean' ? forceState : !currentlyExpanded;
+    setSettingsDailyTargetsExpanded(next);
+    if (!next) updateSettingsProfileSummary(readSettingsProfile());
+}
+
+function setSettingsMoreTargetsExpanded(expanded: boolean): void {
+    const body = domEl('settings-targets-more-body');
+    const toggle = domEl('settings-targets-more-toggle');
+    if (body && body.classList) body.classList.toggle('hidden', !expanded);
+    if (toggle && toggle.classList) toggle.classList.toggle('is-open', expanded);
+    if (toggle && typeof toggle.setAttribute === 'function') {
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
+}
+
+function toggleSettingsMoreTargets(forceState?: boolean): void {
+    const body = domEl('settings-targets-more-body');
+    const currentlyExpanded = Boolean(body && !body.classList.contains('hidden'));
+    const next = typeof forceState === 'boolean' ? forceState : !currentlyExpanded;
+    setSettingsMoreTargetsExpanded(next);
+}
+
+function updateSettingsGoalHint(explicitGoal?: string): void {
+    const hintEl = domEl('settings-profile-goal-hint');
+    if (!hintEl) return;
+    const goal = String(explicitGoal ?? domEl('settings-profile-goal')?.value ?? appState.bodyProfile?.goal ?? 'recomp')
+        .trim()
+        .toLowerCase();
+    hintEl.innerText = SETTINGS_GOAL_HINTS[goal] || '';
+}
+
+function openSettingsModal(): void {
+    populateSettingsForm();
+    byId('modal-settings')?.querySelectorAll<HTMLDetailsElement>('details.settings-section').forEach(section => {
+        section.open = false;
+    });
+    const personal = byId<HTMLDetailsElement>('settings-profile-summary');
+    if (personal) personal.ontoggle = () => {
+        if (!personal.open) updateSettingsProfileSummary(readSettingsProfile());
+    };
+    setSettingsDailyTargetsExpanded(false);
+    if (typeof renderAndroidHealthConnectUI === 'function') {
+        renderAndroidHealthConnectUI();
+    }
+    syncNavButtons('settings');
+    showOverlay('modal-settings');
+    setSettingsSection('goals', true);
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame((): void => {
+            if (typeof syncSegsInContainer === 'function') {
+                syncSegsInContainer(domEl('modal-settings'), false);
+            }
+        });
+    }
+    markSettingsFormClean();
+}
+
+function applySettingsFormToState(): void {
+    const t: MacroTargets = appState.targets;
+    const { waterMl, ...dailyTargets } = dailyTargetValues();
+    Object.assign(t, dailyTargets, { water: waterMl / 1000 });
+    t.sugarMax = readNumber('settings-target-sugar', t.sugarMax ?? 50, {
+        min: 0,
+        max: 300,
+        integer: true
+    });
+    t.saturatedFatMax = readNumber('settings-target-satfat', t.saturatedFatMax ?? 22, {
+        min: 0,
+        max: 150,
+        integer: true
+    });
+
+    const p: BodyProfile = appState.bodyProfile;
+    const prevUnit: WeightUnit = p.unit === 'kg' ? 'kg' : 'lbs';
+    const unit: WeightUnit = settingsWeightUnit();
+    if (
+        unit !== prevUnit &&
+        typeof appState.goalWeight === 'number' &&
+        Number.isFinite(appState.goalWeight) &&
+        appState.goalWeight > 0
+    ) {
+        appState.goalWeight = Math.round(weightToUnit(appState.goalWeight, prevUnit, unit) * 10) / 10;
+    }
+    Object.assign(p, readSettingsProfile());
 
     const waterToggleEl = domEl('settings-show-water');
     appState.settings = {
@@ -2490,6 +2437,7 @@ function calculateTDEETargets(): void {
     setField('settings-target-sugar', appState.targets.sugarMax);
     setField('settings-target-satfat', appState.targets.saturatedFatMax);
     updateSettingsProfileSummary();
+    refreshDailyTargetsPreview(true);
     updateSettingsGoalHint(goal);
 
     const delta: number = r.calories - r.tdee;
@@ -2507,7 +2455,8 @@ function calculateTDEETargets(): void {
 // First-Run Setup Onboarding (`#modal-welcome`)
 // ============================================================================
 
-let welcomeUnits: 'metric' | 'us' = 'metric';
+let welcomeStep: 'details' | 'goals' = 'details';
+let welcomeCheckDetails = false;
 let welcomeHeightUnit: 'cm' | 'ft' = 'cm';
 let welcomeWeightUnit: WeightUnit = 'kg';
 
@@ -2532,21 +2481,6 @@ function setWelcomeFieldVal(id: string, val: string | number): void {
     if (node) node.value = val;
 }
 
-function syncWelcomeUnitSeg(): void {
-    const segVal: string =
-        welcomeHeightUnit === 'cm' && welcomeWeightUnit === 'kg'
-            ? 'metric'
-            : welcomeHeightUnit === 'ft' && welcomeWeightUnit === 'lbs'
-              ? 'us'
-              : '';
-    if (segVal === 'metric' || segVal === 'us') welcomeUnits = segVal;
-    setSegActive('welcome-unit-seg', segVal);
-    const seg = domEl('welcome-unit-seg');
-    if (seg && typeof syncLiquidGlassSeg === 'function') {
-        syncLiquidGlassSeg(seg, true);
-    }
-}
-
 function setWelcomeHeightUnit(
     nextUnit: string,
     { convertExisting = true, skipRender = false }: { convertExisting?: boolean; skipRender?: boolean } = {}
@@ -2555,14 +2489,19 @@ function setWelcomeHeightUnit(
     if (convertExisting && nextH !== welcomeHeightUnit) {
         if (nextH === 'ft') {
             const cm = readWelcomeNum('welcome-height-cm');
-            if (cm !== null) {
+            if (cm === null) {
+                setWelcomeFieldVal('welcome-height-ft', '');
+                setWelcomeFieldVal('welcome-height-in', '');
+            } else {
                 const totalIn = Math.round(cm / 2.54);
                 setWelcomeFieldVal('welcome-height-ft', Math.floor(totalIn / 12));
                 setWelcomeFieldVal('welcome-height-in', totalIn % 12);
             }
         } else {
             const ft = readWelcomeNum('welcome-height-ft');
-            if (ft !== null) {
+            if (ft === null) {
+                setWelcomeFieldVal('welcome-height-cm', '');
+            } else {
                 const inches = parseFloat(String(domEl('welcome-height-in')?.value ?? '0')) || 0;
                 setWelcomeFieldVal('welcome-height-cm', Math.round((ft * 12 + inches) * 2.54));
             }
@@ -2574,7 +2513,7 @@ function setWelcomeHeightUnit(
     if (metricEl) metricEl.classList.toggle('hidden', nextH !== 'cm');
     if (usEl) usEl.classList.toggle('hidden', nextH !== 'ft');
     if (typeof syncUnitPill === 'function') syncUnitPill('welcome-height-unit-pill', nextH);
-    syncWelcomeUnitSeg();
+    domEl('welcome-height-label').htmlFor = nextH === 'ft' ? 'welcome-height-ft' : 'welcome-height-cm';
     if (!skipRender) renderWelcomePreview();
 }
 
@@ -2586,12 +2525,12 @@ function setWelcomeWeightUnit(
     if (convertExisting && nextW !== welcomeWeightUnit) {
         if (nextW === 'lbs') {
             const kg = readWelcomeNum('welcome-weight-kg');
-            if (kg !== null) setWelcomeFieldVal('welcome-weight-lb', Math.round(kg * LB_PER_KG * 10) / 10);
+            setWelcomeFieldVal('welcome-weight-lb', kg === null ? '' : Math.round(kg * LB_PER_KG * 10) / 10);
             const gw = readWelcomeNum('welcome-goal-weight');
             if (gw !== null) setWelcomeFieldVal('welcome-goal-weight', Math.round(gw * LB_PER_KG * 10) / 10);
         } else {
             const lb = readWelcomeNum('welcome-weight-lb');
-            if (lb !== null) setWelcomeFieldVal('welcome-weight-kg', Math.round((lb / LB_PER_KG) * 10) / 10);
+            setWelcomeFieldVal('welcome-weight-kg', lb === null ? '' : Math.round((lb / LB_PER_KG) * 10) / 10);
             const gw = readWelcomeNum('welcome-goal-weight');
             if (gw !== null) setWelcomeFieldVal('welcome-goal-weight', Math.round((gw / LB_PER_KG) * 10) / 10);
         }
@@ -2602,9 +2541,12 @@ function setWelcomeWeightUnit(
     const gwUnitEl = domEl('welcome-goal-weight-unit');
     if (kgWrap) kgWrap.classList.toggle('hidden', nextW !== 'kg');
     if (lbWrap) lbWrap.classList.toggle('hidden', nextW !== 'lbs');
-    if (gwUnitEl) gwUnitEl.innerText = nextW === 'kg' ? 'kg' : 'lb';
+    if (gwUnitEl) {
+        gwUnitEl.innerText = nextW === 'kg' ? 'kg' : 'lb';
+        gwUnitEl.setAttribute('aria-label', nextW === 'kg' ? 'Kilograms, switch to pounds' : 'Pounds, switch to kilograms');
+    }
     if (typeof syncUnitPill === 'function') syncUnitPill('welcome-weight-unit-pill', nextW);
-    syncWelcomeUnitSeg();
+    domEl('welcome-weight-label').htmlFor = nextW === 'lbs' ? 'welcome-weight-lb' : 'welcome-weight-kg';
     if (!skipRender) renderWelcomePreview();
 }
 
@@ -2619,7 +2561,6 @@ function setWelcomeUnits(
     const nextUnits: 'metric' | 'us' = units === 'us' ? 'us' : 'metric';
     setWelcomeHeightUnit(nextUnits === 'us' ? 'ft' : 'cm', { convertExisting, skipRender: true });
     setWelcomeWeightUnit(nextUnits === 'us' ? 'lbs' : 'kg', { convertExisting, skipRender: true });
-    welcomeUnits = nextUnits;
     renderWelcomePreview();
 }
 
@@ -2655,7 +2596,8 @@ function openWelcome({ autoFocus = true }: { autoFocus?: boolean } = {}): void {
               : 'cm';
     setWelcomeHeightUnit(initHeightUnit, { convertExisting: false, skipRender: true });
     setWelcomeWeightUnit(initWeightUnit, { convertExisting: false, skipRender: true });
-    renderWelcomePreview();
+    welcomeCheckDetails = false;
+    showWelcomeStep('details', false);
     showOverlay('modal-welcome', { focus: autoFocus });
 }
 
@@ -2663,55 +2605,90 @@ function closeWelcome(): void {
     hideOverlay('modal-welcome');
 }
 
-function readWelcome(): WelcomeProfileAnswers | null {
+function showWelcomeStep(step: 'details' | 'goals', focus = true): void {
+    welcomeStep = step;
+    const goals = step === 'goals';
+    for (const id of ['details', 'skip', 'next']) domEl('welcome-' + id).classList.toggle('hidden', goals);
+    for (const id of ['goals', 'back', 'apply']) domEl('welcome-' + id).classList.toggle('hidden', !goals);
+    domEl('welcome-step-details').setAttribute('aria-current', goals ? 'false' : 'step');
+    domEl('welcome-step-goals').setAttribute('aria-current', goals ? 'step' : 'false');
+    domEl('modal-welcome').classList.toggle('is-goals', goals);
+    const heading = domEl('welcome-title');
+    heading.innerText = goals ? 'Your daily targets' : 'Your details';
+    domEl('welcome-intro').innerText = goals
+        ? '0% means maintaining your weight.'
+        : 'MacroFlow uses these details to estimate your daily calorie and nutrient targets.';
+    renderWelcomePreview();
+    domEl('welcome-scroll').scrollTop = 0;
+    if (focus) heading.focus({ preventScroll: true });
+}
+
+function submitWelcomeStep(): void {
+    if (welcomeStep === 'goals') {
+        applyWelcome();
+        return;
+    }
+    welcomeCheckDetails = true;
+    const issues: WelcomeIssue[] = [];
+    renderWelcomePreview(issues);
+    const invalid = issues[0];
+    if (invalid) {
+        domEl('welcome-' + invalid.input).focus();
+        return;
+    }
+    showWelcomeStep('goals');
+}
+
+interface WelcomeIssue {
+    field: 'age' | 'height' | 'weight' | 'goal';
+    input: string;
+    message: string;
+}
+
+function readWelcome(issues: WelcomeIssue[] = [], includeGoal = true): WelcomeProfileAnswers | null {
     const num = (id: string): number | null => {
-        const v: number = parseFloat(String(domEl(id)?.value ?? ''));
+        const v = parseFloat(String(domEl(id)?.value ?? ''));
         return Number.isFinite(v) ? v : null;
     };
+    const age = num('welcome-age');
+    if (age === null || !Number.isInteger(age) || age < 13 || age > 100) {
+        issues.push({ field: 'age', input: 'age', message: 'Use 13–100 years.' });
+    }
 
-    const age: number | null = num('welcome-age');
     let heightCm: number | null;
-    let weightLbs: number | null;
-    let weightValid = false;
-
     if (welcomeHeightUnit === 'cm') {
         heightCm = num('welcome-height-cm');
+        if (heightCm === null || heightCm < 120 || heightCm > 230) {
+            issues.push({ field: 'height', input: 'height-cm', message: 'Enter a height from 120 to 230 cm.' });
+        }
     } else {
-        const ft: number | null = num('welcome-height-ft');
-        const rawInStr: string = String(domEl('welcome-height-in')?.value ?? '').trim();
-        const inches: number | null = rawInStr === '' ? 0 : num('welcome-height-in');
-        if (inches === null || inches < 0 || inches >= 12) return null;
-        heightCm = ft !== null && ft > 0 ? (ft * 12 + inches) * 2.54 : null;
+        const ft = num('welcome-height-ft');
+        const inches = num('welcome-height-in') ?? 0;
+        heightCm = ft === null ? null : (ft * 12 + inches) * 2.54;
+        if (inches < 0 || inches >= 12 || domEl('welcome-height-in')?.validity?.badInput) {
+            issues.push({ field: 'height', input: 'height-in', message: 'Enter inches from 0 to 11.' });
+        } else if (heightCm === null || !Number.isInteger(ft) || heightCm < 120 || heightCm > 230) {
+            issues.push({ field: 'height', input: 'height-ft', message: 'Enter a height from 4 ft to 7 ft 6 in.' });
+        }
     }
 
-    if (welcomeWeightUnit === 'kg') {
-        const kg: number | null = num('welcome-weight-kg');
-        weightValid = kg !== null && kg >= 27 && kg <= 320;
-        weightLbs = weightValid && kg !== null ? kg * LB_PER_KG : null;
-    } else {
-        weightLbs = num('welcome-weight-lb');
-        weightValid = weightLbs !== null && weightLbs >= 60 && weightLbs <= 700;
+    const metric = welcomeWeightUnit === 'kg';
+    const weightInput = metric ? 'weight-kg' : 'weight-lb';
+    const weight = num('welcome-' + weightInput);
+    const goal = includeGoal ? num('welcome-goal-weight') : null;
+    const min = metric ? 27 : 60;
+    const max = metric ? 320 : 700;
+    const range = `${min} to ${max} ${metric ? 'kg' : 'lb'}`;
+    if (weight === null || weight < min || weight > max) {
+        issues.push({ field: 'weight', input: weightInput, message: `Enter a weight from ${range}.` });
     }
-
-    if (
-        age === null ||
-        !(age >= 13 && age <= 100) ||
-        heightCm === null ||
-        !(heightCm >= 120 && heightCm <= 230) ||
-        weightLbs === null ||
-        !weightValid
-    ) {
-        return null;
+    if (includeGoal && (domEl('welcome-goal-weight')?.validity?.badInput || (goal !== null && (goal < min || goal > max)))) {
+        issues.push({ field: 'goal', input: 'goal-weight', message: `Enter ${range} or leave this blank.` });
     }
+    if (issues.length || age === null || heightCm === null || weight === null) return null;
 
-    const rawGoalW: number | null = num('welcome-goal-weight');
-    const goalWeight: number | null =
-        rawGoalW !== null &&
-        ((welcomeWeightUnit === 'kg' && rawGoalW >= 27 && rawGoalW <= 320) ||
-            (welcomeWeightUnit === 'lbs' && rawGoalW >= 60 && rawGoalW <= 700))
-            ? Math.round(rawGoalW * 10) / 10
-            : null;
-
+    const weightLbs = metric ? weight * LB_PER_KG : weight;
+    const goalWeight = goal === null ? null : Math.round(goal * 10) / 10;
     const totalIn: number = Math.round(heightCm / 2.54);
     const sex: Sex = domEl('welcome-sex')?.value === 'male' ? 'male' : 'female';
     const rawDiet: unknown = domEl('welcome-diet-style')?.value;
@@ -2739,8 +2716,10 @@ function fillWelcomeDefaults(): void {
     if (welcomeHeightUnit === 'ft') {
         const ftEl: any = domEl('welcome-height-ft');
         const inEl: any = domEl('welcome-height-in');
-        if (ftEl && !String(ftEl.value || '').trim()) ftEl.value = '5';
-        if (inEl && !String(inEl.value || '').trim()) inEl.value = '9';
+        if (ftEl && !String(ftEl.value || '').trim()) {
+            ftEl.value = '5';
+            if (inEl && !String(inEl.value || '').trim()) inEl.value = '9';
+        }
     } else {
         const cmEl: any = domEl('welcome-height-cm');
         if (cmEl && !String(cmEl.value || '').trim()) cmEl.value = '175';
@@ -2755,35 +2734,48 @@ function fillWelcomeDefaults(): void {
     renderWelcomePreview();
 }
 
-function renderWelcomePreview(): TargetCalculationOutput | null {
+function renderWelcomePreview(issues: WelcomeIssue[] = []): TargetCalculationOutput | null {
     const box = domEl('welcome-result');
-    const applyBtn = domEl('welcome-apply');
-    const answers: WelcomeProfileAnswers | null = readWelcome();
-    if (applyBtn) applyBtn.disabled = !answers;
+    const goals = welcomeStep === 'goals';
+    const answers = readWelcome(issues, goals);
+    domEl('welcome-apply').disabled = !answers;
+    const visible = issues.filter(issue => issue.field === 'goal' ? goals : welcomeCheckDetails);
+    for (const field of ['age', 'height', 'weight', 'goal']) {
+        const error = domEl(`welcome-${field}-error`);
+        const message = visible.find(issue => issue.field === field)?.message || '';
+        if (error.textContent !== message) error.textContent = message;
+    }
+    for (const id of ['age', 'height-cm', 'height-ft', 'height-in', 'weight-kg', 'weight-lb', 'goal-weight']) {
+        domEl('welcome-' + id).setAttribute('aria-invalid', String(visible.some(issue => issue.input === id)));
+    }
     if (!answers) {
-        if (box) {
-            const hSample: string = welcomeHeightUnit === 'ft' ? "5'9\"" : '175 cm';
-            const wSample: string = welcomeWeightUnit === 'lbs' ? '165 lb' : '75 kg';
-            const sampleLabel: string = `30y · ${hSample} · ${wSample}`;
-            box.innerHTML = `<div class="welcome-empty-row">
-                <p class="small muted">Enter your age, height and weight to see your personalized daily targets.</p>
-                <button type="button" id="welcome-starter-btn" class="chip welcome-starter-btn" onclick="fillWelcomeDefaults()">${svgIcon('bolt')}<span>Fill starter (${sampleLabel})</span></button>
-            </div>`;
+        if (goals) {
+            box.innerHTML = issues.some(issue => issue.field !== 'goal')
+                ? '<p class="welcome-error">Go back to check your measurements.</p>' : '';
+        } else {
+            const height = welcomeHeightUnit === 'ft' ? "5'9\"" : '175 cm';
+            const weight = welcomeWeightUnit === 'lbs' ? '165 lb' : '75 kg';
+            box.innerHTML = `<button type="button" id="welcome-starter-btn" onclick="fillWelcomeDefaults()">${svgIcon('bolt')}Fill blanks with example values<span class="sr-only"> (30y · ${height} · ${weight})</span></button>`;
         }
         return null;
     }
-    const r: TargetCalculationOutput = computeTargets(answers);
-    if (box) {
-        box.innerHTML = `<p class="small muted">Daily target · maintenance ≈ ${r.tdee.toLocaleString('en-US')} kcal</p>
-        <p class="big">${r.calories.toLocaleString('en-US')} kcal</p>
-        <p class="macros"><span>Protein <b>${r.protein} g</b></span><span>Carbs <b>${r.carbs} g</b></span><span>Fat <b>${r.fats} g</b></span>${r.fiber ? `<span>Fiber <b>${r.fiber} g</b></span>` : ''}</p>`;
-    }
+    const r = computeTargets(answers);
+    const kcal = r.calories.toLocaleString('en-US');
+    box.innerHTML = goals
+        ? `<div class="welcome-estimate">
+            <div><b>${kcal} kcal</b><span>Maintenance ≈ ${r.tdee.toLocaleString('en-US')} kcal</span></div>
+            <dl><div><dt>Protein</dt><dd>${r.protein} g</dd></div><div><dt>Carbs</dt><dd>${r.carbs} g</dd></div><div><dt>Fat</dt><dd>${r.fats} g</dd></div>${r.fiber ? `<div><dt>Fiber</dt><dd>${r.fiber} g</dd></div>` : ''}</dl>
+        </div>`
+        : `<p class="welcome-baseline">${svgIcon('circle-check')}Initial estimate · ${kcal} kcal/day</p>`;
     return r;
 }
 
 function applyWelcome(): void {
     const answers: WelcomeProfileAnswers | null = readWelcome();
-    if (!answers) return;
+    if (!answers) {
+        renderWelcomePreview();
+        return;
+    }
     const r: TargetCalculationOutput = computeTargets(answers);
 
     appState.targets.calories = r.calories;
@@ -2840,9 +2832,7 @@ function applyWelcome(): void {
     saveStateToLocalStorage();
     closeWelcome();
     renderAll();
-    showToast(
-        `Targets set: ${r.calories.toLocaleString('en-US')} kcal · P ${r.protein} g · C ${r.carbs} g · F ${r.fats} g`
-    );
+    showToast('Daily targets saved. Add a food to start your diary.');
 }
 
 function skipWelcome(): void {
@@ -3174,7 +3164,7 @@ function initSwipeNavigation(): void {
 }
 
 const OVERLAY_CLOSERS: Readonly<Record<string, () => void>> = {
-    'modal-food-search': () => closeFoodSearchModal(),
+    'modal-food-search': () => backFromFoodSearch(),
     'modal-food-review': () => closeFoodReview(),
     'modal-ai-results': () => closeAiResults(),
     'modal-describe-meal': () => closeDescribeModal(),
@@ -3189,7 +3179,7 @@ const OVERLAY_CLOSERS: Readonly<Record<string, () => void>> = {
     'modal-health-import': () => closeHealthImport(),
     'modal-health-sync': () => closeHealthSync(),
     'modal-log': () => closeLogSheet(),
-    'modal-welcome': () => closeWelcome(),
+    'modal-welcome': () => welcomeStep === 'goals' ? showWelcomeStep('details') : closeWelcome(),
     'modal-omnibox': () => closeOmniboxModal(),
     'modal-recipe-builder': () => closeRecipeBuilderModal(),
     'modal-recurring': () => closeRecurringModal(),
@@ -3280,10 +3270,8 @@ function applyInitialUI(): void {
         weightDateInput.value = appState.currentDate;
     }
 
-    for (const r of [14, 30, 90]) {
-        const btn = domEl(`range-btn-${r}`);
-        if (btn) btn.classList.toggle('is-active', r === (appState.progressRange || 30));
-    }
+    const progressRange = byId<HTMLSelectElement>('progress-range-seg');
+    if (progressRange) progressRange.value = String(appState.progressRange || 30);
 
     const multiAddInput = domEl('enable-multi-add');
     if (multiAddInput) multiAddInput.checked = Boolean(appState.multiAddEnabled);

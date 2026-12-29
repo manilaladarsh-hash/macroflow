@@ -5,8 +5,8 @@
 // ----------------------------------------------------------------------------
 // • 21 badges computed from the diary (retroactive). The first pass after an
 //   update records already-earned badges silently; later unlocks celebrate.
-// • Celebrations use a lightweight pop-up (#game-pop) that sits outside the
-//   overlay stack so it never fights the focus trap of an open sheet.
+// • A small badge notice waits for any sheets to close. It never takes
+//   focus or replaces the Undo action for the meal that earned the badge.
 // All side effects (pop-ups, toasts, badge checks) are deferred with
 // setTimeout so rendering stays cheap and the test harness stays quiet.
 // ============================================================================
@@ -36,7 +36,7 @@ interface BadgeDef {
     name: string;
     /** What you have to do (shown while locked). */
     how: string;
-    /** Cheeky line shown once unlocked. */
+    /** Short description of the milestone once earned. */
     quip: string;
     icon: string;
     cat: BadgeCategory;
@@ -58,30 +58,30 @@ const BADGE_CATEGORIES: ReadonlyArray<{ id: BadgeCategory; label: string }> = [
 
 const BADGE_DEFS: readonly BadgeDef[] = [
     // Streaks
-    { id: 'streak_3', name: 'On a Roll', how: 'Log food 3 days in a row.', quip: 'Three days straight. Habits are forming. Science!', icon: 'fire', cat: 'streak', stat: 'bestStreak', goal: 3 },
-    { id: 'streak_7', name: 'Week Warrior', how: 'Keep a 7-day logging streak.', quip: 'A full week. Your diary is starting to trust you.', icon: 'fire-flame-curved', cat: 'streak', stat: 'bestStreak', goal: 7 },
-    { id: 'streak_14', name: 'Fortnight Fury', how: 'Keep a 14-day logging streak.', quip: 'Two weeks of logging. Absolutely unstoppable.', icon: 'bolt', cat: 'streak', stat: 'bestStreak', goal: 14 },
-    { id: 'streak_30', name: 'Monthly Machine', how: 'Keep a 30-day logging streak.', quip: 'Thirty days. This is officially a lifestyle now.', icon: 'calendar-check', cat: 'streak', stat: 'bestStreak', goal: 30 },
-    { id: 'streak_100', name: 'Centurion', how: 'Keep a 100-day logging streak.', quip: 'One hundred days. Legends are made of this.', icon: 'trophy', cat: 'streak', stat: 'bestStreak', goal: 100 },
+    { id: 'streak_3', name: 'Three days', how: 'Log food 3 days in a row.', quip: 'You logged food three days in a row.', icon: 'fire', cat: 'streak', stat: 'bestStreak', goal: 3 },
+    { id: 'streak_7', name: 'Week Warrior', how: 'Keep a 7-day logging streak.', quip: 'You logged food every day for a week.', icon: 'fire-flame-curved', cat: 'streak', stat: 'bestStreak', goal: 7 },
+    { id: 'streak_14', name: 'Two weeks', how: 'Keep a 14-day logging streak.', quip: 'You logged food every day for two weeks.', icon: 'bolt', cat: 'streak', stat: 'bestStreak', goal: 14 },
+    { id: 'streak_30', name: '30 days', how: 'Keep a 30-day logging streak.', quip: 'You logged food for 30 days in a row.', icon: 'calendar-check', cat: 'streak', stat: 'bestStreak', goal: 30 },
+    { id: 'streak_100', name: '100 days', how: 'Keep a 100-day logging streak.', quip: 'You logged food for 100 days in a row.', icon: 'trophy', cat: 'streak', stat: 'bestStreak', goal: 100 },
     // Logging
-    { id: 'first_bite', name: 'First Bite', how: 'Log your very first food.', quip: 'Everybody starts somewhere. You started with food. Good choice.', icon: 'utensils', cat: 'logging', stat: 'totalFoods', goal: 1 },
-    { id: 'full_house', name: 'Full House', how: 'Log breakfast, lunch and dinner on the same day.', quip: 'Breakfast, lunch and dinner. The holy trinity.', icon: 'bowl-food', cat: 'logging', stat: 'fullHouseDays', goal: 1 },
-    { id: 'quest_5', name: 'Square Meals', how: 'Log 3 or more meals on 5 days.', quip: 'Five well-fed days. Your diary is thriving.', icon: 'flag-checkered', cat: 'logging', stat: 'threeMealDays', goal: 5 },
-    { id: 'early_bird', name: 'Early Bird', how: 'Log breakfast before 9 AM.', quip: 'Logged before 9 AM. The worm never stood a chance.', icon: 'sun', cat: 'logging', stat: 'earlyBirdDays', goal: 1 },
-    { id: 'foods_50', name: 'Half Century', how: 'Log 50 foods.', quip: 'Fifty foods logged. Your thumbs deserve a protein shake.', icon: 'list-check', cat: 'logging', stat: 'totalFoods', goal: 50 },
-    { id: 'foods_250', name: 'Snack Historian', how: 'Log 250 foods.', quip: '250 foods. Future historians will study this diary.', icon: 'book-open', cat: 'logging', stat: 'totalFoods', goal: 250 },
+    { id: 'first_bite', name: 'First Bite', how: 'Log your very first food.', quip: 'Your first food is in your diary.', icon: 'utensils', cat: 'logging', stat: 'totalFoods', goal: 1 },
+    { id: 'full_house', name: 'Three meals', how: 'Log breakfast, lunch and dinner on the same day.', quip: 'You logged breakfast, lunch and dinner on the same day.', icon: 'bowl-food', cat: 'logging', stat: 'fullHouseDays', goal: 1 },
+    { id: 'quest_5', name: 'Square Meals', how: 'Log 3 or more meals on 5 days.', quip: 'You logged at least three meals on five days.', icon: 'flag-checkered', cat: 'logging', stat: 'threeMealDays', goal: 5 },
+    { id: 'early_bird', name: 'Early breakfast', how: 'Log breakfast before 9 AM.', quip: 'You logged breakfast before 9 AM.', icon: 'sun', cat: 'logging', stat: 'earlyBirdDays', goal: 1 },
+    { id: 'foods_50', name: '50 entries', how: 'Log 50 foods.', quip: 'You added 50 foods to your diary.', icon: 'list-check', cat: 'logging', stat: 'totalFoods', goal: 50 },
+    { id: 'foods_250', name: '250 entries', how: 'Log 250 foods.', quip: 'You added 250 foods to your diary.', icon: 'book-open', cat: 'logging', stat: 'totalFoods', goal: 250 },
     // Goals
-    { id: 'protein_1', name: 'Protein Pro', how: 'Hit your protein goal for a day.', quip: 'Protein goal smashed. Your muscles say thanks.', icon: 'drumstick-bite', cat: 'goals', stat: 'proteinDays', goal: 1 },
-    { id: 'protein_5', name: 'Gains Train', how: 'Hit your protein goal 5 days in a row.', quip: 'Five protein days in a row. Choo choo!', icon: 'dumbbell', cat: 'goals', stat: 'proteinRun', goal: 5 },
-    { id: 'bullseye_1', name: 'Bullseye', how: 'Finish a day within 10% of your calorie goal.', quip: 'Right on target. Robin Hood would be proud.', icon: 'bullseye', cat: 'goals', stat: 'bullseyeDays', goal: 1 },
-    { id: 'bullseye_7', name: 'Sharpshooter', how: 'Finish 7 days within 10% of your calorie goal.', quip: 'Seven bullseyes. Precision is your middle name.', icon: 'crosshairs', cat: 'goals', stat: 'bullseyeDays', goal: 7 },
-    { id: 'fiber_3', name: 'Fiber Fan', how: 'Hit your fiber goal on 3 days.', quip: 'Fiber goal, three times. Your gut is throwing a party.', icon: 'leaf', cat: 'goals', stat: 'fiberDays', goal: 3 },
-    { id: 'hydrated_7', name: 'Hydro Homie', how: 'Hit your water goal on 7 days.', quip: 'Seven hydrated days. Basically a houseplant that thrives.', icon: 'droplet', cat: 'goals', stat: 'waterDays', goal: 7 },
+    { id: 'protein_1', name: 'Protein goal', how: 'Hit your protein goal for a day.', quip: 'You reached your daily protein goal.', icon: 'drumstick-bite', cat: 'goals', stat: 'proteinDays', goal: 1 },
+    { id: 'protein_5', name: 'Protein streak', how: 'Hit your protein goal 5 days in a row.', quip: 'You met your protein goal five days in a row.', icon: 'dumbbell', cat: 'goals', stat: 'proteinRun', goal: 5 },
+    { id: 'bullseye_1', name: 'On target', how: 'Finish a day within 10% of your calorie goal.', quip: 'You finished a day within 10% of your calorie goal.', icon: 'bullseye', cat: 'goals', stat: 'bullseyeDays', goal: 1 },
+    { id: 'bullseye_7', name: 'Seven days on target', how: 'Finish 7 days within 10% of your calorie goal.', quip: 'You finished seven days within 10% of your calorie goal.', icon: 'crosshairs', cat: 'goals', stat: 'bullseyeDays', goal: 7 },
+    { id: 'fiber_3', name: 'Fiber goal', how: 'Hit your fiber goal on 3 days.', quip: 'You met your fiber goal on three days.', icon: 'leaf', cat: 'goals', stat: 'fiberDays', goal: 3 },
+    { id: 'hydrated_7', name: 'Water goal', how: 'Hit your water goal on 7 days.', quip: 'You met your water goal on seven days.', icon: 'droplet', cat: 'goals', stat: 'waterDays', goal: 7 },
     // Explorer
-    { id: 'variety_25', name: 'Taste Explorer', how: 'Log 25 different foods.', quip: '25 different foods. Variety is the spice of life.', icon: 'apple-whole', cat: 'explorer', stat: 'distinctFoods', goal: 25 },
-    { id: 'scanner', name: 'Barcode Bandit', how: 'Scan a barcode and log it.', quip: 'Beep! Scanning is the fastest way to log. Sneaky.', icon: 'barcode', cat: 'explorer', stat: 'scans', goal: 1 },
-    { id: 'chef', name: "Chef's Kiss", how: 'Save a meal or recipe.', quip: 'Saved meal unlocked. One tap logging, chef.', icon: 'pot-food', cat: 'explorer', stat: 'savedMeals', goal: 1 },
-    { id: 'weigh_in', name: 'Scale Brave', how: 'Log 5 weigh-ins.', quip: 'Five weigh-ins. Data over drama.', icon: 'weight-scale', cat: 'explorer', stat: 'weighIns', goal: 5 }
+    { id: 'variety_25', name: 'Variety', how: 'Log 25 different foods.', quip: 'You logged 25 different foods.', icon: 'apple-whole', cat: 'explorer', stat: 'distinctFoods', goal: 25 },
+    { id: 'scanner', name: 'First scan', how: 'Scan a barcode and log it.', quip: 'You logged a food by scanning its barcode.', icon: 'barcode', cat: 'explorer', stat: 'scans', goal: 1 },
+    { id: 'chef', name: 'First save', how: 'Save a meal or recipe.', quip: 'You saved a meal or recipe to use again.', icon: 'pot-food', cat: 'explorer', stat: 'savedMeals', goal: 1 },
+    { id: 'weigh_in', name: 'Five weigh-ins', how: 'Log 5 weigh-ins.', quip: 'You recorded your weight five times.', icon: 'weight-scale', cat: 'explorer', stat: 'weighIns', goal: 5 }
 ];
 
 const GAME_LOCK_SVG =
@@ -91,7 +91,6 @@ let lastGameStats: GameStats | null = null;
 let badgeCheckTimer: ReturnType<typeof setTimeout> | null = null;
 const gamePopQueue: GamePopItem[] = [];
 let gamePopShowing: GamePopItem | null = null;
-let gamePopReturnFocus: HTMLElement | null = null;
 let selectedBadgeId: string = '';
 
 function scheduleGameTask(fn: () => void, ms: number): void {
@@ -247,8 +246,9 @@ function checkBadges(): string[] {
         if (fresh.length > 0) {
             const n: number = fresh.length;
             scheduleGameTask((): void => {
-                showToast(`You've already earned ${n} ${n === 1 ? 'badge' : 'badges'}!`, false, {
-                    label: 'See',
+                if (overlayStack.length || byId('toast-container')?.children.length) return;
+                showToast(`You’ve earned ${n} ${n === 1 ? 'badge' : 'badges'}`, false, {
+                    label: 'View',
                     onClick: (): void => openBadgesSheet()
                 });
             }, 1400);
@@ -279,39 +279,7 @@ function scheduleBadgeCheck(): void {
 // Celebrations
 // ---------------------------------------------------------------------------
 
-function gamePrefersReducedMotion(): boolean {
-    return (
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        Boolean(window.matchMedia('(prefers-reduced-motion: reduce)')?.matches)
-    );
-}
-
-function gameConfetti(count: number = 110): void {
-    if (typeof document === 'undefined' || !document.body || gamePrefersReducedMotion()) return;
-    const box: HTMLDivElement = document.createElement('div');
-    box.className = 'game-confetti';
-    document.body.appendChild(box);
-    const colors: readonly string[] = ['#58CC02', '#1CB0F6', '#FFC800', '#FF9600', '#FF4B4B', '#CE82FF'];
-    for (let i = 0; i < count; i++) {
-        const p: HTMLDivElement = document.createElement('div');
-        p.className = 'confetti-particle';
-        const w: number = Math.random() * 7 + 6;
-        p.style.left = `${Math.random() * 100}vw`;
-        p.style.top = '-6vh';
-        p.style.width = `${w}px`;
-        p.style.height = `${Math.random() > 0.5 ? w : w * 0.45}px`;
-        p.style.backgroundColor = colors[i % colors.length];
-        p.style.borderRadius = Math.random() > 0.6 ? '50%' : '2px';
-        p.style.animation = `confetti-fall ${Math.random() * 1.4 + 1.8}s cubic-bezier(.2,.6,.4,1) ${Math.random() * 0.7}s forwards`;
-        box.appendChild(p);
-    }
-    scheduleGameTask((): void => {
-        if (typeof box.remove === 'function') box.remove();
-    }, 4200);
-}
-
-function gameMedalHtml(def: BadgeDef, size: 'sm' | 'md' | 'lg', locked: boolean = false): string {
+function gameMedalHtml(def: BadgeDef, size: 'sm' | 'md', locked: boolean = false): string {
     return `<span class="gx-medal gx-${size} gx-cat-${def.cat}${locked ? ' is-locked' : ''}" aria-hidden="true">${svgIcon(def.icon)}${locked ? `<span class="gx-lock">${GAME_LOCK_SVG}</span>` : ''}</span>`;
 }
 
@@ -324,11 +292,16 @@ function enqueueGamePop(item: GamePopItem): void {
     } else {
         gamePopQueue.push(item);
     }
-    if (!gamePopShowing) scheduleGameTask((): void => void showNextGamePop(), 650);
+    scheduleBadgeNotice();
+}
+
+function scheduleBadgeNotice(): void {
+    if (!gamePopQueue.length || gamePopShowing || overlayStack.length) return;
+    scheduleGameTask((): void => void showNextGamePop(), 650);
 }
 
 function showNextGamePop(): boolean {
-    if (gamePopShowing || typeof document === 'undefined') return false;
+    if (gamePopShowing || overlayStack.length || typeof document === 'undefined') return false;
     const item: GamePopItem | undefined = gamePopQueue.shift();
     if (!item) return false;
     const pop: HTMLElement | null = byId('game-pop');
@@ -340,8 +313,6 @@ function showNextGamePop(): boolean {
     const titleEl = domEl('game-pop-title');
     const descEl = domEl('game-pop-desc');
     const metaEl = domEl('game-pop-meta');
-    const okEl = domEl('game-pop-ok');
-    const moreEl: HTMLElement | null = byId('game-pop-more');
     const total: number = BADGE_DEFS.length;
     const have: number = unlockedBadgeCount();
 
@@ -349,17 +320,12 @@ function showNextGamePop(): boolean {
     if (pop.dataset) pop.dataset.kind = 'badge';
     if (defs.length === 1) {
         const d: BadgeDef = defs[0];
-        if (medalEl) medalEl.innerHTML = gameMedalHtml(d, 'lg');
+        if (medalEl) medalEl.innerHTML = gameMedalHtml(d, 'sm');
         if (kickerEl) kickerEl.innerText = 'Badge unlocked!';
         if (titleEl) titleEl.innerText = d.name;
         if (descEl) descEl.innerText = d.quip;
     } else {
-        if (medalEl) {
-            medalEl.innerHTML = `<span class="gx-medal-row">${defs
-                .slice(0, 4)
-                .map((d: BadgeDef): string => gameMedalHtml(d, 'md'))
-                .join('')}</span>`;
-        }
+        if (medalEl) medalEl.innerHTML = svgIcon('trophy');
         if (kickerEl) kickerEl.innerText = 'Badges unlocked!';
         if (titleEl) titleEl.innerText = `${defs.length} new badges`;
         if (descEl) {
@@ -369,50 +335,26 @@ function showNextGamePop(): boolean {
         }
     }
     if (metaEl) metaEl.innerHTML = `${svgIcon('trophy')}<span>${have} of ${total} collected</span>`;
-    if (okEl) okEl.innerText = 'Nice!';
-    if (moreEl) moreEl.classList.remove('hidden');
-
-    const docWithActive = document as Document & { activeElement?: Element | null };
-    gamePopReturnFocus = (docWithActive.activeElement as HTMLElement | null) || null;
     pop.classList.remove('hidden');
-    pop.classList.remove('is-in');
-    scheduleGameTask((): void => pop.classList.add('is-in'), 16);
-    gameConfetti(100);
-    if (typeof triggerHaptic === 'function') triggerHaptic('medium');
-    // Focus the card (not the button) so screen readers announce it without a focus ring flash
-    const cardEl: HTMLElement | null = typeof pop.querySelector === 'function' ? (pop.querySelector('.game-pop-card') as HTMLElement | null) : null;
-    if (cardEl && typeof cardEl.focus === 'function') {
-        try {
-            cardEl.focus({ preventScroll: true });
-        } catch (_e) {
-            cardEl.focus();
+    if (typeof triggerHaptic === 'function') triggerHaptic('light');
+    // Keep the notice in place while someone is using its keyboard controls.
+    const expire = (): void => {
+        if (gamePopShowing !== item) return;
+        if (pop.contains?.(document.activeElement)) {
+            pop.addEventListener('focusout', () => scheduleGameTask(expire, 0), { once: true });
+            return;
         }
-    }
+        dismissGamePop();
+    };
+    scheduleGameTask(expire, 5000);
     return true;
 }
 
 function dismissGamePop(openBadges: boolean = false): void {
-    const pop: HTMLElement | null = byId('game-pop');
-    if (pop) {
-        pop.classList.add('hidden');
-        pop.classList.remove('is-in');
-    }
+    byId('game-pop')?.classList.add('hidden');
     gamePopShowing = null;
-    const back: HTMLElement | null = gamePopReturnFocus;
-    gamePopReturnFocus = null;
-    if (openBadges) {
-        gamePopQueue.length = 0; // everything new is visible in the sheet
-        openBadgesSheet();
-        return;
-    }
-    if (back && typeof back.focus === 'function') {
-        try {
-            back.focus({ preventScroll: true });
-        } catch (_e) {
-            // ignore
-        }
-    }
-    if (gamePopQueue.length > 0) scheduleGameTask((): void => void showNextGamePop(), 320);
+    if (openBadges) openBadgesSheet();
+    else scheduleBadgeNotice();
 }
 
 // ---------------------------------------------------------------------------
@@ -505,6 +447,7 @@ function selectBadge(id: string): void {
 }
 
 function openBadgesSheet(): void {
+    gamePopQueue.length = 0; // Every unlocked badge is visible here.
     lastGameStats = computeGameStats();
     selectedBadgeId = '';
     renderBadgesSheet();
@@ -517,24 +460,9 @@ function closeBadgesSheet(): void {
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', (event: KeyboardEvent): void => {
-        if (!gamePopShowing) return;
-        if (event.key === 'Escape') {
+        if (gamePopShowing && event.key === 'Escape' && !event.defaultPrevented) {
             event.preventDefault();
-            if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
             dismissGamePop();
-        } else if (event.key === 'Tab') {
-            const ok: HTMLElement | null = byId('game-pop-ok');
-            const more: HTMLElement | null = byId('game-pop-more');
-            const order: HTMLElement[] = [ok, more].filter(
-                (el): el is HTMLElement => Boolean(el) && !(el as HTMLElement).classList.contains('hidden')
-            );
-            if (order.length === 0) return;
-            event.preventDefault();
-            if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-            const docWithActive = document as Document & { activeElement?: Element | null };
-            const idx: number = order.indexOf(docWithActive.activeElement as HTMLElement);
-            const next: HTMLElement = order[(idx + (event.shiftKey ? order.length - 1 : 1)) % order.length] || order[0];
-            next.focus();
         }
     });
 }

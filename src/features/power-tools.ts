@@ -104,10 +104,10 @@ function renderDayTypeBar(): void {
             const sign: string = delta >= 0 ? '+' : '−';
             badgeEl.innerText =
                 dt === 'training'
-                    ? `${sign}${Math.abs(delta)} kcal · High-carb fuel`
+                    ? `${sign}${Math.abs(delta)} kcal · Training day`
                     : dt === 'refeed'
                       ? `${sign}${Math.abs(delta)} kcal · Maintenance refeed`
-                      : `${sign}${Math.abs(delta)} kcal · Recovery balance`;
+                      : `${sign}${Math.abs(delta)} kcal · Rest day`;
         }
     }
 }
@@ -222,6 +222,13 @@ function setNlpTargetMeal(meal: MealSlot): void {
     }
 }
 
+function renderInlineMealPicker(meal: MealSlot): string {
+    return `<div class="inline-meals" role="group" aria-label="Add to meal">${MEAL_KEYS.map(
+        (m: MealSlot): string =>
+            `<button type="button" aria-pressed="${m === meal}" onclick="setNlpTargetMeal('${m}')">${MEAL_LABELS[m]}</button>`
+    ).join('')}</div>`;
+}
+
 function renderNlpPreviewMarkup(parsed: NaturalMealParseOutput, source: 'inline' | 'omnibox'): string {
     const matchedItems: NaturalMealParsedItem[] = (parsed.items || []).filter(
         (it: NaturalMealParsedItem): boolean => Boolean(it.matched && it.food)
@@ -229,23 +236,19 @@ function renderNlpPreviewMarkup(parsed: NaturalMealParseOutput, source: 'inline'
     if (matchedItems.length === 0) return '';
 
     const meal: MealSlot = resolveNlpTargetMeal(parsed);
-    const mealButtons: string = MEAL_KEYS.map(
-        (m: MealSlot): string =>
-            `<button type="button" class="chip ${m === meal ? 'is-active' : ''}" onclick="setNlpTargetMeal('${m}')">${MEAL_LABELS[m]}</button>`
-    ).join('');
 
     const rowsHtml: string = (parsed.items || [])
         .map((it: NaturalMealParsedItem): string => {
             if (!it.matched || !it.food) {
-                return `<div class="nlp-tray-item muted"><span>No offline match for "${escapeHTML(it.clause)}"</span></div>`;
+                return `<div class="nlp-tray-item muted"><span>Couldn’t find “${escapeHTML(it.clause)}”. This item won’t be added.</span></div>`;
             }
             const f: FoodItem = it.food;
             return `<div class="nlp-tray-item">
                 <div class="min-w-0 flex-1">
                     <b>${escapeHTML(f.name)}</b>
-                    <span class="small muted"> · ${escapeHTML(it.unitLabel || `${formatAmount(f.servingSize)} ${f.servingUnit}`)}</span>
+                    <span class="nlp-portion">${escapeHTML(it.unitLabel || `${formatAmount(f.servingSize)} ${f.servingUnit}`)}</span>
                 </div>
-                <span class="small num muted">${Math.round(f.protein)}P · ${Math.round(f.carbs)}C · ${Math.round(f.fats)}F · <b style="color:var(--text)">${Math.round(f.calories)} kcal</b></span>
+                <b class="num">${Math.round(f.calories)} kcal</b>
             </div>`;
         })
         .join('');
@@ -253,15 +256,16 @@ function renderNlpPreviewMarkup(parsed: NaturalMealParseOutput, source: 'inline'
     const submitFn: string =
         source === 'omnibox' ? 'submitOmniboxNaturalMeal()' : 'submitNaturalQuickLog()';
 
+    const totals = parsed.totals;
     return `
-        <div class="nlp-tray-head">
-            <span class="tiny uppercase muted" style="letter-spacing:.06em;font-weight:600">Instant Offline Parse · ${matchedItems.length} item${matchedItems.length === 1 ? '' : 's'}</span>
-            <div class="flex items-center gap-1">${mealButtons}</div>
-        </div>
+        ${renderInlineMealPicker(meal)}
         <div class="nlp-tray-list">${rowsHtml}</div>
         <div class="nlp-tray-foot">
-            <span class="small num">Total: <b>${parsed.totals.calories} kcal</b> · ${parsed.totals.protein}g P · ${parsed.totals.carbs}g C · ${parsed.totals.fats}g F · ${parsed.totals.fiber}g Fib</span>
-            <button type="button" class="btn btn-primary btn-sm" onclick="${submitFn}">Log to ${MEAL_LABELS[meal]} ↵</button>
+            <details class="nlp-totals num">
+                <summary>Total · ${totals.calories} kcal</summary>
+                <span>Protein ${totals.protein} g · Carbs ${totals.carbs} g · Fat ${totals.fats} g · Fiber ${totals.fiber} g</span>
+            </details>
+            <button type="button" class="btn btn-primary" onclick="${submitFn}">Log ${matchedItems.length} item${matchedItems.length === 1 ? '' : 's'} to ${MEAL_LABELS[meal]}</button>
         </div>
     `;
 }
@@ -273,34 +277,25 @@ function quickLogInlineAutocomplete(index: number): void {
     if (!food) return;
     const meal: MealSlot = resolveNlpTargetMeal(null);
     quickLogFood(food, meal);
-    const inputEl: any = domEl('nlp-quick-input');
-    const tray: any = domEl('nlp-preview-tray');
-    const submitBtn: any = domEl('nlp-quick-submit');
-    if (inputEl) inputEl.value = '';
-    if (tray) {
-        tray.innerHTML = '';
-        tray.classList.add('hidden');
-    }
-    if (submitBtn) submitBtn.classList.add('hidden');
-    inlineAutocompleteFoods = [];
-    activeNlpMealOverride = null;
+    clearInlineSearch();
+}
+
+function clearInlineSearch(): void {
+    const input = domEl('nlp-quick-input') as HTMLInputElement | null;
+    if (input) input.value = '';
+    previewNaturalQuickLog('');
 }
 
 function reviewInlineAutocomplete(index: number): void {
     const food: FoodItem | undefined = inlineAutocompleteFoods[index];
     if (!food) return;
     const meal: MealSlot = resolveNlpTargetMeal(null);
-    const tray: any = domEl('nlp-preview-tray');
-    if (tray) tray.classList.add('hidden');
+    clearInlineSearch();
     openFoodReview(food, { meal });
 }
 
-function renderInlineAutocompleteMarkup(text: string, hits: FoodItem[]): string {
+function renderInlineAutocompleteMarkup(hits: FoodItem[]): string {
     const meal: MealSlot = resolveNlpTargetMeal(null);
-    const mealButtons: string = MEAL_KEYS.map(
-        (m: MealSlot): string =>
-            `<button type="button" class="chip ${m === meal ? 'is-active' : ''}" onclick="setNlpTargetMeal('${m}')">${MEAL_LABELS[m]}</button>`
-    ).join('');
 
     const rowsHtml: string = hits
         .map((f: FoodItem, idx: number): string => {
@@ -313,32 +308,48 @@ function renderInlineAutocompleteMarkup(text: string, hits: FoodItem[]): string 
                   ? `<span class="ac-badge">×${freqCount}</span>`
                   : '';
             const portion: string = `${formatAmount(f.servingSize)} ${f.servingUnit || 'g'}`;
-            return `<div class="nlp-tray-item ac-row" onclick="reviewInlineAutocomplete(${idx})">
-                <div class="min-w-0 flex-1">
-                    <div class="ac-name-row"><b>${escapeHTML(f.name)}</b>${badge}</div>
-                    <span class="tiny muted">${escapeHTML(portion)} · ${Math.round(f.protein)}P · ${Math.round(f.carbs)}C · ${Math.round(f.fats)}F · <b style="color:var(--text)">${Math.round(f.calories)} kcal</b></span>
-                </div>
-                <button type="button" class="btn btn-soft btn-sm ac-add-btn" onclick="event.stopPropagation(); quickLogInlineAutocomplete(${idx})" aria-label="Log ${escapeHTML(f.name)}">+ Add</button>
+            return `<div class="nlp-tray-item ac-row">
+                <button type="button" class="ac-review" onclick="reviewInlineAutocomplete(${idx})">
+                    <span class="ac-name-row"><b>${escapeHTML(f.name)}</b>${badge}</span>
+                    <span class="nlp-portion">${escapeHTML(portion)} · ${Math.round(f.calories)} kcal · ${Math.round(f.protein)} g protein</span>
+                </button>
+                <button type="button" class="ac-add-btn" onclick="quickLogInlineAutocomplete(${idx})" aria-label="Add ${escapeHTML(f.name)} to ${MEAL_LABELS[meal]}">${svgIcon('plus')}</button>
             </div>`;
         })
         .join('');
 
     return `
-        <div class="nlp-tray-head">
-            <span class="tiny uppercase muted" style="letter-spacing:.06em;font-weight:600">Instant matches · tap to edit or + Add</span>
-            <div class="flex items-center gap-1">${mealButtons}</div>
-        </div>
+        ${renderInlineMealPicker(meal)}
         <div class="nlp-tray-list">${rowsHtml}</div>
         <div class="nlp-tray-foot">
-            <span class="tiny muted">Tip: type quantities like "2 eggs, 80g oats" to log multiple items at once</span>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="openSearchWithPrefill()">Full search →</button>
+            <button type="button" class="inline-search-all" onclick="openSearchWithPrefill()">Search all foods ${svgIcon('arrow-right')}</button>
         </div>
     `;
 }
 
+function renderFullSearchButton(text: string): string {
+    return `<button type="button" class="inline-search-all" onclick="openSearchWithPrefill()">Search all foods for “${escapeHTML(text)}” ${svgIcon('arrow-right')}</button>`;
+}
+
+function showInlineMatches(tray: HTMLElement, markup: string): void {
+    const opening = tray.classList.contains('hidden');
+    tray.innerHTML = markup;
+    tray.classList.remove('hidden');
+    if (!opening || typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame((): void => {
+        const input = byId('nlp-quick-input');
+        if (!input || input !== document.activeElement || tray.classList.contains('hidden')) return;
+        // Keep the query and at least the first result above the phone keyboard and navigation.
+        const viewport = window.visualViewport;
+        const bottom = viewport ? viewport.height + viewport.offsetTop : window.innerHeight;
+        if (tray.getBoundingClientRect().top + 210 > bottom) {
+            input.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+    });
+}
+
 function previewNaturalQuickLog(rawValue: string): void {
-    const tray: any = domEl('nlp-preview-tray');
-    const submitBtn: any = domEl('nlp-quick-submit');
+    const tray = byId('nlp-preview-tray');
     const text: string = String(rawValue || '').trim();
 
     if (!text) {
@@ -348,13 +359,11 @@ function previewNaturalQuickLog(rawValue: string): void {
             tray.innerHTML = '';
             tray.classList.add('hidden');
         }
-        if (submitBtn) submitBtn.classList.add('hidden');
         return;
     }
 
-    // For partial/single-term food searches without explicit quantities, show intelligent instant autocomplete
-    if (!shouldTreatAsNaturalMeal(text) && text.length >= 2 && typeof localFuzzyMatches === 'function') {
-        const rawHits: FoodItem[] = localFuzzyMatches(text) || [];
+    if (!shouldTreatAsNaturalMeal(text)) {
+        const rawHits: FoodItem[] = text.length >= 2 && typeof localFuzzyMatches === 'function' ? localFuzzyMatches(text) || [] : [];
         const ranked: FoodItem[] = rawHits
             .slice()
             .sort((a: FoodItem, b: FoodItem): number => {
@@ -367,18 +376,14 @@ function previewNaturalQuickLog(rawValue: string): void {
                 return 0;
             })
             .slice(0, 5);
-        if (ranked.length > 0) {
-            inlineAutocompleteFoods = ranked;
-            if (tray) {
-                tray.innerHTML = renderInlineAutocompleteMarkup(text, ranked);
-                tray.classList.remove('hidden');
-            }
-            if (submitBtn) {
-                submitBtn.innerText = 'Log 1';
-                submitBtn.classList.remove('hidden');
-            }
-            return;
+        inlineAutocompleteFoods = ranked;
+        if (tray && text.length < 2) {
+            tray.innerHTML = '';
+            tray.classList.add('hidden');
+        } else if (tray) {
+            showInlineMatches(tray, ranked.length ? renderInlineAutocompleteMarkup(ranked) : renderFullSearchButton(text));
         }
+        return;
     }
 
     inlineAutocompleteFoods = [];
@@ -387,37 +392,23 @@ function previewNaturalQuickLog(rawValue: string): void {
         (it: NaturalMealParsedItem): boolean => Boolean(it.matched && it.food)
     ).length;
 
-    if (matchedCount === 0) {
-        if (tray) {
-            tray.innerHTML = `<div class="nlp-tray-foot"><span class="small muted">Press Enter to search full database for "${escapeHTML(text)}"</span><button type="button" class="btn btn-soft btn-sm" onclick="openSearchWithPrefill()">Search all →</button></div>`;
-            tray.classList.remove('hidden');
-        }
-        if (submitBtn) submitBtn.classList.add('hidden');
-        return;
-    }
-
-    if (tray) {
-        tray.innerHTML = renderNlpPreviewMarkup(parsed, 'inline');
-        tray.classList.remove('hidden');
-    }
-    if (submitBtn) {
-        submitBtn.innerText = `Log ${matchedCount}`;
-        submitBtn.classList.remove('hidden');
-    }
+    if (tray) showInlineMatches(tray, matchedCount ? renderNlpPreviewMarkup(parsed, 'inline') : renderFullSearchButton(text));
 }
 
-function openSearchWithPrefill(queryOverride?: string): void {
+function openSearchWithPrefill(queryOverride?: string, submit: boolean = true): void {
     const q: string =
         queryOverride !== undefined
             ? queryOverride
             : String(domEl('nlp-quick-input')?.value || '').trim();
-    const tray: any = domEl('nlp-preview-tray');
-    if (tray) tray.classList.add('hidden');
-    openFoodSearchModal(guessMealForNow());
+    const meal = resolveNlpTargetMeal(null);
+    clearInlineSearch();
+    openFoodSearchModal(meal);
     const searchInput: any = domEl('food-search-input');
     if (searchInput && q) {
         searchInput.value = q;
-        void triggerMainSearch();
+        // Show local matches immediately, including while other food archives load.
+        onFoodSearchInput(searchInput);
+        if (submit && q.length >= 2) void triggerMainSearch();
     }
 }
 
@@ -432,16 +423,10 @@ function logParsedMealOutput(parsed: NaturalMealParseOutput, targetMeal: MealSlo
         const logged: FoodItem = logFood(food, targetMeal, { silent: true });
         if (logged.id) addedIds.push(logged.id);
     });
-    const addedDate: string = appState.currentDate;
     showToast(
         `Logged ${matched.length} item${matched.length === 1 ? '' : 's'} (${parsed.totals.calories} kcal) to ${MEAL_LABELS[targetMeal]}`,
         false,
-        {
-            label: 'Undo',
-            onClick: (): void => {
-                addedIds.forEach((id: string): void => removeFood(id, targetMeal, addedDate));
-            }
-        }
+        mealAdditionUndo(addedIds, targetMeal)
     );
     return matched.length;
 }
@@ -454,8 +439,10 @@ function submitNaturalQuickLog(): void {
         return;
     }
 
-    if (inlineAutocompleteFoods.length > 0 && !shouldTreatAsNaturalMeal(text)) {
-        quickLogInlineAutocomplete(0);
+    // Enter on a food name continues the search. Only an explicit meal
+    // description or a food's own Add button should create diary entries.
+    if (!shouldTreatAsNaturalMeal(text)) {
+        openSearchWithPrefill(text, false);
         return;
     }
 
@@ -463,9 +450,7 @@ function submitNaturalQuickLog(): void {
     const meal: MealSlot = resolveNlpTargetMeal(parsed);
     const count: number = logParsedMealOutput(parsed, meal);
     if (count > 0) {
-        if (inputEl) inputEl.value = '';
-        activeNlpMealOverride = null;
-        previewNaturalQuickLog('');
+        clearInlineSearch();
     } else {
         openSearchWithPrefill(text);
     }
@@ -570,7 +555,7 @@ function renderOmniboxResultsList(query: string, matchedMeals: SavedMeal[] = [])
                 <span class="tiny muted">Meal Plan →</span>
             </button>
             <button type="button" class="omnibox-item" onclick="closeOmniboxModal(); openGroceryListModal()">
-                <span>Smart Grocery List (auto-grouped by supermarket aisle)</span>
+                <span>Grocery list by aisle</span>
                 <span class="tiny muted">Groceries →</span>
             </button>
             <button type="button" class="omnibox-item" onclick="closeOmniboxModal(); openRecurringModal()">
@@ -602,7 +587,7 @@ function renderOmniboxResultsList(query: string, matchedMeals: SavedMeal[] = [])
         btn.innerHTML = `
             <div class="min-w-0 flex-1 text-left">
                 <b>${escapeHTML(sm.name)}</b>
-                <span class="tiny muted"> · Recipe (1 of ${servs} srv)</span>
+                <span class="tiny muted"> · Recipe · 1 of ${servs} servings</span>
             </div>
             <span class="small num">${totalKcal} kcal · + ${MEAL_LABELS[mealSlot]}</span>
         `;
@@ -907,19 +892,19 @@ function renderSavedRecipesInStudio(): void {
         card.className = 'recipe-saved-card';
         const yieldMeta: string =
             cookedG > 0
-                ? `${formatAmount(srv)} srv · ${cookedG.toLocaleString('en-US')}g cooked (${defaultBowlG}g/srv)`
+                ? `${formatAmount(srv)} ${srv === 1 ? 'serving' : 'servings'} · ${defaultBowlG} g each · ${cookedG.toLocaleString('en-US')} g total`
                 : `${formatAmount(srv)} ${srv === 1 ? 'serving' : 'servings'} · ${(meal.items || []).length} ingredients`;
 
         const weighRowHtml: string =
             cookedG > 0
                 ? `<div class="recipe-weigh-row">
-                        <span class="recipe-weigh-lbl">${svgIcon('weight-scale')}<span>Weigh bowl</span></span>
+                        <span class="recipe-weigh-lbl">${svgIcon('weight-scale')}<span>Portion</span></span>
                         <div class="input-unit recipe-weigh-input-wrap">
                             <input type="number" class="input recipe-weigh-input num" min="1" step="5" value="${defaultBowlG}" inputmode="numeric" aria-label="Cooked grams of ${escapeHTML(meal.name)}">
                             <span>g</span>
                         </div>
                         <span class="recipe-weigh-kcal num">${perKcal} kcal</span>
-                        <button type="button" class="btn btn-sm recipe-log-grams-btn">Log g</button>
+                        <button type="button" class="btn btn-sm recipe-log-grams-btn">Log grams</button>
                    </div>`
                 : '';
 
@@ -935,17 +920,17 @@ function renderSavedRecipesInStudio(): void {
                 </div>
             </div>
             <div class="recipe-saved-macros num">
-                <div class="recipe-saved-kcal"><b>${perKcal}</b><span>kcal / srv</span></div>
+                <div class="recipe-saved-kcal"><b>${perKcal}</b><span>kcal per serving</span></div>
                 <div class="recipe-saved-pills">
-                    <span class="mf-macro-pill is-pro"><b>${perP}g</b> P</span>
-                    <span class="mf-macro-pill is-carb"><b>${perC}g</b> C</span>
-                    <span class="mf-macro-pill is-fat"><b>${perF}g</b> F</span>
-                    ${perFib > 0 ? `<span class="mf-macro-pill is-fib"><b>${perFib}g</b> Fib</span>` : ''}
+                    <span class="mf-macro-pill is-pro"><b>${perP}g</b> Protein</span>
+                    <span class="mf-macro-pill is-carb"><b>${perC}g</b> Carbs</span>
+                    <span class="mf-macro-pill is-fat"><b>${perF}g</b> Fat</span>
+                    ${perFib > 0 ? `<span class="mf-macro-pill is-fib"><b>${perFib}g</b> Fiber</span>` : ''}
                 </div>
             </div>
             <div class="recipe-saved-cta-row">
                 <button type="button" class="btn btn-soft btn-sm recipe-fit-pro-btn" title="Auto-scale servings to fit remaining protein">${svgIcon('bullseye')}<span>Fit protein</span></button>
-                <button type="button" class="btn btn-primary btn-sm recipe-log-srv-btn">${svgIcon('plus')}<span>Log 1 srv</span></button>
+                <button type="button" class="btn btn-primary btn-sm recipe-log-srv-btn">${svgIcon('plus')}<span>Log 1 serving</span></button>
             </div>
             ${weighRowHtml}
         `;
@@ -1229,7 +1214,7 @@ function updateRecipeMacroSummary(): void {
     let per100Html = '';
     if (cookedG > 0) {
         const f100: number = 100 / cookedG;
-        per100Html = `<p class="recipe-summary-sub num">1 srv = ${Math.round(cookedG / servings)} g · Per 100g cooked: <b>${Math.round(batch.kcal * f100)} kcal</b> (${Math.round(batch.p * f100 * 10) / 10}P · ${Math.round(batch.c * f100 * 10) / 10}C · ${Math.round(batch.f * f100 * 10) / 10}F)</p>`;
+        per100Html = `<p class="recipe-summary-sub num">${Math.round(cookedG / servings)} g per serving · 100 g cooked <b>${Math.round(batch.kcal * f100)} kcal</b> (${Math.round(batch.p * f100 * 10) / 10}P · ${Math.round(batch.c * f100 * 10) / 10}C · ${Math.round(batch.f * f100 * 10) / 10}F)</p>`;
     }
 
     summaryEl.innerHTML = `
@@ -1330,7 +1315,6 @@ function logSavedMealByCookedGrams(mealId: string, cookedGrams: number, meal: Me
 function renderMicronutrientAdvisor(): void {
     const scoreEl: any = domEl('micro-score-value');
     const subEl: any = domEl('micro-score-sub');
-    const titleEl: any = domEl('ins-micro-advisor-title');
     const listEl: any = domEl('micro-gaps-list');
     const barsEl: any = domEl('micro-bars-grid');
     const metEl: any = domEl('micro-met-count');
@@ -1352,14 +1336,6 @@ function renderMicronutrientAdvisor(): void {
               };
 
     const rangeDays: number = win.days;
-    if (titleEl) {
-        titleEl.innerText =
-            win.isCustom
-                ? `Vitamins & Minerals (${rangeDays}d)`
-                : rangeDays === 1
-                  ? "Today's Vitamins & Minerals"
-                  : `Vitamins & Minerals (${rangeDays}D)`;
-    }
     const endDate: Date = parseLocalDate(win.endKey);
 
     const sums: Record<string, number> = {};
@@ -1394,6 +1370,9 @@ function renderMicronutrientAdvisor(): void {
         }
     };
 
+    for (const id of ['micro-status-strip', 'micro-gaps-section']) {
+        byId(id)?.classList.toggle('hidden', loggedDaysCount === 0);
+    }
     if (loggedDaysCount === 0) {
         scoreEl.innerText = '—';
         updateMicroScoreRing(null);
@@ -1404,7 +1383,7 @@ function renderMicronutrientAdvisor(): void {
         domEl('micro-bars-toggle')?.classList?.add('hidden');
         domEl('micro-gaps-toggle')?.classList?.add('hidden');
         domEl('micro-gaps-head')?.classList?.add('hidden');
-        if (subEl) subEl.innerText = 'Log meals to see your 25-vitamin/mineral density score';
+        if (subEl) subEl.innerText = 'Add food to your diary to see how much of each nutrient you get.';
         listEl.innerHTML = `<p class="small muted">Whole-food recommendations will appear here once you log at least one day.</p>`;
         return;
     }

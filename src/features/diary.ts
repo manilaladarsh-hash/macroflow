@@ -897,7 +897,7 @@ function renderAll(): void {
     if (bigNumEl) bigNumEl.innerText = fmt(consumedMode ? totalKcal : Math.abs(remaining));
     if (subEl) {
         subEl.innerText = consumedMode
-            ? 'Eaten'
+            ? 'Calories eaten'
             : remaining >= 0
               ? 'Remaining'
               : 'Over target';
@@ -1295,21 +1295,21 @@ function buildNutritionInsights(
     const proRem: number = Math.round(proTarget - totals.protein);
     if (totals.itemCount === 0) {
         out.push({
-            html: `Start logging ${dayWord} — your targets are <b>${Math.round(dayGoal(dateKey)).toLocaleString('en-US')} kcal</b>, <b>${proTarget} g</b> protein, and <b>${Number(targets.fiber) || 28} g</b> fiber.`,
+            html: `Your targets for ${isToday ? 'today' : formatDateShort(dateKey)} are <b>${Math.round(dayGoal(dateKey)).toLocaleString('en-US')} kcal</b>, <b>${proTarget} g</b> protein, and <b>${Number(targets.fiber) || 28} g</b> fiber.`,
             badge: 'Target',
             kind: 'target',
             tone: 'info'
         });
     } else if (proRem > 8) {
         out.push({
-            html: `You have <b>${proRem} g of protein</b> remaining ${dayWord} (${Math.round(totals.protein)} / ${proTarget} g).`,
+            html: `You have <b>${proRem} g of protein</b> left ${dayWord}. You logged ${Math.round(totals.protein)} of ${proTarget} g.`,
             badge: 'Target',
             kind: 'target',
             tone: 'info'
         });
     } else {
         out.push({
-            html: `Your protein intake ${dayWord} has reached your daily target (<b>${Math.round(totals.protein)} / ${proTarget} g</b>).`,
+            html: `You met your protein target ${dayWord} with <b>${Math.round(totals.protein)} g</b> logged.`,
             badge: 'Target',
             kind: 'target',
             tone: 'ok'
@@ -1338,14 +1338,14 @@ function buildNutritionInsights(
         const avgFib: number = Math.round(sumFib / loggedDays);
         if (avgFib < fibTarget * 0.85) {
             out.push({
-                html: `Your fiber intake has been below your target this week (averaging <b>${avgFib} g/day</b> vs <b>${fibTarget} g</b> target).`,
+                html: `You averaged <b>${avgFib} g of fiber</b> a day this week. Your target is ${fibTarget} g.`,
                 badge: 'Target',
                 kind: 'target',
                 tone: 'warn'
             });
         } else {
             out.push({
-                html: `Your weekly fiber intake is on track, averaging <b>${avgFib} g/day</b> against your ${fibTarget} g target.`,
+                html: `You averaged <b>${avgFib} g of fiber</b> a day this week. Your target is ${fibTarget} g.`,
                 badge: 'Target',
                 kind: 'target',
                 tone: 'ok'
@@ -1575,15 +1575,37 @@ function quickLogItems(limit: number = 10, filter: QuickLogFilterMode = 'all'): 
     return [...pinnedFoods, ...saved, ...regularFoods];
 }
 
+// Capture the destination now. The user may switch dates before pressing Undo.
+// Reverting a batch must not create a second, single-item removal action.
+function mealAdditionUndo(
+    ids: (string | undefined)[],
+    meal: MealSlot,
+    dateKey: string = appState.currentDate
+): ToastAction {
+    const added = new Set(ids.filter(Boolean));
+    return {
+        label: 'Undo',
+        onClick: (): void => {
+            const log = appState.dailyLogs[dateKey];
+            const entries = log?.meals[meal];
+            if (!entries?.length) return;
+            const kept = entries.filter((entry: FoodItem) => !entry.id || !added.has(entry.id));
+            const count = entries.length - kept.length;
+            if (!count) return;
+            log.meals[meal] = kept;
+            saveStateToLocalStorage();
+            renderAll();
+            showToast(`Removed ${count} item${count === 1 ? '' : 's'} from ${MEAL_LABELS[meal].toLowerCase()}.`);
+        }
+    };
+}
+
 function quickLogFood(food: FoodItem, meal: MealSlot = quickLogTargetMeal()): FoodItem {
     const entry: FoodItem = logFood(food, meal, { silent: true });
     showToast(
         `Added ${entry.name} to ${MEAL_LABELS[meal].toLowerCase()} · ${entry.calories} kcal`,
         false,
-        {
-            label: 'Undo',
-            onClick: (): void => removeFood(entry.id, meal)
-        }
+        mealAdditionUndo([entry.id], meal)
     );
     return entry;
 }
@@ -1597,6 +1619,8 @@ function renderQuickLog(): void {
     const items: QuickLogItem[] =
         quickLogFilter === 'all' ? allItems : quickLogItems(12, quickLogFilter);
     section.classList.toggle('hidden', !allItems.length);
+    const picker = byId<HTMLSelectElement>('quick-log-target');
+    if (picker) picker.value = targetMeal;
     const mealLbl: any = domEl('quick-log-meal');
     if (mealLbl && mealLbl.innerText !== MEAL_LABELS[targetMeal]) {
         mealLbl.innerText = MEAL_LABELS[targetMeal];
@@ -1635,9 +1659,9 @@ function renderQuickLog(): void {
     if (!items.length && allItems.length > 0) {
         const emptyHint: string =
             quickLogFilter === 'favorites'
-                ? 'No pinned favorites yet — tap ☆ on any food to pin it here.'
+                ? 'Tap the star next to a food to pin it here.'
                 : quickLogFilter === 'saved'
-                  ? 'No saved recipes yet — open Recipes to create reusable meals.'
+                  ? 'Save a meal in Recipes to see it here.'
                   : 'Log foods to see them here.';
         list.innerHTML = `<div class="ql-empty-hint tiny muted">${escapeHTML(emptyHint)}</div>`;
         return;
@@ -1704,10 +1728,10 @@ function renderQuickLog(): void {
             const countBit: string = count >= 3 ? ` · ×${count}` : '';
             const portionBit: string = `${formatAmount(food.servingSize)} ${food.servingUnit || ''}`.trim();
             card.innerHTML = `${leadHtml}
-                <div class="ql-info">
-                    <p class="ql-name">${escapeHTML(shortFoodName(food.name))}</p>
-                    <p class="ql-kcal">${Number(food.calories || 0).toLocaleString('en-US')} kcal<span class="ql-extra">${proBit} · ${escapeHTML(portionBit)}${countBit}</span></p>
-                </div>
+                <button type="button" class="ql-info" aria-label="Review ${escapeHTML(food.name)} portion">
+                    <span class="ql-name">${escapeHTML(shortFoodName(food.name))}</span>
+                    <span class="ql-kcal">${Number(food.calories || 0).toLocaleString('en-US')} kcal<span class="ql-extra">${proBit} · ${escapeHTML(portionBit)}${countBit}</span></span>
+                </button>
                 <button type="button" class="ql-add" aria-label="Log ${escapeHTML(food.name)} again">${svgIcon('plus')}</button>`;
             const addBtn: any = card.querySelector('.ql-add');
             if (addBtn) {
@@ -1765,20 +1789,7 @@ function repeatMealFrom(fromKey: string, meal: MealSlot): FoodItem[] {
     showToast(
         `Added ${entries.length} item${entries.length === 1 ? '' : 's'} to ${MEAL_LABELS[meal].toLowerCase()} · ${kcal.toLocaleString('en-US')} kcal`,
         false,
-        {
-            label: 'Undo',
-            onClick: (): void => {
-                const log: DayLog = ensureDayLog();
-                const ids: Set<string | undefined> = new Set(
-                    entries.map((e: FoodItem): string | undefined => e.id)
-                );
-                log.meals[meal] = (log.meals[meal] || []).filter(
-                    (e: FoodItem): boolean => !ids.has(e.id)
-                );
-                renderAll();
-                saveStateToLocalStorage();
-            }
-        }
+        mealAdditionUndo(entries.map((entry) => entry.id), meal)
     );
     return entries;
 }
@@ -2650,12 +2661,7 @@ function copyMealToToday(meal: MealSlot): void {
     showToast(
         `Copied ${addedIds.length} ${MEAL_LABELS[meal].toLowerCase()} item${addedIds.length === 1 ? '' : 's'} to today`,
         false,
-        {
-            label: 'Undo',
-            onClick: (): void => {
-                addedIds.forEach((id: string): void => removeFood(id, meal, todayStr));
-            }
-        }
+        mealAdditionUndo(addedIds, meal, todayStr)
     );
 }
 

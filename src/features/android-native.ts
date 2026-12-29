@@ -258,17 +258,17 @@ function renderAndroidHealthConnectUI(): void {
     if (settingsHeading) {
         settingsHeading.innerText = nativeAndroid
             ? 'Google Health Connect & Wearables'
-            : 'Apple Health & Wearables';
+            : 'Apple Health & wearables';
     }
     if (settingsSub) {
         settingsSub.innerText = nativeAndroid
             ? 'Google Health Connect, Samsung Health, Fitbit & Wear OS'
-            : 'Sync steps, active burn, weight & nutrition on-device';
+            : 'Steps, activity, weight and nutrition';
     }
     if (settingsDesc) {
         settingsDesc.innerHTML = nativeAndroid
-            ? '<b class="text-strong">Google Health Connect:</b> 2-way on-device sync for steps, active &amp; resting calories, weight, body fat, hydration, and daily nutrition across Samsung Health, Fitbit, Google Fit, Pixel Watch, Wear OS &amp; Garmin.'
-            : '<b class="text-strong">Super-easy iPhone sync:</b> connect Apple Health, Apple Watch, Fitbit, or Google Health via Zero-Paste Auto-Sync URL, Health Auto Export JSON, <span class="mono">export.xml</span>, or 2-way Nutrition write-back.';
+            ? 'Use Google Health Connect to import activity, weight, body fat and water from apps like Samsung Health and Fitbit. You can also share your nutrition log.'
+            : 'Use an iPhone shortcut to sync Apple Health, or import a health file. You can also send your nutrition log to Apple Health.';
     }
     if (settingsOpenLabel) {
         settingsOpenLabel.innerText = nativeAndroid ? 'Health Connect Hub' : 'Apple Health Hub';
@@ -361,7 +361,7 @@ function renderAndroidHealthConnectUI(): void {
         }
         if (hintEl) {
             hintEl.innerText =
-                'Connected to Google Health Connect. Sync pulls your last 14 days of steps, active & resting calories, weight, body fat %, and water — 100% locally on your Android device.';
+                'Connected to Google Health Connect. Your last 14 days of steps, calories, weight, body fat and water sync on this device.';
         }
         connectBtn?.classList.toggle('hidden', st.hasWriteAccess);
         syncBtn?.classList.remove('hidden');
@@ -373,7 +373,7 @@ function renderAndroidHealthConnectUI(): void {
         }
         if (hintEl) {
             hintEl.innerText =
-                'Tap Connect Google Health Connect to grant on-device permissions for Steps, Active/Resting Energy, Weight, Body Fat, Hydration & Daily Nutrition write-back.';
+                'Choose which activity and body measurements to import. You can also allow MacroFlow to write daily nutrition totals.';
         }
         connectBtn?.classList.remove('hidden');
         syncBtn?.classList.add('hidden');
@@ -396,7 +396,7 @@ async function connectAndroidHealthConnect(): Promise<boolean> {
         await refreshAndroidHealthConnectStatus();
         if (res?.hasReadAccess || androidHealthConnectStatus.hasReadAccess) {
             triggerHaptic('light');
-            showToast('Health Connect permissions granted! Syncing your last 14 days…');
+            showToast('Health Connect is syncing the last 14 days…');
             await syncAndroidHealthConnect(14, false);
             return true;
         }
@@ -912,7 +912,7 @@ async function updateReminderPreference(
             );
         }
     } else if (field === 'enabled' && value) {
-        showToast('Reminder preferences saved! On-device notifications activate in the Android app.');
+        showToast('Reminders saved. Notifications are available in the Android app.');
     }
 }
 

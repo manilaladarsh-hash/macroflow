@@ -613,3 +613,118 @@ function macroflowBrandMarkSvg(): string {
         <circle cx="14" cy="8.4" r="2.2" fill="url(#mf-bm-orb)"/>
     </svg>`;
 }
+
+// A single offline illustration shared by the compact and wide setup layouts.
+function welcomeBowlSvg(): string {
+    return `<svg class="welcome-bowl" viewBox="0 0 360 320" fill="none" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="bowl-ceramic" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e2eee4"/></linearGradient>
+            <linearGradient id="bowl-fish" x2=".2" y2="1"><stop stop-color="#ffa076"/><stop offset="1" stop-color="#f26953"/></linearGradient>
+            <linearGradient id="bowl-yolk" x2=".6" y2="1"><stop stop-color="#ffe060"/><stop offset="1" stop-color="#ff9e0c"/></linearGradient>
+            <g id="bowl-leaf">
+                <path d="M0 0Q-37-18-16-48Q17-36 0 0" fill="currentColor"/>
+                <path d="M0 0Q-11-21-14-39M-6-13l3-14m-7 3-9-7" stroke="#fff" stroke-opacity=".48" stroke-width="1.7" stroke-linecap="round"/>
+            </g>
+            <g id="bowl-tomato">
+                <circle r="19" fill="#cd3e27"/><circle cy="-2" r="18" fill="#ff5e3f"/>
+                <path d="M-1-4Q-13-12-13 1T0 2Q10 13 12 1T-1-4" fill="#d93522"/>
+                <path d="M-6 4l-2 2m0-7h-2M5 0l2-2M6 4l2 1" stroke="#ffca69" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M-13-10q5-6 12-6" stroke="#ffa183" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <g id="bowl-avocado">
+                <path d="M-42 0A45 45 0 0 0 43 0Q39-9 34-5Q-1 18-33-5Q-38-9-42 0Z" fill="#458935"/>
+                <path d="M-42-2Q-3 50 43-2Q41-9 34-8Q-1 15-33-8Q-41-10-42-2Z" fill="#a4cf50"/>
+                <path d="M-34-7Q0 20 34-7" stroke="#e5ed87" stroke-width="6" stroke-linecap="round"/>
+            </g>
+        </defs>
+        <circle cx="180" cy="165" r="129" fill="#1c644b" opacity=".09"/>
+        <circle cx="180" cy="161" r="126" fill="#b0cfc3"/>
+        <circle cx="180" cy="157" r="126" fill="url(#bowl-ceramic)" stroke="#fff" stroke-width="3"/>
+        <circle cx="180" cy="157" r="111" fill="#f5e6c8" stroke="#d8e2d6" stroke-width="5"/>
+        <g transform="translate(180 157)">
+            <path d="M-107 22Q-122-21-75-79T38-99L-11-14Z" fill="#478446"/>
+            <use href="#bowl-leaf" transform="translate(-38 -55) rotate(-24) scale(1.25)" color="#3f994d"/>
+            <use href="#bowl-leaf" transform="translate(-66 -20) rotate(-40) scale(.9)" color="#1b794b"/>
+            <use href="#bowl-leaf" transform="translate(-52 -25) rotate(-7) scale(1.3)" color="#84bc3e"/>
+            <use href="#bowl-leaf" transform="translate(-66 22) rotate(-24)" color="#68ac47"/>
+            <use href="#bowl-leaf" transform="translate(-36 -34) rotate(48) scale(1.45)" color="#76b73a"/>
+            <use href="#bowl-leaf" transform="translate(-15 -31) rotate(5) scale(1.6)" color="#2b8d50"/>
+            <path d="M-56 82l11 6m10 4 6-3m7 9 9-4m-7-9 8-2m14 9-3 6m13 2 9-8m12-3 7 2m7-11 8-6m0-10 9 1m11-18-4 6m17-26 3 5M-7 76l5 2m23 0 4 3m-8-12-8 1m32-3-7 4m-71 7 7-4" stroke="#fffdf2" stroke-width="5" stroke-linecap="round"/>
+            <g transform="translate(10 20) rotate(-30)" stroke-linecap="round">
+                <path d="M-61-26Q-61-38-45-38H40Q63-38 61-15L58 31Q57 41 40 41H-48Q-62 41-62 26Z" fill="#ca5242"/>
+                <rect x="-62" y="-42" width="123" height="76" rx="15" fill="url(#bowl-fish)"/>
+                <path d="M-45-41q-1 26 25 44l5 29M-22-41q-1 26 25 44l5 29M1-41q-1 26 25 44l5 29M24-41q-1 26 25 44l5 26M-61-12q4 8 18 16l5 28" stroke="#ffcfac" stroke-width="5"/>
+                <path d="M-39-14l3 2m20 8 4-1m-11 24 3 1m23-36-2 4m18-11 4 1m-5 29 4-1m24-20 1 4" stroke="#633531" stroke-width="3"/>
+            </g>
+            <g transform="translate(39 -76) rotate(32)">
+                <use href="#bowl-avocado"/><use href="#bowl-avocado" y="14"/><use href="#bowl-avocado" y="28"/><use href="#bowl-avocado" y="42"/>
+            </g>
+            <use href="#bowl-tomato" transform="translate(86 -16) rotate(57)"/>
+            <use href="#bowl-tomato" transform="translate(85 23) rotate(-22)"/>
+            <use href="#bowl-tomato" transform="translate(54 49) rotate(78) scale(.92)"/>
+            <use href="#bowl-leaf" transform="translate(-31 76) rotate(-47) scale(1.3)" color="#347e40"/>
+            <use href="#bowl-leaf" transform="translate(-15 65) rotate(-83)" color="#76b437"/>
+            <g transform="translate(-59 26) rotate(-29)">
+                <ellipse rx="36" ry="46" fill="#e8c791"/>
+                <path d="M-36-3C-36-55 36-69 36-3C36 54-36 54-36-3Z" fill="#fffdf4"/>
+                <circle cy="3" r="23" fill="url(#bowl-yolk)"/>
+                <path d="M-15 1q2-11 11-13" stroke="#ffef95" stroke-width="5" stroke-linecap="round"/>
+                <path d="M-26-19l2 1m5-7 1-2M24 15l3 2m-9 6 2-1" stroke="#865740" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <use href="#bowl-leaf" transform="translate(2 12) scale(.63)" color="#186342"/>
+            <use href="#bowl-leaf" transform="translate(2 12) rotate(72) scale(.61)" color="#39944a"/>
+        </g>
+        <use href="#bowl-leaf" transform="translate(47 82) rotate(-20) scale(.82)" color="#56a655"/>
+        <use href="#bowl-leaf" transform="translate(49 84) rotate(43) scale(.55)" color="#91c850"/>
+        <use href="#bowl-leaf" transform="translate(290 260) rotate(79) scale(.86)" color="#50a854"/>
+        <use href="#bowl-leaf" transform="translate(289 261) rotate(129) scale(.58)" color="#2a8250"/>
+        <use href="#bowl-leaf" transform="translate(288 48) rotate(54) scale(.5)" color="#80bf4a"/>
+        <path d="M33 212l5-3m7 13 2-6m-11 17 6-1m273-133 6-3m-4 13 4 2M95 26l3 2m9-6 1-5" stroke="#eaae44" stroke-width="4" stroke-linecap="round"/>
+    </svg>`;
+}
+
+// Small, self-contained meal illustrations also work offline on the first paint.
+function mealIllustration(slot: ShellMealSlot['key']): string {
+    const art: Record<ShellMealSlot['key'], string> = {
+        breakfast: `
+            <ellipse cx="24" cy="35" rx="19" ry="6" fill="#c48637" opacity=".18"/>
+            <g fill="#c76525">
+                <rect x="6" y="23" width="36" height="14" rx="7"/>
+                <rect x="6" y="17" width="36" height="14" rx="7"/>
+                <rect x="6" y="11" width="36" height="14" rx="7"/>
+            </g>
+            <path d="M8 29q16 9 32 0M8 23q16 9 32 0" stroke="#ffc469" stroke-width="3.2" stroke-linecap="round"/>
+            <ellipse cx="24" cy="17" rx="18" ry="8.5" fill="#ffbd54"/>
+            <path d="M13 17q0-5 13-5t11 6q-1 2-5 3v5a2.4 2.4 0 0 1-4.8 0v-3q-1.6-1-4 0v7a2.2 2.2 0 0 1-4.4 0v-8q-6-1-5.8-5" fill="#ad4a1e"/>
+            <path d="m16 14 10-4 7 4-10 5z" fill="#ffe98d"/><path d="M16 14v3l7 5 10-5v-3l-10 5z" fill="#ffcf58"/>
+            <circle cx="10" cy="34" r="4" fill="#334c9b"/><circle cx="15" cy="37" r="3.6" fill="#496bc0"/>
+            <path d="m9 33 1-1m4 4 1-1" stroke="#a5c6ff" stroke-width="1.7" stroke-linecap="round"/>`,
+        lunch: `
+            <ellipse cx="24" cy="39" rx="14" ry="3" fill="#267458" opacity=".17"/>
+            <path d="M22 22Q4 23 8 14q-1-5 5-4Q18 1 22 13q7-12 10-5 9-1 3 12" fill="#288350"/>
+            <path d="M10 25Q0 20 7 15q2-4 8 2 0-10 8-5 7-4 9 3 11-5 10 7l-4 4" fill="#91c842"/>
+            <circle cx="15" cy="20" r="6" fill="#fa573e"/><path d="m12 19 2-2" stroke="#ffb39a" stroke-width="2" stroke-linecap="round"/>
+            <path d="M24 23 37 10a9 9 0 0 1-13 13" fill="#c6eb75" stroke="#4da14c" stroke-width="2.2"/>
+            <path d="m20 15 5 2-2 5-5-2" fill="#fff9de"/>
+            <path d="M4 22h40q-3 17-20 17T4 22" fill="#118477"/><path d="M5 23h32q-3 12-16 13T5 23" fill="#30b5a2"/>
+            <path d="M5 23h38" stroke="#c4fff1" stroke-width="3" stroke-linecap="round"/>`,
+        dinner: `
+            <circle cx="24" cy="25" r="21" fill="#9fc4da"/><circle cx="24" cy="23" r="21" fill="#fff"/>
+            <circle cx="24" cy="23" r="16.8" fill="#e4edf4"/>
+            <path d="M11 18Q10 6 21 10q4-7 10 0t-2 7l-12 4" fill="#59a241"/>
+            <circle cx="13" cy="15" r="5" fill="#29825c"/><circle cx="35" cy="30" r="4.3" fill="#ed5b35"/>
+            <g transform="rotate(-31 24 24)">
+                <rect x="9" y="16" width="29" height="17" rx="5" fill="#bb5233"/>
+                <rect x="9" y="14" width="29" height="16" rx="5" fill="#ff8559"/>
+                <path d="m14 16 4 6-4 6m8-12 4 6-4 6m8-12 4 6-4 6" stroke="#ffd59b" stroke-width="2.7" stroke-linecap="round"/>
+            </g>
+            <path d="M17 36h14a7 7 0 0 1-14 0" fill="#ffd34b" stroke="#fff" stroke-width="1.3"/>`,
+        snacks: `
+            <path d="M25 18Q25 8 20 6" stroke="#78432b" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M25 13Q25 1 39 5 35 15 25 13" fill="#539b42"/>
+            <path d="M24 16Q6 7 6 26q1 11 9 16c3 2 6-1 9-1s6 3 9 1q8-5 9-16 0-19-18-10" fill="#d64142"/>
+            <path d="M24 16Q8 8 6 24q1 12 11 15 18-1 18-24-5-2-11 1" fill="#fa6251"/>
+            <path d="M12 25q0-6 5-6" stroke="#ffb296" stroke-width="3.6" stroke-linecap="round"/>`
+    };
+    return `<svg viewBox="0 0 48 48" fill="none" stroke="none" aria-hidden="true">${art[slot]}</svg>`;
+}
