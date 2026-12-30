@@ -300,3 +300,24 @@ test('Health samples open a preview, and pasted shortcut data opens its own sect
     assert.match(el('health-sync-preview').innerHTML, /Ready to sync/);
     assert.equal(readings(), before);
 });
+
+test('Today rings follow logged grams, net carbs and meal removal', () => {
+    const a = app();
+    const el = id => a.document.getElementById(id);
+    const fills = () => ['protein', 'carbs', 'fats', 'fiber'].map(key => el('hm-' + key).style['--hm-fill']);
+    a.run(`
+        Object.assign(appState.targets, { protein: 150, carbs: 200, fats: 65, fiber: 28 });
+        ensureDayLog().meals.breakfast = [{ id: 'food', name: 'Meal', calories: 1420,
+            protein: 75, carbs: 100, fats: 80, fiber: 7, servingSize: 1, servingUnit: 'serving' }];
+        renderAll();
+    `);
+    assert.deepEqual(fills(), ['50.0%', '50.0%', '100.0%', '25.0%']);
+    assert.equal(el('fats-left').innerText, '15 g over');
+    a.run('toggleCarbDisplayMode()');
+    assert.equal(el('carbs-label-text').innerText, 'Net carbs');
+    assert.equal(Number(el('carbs-logged').innerText), 93);
+    assert.equal(Number(el('carbs-target-display').innerText), 172);
+    assert.deepEqual(fills(), ['50.0%', '54.1%', '100.0%', '25.0%']);
+    a.run('getDayLog().meals.breakfast = []; renderAll()');
+    assert.deepEqual(fills(), Array(4).fill('0.0%'));
+});

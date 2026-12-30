@@ -836,15 +836,6 @@ function clearSearchMacroHint(): void {
     }
 }
 
-function handleMacroVesselKey(event: KeyboardEvent, macro: MacroHelperKind): void {
-    if (!event) return;
-    if ((event.target as HTMLElement | null)?.id === 'carb-mode-toggle') return;
-    if (event.key === 'Enter' || event.key === ' ') {
-        if (typeof event.preventDefault === 'function') event.preventDefault();
-        openMacroHelperSearch(macro);
-    }
-}
-
 function openMacroHelperSearch(macro: MacroHelperKind): void {
     openFoodSearchModal(guessMealForNow());
     activeSearchMacroHint = macro;

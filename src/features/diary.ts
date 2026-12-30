@@ -436,17 +436,18 @@ function setRing(name: string, fraction: number): void {
     lap.style.opacity = m.lapOpacity;
 }
 
-function setMacroLiquidFill(tileId: string, value: number, goal: number): void {
-    const tile: any = domEl(tileId);
+function setMacroLiquidFill(tileId: string, value: number, goal: number, metric?: TodayVesselMetric): void {
+    const tile = domEl(tileId);
     if (!tile) return;
-    const safeGoal: number = Number.isFinite(goal) && goal > 0 ? goal : 1;
-    const safeVal: number = Number.isFinite(value) && value > 0 ? value : 0;
-    const rawPct: number = Math.min(100, Math.max(0, (safeVal / safeGoal) * 100));
-    const state: 'empty' | 'partial' | 'full' =
-        rawPct <= 0.05 ? 'empty' : rawPct >= 99.5 ? 'full' : 'partial';
-    // Keep very small positive values visible as a crisp shallow sliver (~6%+)
-    const visualPct: number =
-        state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(98, Math.max(6, rawPct));
+    // The four meters share the daily ring calculation. Fall back to the same
+    // limits when the batch renderer is unavailable.
+    const rawPct = metric?.rawPct ?? (Number.isFinite(value) && value > 0 && goal > 0
+        ? Math.min(100, (value / goal) * 100)
+        : 0);
+    const state = metric?.state ?? (rawPct <= 0.05 ? 'empty' : rawPct >= 99.5 ? 'full' : 'partial');
+    const visualPct = metric?.visualPct ?? (
+        state === 'empty' ? 0 : state === 'full' ? 100 : Math.min(98, Math.max(6, rawPct))
+    );
     if (tile.style && typeof tile.style.setProperty === 'function') {
         tile.style.setProperty('--hm-fill', `${visualPct.toFixed(1)}%`);
     } else if (tile.style) {
@@ -467,25 +468,6 @@ function renderSecondaryMacrosStrip(totals: DayTotalsSummary, targets: MacroTarg
     const netCarbTarget: number = Math.max(10, (Number(targets.carbs) || 200) - fiberTarget);
     const sugarMax: number = Number(targets.sugarMax) || 50;
     const satFatMax: number = Number(targets.saturatedFatMax) || 22;
-
-    const fiberLoggedEl: any = domEl('fiber-logged');
-    const fiberTargetEl: any = domEl('fiber-target-display');
-    const fiberLeftEl: any = domEl('fiber-left');
-    const fiberBarEl: any = domEl('fiber-bar');
-    if (fiberLoggedEl) fiberLoggedEl.innerText = Math.round(totals.fiber);
-    if (fiberTargetEl) fiberTargetEl.innerText = fiberTarget;
-    if (fiberLeftEl) {
-        const fibRem: number = Math.round(fiberTarget - totals.fiber);
-        fiberLeftEl.innerText = fibRem > 0 ? `${fibRem} g left` : 'Target met';
-        fiberLeftEl.classList.toggle('is-met', fibRem <= 0);
-    }
-    if (fiberBarEl) {
-        const pct: number = Math.min(100, Math.max(0, (totals.fiber / (fiberTarget || 1)) * 100));
-        fiberBarEl.style.width = `${pct.toFixed(1)}%`;
-        fiberBarEl.style.background =
-            totals.fiber >= fiberTarget ? 'var(--brand)' : 'var(--fiber)';
-    }
-    setMacroLiquidFill('hm-fiber', totals.fiber, fiberTarget || 1);
 
     const netLoggedEl: any = domEl('netcarbs-logged');
     const netTargetEl: any = domEl('netcarbs-target-display');
@@ -594,14 +576,12 @@ function renderAll(): void {
         ? Math.max(10, (Number(targets.carbs) || 200) - fiberTarget)
         : Number(targets.carbs) || 200;
 
-    const protTargetEl: any = domEl('protein-target-display');
-    const carbsTargetEl: any = domEl('carbs-target-display');
-    const fatsTargetEl: any = domEl('fats-target-display');
-    const carbsLabelEl: any = domEl('carbs-label-text');
-    if (protTargetEl) protTargetEl.innerText = targets.protein;
-    if (carbsTargetEl) carbsTargetEl.innerText = activeCarbTarget;
-    if (fatsTargetEl) fatsTargetEl.innerText = targets.fats;
+    const carbsLabelEl = byId('carbs-label-text');
     if (carbsLabelEl) carbsLabelEl.innerText = isNetCarb ? 'Net carbs' : 'Carbs';
+    byId('hm-carbs')?.classList.toggle('is-net', isNetCarb);
+    byId('carb-mode-toggle')?.setAttribute(
+        'aria-label', isNetCarb ? 'Net carbs, switch to total carbs' : 'Carbs, switch to net carbs'
+    );
 
     const microLogged: MicronutrientMap = {};
     micronutrients.forEach((m: MicronutrientDefinition): void => {
@@ -948,7 +928,7 @@ function renderAll(): void {
         goalNoteEl.setAttribute('title', note ? `Your Profile goal is ${fmt(baseCal)} kcal` : '');
     }
 
-    // Batch compute all 4 rings + 4 liquid macro fills in 1 single Rust WASM call
+    // Calculate the calorie summary and four nutrient rings in one call.
     const batchMetrics: TodayBatchMetrics | null =
         rustWasm && typeof rustWasm.batchTodayRingAndVesselMetrics === 'function'
             ? rustWasm.batchTodayRingAndVesselMetrics(
@@ -996,47 +976,25 @@ function renderAll(): void {
         );
     }
 
-    const macroRows: ['protein' | 'carbs' | 'fats', number, number, string][] = [
-        ['protein', totalP, targets.protein || 1, 'hero-pro-bar'],
-        ['carbs', shownCarbs, activeCarbTarget || 1, 'hero-carb-bar'],
-        ['fats', totalF, targets.fats || 1, 'hero-fat-bar']
+    const macroRows: [MacroHelperKind, number, number][] = [
+        ['protein', totalP, targets.protein],
+        ['carbs', shownCarbs, activeCarbTarget],
+        ['fats', totalF, targets.fats],
+        ['fiber', totals.fiber, fiberTarget]
     ];
-    macroRows.forEach(([key, value, goal, barId]: ['protein' | 'carbs' | 'fats', number, number, string]): void => {
-        const loggedEl: any = domEl(`${key}-logged`);
-        const leftEl: any = domEl(`${key}-left`);
-        const barEl: any = domEl(barId);
+    for (const [key, value, goal] of macroRows) {
+        const loggedEl = domEl(`${key}-logged`);
+        const targetEl = domEl(`${key}-target-display`);
+        const leftEl = domEl(`${key}-left`);
         if (loggedEl) loggedEl.innerText = Math.round(value);
+        if (targetEl) targetEl.innerText = goal;
         if (leftEl) {
-            const left: number = Math.round(goal - value);
-            leftEl.innerText = left >= 0 ? `${left} g left` : `${-left} g over`;
-            leftEl.classList.toggle('over', left < 0);
+            const left = Math.round(goal - value);
+            leftEl.innerText = left > 0 ? `${left} g left` :
+                left === 0 || key === 'fiber' ? 'Target met' : `${-left} g over`;
         }
-        if (barEl && barEl.style) {
-            const pct: number = Math.min(100, Math.max(0, (value / Math.max(1, goal)) * 100));
-            barEl.style.width = `${pct.toFixed(1)}%`;
-        }
-        const vm: TodayVesselMetric | undefined = batchMetrics?.vessels?.[key];
-        if (vm) {
-            const tile: any = domEl(`hm-${key}`);
-            if (tile) {
-                if (tile.style && typeof tile.style.setProperty === 'function') {
-                    tile.style.setProperty('--hm-fill', `${vm.visualPct.toFixed(1)}%`);
-                } else if (tile.style) {
-                    tile.style['--hm-fill'] = `${vm.visualPct.toFixed(1)}%`;
-                }
-                if (tile.dataset) {
-                    tile.dataset.fillState = vm.state;
-                    tile.dataset.fillPct = String(vm.rawPct);
-                }
-                if (typeof tile.setAttribute === 'function') {
-                    tile.setAttribute('data-fill-state', vm.state);
-                    tile.setAttribute('data-fill-pct', String(vm.rawPct));
-                }
-            }
-        } else {
-            setMacroLiquidFill(`hm-${key}`, value, goal);
-        }
-    });
+        setMacroLiquidFill(`hm-${key}`, value, goal, batchMetrics?.vessels?.[key]);
+    }
 
     renderSecondaryMacrosStrip(totals, targets);
 

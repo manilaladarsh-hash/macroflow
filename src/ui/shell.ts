@@ -79,6 +79,30 @@ function renderMealCardHtml(slot: ShellMealSlot): string {
                         </section>`;
 }
 
+function renderMacroMeter(key: MacroHelperKind, label: string, target: number): string {
+    const name = `<span id="${key}-label-text">${label}</span>`;
+    const heading = key === 'carbs'
+        ? `<button type="button" id="carb-mode-toggle" onclick="event.stopPropagation(); toggleCarbDisplayMode()" aria-label="Carbs, switch to net carbs">${name}</button>`
+        : name;
+    const action = key === 'protein' ? 'Browse high-protein foods' : key === 'fiber' ? 'Browse high-fiber foods' : 'Find foods';
+    return `<div class="hm ${key === 'fats' ? 'fat' : key}" id="hm-${key}" data-fill-state="empty">
+                                    <span class="hm-heading">
+                                        <span class="hm-ico" aria-hidden="true">
+                                            <svg class="hm-liquid" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="15">
+                                                <circle cx="50" cy="50" r="42" opacity=".22"/>
+                                                <circle class="hm-liquid-level" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="100" stroke-linecap="round"/>
+                                            </svg>
+                                        </span>
+                                        ${heading}
+                                    </span>
+                                    <button type="button" class="hm-open" onclick="openMacroHelperSearch('${key}')" aria-labelledby="${key}-label-text ${key}-logged ${key}-goal ${key}-action" aria-describedby="${key}-left">
+                                        <span class="hm-value" id="${key}-logged">0</span><span class="hm-goal" id="${key}-goal"><span aria-hidden="true">/</span><span class="sr-only">of </span><span id="${key}-target-display">${target}</span>g</span>
+                                        <span class="sr-only" id="${key}-action">${action}</span>
+                                    </button>
+                                    <span id="${key}-left" hidden>${target} g left</span>
+                                </div>`;
+}
+
 function renderCustomMicroInputsHtml(): string {
     return SHELL_CUSTOM_MICRO_FIELDS.map(
         (m: ShellMicroField): string =>
@@ -407,60 +431,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             </div>
 
                             <div class="macro-meters">
-                                <div class="hm protein" id="hm-protein" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('protein')" onkeydown="handleMacroVesselKey(event, 'protein')" aria-label="Protein progress — tap to browse high-protein foods">
-                                    <div class="hm-liquid" id="hero-pro-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--protein)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('drumstick-bite')}</span>Protein</span>
-                                        <span class="v"><span id="protein-logged">0</span><small>/<span id="protein-target-display">150</span>g</small></span>
-                                        <span class="left" id="protein-left">150 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="hero-pro-bar" style="width:0%;background:var(--protein)"></div></div>
-                                </div>
-                                <div class="hm carbs" id="hm-carbs" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('carbs')" onkeydown="handleMacroVesselKey(event, 'carbs')" aria-label="Carbs progress — tap to log carb foods">
-                                    <div class="hm-liquid" id="hero-carb-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="event.stopPropagation(); toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
-                                            <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('wheat-awn')}</span><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
-                                        </button>
-                                        <span class="v"><span id="carbs-logged">0</span><small>/<span id="carbs-target-display">200</span>g</small></span>
-                                        <span class="left" id="carbs-left">200 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="hero-carb-bar" style="width:0%;background:var(--carbs)"></div></div>
-                                </div>
-                                <div class="hm fat" id="hm-fats" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fats')" onkeydown="handleMacroVesselKey(event, 'fats')" aria-label="Fat progress — tap to log fat foods">
-                                    <div class="hm-liquid" id="hero-fat-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--fat)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('droplet')}</span>Fat</span>
-                                        <span class="v"><span id="fats-logged">0</span><small>/<span id="fats-target-display">65</span>g</small></span>
-                                        <span class="left" id="fats-left">65 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="hero-fat-bar" style="width:0%;background:var(--fat)"></div></div>
-                                </div>
-                                <div class="hm fiber" id="hm-fiber" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fiber')" onkeydown="handleMacroVesselKey(event, 'fiber')" aria-label="Fiber progress — tap to browse high-fiber foods">
-                                    <div class="hm-liquid" id="hero-fiber-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--fiber)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('leaf')}</span>Fiber</span>
-                                        <span class="v"><span id="fiber-logged">0</span><small>/<span id="fiber-target-display">28</span>g</small></span>
-                                        <span class="left" id="fiber-left">28 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="fiber-bar" style="width:0%;background:var(--fiber)"></div></div>
-                                </div>
+                                ${renderMacroMeter('protein', 'Protein', 150)}
+                                ${renderMacroMeter('carbs', 'Carbs', 200)}
+                                ${renderMacroMeter('fats', 'Fat', 65)}
+                                ${renderMacroMeter('fiber', 'Fiber', 28)}
                             </div>
 
                             <div class="hero-eq">

@@ -28883,63 +28883,112 @@ html body #mf-root #tab-content-nutrition .hero .hero-main {
 }
 #mf-root #tab-content-nutrition .hero-cal-head { gap: 0 !important; }
 #mf-root #tab-content-nutrition .hero .hero-left-pill { margin-top: 6px !important; }
+/* Today. The label and ring sit together above a single line of grams. */
 #mf-root #tab-content-nutrition .macro-meters {
-    grid-template-columns: 1.08fr 1.08fr 1fr 1fr !important;
-    margin: 0 17px !important;
-    padding: 13px 0 16px !important;
-    gap: 12px !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    margin: 0 10px !important;
+    padding: 10px 0 13px !important;
+    gap: 4px !important;
     border-top: 1px solid var(--report-line) !important;
 }
+#mf-root #tab-content-nutrition .macro-meters:has(.is-net) {
+    grid-template-columns: 1fr 1.24fr .88fr .88fr !important;
+}
+.is-net .hm-heading { gap: 3px; }
 #mf-root #tab-content-nutrition .hero .macro-meters .hm {
     border: 0 !important;
     border-radius: 0 !important;
     background: none !important;
     padding: 0 !important;
     box-shadow: none !important;
-    height: auto !important;
-    min-height: 48px;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between;
+    min-height: 44px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 6px !important;
+    font-size: 13px;
+    font-weight: 540;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.015em;
+    color: var(--guide-muted);
 }
 #mf-root #tab-content-nutrition .hm::before, #mf-root #tab-content-nutrition .hm::after { content: none; }
-#mf-root #tab-content-nutrition .hm .hm-ico { display: none !important; }
-#mf-root #tab-content-nutrition .hm .hm-top { gap: 3px !important; }
-#mf-root #tab-content-nutrition .hm .hm-top :is(.k,.carb-toggle-btn) {
-    font-size: 13px !important;
-    color: var(--guide-muted) !important;
-    text-shadow: none;
-    font-weight: 540 !important;
+.hm-heading {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
 }
-#mf-root #tab-content-nutrition .hm .hm-top .v {
-    font-size: 16px !important;
-    letter-spacing: -.035em;
-    color: var(--guide-ink) !important;
-    text-shadow: none;
+#mf-root #tab-content-nutrition .hm .hm-ico {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    color: var(--meter-color);
 }
-#mf-root #tab-content-nutrition .hm .hm-top .v small {
-    font-size: 11.5px !important;
-    color: var(--guide-muted) !important;
-    font-weight: 450 !important;
-}
-/* Keep the live fill state and tap actions. The liquid stays below the digits. */
 #mf-root #tab-content-nutrition .hm .hm-liquid {
+    position: static;
+    width: 100% !important;
+    height: 100% !important;
+    transform: rotate(-90deg);
+    overflow: visible;
+}
+/* The square SVG has a 100-unit viewport and a normalized 100-unit path.
+   Leave a gap between round caps until the nutrient goal is reached. */
+#mf-root .hm .hm-liquid-level {
+    stroke-dashoffset: max(8%, 100% - var(--hm-fill, 0%));
+    transition: stroke-dashoffset .4s cubic-bezier(.22, 1, .36, 1);
+}
+#mf-root .hm[data-fill-state="full"] .hm-liquid-level { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) {
+    #mf-root .hm .hm-liquid-level { transition: none; }
+}
+/* Stretch the food search button across its column. The carb switch has a
+   separate hit area and keyboard focus, even with delegated events. */
+.hm-open, #carb-mode-toggle {
+    border: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+.hm-open {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.hm-open::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+}
+#carb-mode-toggle {
     position: relative;
-    order: 1;
-    height: 5px;
-    margin-top: 7px;
-    border-radius: 5px;
-    background: var(--glass-track);
+    z-index: 2;
+    padding: 4px;
+    margin: -4px;
+    border-radius: 6px;
 }
-#mf-root #tab-content-nutrition .hm .hm-liquid-level {
-    height: 100%;
-    width: var(--hm-fill, 0%);
-    transition-property: width,opacity;
+.hm-open:focus-visible::after, #carb-mode-toggle:focus-visible {
+    outline: 2px solid var(--guide-accent);
+    outline-offset: -2px;
 }
-#mf-root #tab-content-nutrition .hm .hm-liquid-body {
-    background: var(--meter-color);
-    box-shadow: inset 0 1px 1px #ffffff35;
-    border-radius: 5px;
+.hm-open:focus-visible { outline: none; }
+@media (hover: hover) {
+    #carb-mode-toggle:hover { text-decoration: underline; }
+    .hm-open:hover .hm-value { color: var(--guide-accent); }
+}
+.hm-value {
+    color: var(--guide-ink);
+    font-weight: 670;
+    font-size: 16px;
+    letter-spacing: -.02em;
+}
+.hm-goal {
+    font-size: 12px;
+    font-weight: 450;
+    letter-spacing: -.01em;
 }
 #hm-protein { --meter-color: var(--protein); }
 #hm-carbs { --meter-color: var(--carbs); }
@@ -29184,9 +29233,12 @@ html body #mf-root #tab-content-nutrition .hero .hero-main {
     #mf-root #tab-content-nutrition .hero .kcal-label { font-size: 13px !important; }
     #mf-root #calorie-big-number { font-size: 35px !important; }
     #mf-root #calorie-big-unit { font-size: 12px !important; }
-    #mf-root #tab-content-nutrition .macro-meters { gap: 7px !important; margin-inline: 12px !important; }
-    #mf-root #tab-content-nutrition .hm .hm-top .v { font-size: 13px !important; }
-    #mf-root #tab-content-nutrition .hm .hm-top .v small { font-size: 10.5px !important; }
+    #mf-root #tab-content-nutrition .macro-meters { gap: 2px !important; margin-inline: 7px !important; }
+    #mf-root #tab-content-nutrition .hero .macro-meters .hm { font-size: 12px; gap: 4px !important; }
+    #mf-root #tab-content-nutrition .hm .hm-ico { width: 16px; height: 16px; }
+    .hm-heading { gap: 3px; }
+    .hm-value { font-size: 14px; }
+    #mf-root #tab-content-nutrition .hm .hm-goal, #mf-root #tab-content-nutrition .hm .hm-goal span { font-size: 11px !important; }
     #mf-root #meal-cards .meal-head .meal-kcal .meal-kcal-macros { display: none; }
 }
 

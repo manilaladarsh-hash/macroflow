@@ -8675,6 +8675,29 @@ return `
                             <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')" title="Clear ${label}" aria-label="Clear all ${label} foods">${svgIcon('trash-can')}</button></div></div>
                         </section>`;
 }
+function renderMacroMeter(key,label,target){
+const name=`<span id="${key}-label-text">${label}</span>`;
+const heading=key==='carbs'
+? `<button type="button" id="carb-mode-toggle" onclick="event.stopPropagation(); toggleCarbDisplayMode()" aria-label="Carbs, switch to net carbs">${name}</button>`
+:name;
+const action=key==='protein' ? 'Browse high-protein foods' :key==='fiber' ? 'Browse high-fiber foods' :'Find foods';
+return `<div class="hm ${key==='fats' ? 'fat' :key}" id="hm-${key}" data-fill-state="empty">
+                                    <span class="hm-heading">
+                                        <span class="hm-ico" aria-hidden="true">
+                                            <svg class="hm-liquid" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="15">
+                                                <circle cx="50" cy="50" r="42" opacity=".22"/>
+                                                <circle class="hm-liquid-level" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="100" stroke-linecap="round"/>
+                                            </svg>
+                                        </span>
+                                        ${heading}
+                                    </span>
+                                    <button type="button" class="hm-open" onclick="openMacroHelperSearch('${key}')" aria-labelledby="${key}-label-text ${key}-logged ${key}-goal ${key}-action" aria-describedby="${key}-left">
+                                        <span class="hm-value" id="${key}-logged">0</span><span class="hm-goal" id="${key}-goal"><span aria-hidden="true">/</span><span class="sr-only">of </span><span id="${key}-target-display">${target}</span>g</span>
+                                        <span class="sr-only" id="${key}-action">${action}</span>
+                                    </button>
+                                    <span id="${key}-left" hidden>${target} g left</span>
+                                </div>`;
+}
 function renderCustomMicroInputsHtml(){
 return SHELL_CUSTOM_MICRO_FIELDS.map((m)=>`<div class="field"><label for="custom-micro-${m.id}">${m.label}</label><input type="number" id="custom-micro-${m.id}" step="any" min="0" inputmode="decimal" placeholder="0" class="input"></div>`).join('\n                ');
 }
@@ -8999,60 +9022,10 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                             </div>
 
                             <div class="macro-meters">
-                                <div class="hm protein" id="hm-protein" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('protein')" onkeydown="handleMacroVesselKey(event, 'protein')" aria-label="Protein progress — tap to browse high-protein foods">
-                                    <div class="hm-liquid" id="hero-pro-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--protein)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('drumstick-bite')}</span>Protein</span>
-                                        <span class="v"><span id="protein-logged">0</span><small>/<span id="protein-target-display">150</span>g</small></span>
-                                        <span class="left" id="protein-left">150 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="hero-pro-bar" style="width:0%;background:var(--protein)"></div></div>
-                                </div>
-                                <div class="hm carbs" id="hm-carbs" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('carbs')" onkeydown="handleMacroVesselKey(event, 'carbs')" aria-label="Carbs progress — tap to log carb foods">
-                                    <div class="hm-liquid" id="hero-carb-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <button type="button" id="carb-mode-toggle" class="carb-toggle-btn" onclick="event.stopPropagation(); toggleCarbDisplayMode()" aria-label="Toggle total carbs and net carbs">
-                                            <i class="m-dot" style="background:var(--carbs)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('wheat-awn')}</span><span class="k" id="carbs-label-text">Carbs</span>${svgIcon('arrow-right-arrow-left')}
-                                        </button>
-                                        <span class="v"><span id="carbs-logged">0</span><small>/<span id="carbs-target-display">200</span>g</small></span>
-                                        <span class="left" id="carbs-left">200 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="hero-carb-bar" style="width:0%;background:var(--carbs)"></div></div>
-                                </div>
-                                <div class="hm fat" id="hm-fats" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fats')" onkeydown="handleMacroVesselKey(event, 'fats')" aria-label="Fat progress — tap to log fat foods">
-                                    <div class="hm-liquid" id="hero-fat-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--fat)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('droplet')}</span>Fat</span>
-                                        <span class="v"><span id="fats-logged">0</span><small>/<span id="fats-target-display">65</span>g</small></span>
-                                        <span class="left" id="fats-left">65 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="hero-fat-bar" style="width:0%;background:var(--fat)"></div></div>
-                                </div>
-                                <div class="hm fiber" id="hm-fiber" data-fill-state="empty" role="button" tabindex="0" onclick="openMacroHelperSearch('fiber')" onkeydown="handleMacroVesselKey(event, 'fiber')" aria-label="Fiber progress — tap to browse high-fiber foods">
-                                    <div class="hm-liquid" id="hero-fiber-liquid" aria-hidden="true">
-                                        <div class="hm-liquid-level">
-                                            <div class="hm-liquid-body"></div>
-                                        </div>
-                                    </div>
-                                    <div class="hm-top">
-                                        <span class="k"><i class="m-dot" style="background:var(--fiber)"></i><span class="hm-ico" aria-hidden="true">${svgIcon('leaf')}</span>Fiber</span>
-                                        <span class="v"><span id="fiber-logged">0</span><small>/<span id="fiber-target-display">28</span>g</small></span>
-                                        <span class="left" id="fiber-left">28 g left</span>
-                                    </div>
-                                    <div class="bar"><div id="fiber-bar" style="width:0%;background:var(--fiber)"></div></div>
-                                </div>
+                                ${renderMacroMeter('protein','Protein',150)}
+                                ${renderMacroMeter('carbs','Carbs',200)}
+                                ${renderMacroMeter('fats','Fat',65)}
+                                ${renderMacroMeter('fiber','Fiber',28)}
                             </div>
 
                             <div class="hero-eq">
@@ -15547,15 +15520,15 @@ lap.style.strokeDashoffset=m.lapDashoffset;
 arc.style.opacity=m.opacity;
 lap.style.opacity=m.lapOpacity;
 }
-function setMacroLiquidFill(tileId,value,goal){
+function setMacroLiquidFill(tileId,value,goal,metric){
 const tile=domEl(tileId);
 if (!tile)
 return;
-const safeGoal=Number.isFinite(goal)&&goal > 0 ? goal :1;
-const safeVal=Number.isFinite(value)&&value > 0 ? value :0;
-const rawPct=Math.min(100,Math.max(0,(safeVal / safeGoal) * 100));
-const state=rawPct<=0.05 ? 'empty' :rawPct>=99.5 ? 'full' :'partial';
-const visualPct=state==='empty' ? 0 :state==='full' ? 100 :Math.min(98,Math.max(6,rawPct));
+const rawPct=metric?.rawPct ?? (Number.isFinite(value)&&value > 0&&goal > 0
+? Math.min(100,(value / goal) * 100)
+:0);
+const state=metric?.state ?? (rawPct<=0.05 ? 'empty' :rawPct>=99.5 ? 'full' :'partial');
+const visualPct=metric?.visualPct ?? (state==='empty' ? 0 :state==='full' ? 100 :Math.min(98,Math.max(6,rawPct)));
 if (tile.style&&typeof tile.style.setProperty==='function'){
 tile.style.setProperty('--hm-fill',`${visualPct.toFixed(1)}%`);
 }
@@ -15576,26 +15549,6 @@ const fiberTarget=Number(targets.fiber)||28;
 const netCarbTarget=Math.max(10,(Number(targets.carbs)||200) - fiberTarget);
 const sugarMax=Number(targets.sugarMax)||50;
 const satFatMax=Number(targets.saturatedFatMax)||22;
-const fiberLoggedEl=domEl('fiber-logged');
-const fiberTargetEl=domEl('fiber-target-display');
-const fiberLeftEl=domEl('fiber-left');
-const fiberBarEl=domEl('fiber-bar');
-if (fiberLoggedEl)
-fiberLoggedEl.innerText=Math.round(totals.fiber);
-if (fiberTargetEl)
-fiberTargetEl.innerText=fiberTarget;
-if (fiberLeftEl){
-const fibRem=Math.round(fiberTarget - totals.fiber);
-fiberLeftEl.innerText=fibRem > 0 ? `${fibRem} g left` :'Target met';
-fiberLeftEl.classList.toggle('is-met',fibRem<=0);
-}
-if (fiberBarEl){
-const pct=Math.min(100,Math.max(0,(totals.fiber / (fiberTarget||1)) * 100));
-fiberBarEl.style.width=`${pct.toFixed(1)}%`;
-fiberBarEl.style.background =
-totals.fiber>=fiberTarget ? 'var(--brand)' :'var(--fiber)';
-}
-setMacroLiquidFill('hm-fiber',totals.fiber,fiberTarget||1);
 const netLoggedEl=domEl('netcarbs-logged');
 const netTargetEl=domEl('netcarbs-target-display');
 const netBarEl=domEl('netcarbs-bar');
@@ -15693,18 +15646,11 @@ const fiberTarget=Number(targets.fiber)||28;
 const activeCarbTarget=isNetCarb
 ? Math.max(10,(Number(targets.carbs)||200) - fiberTarget)
 :Number(targets.carbs)||200;
-const protTargetEl=domEl('protein-target-display');
-const carbsTargetEl=domEl('carbs-target-display');
-const fatsTargetEl=domEl('fats-target-display');
-const carbsLabelEl=domEl('carbs-label-text');
-if (protTargetEl)
-protTargetEl.innerText=targets.protein;
-if (carbsTargetEl)
-carbsTargetEl.innerText=activeCarbTarget;
-if (fatsTargetEl)
-fatsTargetEl.innerText=targets.fats;
+const carbsLabelEl=byId('carbs-label-text');
 if (carbsLabelEl)
 carbsLabelEl.innerText=isNetCarb ? 'Net carbs' :'Carbs';
+byId('hm-carbs')?.classList.toggle('is-net',isNetCarb);
+byId('carb-mode-toggle')?.setAttribute('aria-label',isNetCarb ? 'Net carbs, switch to total carbs' :'Carbs, switch to net carbs');
 const microLogged={};
 micronutrients.forEach((m)=>{
 microLogged[m.id]=0;
@@ -16064,49 +16010,26 @@ if (rings&&typeof rings.setAttribute==='function'){
 rings.setAttribute('aria-label',`${fmt(totalKcal)} of ${fmt(target)} kcal; protein ${Math.round(totalP)} of ${targets.protein} g; ${isNetCarb ? 'net carbs' :'carbs'} ${Math.round(shownCarbs)} of ${activeCarbTarget} g; fat ${Math.round(totalF)} of ${targets.fats} g`);
 }
 const macroRows=[
-['protein',totalP,targets.protein||1,'hero-pro-bar'],
-['carbs',shownCarbs,activeCarbTarget||1,'hero-carb-bar'],
-['fats',totalF,targets.fats||1,'hero-fat-bar']
+['protein',totalP,targets.protein],
+['carbs',shownCarbs,activeCarbTarget],
+['fats',totalF,targets.fats],
+['fiber',totals.fiber,fiberTarget]
 ];
-macroRows.forEach(([key,value,goal,barId])=>{
+for (const [key,value,goal] of macroRows){
 const loggedEl=domEl(`${key}-logged`);
+const targetEl=domEl(`${key}-target-display`);
 const leftEl=domEl(`${key}-left`);
-const barEl=domEl(barId);
 if (loggedEl)
 loggedEl.innerText=Math.round(value);
+if (targetEl)
+targetEl.innerText=goal;
 if (leftEl){
 const left=Math.round(goal - value);
-leftEl.innerText=left>=0 ? `${left} g left` :`${-left} g over`;
-leftEl.classList.toggle('over',left < 0);
+leftEl.innerText=left > 0 ? `${left} g left` :
+left===0||key==='fiber' ? 'Target met' :`${-left} g over`;
 }
-if (barEl&&barEl.style){
-const pct=Math.min(100,Math.max(0,(value / Math.max(1,goal)) * 100));
-barEl.style.width=`${pct.toFixed(1)}%`;
+setMacroLiquidFill(`hm-${key}`,value,goal,batchMetrics?.vessels?.[key]);
 }
-const vm=batchMetrics?.vessels?.[key];
-if (vm){
-const tile=domEl(`hm-${key}`);
-if (tile){
-if (tile.style&&typeof tile.style.setProperty==='function'){
-tile.style.setProperty('--hm-fill',`${vm.visualPct.toFixed(1)}%`);
-}
-else if (tile.style){
-tile.style['--hm-fill']=`${vm.visualPct.toFixed(1)}%`;
-}
-if (tile.dataset){
-tile.dataset.fillState=vm.state;
-tile.dataset.fillPct=String(vm.rawPct);
-}
-if (typeof tile.setAttribute==='function'){
-tile.setAttribute('data-fill-state',vm.state);
-tile.setAttribute('data-fill-pct',String(vm.rawPct));
-}
-}
-}
-else{
-setMacroLiquidFill(`hm-${key}`,value,goal);
-}
-});
 renderSecondaryMacrosStrip(totals,targets);
 if (typeof renderWeeklyCalorieBank==='function'){
 renderWeeklyCalorieBank();
@@ -21040,17 +20963,6 @@ activeSearchMacroHint=null;
 renderSearchMacroHint();
 if (activeSearchDensityFilter!=='all'){
 setSearchDensityFilter('all');
-}
-}
-function handleMacroVesselKey(event,macro){
-if (!event)
-return;
-if (event.target?.id==='carb-mode-toggle')
-return;
-if (event.key==='Enter'||event.key===' '){
-if (typeof event.preventDefault==='function')
-event.preventDefault();
-openMacroHelperSearch(macro);
 }
 }
 function openMacroHelperSearch(macro){

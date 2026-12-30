@@ -372,18 +372,18 @@ test('v3.35.0 Recipes Studio & Create Food UI overhaul: two-tab recipes studio, 
     a.run('closeCustomFoodModal();');
 });
 
-test('v3.36.0 liquid water-fill macro tiles: empty, partial, full states across Protein/Carbs/Fat/Fiber in Light & Dark', () => {
+test('Today nutrient rings show empty, partial and full progress', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
 
-    // Clean flat bottom-up liquid fill layers exist in all 4 Today macro tiles (no wavy overlays)
+    // Each small ring shares its column with a keyboard-accessible search button.
     for (const id of ['hm-protein', 'hm-carbs', 'hm-fats', 'hm-fiber']) {
         assert.match(html, new RegExp(`id="${id}"`), `missing macro tile #${id}`);
     }
     assert.equal((html.match(/class="hm-liquid"/g) || []).length, 4);
-    assert.equal((html.match(/class="hm-wave/g) || []).length, 0);
-    assert.match(css, /v3\.36\.0 LIQUID WATER-FILL MACRO TILES/);
-    assert.match(css, /:root\[data-theme="dark"\][\s\S]*--hm-pro-liq-bot:/);
+    assert.equal((html.match(/<circle class="hm-liquid-level"[^>]+pathLength="100"/g) || []).length, 4);
+    assert.equal((html.match(/<button type="button" class="hm-open"/g) || []).length, 4);
+    assert.match(css, /\.hm-liquid-level\s*\{\s*stroke-dashoffset:.*var\(--hm-fill/);
     assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.hm-liquid-level/);
 
     const a = app();
@@ -745,7 +745,7 @@ test('v3.49.0 Liquid Glass Hero pane & 4 translucent flat-fill Macro Vessels: op
     assert.match(css, /#tab-content-nutrition \.hero-left-pill[\s\S]*var\(--lg-left-pill-bg\)/);
     assert.match(css, /#tab-content-nutrition \.hero-left-pill::before[\s\S]*mask-composite:\s*exclude/);
     assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*#tab-content-nutrition \.hero-main/);
-    // Strictly preserve flat liquid fill (zero waves) and centered rings without percentage legend
+    // Keep the rings free of wave overlays and percentage legends.
     assert.equal((html.match(/class="hm-wave/g) || []).length, 0);
     assert.doesNotMatch(html, /id="hero-ring-key"/);
 });
