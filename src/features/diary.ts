@@ -1810,8 +1810,8 @@ function openLogSheet(): void {
         if (goalKcal > 0) {
             budgetEl.innerText =
                 rem >= 0
-                    ? `${Math.round(rem).toLocaleString('en-US')} left`
-                    : `${Math.round(Math.abs(rem)).toLocaleString('en-US')} over`;
+                    ? `${Math.round(rem).toLocaleString('en-US')} kcal left`
+                    : `${Math.round(Math.abs(rem)).toLocaleString('en-US')} kcal over`;
             if (budgetEl.classList) {
                 budgetEl.classList.remove('hidden');
                 budgetEl.classList.toggle('is-over', rem < 0);

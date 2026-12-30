@@ -321,3 +321,56 @@ test('Today rings follow logged grams, net carbs and meal removal', () => {
     a.run('getDayLog().meals.breakfast = []; renderAll()');
     assert.deepEqual(fills(), Array(4).fill('0.0%'));
 });
+
+test('Weight forecast is optional and keeps the latest measurement selected', () => {
+    const a = app();
+    a.run('loadSampleWeekDemo(); switchTab("progress"); drawWeightChart()');
+    const chart = a.document.getElementById('weight-chart');
+    const detail = chart.querySelector('.plot-reader').querySelector('.plot-detail');
+    const actual = detail.querySelector('b').textContent;
+    assert.match(actual, /kg|lbs?/);
+    assert.doesNotMatch(chart.innerHTML, /stroke="var\(--fat\)" stroke-dasharray/);
+    a.run('toggleWeightForecast()');
+    assert.match(chart.innerHTML, /stroke="var\(--fat\)" stroke-dasharray/);
+    assert.equal(detail.querySelector('b').textContent, actual);
+    chart.querySelector('.plot-frame').onkeydown({ key:'End', preventDefault() {} });
+    assert.equal(detail.querySelector('small').textContent, 'Forecast');
+    a.run('toggleWeightForecast()');
+    assert.equal(detail.querySelector('b').textContent, actual);
+    assert.doesNotMatch(chart.innerHTML, /stroke="var\(--fat\)" stroke-dasharray/);
+});
+
+test('Step charts distinguish missing data from a recorded zero and keep long ranges finite', () => {
+    const a = app();
+    a.run(`
+        byId('ins-steps-chart').id = 'ins-steps-chart';
+        const entries = Array.from({length:90}, (_,idx)=>({
+            key: localDateKey(localDayOffset(idx-89)), steps:idx===0 ? null : 0
+        }));
+        plotMetric(byId('ins-steps-chart'), entries, byId('ins-steps-callout'), 'steps', 10000);
+    `);
+    const chart = a.document.getElementById('ins-steps-chart');
+    const text = a.document.getElementById('ins-steps-callout').querySelector('.plot-reader').querySelector('.plot-detail').querySelector('b');
+    assert.doesNotMatch(chart.innerHTML, /NaN|Infinity|undefined/);
+    assert.match(chart.innerHTML, /aria-valuemax="90"/);
+    assert.match(text.textContent, /^0 \/ 10,000 steps/);
+    chart.querySelector('.plot-frame').onkeydown({key:'Home', preventDefault() {}});
+    assert.equal(text.textContent, 'No step data');
+});
+
+test('Changing the weight chart range redraws the requested number of calendar days', () => {
+    const a = app();
+    a.run(`
+        appState.weightHistory = [15,14,13,1,0].map(i => ({
+            date:localDateKey(localDayOffset(-i)), value:77 + i / 10, unit:'kg'
+        }));
+        switchTab('progress');
+        setProgressRange(30);
+    `);
+    const chart = a.document.getElementById('weight-chart');
+    assert.match(chart.innerHTML, /aria-valuemax="5"/);
+    a.run('setProgressRange(14)');
+    assert.match(chart.innerHTML, /aria-valuemax="3"/);
+    a.run('setProgressRange(90)');
+    assert.match(chart.innerHTML, /aria-valuemax="5"/);
+});

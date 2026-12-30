@@ -8715,8 +8715,8 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
             </button>
 
             <div class="rail-quick-actions">
-                <button type="button" id="rail-log-btn" class="btn btn-primary btn-sm rail-cta" onclick="openLogSheet()">
-                    ${svgIcon('plus')}<span>Log food</span>
+                <button type="button" id="rail-log-btn" aria-haspopup="dialog" aria-controls="modal-log" class="btn btn-primary btn-sm rail-cta" onclick="openLogSheet()">
+                    ${svgIcon('plus')}<span>Add entry</span>
                 </button>
                 <button type="button" id="rail-omnibox-btn" class="rail-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search (Command K)">
                     ${svgIcon('magnifying-glass')}
@@ -9312,9 +9312,9 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                             <span class="nut-range-pill" id="ins-protein-target">goal 150 g</span>
                         </div>
                         <div class="chart-kpis nut-kpi-2" id="ins-protein-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-protein-callout" aria-live="polite"></div>
                         <div class="chart nut-chart-stage" id="ins-protein-chart"></div>
-                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Goal hit (90%+)</span><span><i class="is-soft-pro"></i>Below target</span><span><i class="is-dash"></i>Target</span></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>90% or more</span><span><i class="is-soft-pro"></i>Below 90%</span><span><i class="is-dash"></i>Target</span></div>
+                        <div class="nut-chart-callout hidden" id="ins-protein-callout" aria-live="polite"></div>
                     </details>
 
                     <div class="stat-tiles" id="tip-day-summary">
@@ -9371,9 +9371,9 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                         </div>
                         <details class="report-fold">
                             <summary>Burn chart &amp; estimate details${svgIcon('chevron-down')}</summary>
-                            <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
                             <div class="chart nut-chart-stage" id="ins-tdee-chart"></div>
                             <div class="chart-legend nut-legend" id="ins-tdee-legend"><span><i class="is-line-amber"></i>Daily Burn</span><span><i class="is-ring-emerald"></i>Daily Eaten</span><span><i class="is-dash"></i>Profile Est.</span></div>
+                            <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
                             <p class="small muted mt-2" id="ins-tdee-note">Learned from your logged meals and weight trend.</p>
                         </details>
                     </div>
@@ -9454,9 +9454,9 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                             <span class="nut-range-pill" id="ins-bal-sub">completed days</span>
                         </div>
                         <div class="chart-kpis nut-kpi-3" id="ins-bal-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-bal-callout" aria-live="polite"></div>
                         <div class="chart nut-chart-stage" id="ins-bal-chart"></div>
-                        <div class="chart-legend nut-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span><span><i class="is-ghost-pill"></i>In progress</span></div>
+                        <div class="chart-legend nut-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span><span><i class="is-ghost-pill"></i>No comparison</span></div>
+                        <div class="nut-chart-callout hidden" id="ins-bal-callout" aria-live="polite"></div>
                     </div>
 
                     <div class="card nut-graph-card hidden" id="ins-steps-card">
@@ -9468,9 +9468,9 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                             <span class="nut-range-pill" id="ins-steps-avg"></span>
                         </div>
                         <div class="chart-kpis nut-kpi-3" id="ins-steps-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-steps-callout" aria-live="polite"></div>
                         <div class="chart nut-chart-stage" id="ins-steps-chart"></div>
-                        <div class="chart-legend nut-legend"><span><i style="background:var(--water)"></i>10k+ goal hit</span><span><i class="is-soft-steps"></i>Under 10k</span><span><i class="is-dash"></i>10k goal</span></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--water)"></i>10k+</span><span><i class="is-soft-steps"></i>Under 10k</span><span><i class="is-dash"></i>10k goal</span></div>
+                        <div class="nut-chart-callout hidden" id="ins-steps-callout" aria-live="polite"></div>
                     </div>
 
                     <div class="card nut-collapsible-card is-collapsed" id="ins-summary-card">
@@ -9546,7 +9546,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                         </div>
                         <div class="chart-kpis prog-kpi-strip" id="weight-kpis"></div>
                         <div class="chart" id="weight-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
+                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><button type="button" id="weight-proj-legend" class="hidden" aria-controls="weight-chart" aria-pressed="false" onclick="toggleWeightForecast()"><i></i>Forecast</button></div>
                         <details class="report-fold" id="weight-explanation">
                             <summary>Trend &amp; goal details${svgIcon('chevron-down')}</summary>
                             <p class="small muted">The green line smooths out daily changes. The dots show the weights you logged.</p>
@@ -9970,7 +9970,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                             <div class="prog-card-title-row min-w-0">
                                 <span class="prog-icon is-amber" aria-hidden="true">${svgIcon('calendar-days')}</span>
                                 <div class="min-w-0">
-                                    <h3 class="card-title"><span>4-Week Consistency</span></h3>
+                                    <h3 class="card-title"><span>Last four weeks</span></h3>
                                     <p class="tiny muted mt-0.5">Tap any day to jump to its food log</p>
                                 </div>
                             </div>
@@ -9991,7 +9991,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 </div>
 
 <!-- MOBILE ONE-HANDED FLOATING LOG BUTTON & 5-DESTINATION BOTTOM NAV -->
-<button type="button" onclick="openLogSheet()" id="mb-log" class="nav-fab" aria-label="Log food, water, exercise or weight">${svgIcon('plus')}</button>
+<button type="button" onclick="openLogSheet()" id="mb-log" class="nav-fab" aria-haspopup="dialog" aria-controls="modal-log" aria-label="Log food, water, exercise or weight">${svgIcon('plus')}</button>
 
 <nav class="bottom-nav" id="bottom-nav" aria-label="Main">
     <div class="inner" id="bottom-nav-inner">
@@ -10146,9 +10146,8 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 <div class="log-head-center min-w-0 flex-1">
                     <div class="log-title-row">
                         <h3 id="log-title">Log</h3>
-                        <span id="log-sheet-budget" class="log-budget-pill hidden"></span>
                     </div>
-                    <p id="log-sheet-date">Today</p>
+                    <div class="log-context"><p id="log-sheet-date">Today</p><span id="log-sheet-budget" class="log-budget-pill hidden"></span></div>
                 </div>
                 <button type="button" id="log-sheet-close-btn" class="icon-btn sheet-close-pill" onclick="closeLogSheet()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
@@ -10162,7 +10161,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
         <div class="sheet-scroll-body" id="log-sheet-scroll-body">
             <div class="log-hero-row">
                 <div class="log-search-field">
-                    <button type="button" class="log-search-open" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search 63,000+ foods</span></button>
+                    <button type="button" class="log-search-open" aria-label="Search 63,000+ foods" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search foods</span></button>
                     <button type="button" class="log-search-mic" onclick="logSheetAction('voice')" aria-label="Speak your meal" title="Speak your meal">${svgIcon('microphone')}</button>
                 </div>
                 <button type="button" class="action act-big act-scan log-scan-pill" onclick="logSheetAction('scan')" aria-label="Scan barcode">
@@ -10176,9 +10175,9 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 <span class="faint" aria-hidden="true">${svgIcon('chevron-right')}</span>
             </button>
             <div class="log-grid log-grid-c log-dock-4">
-                <button type="button" class="action act-small act-describe" onclick="logSheetAction('describe')"><span class="act-ico">${svgIcon('wand-magic-sparkles')}</span><span class="act-lbl">Describe</span></button>
+                <button type="button" class="action act-small act-describe" onclick="logSheetAction('describe')"><span class="act-ico">${svgIcon('keyboard')}</span><span class="act-lbl">Describe</span></button>
                 <button type="button" class="action act-small act-quick" onclick="logSheetAction('quick')"><span class="act-ico">${svgIcon('bolt')}</span><span class="act-lbl">Quick add</span></button>
-                <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">Create</span></button>
+                <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">New food</span></button>
                 <button type="button" class="action act-small act-move" id="log-move-btn" onclick="toggleLogMoveChoices()" aria-expanded="false" aria-controls="log-move-choices" aria-label="Weight / Exercise"><span class="act-ico">${svgIcon('dumbbell')}</span><span class="act-lbl">Activity</span><span class="act-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
             </div>
             <div class="log-move-choices hidden" id="log-move-choices">
@@ -10195,8 +10194,8 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 </span>
                 <div class="log-water-btns">
                     <button type="button" id="log-water-minus" class="chip log-water-minus hidden" onclick="addWater(-250)" aria-label="Remove 250 ml water" title="Remove 250 ml">−</button>
-                    <button type="button" class="chip" onclick="addWater(250)">+250</button>
-                    <button type="button" class="chip" onclick="addWater(500)">+500</button>
+                    <button type="button" class="chip" onclick="addWater(250)" aria-label="Add 250 ml of water">+250</button>
+                    <button type="button" class="chip" onclick="addWater(500)" aria-label="Add 500 ml of water">+500</button>
                 </div>
             </div>
             <div id="log-sheet-recent"></div>
@@ -13241,6 +13240,269 @@ installCompactTopbarOnScroll();
 ensureOverlayFocusTrapInstalled();
 installCspEventFallbackIfNeeded();
 installInteractiveChartTooltips();
+function plotNumber(n){
+return Math.round(n).toLocaleString('en-US');
+}
+function plotBounds(values,kind){
+if (kind==='strength')
+return [-1,1,2];
+if (kind==='bars'){
+const max=nutNiceScale(Math.max(...values)).yMax;
+const ticks=max % 3===0 ? 3 :max % 5===0&&max % 4!==0 ? 5 :4;
+return [0,Math.ceil(max / ticks) * ticks,ticks];
+}
+const min=Math.min(...values);
+const max=Math.max(...values);
+const pad=Math.max(.25,(max - min) * .12);
+const raw=(max - min + pad * 2) / 4;
+const power=10 ** Math.floor(Math.log10(raw));
+const step=([1,2,2.5,5,10].find(n=>n * power>=raw)||10) * power;
+const low=Math.max(0,Math.floor((min - pad) / step) * step);
+const ticks=Math.max(2,Math.ceil((max + pad - low) / step));
+return [low,low + ticks * step,ticks];
+}
+function mountPlot(host,options){
+const{samples,kind,color,inspector,name}=options;
+const n=samples.length;
+if (!n)
+return;
+const bars=kind==='bars';
+const width=Math.min(700,Math.max(240,host.clientWidth||chartWidthOf(host)));
+const height=width > 460 ? 224 :182;
+const top=13,base=height - 30;
+const left=kind==='strength' ? 56 :39;
+const right=width - (bars ? 4 :10);
+const slot=(right - left) / n;
+const values=samples.flatMap(p=>[p.value,p.dot,p.target,p.comparison,p.average])
+.filter((v)=>v!=null&&Number.isFinite(v));
+const [low,high,ticks]=plotBounds(values.length ? values :[0],kind);
+const y=(v)=>svgNum(base - (v - low) * (base - top) / (high - low));
+const start=Date.parse(samples[0].date),end=Date.parse(samples[n - 1].date);
+const xs=samples.map((p,i)=>{
+const fraction=options.calendar&&end > start ? (Date.parse(p.date) - start) / (end - start) :i / Math.max(1,n - 1);
+return svgNum(bars ? left + slot * (i + .5) :left + fraction * (right - left));
+});
+const id=host.id + '-wash';
+const defs=`<defs><linearGradient id="${id}" x2="0" y2="1">
+        <stop stop-color="${color}" stop-opacity=".30"/><stop offset="1" stop-color="${color}" stop-opacity=".015"/>
+        </linearGradient></defs>`;
+let grid='';
+for (let i=0;i<=ticks;i++){
+const v=low + (high - low) * i / ticks;
+const label=kind==='strength' ? ['Weaker','Same','Stronger'][i] :
+high>=10000 ? nutFmtCompact(v) :Number(v.toFixed(2)).toLocaleString('en-US');
+grid += `<path class="plot-grid" d="M${left} ${y(v)}H${right}"/><text text-anchor="end" x="${left - 7}" y="${y(v) + 4}">${label}</text>`;
+}
+const weekdays=n<=7&&bars;
+const tickFormat=new Intl.DateTimeFormat('en-US',weekdays ?{weekday:'short'} :{month:'short',day:'numeric'});
+let previousX=-100,previousLabel='';
+samples.forEach((sample,i)=>{
+const day=parseLocalDate(sample.date);
+const label=Number.isFinite(day.getTime()) ? tickFormat.format(day) :'';
+const px=weekdays ? xs[i] :Math.max(left,Math.min(right - 17,xs[i]));
+const spacing=weekdays ? 27 :49;
+if (!weekdays&&i!==n - 1&&right - 17 - px < spacing)
+return;
+if (px - previousX < spacing||previousLabel===label)
+return;
+grid += `<text x="${px}" y="${height - 8}" text-anchor="middle">${escapeHTML(label)}</text>`;
+previousX=px;
+previousLabel=label;
+});
+let marks='',overlay='';
+const reference=samples[0].target;
+if (reference!=null){
+const path=samples.every(p=>p.target===reference)
+? `M${left} ${y(reference)}H${right}`
+:samples.map((p,i)=>`${i ? 'V' :'M' + left + ' '}${y(p.target ?? reference)}H${svgNum(left + (i + 1) * slot)}`).join('');
+overlay += `<path d="${path}" class="plot-target" stroke-dasharray="5 4"/>`;
+}
+if (bars){
+let average='',drawing=false;
+const grouped=samples.some(p=>p.comparison!=null);
+const barWidth=Math.min(grouped ? 36 :30,slot * (n<=7&&!grouped ? .63 :.77));
+const gap=Math.min(2,barWidth * .12);
+const bw=grouped ? (barWidth - gap) / 2 :barWidth;
+samples.forEach((p,i)=>{
+const x=xs[i] - barWidth / 2;
+if (p.value==null){
+marks += `<circle cx="${xs[i]}" cy="${base - 2}" r="${Math.min(1.6,slot / 3)}" fill="var(--guide-muted)" opacity=".5"/>`;
+}
+else{
+let sum=0;
+const parts=(p.segments||[{value:p.value,color}]).filter(s=>s.value > 0);
+parts.forEach((s,j)=>{
+const bottom=y(sum);
+sum += s.value;
+const h=bottom - y(sum);
+if (h<=0)
+return;
+const r=Math.min(bw / 2,h / 2,7);
+const path=nutRoundedBarPath(x,y(sum),bw,h,j===parts.length - 1 ? r :0,j===0 ? Math.min(3,r) :0);
+marks += `<path d="${path}" fill="${s.color}" opacity="${p.faint ? .48 :1}"/>`;
+});
+if (p.comparison!=null){
+marks += `<path d="${nutRoundedBarPath(xs[i] + gap / 2,y(p.comparison),bw,base - y(p.comparison),6,2)}" fill="var(--burn)"/>`;
+}
+}
+if (p.average!=null)
+average += `${drawing ? 'L' :'M'}${xs[i]},${y(p.average)}`;
+drawing=p.average!=null;
+});
+if (average)
+overlay += `<path class="plot-average" d="${average}"/>`;
+}
+else{
+const points=samples.map((p,i)=>({x:xs[i],y:y(p.value)}));
+const split=samples.findIndex(p=>p.projected);
+const observed=split < 0 ? points :points.slice(0,split);
+const curve=kind==='strength'
+? observed.map((p,i)=>`${i ? 'L' :'M'}${p.x},${p.y}`).join('')
+:nutMonotoneSplinePath(observed);
+const last=observed[observed.length - 1];
+if (kind!=='strength')
+marks += `<path d="${curve}L${last.x},${base}H${left}Z" fill="url(#${id})"/>`;
+marks += `<path class="plot-curve" d="${curve}" stroke="${color}"/>`;
+if (split > 0)
+marks += `<path class="plot-curve" d="${nutMonotoneSplinePath(points.slice(split - 1))}" stroke="var(--fat)" stroke-dasharray="5 4"/>`;
+samples.forEach((p,i)=>{
+if (p.dot==null)
+return;
+marks += `<circle class="plot-dot" cx="${xs[i]}" cy="${y(p.dot)}" r="${n > 45 ? 2 :3.6}" fill="${options.dotColor||color}"/>`;
+});
+}
+let index=Math.max(0,Math.min(n - 1,options.selected ?? n - 1));
+const bandWidth=svgNum(Math.min(54,slot));
+const cursor=bars
+? `<rect class="plot-band" fill="url(#${id})" x="${-bandWidth / 2}" y="3" width="${bandWidth}" height="${base}" rx="${Math.min(9,bandWidth / 3)}"/>`
+:`<path d="M0,${top}V${base}" class="plot-rule"/>`;
+const focus=bars ? `<circle cy="${base + 5}" r="2.5" fill="var(--guide-accent)"/>` :
+`<circle class="plot-pin" r="5" fill="${color}" cy="${y(samples[index].value)}"/>`;
+const controls=`<div class="plot-reader"${inspector ? '' :' aria-live="polite"'}>
+        <button type="button" aria-label="Previous point">${svgIcon('chevron-left')}</button>
+        <${options.diary ? 'button type="button"' :'div'} class="plot-detail"><span class="nut-callout-date"></span><b></b><small></small></${options.diary ? 'button' :'div'}>
+        <button type="button" aria-label="Next point">${svgIcon('chevron-right')}</button></div>`;
+host.innerHTML=`<div class="plot-frame" role="slider" tabindex="0" aria-label="${escapeHTML(name)}" aria-valuemin="1" aria-valuemax="${n}">
+        <svg class="nut-svg" viewBox="0 0 ${width} ${height}" aria-hidden="true">${defs}${grid}
+        <g class="plot-cursor">${cursor}</g>${marks}${overlay}<g class="plot-cursor">${focus}</g></svg></div>${inspector ? '' :controls}`;
+if (inspector){
+inspector.innerHTML=controls;
+inspector.classList.remove('hidden');
+}
+const frame=host.querySelector('.plot-frame');
+const reader=(inspector||host).querySelector('.plot-reader');
+if (!frame||!reader)
+return;
+const detail=reader.querySelector('.plot-detail');
+const prev=reader.querySelector('button:first-child');
+const next=reader.querySelector('button:last-child');
+const cursors=frame.querySelectorAll('.plot-cursor');
+const pin=bars ? null :frame.querySelector('.plot-pin');
+const select=(i)=>{
+index=Math.max(0,Math.min(n - 1,i));
+const p=samples[index];
+const day=formatDateShort(p.date);
+const text=[day,p.detail,p.extra].filter(Boolean).join(', ');
+frame.setAttribute('aria-valuenow',String(index + 1));
+frame.setAttribute('aria-valuetext',text);
+cursors.forEach(g=>g.setAttribute('transform',`translate(${xs[index]} 0)`));
+if (pin){
+pin.setAttribute('cy',String(y(p.value)));
+pin.setAttribute('fill',p.projected ? 'var(--fat)' :color);
+}
+detail.querySelector('span').textContent=day;
+detail.querySelector('b').textContent=p.detail;
+detail.querySelector('small').textContent=p.extra||'';
+if (options.diary)
+detail.setAttribute('aria-label',`Open food log for ${text}`);
+prev.disabled=index===0;
+next.disabled=index===n - 1;
+};
+select(index);
+prev.onclick=()=>select(index - 1);
+next.onclick=()=>select(index + 1);
+if (options.diary)
+detail.onclick=()=>{
+selectInsightsDay(samples[index].date);
+switchTab('nutrition');
+};
+frame.onkeydown=event=>{
+const keys={
+ArrowLeft:index - 1,ArrowDown:index - 1,ArrowRight:index + 1,
+ArrowUp:index + 1,Home:0,End:n - 1
+};
+if (Object.hasOwn(keys,event.key)){
+event.preventDefault();
+select(keys[event.key]);
+}
+};
+const inspect=(event)=>{
+const rect=frame.getBoundingClientRect();
+const px=(event.clientX - rect.left) * width / rect.width;
+const i=xs.reduce((best,x,k)=>Math.abs(x - px) < Math.abs(xs[best] - px) ? k :best,0);
+if (i!==index)
+select(i);
+};
+let origin=null;
+frame.onpointerdown=e=>{
+if (e.isPrimary&&e.button===0){
+frame.setPointerCapture(e.pointerId);
+origin={x:e.clientX,y:e.clientY};
+}
+};
+frame.onpointermove=e=>{
+if (!frame.hasPointerCapture(e.pointerId))
+return;
+if (origin){
+const dx=Math.abs(e.clientX - origin.x);
+if (dx < 5||dx < Math.abs(e.clientY - origin.y))
+return;
+origin=null;
+}
+inspect(e);
+};
+frame.onpointerup=e=>{
+if (frame.hasPointerCapture(e.pointerId))
+inspect(e);
+origin=null;
+};
+frame.onpointercancel=()=>{origin=null;};
+}
+function plotCalories(host,series,inspector,rolling){
+const selected=series.findIndex(d=>d.selected);
+mountPlot(host,{
+name:'Daily calories',kind:'bars',color:'var(--guide-accent)',inspector,diary:true,
+selected:selected>=0 ? selected :series.length - 1,
+samples:series.map((d,i)=>{
+const avg=rolling?.[i];
+const grams=[d.protein,d.carbs,d.fats].map(Math.round);
+return{
+date:d.key,value:d.kcal > 0 ? d.kcal :null,
+segments:macroSegments(d),average:avg,target:rolling ? undefined :d.goal,
+detail:d.kcal > 0 ? `${plotNumber(d.kcal)} / ${plotNumber(d.goal)} kcal` :'No meals logged',
+extra:avg!=null ? `7-day average ${plotNumber(avg)} kcal` :d.kcal > 0
+? `${grams[0]}g protein · ${grams[1]}g carbs · ${grams[2]}g fat` :'Open food log'
+};
+})
+});
+}
+function plotMetric(host,series,inspector,metric,target){
+const protein=metric==='protein';
+const hasValue=(d)=>protein ? d.kcal > 0 :d.steps!=null;
+const current=series.findIndex(d=>d.selected&&hasValue(d));
+mountPlot(host,{
+name:protein ? 'Daily protein' :'Daily steps',kind:'bars',color:protein ? 'var(--protein)' :'var(--water)',
+inspector,diary:protein,selected:current>=0 ? current :series.map(hasValue).lastIndexOf(true),
+samples:series.map(d=>{
+const value=d[metric] ?? 0;
+return{
+date:d.key,value:hasValue(d) ? value :null,target,
+faint:value < target * (protein ? .9 :1),
+detail:hasValue(d) ? `${plotNumber(value)} / ${plotNumber(target)} ${protein ? 'g' :'steps'}` :protein ? 'No meals logged' :'No step data'
+};
+})
+});
+}
 function byId(id){
 if (typeof document==='undefined'||typeof document.getElementById!=='function'){
 return null;
@@ -16745,8 +17007,8 @@ const rem=goalKcal - eatenKcal;
 if (goalKcal > 0){
 budgetEl.innerText =
 rem>=0
-? `${Math.round(rem).toLocaleString('en-US')} left`
-:`${Math.round(Math.abs(rem)).toLocaleString('en-US')} over`;
+? `${Math.round(rem).toLocaleString('en-US')} kcal left`
+:`${Math.round(Math.abs(rem)).toLocaleString('en-US')} kcal over`;
 if (budgetEl.classList){
 budgetEl.classList.remove('hidden');
 budgetEl.classList.toggle('is-over',rem < 0);
@@ -25278,38 +25540,26 @@ legendEl?.classList.add('hidden');
 else{
 const win=activeInsightsWindow();
 const visible=report.series.filter(pt=>pt.date>=win.startKey&&pt.date<=win.endKey);
-const selectedKey=appState.currentDate||localDateKey();
-const points=visible.map((pt)=>{
-const d=parseLocalDate(pt.date);
-const hasIntake=typeof pt.intake==='number'&&Number.isFinite(pt.intake)&&pt.intake > 0;
-return{
-key:pt.date,
-label:visible.length<=7
-? d.toLocaleDateString('en-US',{weekday:'narrow'})
-:`${d.getMonth() + 1}/${d.getDate()}`,
-fullDate:formatDateShort(pt.date),
-burn:Math.round(pt.tdee),
-intake:hasIntake ? Math.round(pt.intake) :null,
-selected:pt.date===selectedKey
-};
-});
-const activePt=points.find((p)=>p.selected)||points[points.length - 1];
-if (calloutEl&&activePt){
-const netVal=activePt.intake!==null ? activePt.intake - activePt.burn :null;
-const netPill=netVal!==null
-? `<span class="nut-callout-badge ${netVal<=0 ? 'is-deficit' :'is-surplus'}">${netVal > 0 ? '+' :'−'}${fmt(Math.abs(netVal))} net</span>`
-:'<span class="nut-callout-badge">Burn only</span>';
-calloutEl.innerHTML=`<span class="nut-callout-date">${escapeHTML(activePt.fullDate)}</span><span class="nut-callout-metrics num"><b style="color:var(--nut-burn-ink)">${fmt(activePt.burn)}</b> burn${activePt.intake!==null ? ` · <b style="color:var(--ink-kcal)">${fmt(activePt.intake)}</b> eaten` :''}</span>${netPill}`;
-calloutEl.classList.remove('hidden');
-}
-if (!activePt)
+legendEl?.classList.toggle('hidden',visible.length < 2);
+if (visible.length < 2){
 calloutEl?.classList.add('hidden');
-legendEl?.classList.toggle('hidden',points.length < 2);
-chartEl.innerHTML=points.length > 1
-? nutAdaptiveBurnSplineSvg(chartWidthOf(chartEl),172,points,report.baselineTdee)
-:chartEmpty('activity',activePt
+chartEl.innerHTML=chartEmpty('activity',visible.length
 ? 'Choose a longer period to see the trend.'
 :'No burn estimates for these dates. Choose a more recent period.');
+}
+else{
+const selected=visible.findIndex(pt=>pt.date===appState.currentDate);
+mountPlot(chartEl,{
+kind:'line',name:'Daily calorie burn',color:'var(--fat)',dotColor:'var(--ink-kcal)',inspector:calloutEl,
+calendar:true,selected:selected < 0 ? visible.length - 1 :selected,
+samples:visible.map(pt=>({
+date:pt.date,value:pt.tdee,target:report.baselineTdee||undefined,
+dot:pt.intake&&pt.intake > 0 ? pt.intake :undefined,
+detail:`${fmt(pt.tdee)} kcal burned`,
+extra:pt.intake&&pt.intake > 0 ? `${fmt(pt.intake)} eaten · ${fmt(report.baselineTdee)} profile estimate` :pt.date===localDateKey() ? 'Day in progress' :'Intake unavailable'
+}))
+});
+}
 }
 }
 const noteEl=byId('ins-tdee-note');
@@ -25899,7 +26149,6 @@ if (calRangeEl){
 const date=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'});
 calRangeEl.innerText=date.formatRange(series[0].date,series[series.length - 1].date);
 }
-const selectedDay=series.find((d)=>Boolean(d.selected))||series[series.length - 1];
 const calEl=byId('ins-cal-chart');
 const calCalloutEl=byId('ins-cal-callout');
 const onTarget=logged.filter((d)=>Math.abs(d.kcal - d.goal)<=d.goal * 0.1).length;
@@ -25917,26 +26166,13 @@ const hits=onTarget===1 ? 'day' :'days';
 calKpisEl.innerHTML += `<p>${onTarget} ${hits} within 10%<br>of your goal</p>`;
 }
 }
-if (calCalloutEl){
-if (logged.length&&selectedDay){
-const pctGoal=Math.round((selectedDay.kcal / Math.max(1,selectedDay.goal)) * 100);
-const isHit=selectedDay.kcal > 0&&Math.abs(selectedDay.kcal - selectedDay.goal)<=selectedDay.goal * 0.1;
-calCalloutEl.innerHTML =
-selectedDay.kcal > 0
-? `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span>` +
-`<span class="nut-callout-metrics num"><b>${fmt(selectedDay.kcal)}</b> kcal</span>` +
-`<span class="nut-callout-badge${isHit ? ' is-hit' :''}">${isHit ? 'On target' :`${pctGoal}% of goal`}</span>`
-:`<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span><span class="nut-callout-metrics">No meals · tap any bar</span>`;
-calCalloutEl.classList.remove('hidden');
+if (calEl&&logged.length&&days > 1){
+plotCalories(calEl,series,calCalloutEl);
 }
 else{
-calCalloutEl.classList.add('hidden');
-}
-}
-if (calEl){
-calEl.innerHTML=logged.length
-? nutStackedCaloriesSvg(chartWidthOf(calEl),174,series,appState.targets.calories||2000)
-:chartEmpty('chart-column','Log food to see your daily calories here.');
+calCalloutEl?.classList.add('hidden');
+if (calEl)
+calEl.innerHTML=logged.length ? '' :chartEmpty('chart-column','Log food to see your daily calories here.');
 }
 const balance=series.filter((d)=>Boolean(d.burned&&d.kcal > 0&&d.key < today));
 const balCardEl=byId('ins-bal-card');
@@ -25963,30 +26199,28 @@ label:'avg burned',
 tone:'var(--burn)'
 },
 {
-value:`${net > 0 ? '+' :'−'}${fmt(Math.abs(net))}`,
+value:`${Math.round(net)===0 ? '' :net > 0 ? '+' :'−'}${fmt(Math.abs(net))}`,
 label:net > 0 ? 'surplus / day' :'deficit / day',
 tone:net > 0 ? 'var(--fat)' :'var(--carbs)'
 }
 ]);
 }
-if (balCalloutEl){
-const activeBal=selectedDay&&selectedDay.key < today&&selectedDay.burned&&selectedDay.kcal > 0
-? selectedDay
-:balance[balance.length - 1];
-if (activeBal&&activeBal.burned){
-const diff=Math.round(activeBal.kcal - activeBal.burned);
-balCalloutEl.innerHTML =
-`<span class="nut-callout-date">${escapeHTML(activeBal.title)}</span>` +
-`<span class="nut-callout-metrics num"><b style="color:var(--ink-kcal)">${fmt(activeBal.kcal)}</b> in · <b style="color:var(--burn)">${fmt(activeBal.burned)}</b> out</span>` +
-`<span class="nut-callout-badge ${diff<=0 ? 'is-deficit' :'is-surplus'}">${diff > 0 ? '+' :'−'}${fmt(Math.abs(diff))} ${diff<=0 ? 'deficit' :'surplus'}</span>`;
-balCalloutEl.classList.remove('hidden');
-}
-else{
-balCalloutEl.classList.add('hidden');
-}
-}
 if (balEl){
-balEl.innerHTML=nutPairedBalanceSvg(chartWidthOf(balEl),174,series,today);
+const selected=series.findIndex(d=>d.selected&&balance.includes(d));
+mountPlot(balEl,{
+name:'Calories eaten and burned',kind:'bars',color:'var(--ink-kcal)',inspector:balCalloutEl,
+selected:selected < 0 ? series.indexOf(balance[balance.length - 1]) :selected,
+samples:series.map(d=>{
+const done=d.key < today&&d.burned&&d.kcal > 0;
+const diff=Math.round(d.kcal - (d.burned||0));
+return{
+date:d.key,value:done ? d.kcal :null,comparison:done ? d.burned :undefined,
+detail:done ? `${fmt(d.kcal)} in · ${fmt(d.burned)} out` :
+d.key>=today ? 'Day in progress' :d.kcal > 0 ? 'No burn data' :'No meals logged',
+extra:done ? (!diff ? 'Balanced' :`${fmt(Math.abs(diff))} kcal ${diff < 0 ? 'deficit' :'surplus'}`) :'Completed days only'
+};
+})
+});
 }
 }
 else{
@@ -26027,44 +26261,13 @@ label:'days hit goal'
 }
 ]);
 }
-if (proteinCalloutEl){
-if (logged.length&&selectedDay){
-const proPct=Math.round((selectedDay.protein / Math.max(1,proteinTarget)) * 100);
-const proHit=selectedDay.protein>=proteinTarget * 0.9;
-proteinCalloutEl.innerHTML =
-selectedDay.protein > 0
-? `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span>` +
-`<span class="nut-callout-metrics num"><b style="color:var(--protein)">${Math.round(selectedDay.protein)}g</b> / ${proteinTarget}g protein</span>` +
-`<span class="nut-callout-badge${proHit ? ' is-hit' :''}">${proHit ? 'Goal hit' :`${proPct}%`}</span>`
-:`<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span><span class="nut-callout-metrics">0g protein logged · tap any bar</span>`;
-proteinCalloutEl.classList.remove('hidden');
+if (proteinEl&&logged.length){
+plotMetric(proteinEl,series,proteinCalloutEl,'protein',proteinTarget);
 }
 else{
-proteinCalloutEl.classList.add('hidden');
-}
-}
-if (proteinEl){
-proteinEl.innerHTML=logged.length
-? nutSingleMetricBarSvg({
-idPrefix:'nc-pro',
-width:chartWidthOf(proteinEl),
-height:164,
-items:series.map((d)=>({
-key:d.key,
-label:d.label,
-title:d.protein > 0
-? `${d.title} · ${Math.round(d.protein)} / ${proteinTarget} g protein (${Math.round((d.protein / Math.max(1,proteinTarget)) * 100)}%)`
-:`${d.title} · 0 g protein logged`,
-value:d.protein,
-hitGoal:d.protein>=proteinTarget * 0.9,
-selected:Boolean(d.selected)
-})),
-goal:proteinTarget,
-goalText:`Target ${proteinTarget}g`,
-theme:'protein',
-unitSuffix:'g'
-})
-:chartEmpty('dumbbell','Log food to see protein by day.');
+proteinCalloutEl?.classList.add('hidden');
+if (proteinEl)
+proteinEl.innerHTML=chartEmpty('dumbbell','Log food to see protein by day.');
 }
 const avgP=avg(logged,'protein');
 const avgC=avg(logged,'carbs');
@@ -26136,43 +26339,9 @@ label:'best day'
 ]);
 }
 const stepsCalloutEl=byId('ins-steps-callout');
-if (stepsCalloutEl){
-const activeStepDay=selectedDay&&selectedDay.steps!==null&&selectedDay.steps!==undefined
-? selectedDay
-:withSteps[withSteps.length - 1];
-if (activeStepDay&&activeStepDay.steps!==null&&activeStepDay.steps!==undefined){
-const stVal=Math.round(activeStepDay.steps);
-const stPct=Math.round((stVal / 10000) * 100);
-const stHit=stVal>=10000;
-stepsCalloutEl.innerHTML =
-`<span class="nut-callout-date">${escapeHTML(activeStepDay.title)}</span>` +
-`<span class="nut-callout-metrics num"><b style="color:var(--water)">${fmt(stVal)}</b> steps</span>` +
-`<span class="nut-callout-badge${stHit ? ' is-hit' :''}">${stHit ? '10k+ hit' :`${stPct}% of 10k`}</span>`;
-stepsCalloutEl.classList.remove('hidden');
-}
-else{
-stepsCalloutEl.classList.add('hidden');
-}
-}
 const stepsEl=byId('ins-steps-chart');
-if (stepsEl){
-stepsEl.innerHTML=nutSingleMetricBarSvg({
-idPrefix:'nc-stp',
-width:chartWidthOf(stepsEl),
-height:162,
-items:series.map((d)=>({
-key:d.key,
-label:d.label,
-title:`${d.title} · ${fmt(d.steps||0)} steps`,
-value:d.steps||0,
-hitGoal:(d.steps||0)>=10000,
-selected:Boolean(d.selected)
-})),
-goal:10000,
-goalText:'10k goal',
-theme:'steps'
-});
-}
+if (stepsEl)
+plotMetric(stepsEl,series,stepsCalloutEl,'steps',10000);
 }
 }
 function splitMacroPercentages(pGrams,cGrams,fGrams){
@@ -27075,7 +27244,7 @@ listEl.appendChild(row);
 });
 }
 function rangeCutoffKey(){
-return localDateKey(localDayOffset(-(appState.progressRange||30)));
+return localDateKey(localDayOffset(1 - (appState.progressRange||30)));
 }
 function getFilteredWeightHistory(){
 const cutoff=rangeCutoffKey();
@@ -27089,6 +27258,11 @@ return (appState.weightHistory||[])
 value:Math.round(weightRecordInUnit(item,unit) * 100) / 100,
 unit
 }));
+}
+let showWeightForecast=false;
+function toggleWeightForecast(){
+showWeightForecast=!showWeightForecast;
+drawWeightChart();
 }
 function drawWeightChart(){
 const chartEl=byId('weight-chart');
@@ -27108,7 +27282,6 @@ trend:trendAll[i]
 }));
 const kpisEl=byId('weight-kpis');
 const goal=Number(appState.goalWeight)||null;
-byId('weight-goal-legend')?.classList.toggle('hidden',!goal);
 byId('weight-trend-card')?.classList.toggle('needs-data',pts.length < 2);
 if (pts.length < 2){
 if (kpisEl)
@@ -27177,7 +27350,7 @@ gpEl.innerHTML=`
                     <span class="muted">Goal <b class="num">${goal.toFixed(1)} ${unit}</b></span>
                 </div>
                 <div class="prog-goal-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward goal weight">
-                    <div class="prog-goal-fill" style="width:${Math.max(4,pct)}%"></div>
+                    <div class="prog-goal-fill" style="width:${pct}%"></div>
                 </div>
             `;
 gpEl.classList.remove('hidden');
@@ -27187,69 +27360,33 @@ gpEl.classList.add('hidden');
 }
 }
 renderBodyFatLine();
-const width=chartWidthOf(chartEl);
-const height=150;
-const padL=38;
-const padR=10;
-const padT=16;
-const padB=22;
-const w=width - padL - padR;
-const h=height - padT - padB;
-const projPts=typeof getActiveGoalProjectionPoints==='function' ? getActiveGoalProjectionPoints(unit) :[];
-const projLegend=byId('weight-proj-legend');
-const hasProj=projPts.length>=2&&Boolean(goal);
-if (projLegend)
-projLegend.classList.toggle('hidden',!hasProj);
-const values=pts.flatMap((p)=>[p.value,p.trend]);
-const showGoal=Boolean(goal!==null&&(hasProj||Math.abs(goal - last.trend)<=Math.max(5,last.trend * 0.08)));
-if (showGoal&&goal!==null)
-values.push(goal);
-if (hasProj){
-projPts.slice(0,9).forEach(pp=>values.push(pp.value));
+const future=goal ? getActiveGoalProjectionPoints(unit).slice(1,9).filter(p=>p.date > last.date) :[];
+const projecting=future.length > 0&&showWeightForecast;
+const toggle=byId('weight-proj-legend');
+toggle?.classList.toggle('hidden',!future.length);
+toggle?.setAttribute('aria-pressed',String(projecting));
+const min=Math.min(...pts.map(p=>Math.min(p.value,p.trend)));
+const max=Math.max(...pts.map(p=>Math.max(p.value,p.trend)));
+const margin=Math.max(.35,(max - min) * .3);
+const showGoal=goal!==null&&(projecting||(goal>=min - margin&&goal<=max + margin));
+const goalLegend=byId('weight-goal-legend');
+goalLegend?.classList.toggle('hidden',!showGoal);
+if (goalLegend&&goal)
+goalLegend.innerHTML=`<i></i>Goal ${goal} ${unit}`;
+const samples=pts.map(p=>({
+date:p.date,value:p.trend,dot:p.value,target:showGoal ? goal :undefined,
+detail:`${p.value.toFixed(1)} ${unit}`,extra:`Trend ${p.trend.toFixed(1)} ${unit}`
+}));
+if (projecting){
+future.forEach(p=>samples.push({
+date:p.date,value:p.value,projected:true,target:goal,
+detail:`${p.value.toFixed(1)} ${unit}`,extra:'Forecast'
+}));
 }
-let lo=Math.min(...values);
-let hi=Math.max(...values);
-const padY=Math.max(0.5,(hi - lo) * 0.15);
-lo -= padY;
-hi += padY;
-const projSlice=hasProj ? projPts.slice(0,9) :[];
-const endDateForAxis=projSlice.length>=2&&projSlice[projSlice.length - 1].date > last.date
-? projSlice[projSlice.length - 1].date
-:last.date;
-const t0=new Date(first.date + 'T12:00:00').getTime();
-const t1=new Date(endDateForAxis + 'T12:00:00').getTime();
-const x=(d)=>padL + ((new Date(d + 'T12:00:00').getTime() - t0) / Math.max(1,t1 - t0)) * w;
-const y=(v)=>padT + h - ((v - lo) / (hi - lo)) * h;
-let svg=`<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
-        <defs><linearGradient id="weight-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ink-kcal)" stop-opacity=".18"/><stop offset="1" style="stop-color:var(--ink-kcal)" stop-opacity="0"/></linearGradient></defs>`;
-[0,0.5,1].forEach((t)=>{
-const v=lo + (hi - lo) * t;
-const yy=svgNum(y(v));
-svg += `<line class="grid" x1="${padL}" x2="${width - padR}" y1="${yy}" y2="${yy}"/><text x="${padL - 6}" y="${yy + 3.5}" text-anchor="end">${v.toFixed(1)}</text>`;
+mountPlot(chartEl,{
+name:'Weight history',kind:'line',color:'var(--ink-kcal)',dotColor:'var(--carbs)',calendar:true,
+samples,selected:pts.length - 1
 });
-const line=pts
-.map((p,i)=>`${i ? 'L' :'M'}${svgNum(x(p.date))},${svgNum(y(p.trend))}`)
-.join('');
-svg += `<path d="${line}L${svgNum(x(last.date))},${svgNum(padT + h)}L${svgNum(x(first.date))},${svgNum(padT + h)}Z" fill="url(#weight-fill)"/>`;
-if (showGoal&&goal!==null){
-svg += rustWasm.goalLineSvg({width,padL,padR,y:y(goal),label:`Goal ${goal}`});
-}
-if (projSlice.length>=2){
-const projPath=[
-`M${svgNum(x(last.date))},${svgNum(y(last.trend))}`,
-...projSlice
-.slice(1)
-.map(pp=>`L${svgNum(x(pp.date))},${svgNum(y(pp.value))}`)
-].join('');
-svg += `<path d="${projPath}" fill="none" stroke="var(--fat)" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`;
-}
-pts.forEach((p)=>{
-svg += `<circle cx="${svgNum(x(p.date))}" cy="${svgNum(y(p.value))}" r="2.75" fill="var(--carbs)" fill-opacity=".8"/>`;
-});
-svg += `<path d="${line}" fill="none" stroke="var(--ink-kcal)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-svg += `<circle cx="${svgNum(x(last.date))}" cy="${svgNum(y(last.trend))}" r="4.5" fill="var(--ink-kcal)" stroke="var(--surface)" stroke-width="2"/>`;
-svg += `<text x="${padL}" y="${height - 6}">${escapeHTML(formatDateShort(first.date))}</text><text x="${width - padR}" y="${height - 6}" text-anchor="end">${escapeHTML(formatDateShort(endDateForAxis))}</text>`;
-chartEl.innerHTML=svg + '</svg>';
 }
 function calculateWeightStats(){
 const data=getFilteredWeightHistory();
@@ -27495,38 +27632,17 @@ if (data.length < 2){
 chartEl.innerHTML=chartEmpty('dumbbell','Add two or more check-ins to see a trend.');
 return;
 }
-const ratingName=(r)=>r > 0 ? 'Stronger (+1)' :r < 0 ? 'Weaker (−1)' :'Same (0)';
-const points=data.map((item)=>{
-const d=parseLocalDate(item.date);
-const clampedRating=Math.max(-1,Math.min(1,Number(item.rating)||0));
+mountPlot(chartEl,{
+name:'Strength check-ins',kind:'strength',calendar:true,color:'var(--ink-kcal)',
+samples:data.map(item=>{
+const rating=Math.sign(Number(item.rating)||0);
 return{
-key:item.date,
-date:item.date,
-label:`${d.getMonth() + 1}/${d.getDate()}`,
-title:`${formatDateShort(item.date)} · ${ratingName(clampedRating)}${item.notes ? ` — ${item.notes}` :''}`,
-raw:clampedRating,
-value:clampedRating,
-trend:clampedRating
+date:item.date,value:rating,dot:rating,
+detail:rating > 0 ? 'Stronger' :rating < 0 ? 'Weaker' :'Same',
+extra:item.notes||''
 };
+})
 });
-const cfg={
-width:chartWidthOf(chartEl),
-height:130,
-points,
-rawColor:'var(--brand)',
-dotColor:'var(--brand)',
-trendColor:'var(--brand)',
-color:'var(--brand)',
-areaOpacity:0.12,
-fill:true,
-goal:0,
-goalLabel:'Same',
-yMin:-1,
-minY:-1,
-yMax:1,
-maxY:1
-};
-chartEl.innerHTML=lineChartSvg(cfg);
 }
 let lastProgressTabSig='';
 function computeProgressTabRenderSig(){
@@ -27547,6 +27663,7 @@ const t=appState.targets||{};
 return [
 appState.currentDate||'',
 appState.progressSubTab||'weight',
+appState.progressRange||30,
 unit,
 theme,
 `${appState.goalWeight||''}:${appState.weighInFrequency||7}:${appState.bodyProfile?.weight||''}:${appState.bodyProfile?.tapeUnit||''}`,
@@ -27638,6 +27755,7 @@ saveStateToLocalStorage();
 if (typeof renderGoalSimulator==='function'){
 renderGoalSimulator();
 }
+showWeightForecast=true;
 drawWeightChart();
 const curEl=byId('goal-current-weight');
 if (curEl)
@@ -27733,7 +27851,7 @@ loggedDaysCount++;
 const avg=loggedDaysCount > 0 ? Math.round(totalLogged / loggedDaysCount) :0;
 const avgEl=byId('cal-trend-avg');
 if (avgEl)
-avgEl.innerText=`Avg: ${avg} kcal / day`;
+avgEl.innerText=`Avg: ${plotNumber(avg)} kcal / day`;
 }
 function drawCalorieTrendChart(){
 const chartEl=byId('calorie-trend-chart');
@@ -27754,24 +27872,7 @@ return win.length>=3
 ? win.reduce((sum,x)=>sum + x.kcal,0) / win.length
 :null;
 });
-const avgGoal=Math.round(series.reduce((sum,d)=>sum + (dayGoal(d.key)||2000),0) /
-Math.max(1,series.length));
-chartEl.innerHTML=barChartSvg({
-width:chartWidthOf(chartEl),
-height:138,
-bars:series.map((d)=>({
-key:d.key,
-label:d.label,
-title:d.kcal > 0
-? `${d.title} | ${Math.round(d.kcal).toLocaleString('en-US')} / ${Math.round(d.goal).toLocaleString('en-US')} kcal | ${Math.round(d.protein)}g P · ${Math.round(d.carbs)}g C · ${Math.round(d.fats)}g F`
-:`${d.title} | No meals logged`,
-segments:macroSegments(d),
-selected:d.key===todayKey
-})),
-goal:avgGoal||2000,
-lines:[{values:rolling,color:'var(--text)',width:2}],
-onTap:'selectInsightsDay'
-});
+plotCalories(chartEl,series,null,rolling);
 }
 function renderCalorieHeatmap(){
 const grid=byId('weekly-cal-heatmap');
@@ -27803,6 +27904,8 @@ classes.push('is-today');
 if (classes.length)
 box.className=classes.join(' ');
 const dateLabel=date.toLocaleDateString();
+if (i===0)
+box.setAttribute('aria-current','date');
 box.title=`${dateLabel}: ${kcal} kcal (${Math.round(pct * 100)}%) — tap to view log`;
 box.innerText=String(date.getDate());
 box.setAttribute('role','button');
@@ -34284,7 +34387,7 @@ return;
 }
 barsEl.innerHTML=visible
 .map((r)=>{
-const fillW=Math.min(100,Math.max(2,r.pct));
+const fillW=Math.min(100,Math.max(0,r.pct));
 const ulNote=r.ul ? ` · Limit ${r.ul.toLocaleString('en-US')} ${r.unit}` :'';
 const tip=`${r.name} | Avg ${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${r.unit} (${r.pct}% of daily goal${ulNote})`;
 const statusTag=r.status==='ul'
@@ -34299,7 +34402,7 @@ return `<div class="micro-bar-cell is-${r.status}" data-tip="${escapeHTML(tip)}"
                     <span class="micro-bar-name">${escapeHTML(r.name)}</span>
                     ${statusTag}
                 </div>
-                <div class="micro-bar-track"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
+                <div class="micro-bar-track" role="meter" aria-label="${escapeHTML(r.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${fillW}" aria-valuetext="${r.pct}% of daily goal"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
                 <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">Max ${r.ul.toLocaleString('en-US')}</span>` :''}</div>
             </div>`;
 })
@@ -36825,11 +36928,11 @@ renderCaffeineCard(appState.currentDate);
 }
 function buildCaffeineDecaySvg(entries,bedtimeStr){
 const width=260;
-const height=54;
+const height=88;
 const padL=6;
 const padR=6;
 const padT=8;
-const padB=14;
+const padB=19;
 const plotW=width - padL - padR;
 const plotH=height - padT - padB;
 const rawBed=parseTimeToMinutes(bedtimeStr,22 * 60 + 30);
@@ -36873,15 +36976,16 @@ const bedX=sx(evalBedMin);
 const bedMg=caffeineRemainingAtMinutes(entries,evalBedMin,lateNightBed);
 const bedY=sy(bedMg);
 const bedColor=bedMg<=50 ? 'var(--ink-kcal)' :bedMg<=100 ? 'var(--warn)' :'var(--danger)';
-return `<svg class="caf-curve-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Caffeine half-life decay curve">
+return `<svg class="caf-curve-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Caffeine decay, ${Math.round(bedMg)} mg at ${escapeHTML(formatMinutesTo12h(evalBedMin))}">
+        <defs><linearGradient id="caf-fade" x2="0" y2="1"><stop stop-color="var(--fat)" stop-opacity=".34"/><stop offset="1" stop-color="var(--fat)" stop-opacity=".02"/></linearGradient></defs>
         <line x1="${padL}" x2="${width - padR}" y1="${safeY.toFixed(1)}" y2="${safeY.toFixed(1)}" stroke="var(--muted)" stroke-opacity="0.35" stroke-dasharray="3 3" stroke-width="1"/>
-        <text x="${width - padR - 2}" y="${Math.max(8,safeY - 3).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="7.5">50mg sleep line</text>
-        <path d="${areaD}" fill="var(--fat)" fill-opacity="0.14"/>
+        <text x="${width - padR - 2}" y="${Math.max(8,safeY - 3).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="10">50 mg</text>
+        <path d="${areaD}" fill="url(#caf-fade)"/>
         <path d="${pathD}" fill="none" stroke="var(--fat)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
         <line x1="${bedX.toFixed(1)}" x2="${bedX.toFixed(1)}" y1="${padT}" y2="${(padT + plotH).toFixed(1)}" stroke="${bedColor}" stroke-dasharray="2 2" stroke-width="1"/>
         <circle cx="${bedX.toFixed(1)}" cy="${bedY.toFixed(1)}" r="3.2" fill="${bedColor}" stroke="var(--surface)" stroke-width="1.2"/>
-        <text x="${padL}" y="${height - 2}" fill="var(--muted)" font-size="8">${escapeHTML(formatMinutesTo12h(startMin))}</text>
-        <text x="${width - padR}" y="${height - 2}" text-anchor="end" fill="${bedColor}" font-size="8" font-weight="600">Bed ${escapeHTML(formatMinutesTo12h(bedMin))}</text>
+        <text x="${padL}" y="${height - 2}" fill="var(--muted)" font-size="10">${escapeHTML(formatMinutesTo12h(startMin))}</text>
+        <text x="${width - padR}" y="${height - 2}" text-anchor="end" fill="${bedColor}" font-size="10" font-weight="600">Bed ${escapeHTML(formatMinutesTo12h(bedMin))}</text>
     </svg>`;
 }
 function renderCaffeineCard(dateKey=appState.currentDate){
@@ -37344,32 +37448,16 @@ const hintMsg=selectedLiftFilter
 chartEl.innerHTML=`<div class="lift-chart-hint">${svgIcon('chart-line')}<span>${escapeHTML(hintMsg)}</span></div>`;
 }
 else{
-const pts=liftRows.map((item)=>{
-const d=parseLocalDate(item.date);
+mountPlot(chartEl,{
+name:'Estimated one-rep max',color:'var(--ink-kcal)',kind:'line',
+samples:liftRows.map(item=>{
 const est=liftEntry1RMInUnit(item,unit);
-const wDisp=liftEntryWeightInUnit(item,unit);
 return{
-key:item.id,
-date:item.date,
-label:`${d.getMonth() + 1}/${d.getDate()}`,
-title:`${formatDateShort(item.date)} · ${wDisp} ${unit} × ${item.reps} (est. max ${est.toFixed(1)} ${unit})`,
-raw:est,
-value:est,
-trend:est
+date:item.date,value:est,dot:est,detail:`${est.toFixed(1)} ${unit} max`,
+extra:`${liftEntryWeightInUnit(item,unit)} ${unit} × ${item.reps} reps`
 };
+})
 });
-const cfg={
-width:chartWidthOf(chartEl),
-height:130,
-points:pts,
-rawColor:'var(--fat)',
-dotColor:'var(--fat)',
-trendColor:'var(--ink-kcal)',
-color:'var(--ink-kcal)',
-areaOpacity:0.12,
-fill:true
-};
-chartEl.innerHTML=lineChartSvg(cfg);
 }
 }
 if (listEl){

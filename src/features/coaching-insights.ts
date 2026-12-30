@@ -1411,42 +1411,25 @@ function renderAdaptiveInsightsCard(): void {
         } else {
             const win = activeInsightsWindow();
             const visible = report.series.filter(pt => pt.date >= win.startKey && pt.date <= win.endKey);
-            const selectedKey: string = appState.currentDate || localDateKey();
-            const points: NutBurnPoint[] = visible.map((pt: AdaptiveSeriesPoint): NutBurnPoint => {
-                const d: Date = parseLocalDate(pt.date);
-                const hasIntake: boolean =
-                    typeof pt.intake === 'number' && Number.isFinite(pt.intake) && pt.intake > 0;
-                return {
-                    key: pt.date,
-                    label:
-                        visible.length <= 7
-                            ? d.toLocaleDateString('en-US', { weekday: 'narrow' })
-                            : `${d.getMonth() + 1}/${d.getDate()}`,
-                    fullDate: formatDateShort(pt.date),
-                    burn: Math.round(pt.tdee),
-                    intake: hasIntake ? Math.round(pt.intake) : null,
-                    selected: pt.date === selectedKey
-                };
-            });
-            const activePt: NutBurnPoint =
-                points.find((p: NutBurnPoint): boolean => p.selected) || points[points.length - 1];
-            if (calloutEl && activePt) {
-                const netVal: number | null =
-                    activePt.intake !== null ? activePt.intake - activePt.burn : null;
-                const netPill: string =
-                    netVal !== null
-                        ? `<span class="nut-callout-badge ${netVal <= 0 ? 'is-deficit' : 'is-surplus'}">${netVal > 0 ? '+' : '−'}${fmt(Math.abs(netVal))} net</span>`
-                        : '<span class="nut-callout-badge">Burn only</span>';
-                calloutEl.innerHTML = `<span class="nut-callout-date">${escapeHTML(activePt.fullDate)}</span><span class="nut-callout-metrics num"><b style="color:var(--nut-burn-ink)">${fmt(activePt.burn)}</b> burn${activePt.intake !== null ? ` · <b style="color:var(--ink-kcal)">${fmt(activePt.intake)}</b> eaten` : ''}</span>${netPill}`;
-                calloutEl.classList.remove('hidden');
-            }
-            if (!activePt) calloutEl?.classList.add('hidden');
-            legendEl?.classList.toggle('hidden', points.length < 2);
-            chartEl.innerHTML = points.length > 1
-                ? nutAdaptiveBurnSplineSvg(chartWidthOf(chartEl), 172, points, report.baselineTdee)
-                : chartEmpty('activity', activePt
+            legendEl?.classList.toggle('hidden', visible.length < 2);
+            if (visible.length < 2) {
+                calloutEl?.classList.add('hidden');
+                chartEl.innerHTML = chartEmpty('activity', visible.length
                     ? 'Choose a longer period to see the trend.'
                     : 'No burn estimates for these dates. Choose a more recent period.');
+            } else {
+                const selected = visible.findIndex(pt => pt.date === appState.currentDate);
+                mountPlot(chartEl, {
+                    kind: 'line', name: 'Daily calorie burn', color: 'var(--fat)', dotColor: 'var(--ink-kcal)', inspector: calloutEl,
+                    calendar: true, selected: selected < 0 ? visible.length - 1 : selected,
+                    samples: visible.map(pt => ({
+                        date: pt.date, value: pt.tdee, target: report.baselineTdee || undefined,
+                        dot: pt.intake && pt.intake > 0 ? pt.intake : undefined,
+                        detail: `${fmt(pt.tdee)} kcal burned`,
+                        extra: pt.intake && pt.intake > 0 ? `${fmt(pt.intake)} eaten · ${fmt(report.baselineTdee)} profile estimate` : pt.date === localDateKey() ? 'Day in progress' : 'Intake unavailable'
+                    }))
+                });
+            }
         }
     }
 
@@ -2089,9 +2072,6 @@ function renderInsightsCharts(): void {
         calRangeEl.innerText = date.formatRange(series[0].date, series[series.length - 1].date);
     }
 
-    const selectedDay: DailySeriesEntry | undefined =
-        series.find((d: DailySeriesEntry): boolean => Boolean(d.selected)) || series[series.length - 1];
-
     // 1. Calories
     const calEl: HTMLElement | null = byId('ins-cal-chart');
     const calCalloutEl: HTMLElement | null = byId('ins-cal-callout');
@@ -2112,30 +2092,11 @@ function renderInsightsCharts(): void {
             calKpisEl.innerHTML += `<p>${onTarget} ${hits} within 10%<br>of your goal</p>`;
         }
     }
-    if (calCalloutEl) {
-        if (logged.length && selectedDay) {
-            const pctGoal = Math.round((selectedDay.kcal / Math.max(1, selectedDay.goal)) * 100);
-            const isHit = selectedDay.kcal > 0 && Math.abs(selectedDay.kcal - selectedDay.goal) <= selectedDay.goal * 0.1;
-            calCalloutEl.innerHTML =
-                selectedDay.kcal > 0
-                    ? `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span>` +
-                      `<span class="nut-callout-metrics num"><b>${fmt(selectedDay.kcal)}</b> kcal</span>` +
-                      `<span class="nut-callout-badge${isHit ? ' is-hit' : ''}">${isHit ? 'On target' : `${pctGoal}% of goal`}</span>`
-                    : `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span><span class="nut-callout-metrics">No meals · tap any bar</span>`;
-            calCalloutEl.classList.remove('hidden');
-        } else {
-            calCalloutEl.classList.add('hidden');
-        }
-    }
-    if (calEl) {
-        calEl.innerHTML = logged.length
-            ? nutStackedCaloriesSvg(
-                  chartWidthOf(calEl),
-                  174,
-                  series,
-                  appState.targets.calories || 2000
-              )
-            : chartEmpty('chart-column', 'Log food to see your daily calories here.');
+    if (calEl && logged.length && days > 1) {
+        plotCalories(calEl, series, calCalloutEl);
+    } else {
+        calCalloutEl?.classList.add('hidden');
+        if (calEl) calEl.innerHTML = logged.length ? '' : chartEmpty('chart-column', 'Log food to see your daily calories here.');
     }
 
     // 2. Eaten vs burned (finished days with burn data)
@@ -2166,30 +2127,28 @@ function renderInsightsCharts(): void {
                     tone: 'var(--burn)'
                 },
                 {
-                    value: `${net > 0 ? '+' : '−'}${fmt(Math.abs(net))}`,
+                    value: `${Math.round(net) === 0 ? '' : net > 0 ? '+' : '−'}${fmt(Math.abs(net))}`,
                     label: net > 0 ? 'surplus / day' : 'deficit / day',
                     tone: net > 0 ? 'var(--fat)' : 'var(--carbs)'
                 }
             ]);
         }
-        if (balCalloutEl) {
-            const activeBal: DailySeriesEntry =
-                selectedDay && selectedDay.key < today && selectedDay.burned && selectedDay.kcal > 0
-                    ? selectedDay
-                    : balance[balance.length - 1];
-            if (activeBal && activeBal.burned) {
-                const diff = Math.round(activeBal.kcal - activeBal.burned);
-                balCalloutEl.innerHTML =
-                    `<span class="nut-callout-date">${escapeHTML(activeBal.title)}</span>` +
-                    `<span class="nut-callout-metrics num"><b style="color:var(--ink-kcal)">${fmt(activeBal.kcal)}</b> in · <b style="color:var(--burn)">${fmt(activeBal.burned)}</b> out</span>` +
-                    `<span class="nut-callout-badge ${diff <= 0 ? 'is-deficit' : 'is-surplus'}">${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} ${diff <= 0 ? 'deficit' : 'surplus'}</span>`;
-                balCalloutEl.classList.remove('hidden');
-            } else {
-                balCalloutEl.classList.add('hidden');
-            }
-        }
         if (balEl) {
-            balEl.innerHTML = nutPairedBalanceSvg(chartWidthOf(balEl), 174, series, today);
+            const selected = series.findIndex(d => d.selected && balance.includes(d));
+            mountPlot(balEl, {
+                name: 'Calories eaten and burned', kind: 'bars', color: 'var(--ink-kcal)', inspector: balCalloutEl,
+                selected: selected < 0 ? series.indexOf(balance[balance.length - 1]) : selected,
+                samples: series.map(d => {
+                    const done = d.key < today && d.burned && d.kcal > 0;
+                    const diff = Math.round(d.kcal - (d.burned || 0));
+                    return {
+                        date:d.key, value:done ? d.kcal : null, comparison:done ? d.burned! : undefined,
+                        detail:done ? `${fmt(d.kcal)} in · ${fmt(d.burned!)} out` :
+                            d.key >= today ? 'Day in progress' : d.kcal > 0 ? 'No burn data' : 'No meals logged',
+                        extra:done ? (!diff ? 'Balanced' : `${fmt(Math.abs(diff))} kcal ${diff < 0 ? 'deficit' : 'surplus'}`) : 'Completed days only'
+                    };
+                })
+            });
         }
     } else {
         if (balKpisEl) balKpisEl.innerHTML = '';
@@ -2231,44 +2190,11 @@ function renderInsightsCharts(): void {
             }
         ]);
     }
-    if (proteinCalloutEl) {
-        if (logged.length && selectedDay) {
-            const proPct = Math.round((selectedDay.protein / Math.max(1, proteinTarget)) * 100);
-            const proHit = selectedDay.protein >= proteinTarget * 0.9;
-            proteinCalloutEl.innerHTML =
-                selectedDay.protein > 0
-                    ? `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span>` +
-                      `<span class="nut-callout-metrics num"><b style="color:var(--protein)">${Math.round(selectedDay.protein)}g</b> / ${proteinTarget}g protein</span>` +
-                      `<span class="nut-callout-badge${proHit ? ' is-hit' : ''}">${proHit ? 'Goal hit' : `${proPct}%`}</span>`
-                    : `<span class="nut-callout-date">${escapeHTML(selectedDay.title)}</span><span class="nut-callout-metrics">0g protein logged · tap any bar</span>`;
-            proteinCalloutEl.classList.remove('hidden');
-        } else {
-            proteinCalloutEl.classList.add('hidden');
-        }
-    }
-    if (proteinEl) {
-        proteinEl.innerHTML = logged.length
-            ? nutSingleMetricBarSvg({
-                  idPrefix: 'nc-pro',
-                  width: chartWidthOf(proteinEl),
-                  height: 164,
-                  items: series.map((d: DailySeriesEntry) => ({
-                      key: d.key,
-                      label: d.label,
-                      title:
-                          d.protein > 0
-                              ? `${d.title} · ${Math.round(d.protein)} / ${proteinTarget} g protein (${Math.round((d.protein / Math.max(1, proteinTarget)) * 100)}%)`
-                              : `${d.title} · 0 g protein logged`,
-                      value: d.protein,
-                      hitGoal: d.protein >= proteinTarget * 0.9,
-                      selected: Boolean(d.selected)
-                  })),
-                  goal: proteinTarget,
-                  goalText: `Target ${proteinTarget}g`,
-                  theme: 'protein',
-                  unitSuffix: 'g'
-              })
-            : chartEmpty('dumbbell', 'Log food to see protein by day.');
+    if (proteinEl && logged.length) {
+        plotMetric(proteinEl, series, proteinCalloutEl, 'protein', proteinTarget);
+    } else {
+        proteinCalloutEl?.classList.add('hidden');
+        if (proteinEl) proteinEl.innerHTML = chartEmpty('dumbbell', 'Log food to see protein by day.');
     }
 
     // 4. Macro split (average of logged days) vs targets
@@ -2348,43 +2274,8 @@ function renderInsightsCharts(): void {
             ]);
         }
         const stepsCalloutEl: HTMLElement | null = byId('ins-steps-callout');
-        if (stepsCalloutEl) {
-            const activeStepDay: DailySeriesEntry =
-                selectedDay && selectedDay.steps !== null && selectedDay.steps !== undefined
-                    ? selectedDay
-                    : withSteps[withSteps.length - 1];
-            if (activeStepDay && activeStepDay.steps !== null && activeStepDay.steps !== undefined) {
-                const stVal = Math.round(activeStepDay.steps);
-                const stPct = Math.round((stVal / 10000) * 100);
-                const stHit = stVal >= 10000;
-                stepsCalloutEl.innerHTML =
-                    `<span class="nut-callout-date">${escapeHTML(activeStepDay.title)}</span>` +
-                    `<span class="nut-callout-metrics num"><b style="color:var(--water)">${fmt(stVal)}</b> steps</span>` +
-                    `<span class="nut-callout-badge${stHit ? ' is-hit' : ''}">${stHit ? '10k+ hit' : `${stPct}% of 10k`}</span>`;
-                stepsCalloutEl.classList.remove('hidden');
-            } else {
-                stepsCalloutEl.classList.add('hidden');
-            }
-        }
-        const stepsEl: HTMLElement | null = byId('ins-steps-chart');
-        if (stepsEl) {
-            stepsEl.innerHTML = nutSingleMetricBarSvg({
-                idPrefix: 'nc-stp',
-                width: chartWidthOf(stepsEl),
-                height: 162,
-                items: series.map((d: DailySeriesEntry) => ({
-                    key: d.key,
-                    label: d.label,
-                    title: `${d.title} · ${fmt(d.steps || 0)} steps`,
-                    value: d.steps || 0,
-                    hitGoal: (d.steps || 0) >= 10000,
-                    selected: Boolean(d.selected)
-                })),
-                goal: 10000,
-                goalText: '10k goal',
-                theme: 'steps'
-            });
-        }
+        const stepsEl = byId('ins-steps-chart');
+        if (stepsEl) plotMetric(stepsEl, series, stepsCalloutEl, 'steps', 10000);
     }
 }
 

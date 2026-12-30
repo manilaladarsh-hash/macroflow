@@ -29307,7 +29307,10 @@ html body #mf-root #tab-content-nutrition .hero .hero-main {
 #mf-root :is(#tab-content-dashboard,#daily-insights-list) .insight-text { color: var(--guide-ink); font-size: 14px; line-height: 1.5; }
 #mf-root :is(#tab-content-dashboard,#daily-insights-list) .insight-row:is(.is-warn,.is-danger) .insight-ico-wrap { color: var(--warn) !important; }
 #mf-root :is(#tab-content-dashboard,#daily-insights-list) .insight-row.is-danger .insight-ico-wrap { color: var(--danger) !important; }
-#mf-root #tab-content-dashboard #micro-bars-grid { gap: 0 !important; }
+#mf-root #tab-content-dashboard #micro-bars-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)) !important;
+    gap: 0 24px !important;
+}
 #mf-root #tab-content-dashboard #ins-micro-advisor-card .micro-bar-cell {
     padding: 13px 0 !important;
     box-shadow: none !important;
@@ -29605,4 +29608,279 @@ html body #mf-root #tab-content-nutrition .hero .hero-main {
         --report-bg: #000;
         --sheet-base: #0c0c0e;
     }
+}
+
+/* Report plots share a date inspector. The only glass surface is the card. */
+#mf-root .chart:has(.plot-frame) {
+    display: block;
+    min-width: 0;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 10px 0 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+}
+.plot-frame {
+    width: 100%;
+    max-width: 700px;
+    margin: auto;
+    touch-action: pan-y pinch-zoom;
+    cursor: crosshair;
+    border-radius: 10px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#mf-root .plot-frame svg {
+    display: block; width: 100%; height: auto; max-height: none;
+    pointer-events: none; overflow: visible;
+}
+#mf-root .plot-frame .nut-svg text {
+    font: 520 11.5px var(--font) !important;
+    fill: var(--guide-muted) !important;
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: -.015em;
+}
+.plot-grid, .plot-target, .plot-rule, .plot-average, .plot-curve { fill: none; vector-effect: non-scaling-stroke; }
+.plot-grid { stroke: var(--report-line); stroke-width: 1; }
+.plot-target { stroke: var(--guide-ink); stroke-opacity: .75; stroke-width: 1.35; }
+.plot-average { stroke: var(--guide-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px #0003); }
+.plot-curve { stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.plot-rule { stroke: var(--guide-muted); stroke-dasharray: 2 3; opacity: .7; }
+.plot-band { opacity: .75; }
+.plot-dot, .plot-pin { stroke: var(--surface); stroke-width: 1.3; }
+.plot-pin { stroke-width: 2; }
+#mf-root :is(#tab-content-progress,#tab-content-dashboard) .chart-legend {
+    display: flex; flex-wrap: wrap; gap: 5px 13px !important;
+    align-items: center; justify-content: center; margin: 8px 0 0 !important;
+    line-height: 1.4;
+}
+#mf-root .chart-legend i { border-radius: 50%; }
+#mf-root .chart-legend :is(i.is-dash,#weight-goal-legend i) {
+    border: none; background: repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 6px);
+    width: 16px; height: 1.5px; border-radius: 0;
+}
+#mf-root .chart-legend .is-soft-pro { background: var(--protein); opacity:.48; }
+#mf-root .chart-legend .is-soft-steps { background: var(--water); opacity:.48; }
+#mf-root #ins-bal-legend .is-ghost-pill { background: var(--guide-muted) !important; opacity:.5; width: 5px; height: 5px; border: 0 !important; }
+#mf-root #weight-proj-legend:not(.hidden) {
+    display:inline-flex; align-items:center; gap:5px; border:1px solid var(--report-line);
+    min-height:34px; padding:0 10px; background:var(--glass-field); border-radius:20px;
+    font: 580 12px var(--font); color:var(--guide-muted);
+}
+#mf-root #weight-proj-legend[aria-pressed=true] { color: var(--guide-ink); border-color: var(--fat); }
+#mf-root #weight-proj-legend i { width:16px; height:2px; background:repeating-linear-gradient(90deg,var(--fat) 0 4px,transparent 4px 6px); border-radius:0; }
+#mf-root #tab-content-dashboard .nut-chart-callout:not(.hidden) {
+    display: block; background: none !important; border: none !important;
+    box-shadow: none !important; margin: 0 !important; padding: 0 !important;
+}
+#mf-root .plot-reader {
+    display: grid; grid-template-columns: 40px minmax(0,1fr) 40px;
+    align-items: center; color: var(--guide-ink); border-top: 1px solid var(--report-line);
+    padding-top: 9px; margin-top: 13px;
+    font-variant-numeric: tabular-nums;
+}
+#mf-root .plot-reader button {
+    padding: 0; min-height: 44px; color: var(--guide-accent);
+    background: none; border: none; border-radius: 13px; cursor: pointer;
+}
+#mf-root .plot-reader button:disabled { opacity: .24; cursor: default; }
+#mf-root .plot-reader button:enabled:active { background: var(--guide-tint); }
+#mf-root .plot-reader > button:not(.plot-detail) { display:grid; place-items:center; }
+#mf-root .plot-reader button svg { width: 18px; height: 18px; margin: auto; }
+#mf-root .plot-reader .plot-detail {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 3px 9px; white-space: normal; min-height: 44px;
+    font: 530 13px/1.35 var(--font); color: var(--guide-muted); text-align:center;
+}
+#mf-root .plot-reader .nut-callout-date { order: 0; color: inherit; padding: 0; background: none; font: inherit; }
+#mf-root .plot-reader button.plot-detail .nut-callout-date { color: var(--guide-accent); text-decoration: underline; text-underline-offset: 3px; }
+#mf-root .plot-detail b { font-size: 14px; font-weight: 650; color: var(--guide-ink); }
+#mf-root .plot-detail small { flex-basis: 100%; font-size: 12px; overflow-wrap: anywhere; }
+#mf-root .plot-detail small:empty { display: none; }
+#mf-root :is(.plot-frame,.plot-reader button,#weight-proj-legend,#mb-log):focus-visible {
+    outline: 2px solid var(--guide-accent) !important; outline-offset: 2px;
+}
+#mf-root .caf-curve-svg { height: auto; max-height: 140px; }
+#mf-root .caf-curve-svg text:first-of-type {
+    transform: translateX(-20px);
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+:root[data-theme="dark"] #mf-root :is(#tab-content-dashboard,#tab-content-progress) :is(#nutrition-jump-strip,#progress-subtab-bar) {
+    background-color: #050607dc !important;
+}
+#mf-root #macro-overview .nutrient-track { height: 8px; background: var(--glass-track); }
+#mf-root #macro-overview .nutrient-track i { box-shadow: inset 0 1px 1px #fff3; }
+#mf-root #ins-split-bars .split-bar { border:0 !important; background:none !important; padding:0; border-radius: 9px; overflow: hidden; box-shadow:none; }
+#mf-root #ins-split-bars .split-bar > div { font: 650 12px/1.5 var(--font); text-shadow:none !important; color:#111820 !important; border-radius:3px !important; }
+#mf-root #ins-split-bars .is-seg-pro { background:#ff8494 !important; }
+#mf-root #ins-split-bars .is-seg-carb { background:#80baff !important; }
+#mf-root #ins-split-bars .is-seg-fat { background:#ffbd64 !important; }
+#mf-root #weekly-cal-heatmap, #mf-root #cal-heatmap-weekdays {
+    display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px;
+}
+#mf-root #weekly-cal-heatmap > div {
+    display:grid; place-items:center; height:39px; aspect-ratio:auto;
+    font: 580 13px var(--font); font-variant-numeric:tabular-nums;
+    border:1px solid transparent; box-shadow:none; border-radius:11px;
+    color:var(--guide-muted); background:var(--glass-field);
+}
+#mf-root #weekly-cal-heatmap > .h1, #mf-root #weekly-cal-heatmap > .h2 {
+    background: color-mix(in srgb,var(--guide-accent) 21%,transparent); color:var(--guide-ink);
+}
+#mf-root #weekly-cal-heatmap > .h3 { background: var(--guide-accent); color: var(--surface); }
+#mf-root #weekly-cal-heatmap > .h4 { background:color-mix(in srgb,var(--fat) 30%,transparent); color:var(--guide-ink); }
+#mf-root #weekly-cal-heatmap > .is-today { outline: 2px solid var(--guide-accent); outline-offset:1px; }
+#mf-root #weekly-cal-heatmap > div:focus-visible { outline: 2px solid var(--guide-ink); }
+#mf-root .prog-heat-legend span:first-child i { background:color-mix(in srgb,var(--guide-accent) 21%,transparent) !important; }
+#mf-root .prog-heat-legend span:nth-child(2) i { background:var(--guide-accent) !important; }
+#mf-root .prog-heat-legend span:last-child i { background:color-mix(in srgb,var(--fat) 30%,transparent) !important; }
+@media(max-width:365px) {
+    #mf-root .plot-reader { grid-template-columns:34px minmax(0,1fr) 34px; }
+    #mf-root .plot-reader .plot-detail { gap:3px 6px; font-size:12px; }
+    #mf-root .plot-detail b { font-size:13px; }
+    #mf-root :is(#tab-content-progress,#tab-content-dashboard) .chart-legend { gap: 5px 9px !important; font-size:11.5px !important; }
+}
+
+
+/* Primary Add control and meal sheet */
+#mf-root #mb-log.nav-fab, #mf-root #rail-log-btn {
+    --add-ink: #063c33;
+    color: var(--add-ink) !important;
+    background: radial-gradient(110% 75% at 28% 0%,#ffffff91,transparent 68%),
+        linear-gradient(145deg,#8ff4d3f5,#4edcb9f5 64%,#27b599f2) !important;
+    box-shadow: inset 0 1.5px 1px #fffd, inset 0 -2px 4px #005f5370,
+        inset 0 0 0 1px #baffedb8,0 4px 12px #032d2336,0 1px 2px #06161340 !important;
+    border:0 !important;
+}
+#mf-root #mb-log.nav-fab {
+    width: 52px !important; height: 52px !important;
+    border-radius: 50% !important;
+    animation:none !important;
+}
+#mf-root #mb-log.nav-fab::before, #mf-root #rail-log-btn::before { content:none !important; }
+#mf-root #mb-log.nav-fab::after { opacity: .13 !important; }
+#mf-root #mb-log.nav-fab svg {
+    width: 29px !important; height: 29px !important; stroke-width: 2.25;
+    color: var(--add-ink) !important; filter: none !important;
+    animation:none !important;
+}
+#mf-root #mb-log.nav-fab:is(:active,.is-lg-pressing) {
+    scale: .93; outline:none; filter:brightness(.96) !important;
+}
+@media(max-width:360px) {
+    #mf-root #mb-log.nav-fab { width:46px !important; height:46px !important; }
+}
+#mf-root #modal-log .sheet.log-sheet {
+    border-radius: 32px 32px 0 0 !important;
+    background: var(--sheet-base) !important;
+    box-shadow: var(--glass-control),0 -12px 56px #0003 !important;
+}
+#mf-root #modal-log :is(#log-sheet-back-btn,.log-sheet-footer) { display:none !important; }
+#mf-root #modal-log #log-sheet-close-btn {
+    min-width: 42px !important; width: 42px !important; height: 42px !important;
+    color:var(--guide-ink) !important; background:var(--glass-field) !important;
+}
+#mf-root #modal-log .log-sticky-head { padding: 6px 18px 13px !important; }
+#mf-root #modal-log .log-sheet-head { padding: 4px 0 2px !important; }
+#mf-root #modal-log #log-title { font: 690 24px/1.2 var(--font) !important; letter-spacing:-.035em !important; }
+#mf-root #modal-log .log-context {
+    display:flex; align-items:center; flex-wrap:wrap; margin-top: 4px;
+    gap:7px; color:var(--guide-muted);
+}
+#mf-root #modal-log .log-context :is(#log-sheet-date,#log-sheet-budget) {
+    background:none !important; box-shadow:none !important; border:none !important;
+    margin:0 !important; height:auto !important; padding:0 !important;
+    font: 520 13px/1.4 var(--font) !important;
+}
+#mf-root #modal-log .log-context #log-sheet-date { display:block !important; color:inherit !important; }
+#mf-root #modal-log .log-context #log-sheet-budget:not(.is-over) { color: var(--guide-accent) !important; }
+#mf-root #modal-log .log-context #log-sheet-budget::before { content:'·'; color:var(--guide-muted); margin-right:7px; }
+#mf-root #modal-log #log-meal-seg { margin-top:12px !important; background:var(--glass-field) !important; gap: 1px !important; }
+#mf-root #modal-log #log-meal-seg.seg > button { min-height: 37px !important; font-weight: 590 !important; font-size:13px !important; }
+#mf-root #modal-log #log-sheet-scroll-body { padding: 12px 16px calc(22px + var(--safe-bottom)) !important; }
+#mf-root #modal-log .log-hero-row { gap:10px; }
+#mf-root #modal-log .log-hero-row :is(.log-search-field,.log-scan-pill) {
+    height: 52px !important; border-radius: 26px !important;
+    background:var(--glass-field) !important; border:1px solid var(--report-line) !important;
+    box-shadow:none !important;
+}
+#mf-root #modal-log .log-hero-row .log-search-open { font: 520 16px var(--font) !important; color:var(--guide-muted) !important; }
+#mf-root #modal-log .log-hero-row .log-search-mic {
+    min-width:42px !important; width:42px !important; height:42px !important;
+    color:var(--guide-ink) !important; background:transparent !important; box-shadow:none !important;
+}
+#mf-root #modal-log :is(.log-search-mic,.log-scan-pill,.act-small,.log-water-quick,.log-water-quick .chip,.meal-plus)::before { content:none !important; }
+#mf-root #modal-log .log-hero-row .log-scan-pill {
+    background:var(--guide-tint) !important; min-width:88px !important;
+    border-color:transparent !important; gap:7px !important;
+}
+#mf-root #modal-log .log-hero-row .log-scan-pill :is(.act-lbl,.act-art,svg) { color:var(--guide-accent) !important; font-size:14px !important; }
+#mf-root #modal-log .log-dock-4 { margin: 12px 0 10px !important; gap:4px !important; }
+#mf-root #modal-log .log-dock-4 .act-small {
+    display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; align-items:center; gap:7px !important;
+    height:auto !important; min-height:78px !important; padding:5px 0 !important;
+    background:none !important; box-shadow:none !important; border:0 !important;
+}
+#mf-root #modal-log .log-dock-4 .act-small .act-ico {
+    display:grid !important; place-items:center; border-radius:50% !important;
+    height:44px !important; width:44px !important; flex:none !important;
+    color:var(--guide-accent) !important; background:var(--glass-field) !important; box-shadow:var(--glass-control) !important;
+}
+#mf-root #modal-log .log-dock-4 .act-small:is(:active,.is-expanded) .act-ico { background:var(--guide-tint) !important; }
+#mf-root #modal-log .log-dock-4 .act-small svg { width:20px !important; height:20px !important; }
+#mf-root #modal-log .log-dock-4 .act-small .act-chev { display:none; }
+#mf-root #modal-log .log-dock-4 .act-small .act-lbl { font:560 13px/1.25 var(--font) !important; }
+#mf-root #modal-log .log-water-quick {
+    padding:12px 0 !important; border-block:1px solid var(--report-line) !important;
+    border-radius:0 !important; background:none !important; box-shadow:none !important;
+}
+#mf-root #modal-log .log-water-ico { background:none !important; box-shadow:none !important; }
+#mf-root #modal-log .log-water-btns .chip,
+#mf-root #modal-log #log-sheet-recent .meal-plus {
+    min-height:40px !important; min-width:40px !important;
+    background:var(--guide-tint) !important; color:var(--guide-accent) !important;
+    border:0 !important; box-shadow:none !important; font-size:14px !important;
+}
+#mf-root #modal-log .log-water-btns .chip { background:var(--glass-field) !important; color:var(--guide-ink) !important; }
+#mf-root #modal-log .log-recent-group, #mf-root #modal-log .repeat-row {
+    background:none !important; box-shadow:none !important; border:none !important;
+    border-radius:0 !important; padding-inline:0 !important;
+}
+#mf-root #modal-log #log-sheet-recent .entry { padding-inline:1px !important; margin-inline:0 !important; width:100% !important; }
+#mf-root #modal-log .log-water-title { display:block; }
+#mf-root #modal-log .log-water-btns .chip { border:1px solid var(--report-line) !important; }
+#mf-root #modal-log .log-dock-4 .act-ico { border:1px solid var(--report-line) !important; }
+#mf-root #modal-log .log-recent-head .list-label { text-transform:none; font:650 15px var(--font); color:var(--guide-ink); letter-spacing:normal; }
+#mf-root #modal-log .log-hero-row .log-search-field { border-color:var(--report-line) !important; }
+#mf-root #modal-log #log-sheet-recent .log-recent-group .meal-plus svg { width:18px !important; height:18px !important; }
+#mf-root #modal-log .log-dock-4 .act-small .act-ico svg { color:var(--guide-accent) !important; }
+#mf-root #modal-log #log-sheet-recent .entry-name-text { font-weight:590 !important; }
+@media(max-width:365px) {
+    #mf-root #modal-log .log-sticky-head, #mf-root #modal-log #log-sheet-scroll-body { padding-inline: 12px !important; }
+    #mf-root #modal-log #log-meal-seg.seg > button, #mf-root #modal-log .log-dock-4 .act-small .act-lbl { font-size:12px !important; }
+    #mf-root #modal-log .log-water-ico { display:none !important; }
+    #mf-root #modal-log .log-water-btns { gap:4px !important; }
+    #mf-root #modal-log .log-water-btns .chip { padding:0 9px !important; }
+}
+
+#mf-root #ins-micro-advisor-card .micro-score-gauge { background: none !important; box-shadow: none !important; }
+#mf-root #ins-micro-advisor-card .micro-score-track { stroke: var(--glass-track); }
+#mf-root #ins-micro-advisor-card .micro-bar-track {
+    height: 8px !important; margin-block: 7px !important; background: var(--glass-track) !important;
+}
+#mf-root #ins-micro-advisor-card .micro-bar-fill { background: var(--fat); }
+#mf-root #ins-micro-advisor-card .is-ok .micro-bar-fill { background: var(--ink-kcal); }
+#mf-root #ins-micro-advisor-card .is-ul .micro-bar-fill { background: var(--protein); }
+#mf-root #ins-micro-advisor-card .micro-bar-meta { flex-wrap: wrap; gap: 3px 8px; }
+#mf-root #ins-fasting-card .fast-ring { width: 88px; height: 88px; }
+#mf-root #ins-fasting-card .fast-ring circle:first-of-type { stroke: var(--glass-track); }
+#mf-root #ins-fasting-card .fast-ring .center { font-weight: 660; color: var(--guide-ink); }
+@media (prefers-reduced-motion: reduce) {
+    #mf-root #fasting-progress-ring, #mf-root #micro-score-ring-arc { transition: none !important; }
 }

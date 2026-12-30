@@ -341,11 +341,11 @@ function setCaffeineBedtime(hhmm: string): void {
 
 function buildCaffeineDecaySvg(entries: CaffeineEntry[], bedtimeStr: string): string {
     const width = 260;
-    const height = 54;
+    const height = 88;
     const padL = 6;
     const padR = 6;
     const padT = 8;
-    const padB = 14;
+    const padB = 19;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
 
@@ -394,15 +394,16 @@ function buildCaffeineDecaySvg(entries: CaffeineEntry[], bedtimeStr: string): st
     const bedY = sy(bedMg);
     const bedColor = bedMg <= 50 ? 'var(--ink-kcal)' : bedMg <= 100 ? 'var(--warn)' : 'var(--danger)';
 
-    return `<svg class="caf-curve-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Caffeine half-life decay curve">
+    return `<svg class="caf-curve-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Caffeine decay, ${Math.round(bedMg)} mg at ${escapeHTML(formatMinutesTo12h(evalBedMin))}">
+        <defs><linearGradient id="caf-fade" x2="0" y2="1"><stop stop-color="var(--fat)" stop-opacity=".34"/><stop offset="1" stop-color="var(--fat)" stop-opacity=".02"/></linearGradient></defs>
         <line x1="${padL}" x2="${width - padR}" y1="${safeY.toFixed(1)}" y2="${safeY.toFixed(1)}" stroke="var(--muted)" stroke-opacity="0.35" stroke-dasharray="3 3" stroke-width="1"/>
-        <text x="${width - padR - 2}" y="${Math.max(8, safeY - 3).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="7.5">50mg sleep line</text>
-        <path d="${areaD}" fill="var(--fat)" fill-opacity="0.14"/>
+        <text x="${width - padR - 2}" y="${Math.max(8, safeY - 3).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="10">50 mg</text>
+        <path d="${areaD}" fill="url(#caf-fade)"/>
         <path d="${pathD}" fill="none" stroke="var(--fat)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
         <line x1="${bedX.toFixed(1)}" x2="${bedX.toFixed(1)}" y1="${padT}" y2="${(padT + plotH).toFixed(1)}" stroke="${bedColor}" stroke-dasharray="2 2" stroke-width="1"/>
         <circle cx="${bedX.toFixed(1)}" cy="${bedY.toFixed(1)}" r="3.2" fill="${bedColor}" stroke="var(--surface)" stroke-width="1.2"/>
-        <text x="${padL}" y="${height - 2}" fill="var(--muted)" font-size="8">${escapeHTML(formatMinutesTo12h(startMin))}</text>
-        <text x="${width - padR}" y="${height - 2}" text-anchor="end" fill="${bedColor}" font-size="8" font-weight="600">Bed ${escapeHTML(formatMinutesTo12h(bedMin))}</text>
+        <text x="${padL}" y="${height - 2}" fill="var(--muted)" font-size="10">${escapeHTML(formatMinutesTo12h(startMin))}</text>
+        <text x="${width - padR}" y="${height - 2}" text-anchor="end" fill="${bedColor}" font-size="10" font-weight="600">Bed ${escapeHTML(formatMinutesTo12h(bedMin))}</text>
     </svg>`;
 }
 
@@ -905,32 +906,16 @@ function renderLiftTracker(): void {
                 : 'Log 2 sessions of any exercise below to see your strength curve.';
             chartEl.innerHTML = `<div class="lift-chart-hint">${svgIcon('chart-line')}<span>${escapeHTML(hintMsg)}</span></div>`;
         } else {
-            const pts: DualLineChartPoint[] = liftRows.map((item: LiftEntry): DualLineChartPoint => {
-                const d = parseLocalDate(item.date);
-                const est = liftEntry1RMInUnit(item, unit);
-                const wDisp = liftEntryWeightInUnit(item, unit);
-                return {
-                    key: item.id,
-                    date: item.date,
-                    label: `${d.getMonth() + 1}/${d.getDate()}`,
-                    title: `${formatDateShort(item.date)} · ${wDisp} ${unit} × ${item.reps} (est. max ${est.toFixed(1)} ${unit})`,
-                    raw: est,
-                    value: est,
-                    trend: est
-                };
+            mountPlot(chartEl, {
+                name: 'Estimated one-rep max', color: 'var(--ink-kcal)', kind: 'line',
+                samples: liftRows.map(item => {
+                    const est = liftEntry1RMInUnit(item, unit);
+                    return {
+                        date:item.date, value:est, dot:est, detail:`${est.toFixed(1)} ${unit} max`,
+                        extra:`${liftEntryWeightInUnit(item, unit)} ${unit} × ${item.reps} reps`
+                    };
+                })
             });
-            const cfg: DualLineChartConfig = {
-                width: chartWidthOf(chartEl),
-                height: 130,
-                points: pts,
-                rawColor: 'var(--fat)',
-                dotColor: 'var(--fat)',
-                trendColor: 'var(--ink-kcal)',
-                color: 'var(--ink-kcal)',
-                areaOpacity: 0.12,
-                fill: true
-            };
-            chartEl.innerHTML = lineChartSvg(cfg as unknown as LineChartOptions);
         }
     }
 

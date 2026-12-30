@@ -1549,7 +1549,7 @@ function renderMicroBarsSection(): void {
 
     barsEl.innerHTML = visible
         .map((r: MicroBarRow): string => {
-            const fillW: number = Math.min(100, Math.max(2, r.pct));
+            const fillW: number = Math.min(100, Math.max(0, r.pct));
             const ulNote: string = r.ul ? ` · Limit ${r.ul.toLocaleString('en-US')} ${r.unit}` : '';
             const tip: string = `${r.name} | Avg ${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${r.unit} (${r.pct}% of daily goal${ulNote})`;
             const statusTag: string =
@@ -1565,7 +1565,7 @@ function renderMicroBarsSection(): void {
                     <span class="micro-bar-name">${escapeHTML(r.name)}</span>
                     ${statusTag}
                 </div>
-                <div class="micro-bar-track"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
+                <div class="micro-bar-track" role="meter" aria-label="${escapeHTML(r.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${fillW}" aria-valuetext="${r.pct}% of daily goal"><div class="micro-bar-fill" style="width:${fillW}%"></div></div>
                 <div class="micro-bar-meta num"><span>${r.avg.toLocaleString('en-US')} / ${r.target.toLocaleString('en-US')} ${escapeHTML(r.unit)}</span>${r.ul ? `<span class="faint">Max ${r.ul.toLocaleString('en-US')}</span>` : ''}</div>
             </div>`;
         })

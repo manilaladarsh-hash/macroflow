@@ -16,6 +16,7 @@
     "src/wasm.ts",
     "src/ui/icons.ts",
     "src/ui/shell.ts",
+    "src/ui/charts.ts",
     "src/state/store.ts",
     "src/domain.ts",
     "src/features/diary.ts",

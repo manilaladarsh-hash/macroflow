@@ -357,7 +357,7 @@ function renderWeightHistoryList(): void {
 }
 
 function rangeCutoffKey(): string {
-    return localDateKey(localDayOffset(-(appState.progressRange || 30)));
+    return localDateKey(localDayOffset(1 - (appState.progressRange || 30)));
 }
 
 function getFilteredWeightHistory(): WeightRecord[] {
@@ -374,6 +374,13 @@ function getFilteredWeightHistory(): WeightRecord[] {
             value: Math.round(weightRecordInUnit(item, unit) * 100) / 100,
             unit
         }));
+}
+
+let showWeightForecast = false;
+
+function toggleWeightForecast(): void {
+    showWeightForecast = !showWeightForecast;
+    drawWeightChart();
 }
 
 function drawWeightChart(): void {
@@ -400,7 +407,6 @@ function drawWeightChart(): void {
 
     const kpisEl: HTMLElement | null = byId('weight-kpis');
     const goal: number | null = Number(appState.goalWeight) || null;
-    byId('weight-goal-legend')?.classList.toggle('hidden', !goal);
     byId('weight-trend-card')?.classList.toggle('needs-data', pts.length < 2);
 
     if (pts.length < 2) {
@@ -477,7 +483,7 @@ function drawWeightChart(): void {
                     <span class="muted">Goal <b class="num">${goal.toFixed(1)} ${unit}</b></span>
                 </div>
                 <div class="prog-goal-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward goal weight">
-                    <div class="prog-goal-fill" style="width:${Math.max(4, pct)}%"></div>
+                    <div class="prog-goal-fill" style="width:${pct}%"></div>
                 </div>
             `;
             gpEl.classList.remove('hidden');
@@ -487,80 +493,32 @@ function drawWeightChart(): void {
     }
     renderBodyFatLine();
 
-    const width: number = chartWidthOf(chartEl);
-    const height: number = 150;
-    const padL: number = 38;
-    const padR: number = 10;
-    const padT: number = 16;
-    const padB: number = 22;
-    const w: number = width - padL - padR;
-    const h: number = height - padT - padB;
-
-    const projPts: { date: string; value: number }[] =
-        typeof getActiveGoalProjectionPoints === 'function' ? getActiveGoalProjectionPoints(unit) : [];
-    const projLegend: HTMLElement | null = byId('weight-proj-legend');
-    const hasProj: boolean = projPts.length >= 2 && Boolean(goal);
-    if (projLegend) projLegend.classList.toggle('hidden', !hasProj);
-
-    const values: number[] = pts.flatMap((p): number[] => [p.value, p.trend]);
-    const showGoal: boolean = Boolean(
-        goal !== null && (hasProj || Math.abs(goal - last.trend) <= Math.max(5, last.trend * 0.08))
-    );
-    if (showGoal && goal !== null) values.push(goal);
-    if (hasProj) {
-        // Plot up to the next 8 weeks of forecast cleanly alongside history
-        projPts.slice(0, 9).forEach(pp => values.push(pp.value));
+    const future = goal ? getActiveGoalProjectionPoints(unit).slice(1, 9).filter(p => p.date > last.date) : [];
+    const projecting = future.length > 0 && showWeightForecast;
+    const toggle = byId('weight-proj-legend');
+    toggle?.classList.toggle('hidden', !future.length);
+    toggle?.setAttribute('aria-pressed', String(projecting));
+    const min = Math.min(...pts.map(p => Math.min(p.value, p.trend)));
+    const max = Math.max(...pts.map(p => Math.max(p.value, p.trend)));
+    const margin = Math.max(.35, (max - min) * .3);
+    const showGoal = goal !== null && (projecting || (goal >= min - margin && goal <= max + margin));
+    const goalLegend = byId('weight-goal-legend');
+    goalLegend?.classList.toggle('hidden', !showGoal);
+    if (goalLegend && goal) goalLegend.innerHTML = `<i></i>Goal ${goal} ${unit}`;
+    const samples: PlotSample[] = pts.map(p => ({
+        date:p.date, value:p.trend, dot:p.value, target:showGoal ? goal! : undefined,
+        detail: `${p.value.toFixed(1)} ${unit}`, extra: `Trend ${p.trend.toFixed(1)} ${unit}`
+    }));
+    if (projecting) {
+        future.forEach(p => samples.push({
+            date:p.date, value:p.value, projected:true, target:goal!,
+            detail: `${p.value.toFixed(1)} ${unit}`, extra: 'Forecast'
+        }));
     }
-
-    let lo: number = Math.min(...values);
-    let hi: number = Math.max(...values);
-    const padY: number = Math.max(0.5, (hi - lo) * 0.15);
-    lo -= padY;
-    hi += padY;
-
-    const projSlice: { date: string; value: number }[] = hasProj ? projPts.slice(0, 9) : [];
-    const endDateForAxis: string =
-        projSlice.length >= 2 && projSlice[projSlice.length - 1].date > last.date
-            ? projSlice[projSlice.length - 1].date
-            : last.date;
-
-    const t0: number = new Date(first.date + 'T12:00:00').getTime();
-    const t1: number = new Date(endDateForAxis + 'T12:00:00').getTime();
-    const x = (d: string): number =>
-        padL + ((new Date(d + 'T12:00:00').getTime() - t0) / Math.max(1, t1 - t0)) * w;
-    const y = (v: number): number => padT + h - ((v - lo) / (hi - lo)) * h;
-
-    let svg: string = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
-        <defs><linearGradient id="weight-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ink-kcal)" stop-opacity=".18"/><stop offset="1" style="stop-color:var(--ink-kcal)" stop-opacity="0"/></linearGradient></defs>`;
-    [0, 0.5, 1].forEach((t: number): void => {
-        const v: number = lo + (hi - lo) * t;
-        const yy: number = svgNum(y(v));
-        svg += `<line class="grid" x1="${padL}" x2="${width - padR}" y1="${yy}" y2="${yy}"/><text x="${padL - 6}" y="${yy + 3.5}" text-anchor="end">${v.toFixed(1)}</text>`;
+    mountPlot(chartEl, {
+        name:'Weight history', kind:'line', color:'var(--ink-kcal)', dotColor:'var(--carbs)', calendar:true,
+        samples, selected:pts.length - 1
     });
-
-    const line: string = pts
-        .map((p, i: number): string => `${i ? 'L' : 'M'}${svgNum(x(p.date))},${svgNum(y(p.trend))}`)
-        .join('');
-    svg += `<path d="${line}L${svgNum(x(last.date))},${svgNum(padT + h)}L${svgNum(x(first.date))},${svgNum(padT + h)}Z" fill="url(#weight-fill)"/>`;
-    if (showGoal && goal !== null) {
-        svg += rustWasm.goalLineSvg({ width, padL, padR, y: y(goal), label: `Goal ${goal}` });
-    }
-    if (projSlice.length >= 2) {
-        const projPath: string = [
-            `M${svgNum(x(last.date))},${svgNum(y(last.trend))}`,
-            ...projSlice
-                .slice(1)
-                .map(pp => `L${svgNum(x(pp.date))},${svgNum(y(pp.value))}`)
-        ].join('');
-        svg += `<path d="${projPath}" fill="none" stroke="var(--fat)" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`;
-    }
-    pts.forEach((p): void => {
-        svg += `<circle cx="${svgNum(x(p.date))}" cy="${svgNum(y(p.value))}" r="2.75" fill="var(--carbs)" fill-opacity=".8"/>`;
-    });
-    svg += `<path d="${line}" fill="none" stroke="var(--ink-kcal)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    svg += `<circle cx="${svgNum(x(last.date))}" cy="${svgNum(y(last.trend))}" r="4.5" fill="var(--ink-kcal)" stroke="var(--surface)" stroke-width="2"/>`;
-    svg += `<text x="${padL}" y="${height - 6}">${escapeHTML(formatDateShort(first.date))}</text><text x="${width - padR}" y="${height - 6}" text-anchor="end">${escapeHTML(formatDateShort(endDateForAxis))}</text>`;
-    chartEl.innerHTML = svg + '</svg>';
 }
 
 function calculateWeightStats(): void {
@@ -838,41 +796,17 @@ function drawStrengthChart(): void {
         return;
     }
 
-    const ratingName = (r: number): string =>
-        r > 0 ? 'Stronger (+1)' : r < 0 ? 'Weaker (−1)' : 'Same (0)';
-    const points: DualLineChartPoint[] = data.map((item: StrengthRecord): DualLineChartPoint => {
-        const d: Date = parseLocalDate(item.date);
-        const clampedRating: number = Math.max(-1, Math.min(1, Number(item.rating) || 0));
-        return {
-            key: item.date,
-            date: item.date,
-            label: `${d.getMonth() + 1}/${d.getDate()}`,
-            title: `${formatDateShort(item.date)} · ${ratingName(clampedRating)}${item.notes ? ` — ${item.notes}` : ''}`,
-            raw: clampedRating,
-            value: clampedRating,
-            trend: clampedRating
-        };
+    mountPlot(chartEl, {
+        name:'Strength check-ins', kind:'strength', calendar:true, color:'var(--ink-kcal)',
+        samples:data.map(item => {
+            const rating = Math.sign(Number(item.rating) || 0);
+            return {
+                date:item.date, value:rating, dot:rating,
+                detail:rating > 0 ? 'Stronger' : rating < 0 ? 'Weaker' : 'Same',
+                extra:item.notes || ''
+            };
+        })
     });
-
-    const cfg: DualLineChartConfig = {
-        width: chartWidthOf(chartEl),
-        height: 130,
-        points,
-        rawColor: 'var(--brand)',
-        dotColor: 'var(--brand)',
-        trendColor: 'var(--brand)',
-        color: 'var(--brand)',
-        areaOpacity: 0.12,
-        fill: true,
-        goal: 0,
-        goalLabel: 'Same',
-        yMin: -1,
-        minY: -1,
-        yMax: 1,
-        maxY: 1
-    };
-
-    chartEl.innerHTML = lineChartSvg(cfg as unknown as LineChartOptions);
 }
 
 let lastProgressTabSig = '';
@@ -896,6 +830,7 @@ function computeProgressTabRenderSig(): string {
     return [
         appState.currentDate || '',
         appState.progressSubTab || 'weight',
+        appState.progressRange || 30,
         unit,
         theme,
         `${appState.goalWeight || ''}:${appState.weighInFrequency || 7}:${appState.bodyProfile?.weight || ''}:${appState.bodyProfile?.tapeUnit || ''}`,
@@ -1000,6 +935,7 @@ function calculateGoalEstimate(): void {
     if (typeof renderGoalSimulator === 'function') {
         renderGoalSimulator();
     }
+    showWeightForecast = true;
     drawWeightChart();
 
     const curEl: HTMLElement | null = byId('goal-current-weight');
@@ -1106,7 +1042,7 @@ function calculateCalorieTrendStats(): void {
     }
     const avg: number = loggedDaysCount > 0 ? Math.round(totalLogged / loggedDaysCount) : 0;
     const avgEl: HTMLElement | null = byId('cal-trend-avg');
-    if (avgEl) avgEl.innerText = `Avg: ${avg} kcal / day`;
+    if (avgEl) avgEl.innerText = `Avg: ${plotNumber(avg)} kcal / day`;
 }
 
 function drawCalorieTrendChart(): void {
@@ -1131,28 +1067,7 @@ function drawCalorieTrendChart(): void {
             : null;
     });
 
-    const avgGoal: number = Math.round(
-        series.reduce((sum: number, d: DailySeriesEntry): number => sum + (dayGoal(d.key) || 2000), 0) /
-            Math.max(1, series.length)
-    );
-
-    chartEl.innerHTML = barChartSvg({
-        width: chartWidthOf(chartEl),
-        height: 138,
-        bars: series.map((d: DailySeriesEntry): BarChartBar => ({
-            key: d.key,
-            label: d.label,
-            title:
-                d.kcal > 0
-                    ? `${d.title} | ${Math.round(d.kcal).toLocaleString('en-US')} / ${Math.round(d.goal).toLocaleString('en-US')} kcal | ${Math.round(d.protein)}g P · ${Math.round(d.carbs)}g C · ${Math.round(d.fats)}g F`
-                    : `${d.title} | No meals logged`,
-            segments: macroSegments(d),
-            selected: d.key === todayKey
-        })),
-        goal: avgGoal || 2000,
-        lines: [{ values: rolling, color: 'var(--text)', width: 2 }],
-        onTap: 'selectInsightsDay'
-    });
+    plotCalories(chartEl, series, null, rolling);
 }
 
 function renderCalorieHeatmap(): void {
@@ -1187,6 +1102,7 @@ function renderCalorieHeatmap(): void {
         if (i === 0) classes.push('is-today');
         if (classes.length) box.className = classes.join(' ');
         const dateLabel: string = date.toLocaleDateString();
+        if (i === 0) box.setAttribute('aria-current', 'date');
         box.title = `${dateLabel}: ${kcal} kcal (${Math.round(pct * 100)}%) — tap to view log`;
         box.innerText = String(date.getDate());
         box.setAttribute('role', 'button');

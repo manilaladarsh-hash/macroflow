@@ -124,8 +124,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </button>
 
             <div class="rail-quick-actions">
-                <button type="button" id="rail-log-btn" class="btn btn-primary btn-sm rail-cta" onclick="openLogSheet()">
-                    ${svgIcon('plus')}<span>Log food</span>
+                <button type="button" id="rail-log-btn" aria-haspopup="dialog" aria-controls="modal-log" class="btn btn-primary btn-sm rail-cta" onclick="openLogSheet()">
+                    ${svgIcon('plus')}<span>Add entry</span>
                 </button>
                 <button type="button" id="rail-omnibox-btn" class="rail-omnibox-btn" onclick="openOmniboxModal()" aria-label="Quick log or search (Command K)">
                     ${svgIcon('magnifying-glass')}
@@ -721,9 +721,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <span class="nut-range-pill" id="ins-protein-target">goal 150 g</span>
                         </div>
                         <div class="chart-kpis nut-kpi-2" id="ins-protein-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-protein-callout" aria-live="polite"></div>
                         <div class="chart nut-chart-stage" id="ins-protein-chart"></div>
-                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>Goal hit (90%+)</span><span><i class="is-soft-pro"></i>Below target</span><span><i class="is-dash"></i>Target</span></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--protein)"></i>90% or more</span><span><i class="is-soft-pro"></i>Below 90%</span><span><i class="is-dash"></i>Target</span></div>
+                        <div class="nut-chart-callout hidden" id="ins-protein-callout" aria-live="polite"></div>
                     </details>
 
                     <div class="stat-tiles" id="tip-day-summary">
@@ -780,9 +780,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </div>
                         <details class="report-fold">
                             <summary>Burn chart &amp; estimate details${svgIcon('chevron-down')}</summary>
-                            <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
                             <div class="chart nut-chart-stage" id="ins-tdee-chart"></div>
                             <div class="chart-legend nut-legend" id="ins-tdee-legend"><span><i class="is-line-amber"></i>Daily Burn</span><span><i class="is-ring-emerald"></i>Daily Eaten</span><span><i class="is-dash"></i>Profile Est.</span></div>
+                            <div class="nut-chart-callout hidden" id="ins-tdee-callout" aria-live="polite"></div>
                             <p class="small muted mt-2" id="ins-tdee-note">Learned from your logged meals and weight trend.</p>
                         </details>
                     </div>
@@ -863,9 +863,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <span class="nut-range-pill" id="ins-bal-sub">completed days</span>
                         </div>
                         <div class="chart-kpis nut-kpi-3" id="ins-bal-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-bal-callout" aria-live="polite"></div>
                         <div class="chart nut-chart-stage" id="ins-bal-chart"></div>
-                        <div class="chart-legend nut-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span><span><i class="is-ghost-pill"></i>In progress</span></div>
+                        <div class="chart-legend nut-legend" id="ins-bal-legend"><span><i style="background:var(--ink-kcal)"></i>Eaten</span><span><i style="background:var(--burn)"></i>Burned</span><span><i class="is-ghost-pill"></i>No comparison</span></div>
+                        <div class="nut-chart-callout hidden" id="ins-bal-callout" aria-live="polite"></div>
                     </div>
 
                     <div class="card nut-graph-card hidden" id="ins-steps-card">
@@ -877,9 +877,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <span class="nut-range-pill" id="ins-steps-avg"></span>
                         </div>
                         <div class="chart-kpis nut-kpi-3" id="ins-steps-kpis"></div>
-                        <div class="nut-chart-callout hidden" id="ins-steps-callout" aria-live="polite"></div>
                         <div class="chart nut-chart-stage" id="ins-steps-chart"></div>
-                        <div class="chart-legend nut-legend"><span><i style="background:var(--water)"></i>10k+ goal hit</span><span><i class="is-soft-steps"></i>Under 10k</span><span><i class="is-dash"></i>10k goal</span></div>
+                        <div class="chart-legend nut-legend"><span><i style="background:var(--water)"></i>10k+</span><span><i class="is-soft-steps"></i>Under 10k</span><span><i class="is-dash"></i>10k goal</span></div>
+                        <div class="nut-chart-callout hidden" id="ins-steps-callout" aria-live="polite"></div>
                     </div>
 
                     <div class="card nut-collapsible-card is-collapsed" id="ins-summary-card">
@@ -955,7 +955,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                         </div>
                         <div class="chart-kpis prog-kpi-strip" id="weight-kpis"></div>
                         <div class="chart" id="weight-chart"></div>
-                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><span id="weight-proj-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--fat);width:14px;height:0;border-radius:0"></i>Forecast</span></div>
+                        <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><button type="button" id="weight-proj-legend" class="hidden" aria-controls="weight-chart" aria-pressed="false" onclick="toggleWeightForecast()"><i></i>Forecast</button></div>
                         <details class="report-fold" id="weight-explanation">
                             <summary>Trend &amp; goal details${svgIcon('chevron-down')}</summary>
                             <p class="small muted">The green line smooths out daily changes. The dots show the weights you logged.</p>
@@ -1379,7 +1379,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             <div class="prog-card-title-row min-w-0">
                                 <span class="prog-icon is-amber" aria-hidden="true">${svgIcon('calendar-days')}</span>
                                 <div class="min-w-0">
-                                    <h3 class="card-title"><span>4-Week Consistency</span></h3>
+                                    <h3 class="card-title"><span>Last four weeks</span></h3>
                                     <p class="tiny muted mt-0.5">Tap any day to jump to its food log</p>
                                 </div>
                             </div>
@@ -1400,7 +1400,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 </div>
 
 <!-- MOBILE ONE-HANDED FLOATING LOG BUTTON & 5-DESTINATION BOTTOM NAV -->
-<button type="button" onclick="openLogSheet()" id="mb-log" class="nav-fab" aria-label="Log food, water, exercise or weight">${svgIcon('plus')}</button>
+<button type="button" onclick="openLogSheet()" id="mb-log" class="nav-fab" aria-haspopup="dialog" aria-controls="modal-log" aria-label="Log food, water, exercise or weight">${svgIcon('plus')}</button>
 
 <nav class="bottom-nav" id="bottom-nav" aria-label="Main">
     <div class="inner" id="bottom-nav-inner">
@@ -1555,9 +1555,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <div class="log-head-center min-w-0 flex-1">
                     <div class="log-title-row">
                         <h3 id="log-title">Log</h3>
-                        <span id="log-sheet-budget" class="log-budget-pill hidden"></span>
                     </div>
-                    <p id="log-sheet-date">Today</p>
+                    <div class="log-context"><p id="log-sheet-date">Today</p><span id="log-sheet-budget" class="log-budget-pill hidden"></span></div>
                 </div>
                 <button type="button" id="log-sheet-close-btn" class="icon-btn sheet-close-pill" onclick="closeLogSheet()" aria-label="Close">${svgIcon('xmark')}</button>
             </div>
@@ -1571,7 +1570,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="sheet-scroll-body" id="log-sheet-scroll-body">
             <div class="log-hero-row">
                 <div class="log-search-field">
-                    <button type="button" class="log-search-open" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search 63,000+ foods</span></button>
+                    <button type="button" class="log-search-open" aria-label="Search 63,000+ foods" onclick="logSheetAction('search')">${svgIcon('magnifying-glass')}<span>Search foods</span></button>
                     <button type="button" class="log-search-mic" onclick="logSheetAction('voice')" aria-label="Speak your meal" title="Speak your meal">${svgIcon('microphone')}</button>
                 </div>
                 <button type="button" class="action act-big act-scan log-scan-pill" onclick="logSheetAction('scan')" aria-label="Scan barcode">
@@ -1585,9 +1584,9 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 <span class="faint" aria-hidden="true">${svgIcon('chevron-right')}</span>
             </button>
             <div class="log-grid log-grid-c log-dock-4">
-                <button type="button" class="action act-small act-describe" onclick="logSheetAction('describe')"><span class="act-ico">${svgIcon('wand-magic-sparkles')}</span><span class="act-lbl">Describe</span></button>
+                <button type="button" class="action act-small act-describe" onclick="logSheetAction('describe')"><span class="act-ico">${svgIcon('keyboard')}</span><span class="act-lbl">Describe</span></button>
                 <button type="button" class="action act-small act-quick" onclick="logSheetAction('quick')"><span class="act-ico">${svgIcon('bolt')}</span><span class="act-lbl">Quick add</span></button>
-                <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">Create</span></button>
+                <button type="button" class="action act-small act-custom" onclick="logSheetAction('custom')"><span class="act-ico">${svgIcon('pen')}</span><span class="act-lbl">New food</span></button>
                 <button type="button" class="action act-small act-move" id="log-move-btn" onclick="toggleLogMoveChoices()" aria-expanded="false" aria-controls="log-move-choices" aria-label="Weight / Exercise"><span class="act-ico">${svgIcon('dumbbell')}</span><span class="act-lbl">Activity</span><span class="act-chev" aria-hidden="true">${svgIcon('chevron-down')}</span></button>
             </div>
             <div class="log-move-choices hidden" id="log-move-choices">
@@ -1604,8 +1603,8 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </span>
                 <div class="log-water-btns">
                     <button type="button" id="log-water-minus" class="chip log-water-minus hidden" onclick="addWater(-250)" aria-label="Remove 250 ml water" title="Remove 250 ml">−</button>
-                    <button type="button" class="chip" onclick="addWater(250)">+250</button>
-                    <button type="button" class="chip" onclick="addWater(500)">+500</button>
+                    <button type="button" class="chip" onclick="addWater(250)" aria-label="Add 250 ml of water">+250</button>
+                    <button type="button" class="chip" onclick="addWater(500)" aria-label="Add 500 ml of water">+500</button>
                 </div>
             </div>
             <div id="log-sheet-recent"></div>

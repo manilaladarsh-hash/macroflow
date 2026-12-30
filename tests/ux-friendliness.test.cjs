@@ -555,7 +555,7 @@ test('v3.45.0 Progress tab user-friendliness: plain English, 1-tap weight nudges
     assert.match(html, />Log a lift</);
     assert.match(html, /<summary>Personal bests &amp; history</);
     assert.match(html, />How did your workout feel\?</);
-    assert.match(html, />4-Week Consistency</);
+    assert.match(html, />Last four weeks</);
     assert.doesNotMatch(html, />Raw scale change</);
     assert.doesNotMatch(html, /Auto Epley 1RM/);
     assert.doesNotMatch(html, />Goal pace simulator</);
@@ -835,7 +835,7 @@ test('v3.52.0 complete #modal-log Liquid Glass Studio overhaul: sticky meal seg,
     const a = app();
     a.run('loadSampleWeekDemo(); openLogSheet(); setLogSheetMeal("breakfast");');
     const budgetText = a.document.getElementById('log-sheet-budget').innerText;
-    assert.match(budgetText, /\d+ (left|over)/);
+    assert.match(budgetText, /\d+ kcal (left|over)/);
     const waterText = a.document.getElementById('log-water-live').innerText;
     assert.match(waterText, /\/ [\d,]+ ml/);
 
@@ -850,7 +850,7 @@ test('v3.52.0 complete #modal-log Liquid Glass Studio overhaul: sticky meal seg,
     assert.equal(a.document.getElementById('log-move-btn').classList.contains('is-expanded'), false);
 });
 
-test('v3.54.0 Nutrition graphs Liquid Glass overhaul: bespoke SVG charts, anti-collision goal pills, live day callouts, Macro Balance deltas, Steps KPIs & radial Vitamins score gauge', () => {
+test('Nutrition charts support keyboard inspection, linked dates, macro splits and step totals', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'app.css'), 'utf8');
 
@@ -893,13 +893,11 @@ test('v3.54.0 Nutrition graphs Liquid Glass overhaul: bespoke SVG charts, anti-c
         assert.doesNotMatch(svg, /\bNaN\b/, `${id} has zero NaN coordinates`);
     }
 
-    // All 5 interactive day charts have clickable selectInsightsDay handlers & populated callouts
+    // One keyboard stop per chart, regardless of the number of days.
     for (const id of ['ins-cal-chart', 'ins-protein-chart', 'ins-tdee-chart', 'ins-bal-chart', 'ins-steps-chart']) {
-        assert.match(
-            a.document.getElementById(id).innerHTML,
-            /onclick="selectInsightsDay\('/,
-            `${id} binds selectInsightsDay tap targets`
-        );
+        const chart = a.document.getElementById(id);
+        assert.match(chart.innerHTML, /role="slider" tabindex="0"/);
+        assert.equal(typeof chart.querySelector('.plot-frame').onkeydown, 'function');
     }
     for (const id of ['ins-cal-callout', 'ins-protein-callout', 'ins-tdee-callout', 'ins-bal-callout', 'ins-steps-callout']) {
         const htmlOut = a.document.getElementById(id).innerHTML;
@@ -911,14 +909,24 @@ test('v3.54.0 Nutrition graphs Liquid Glass overhaul: bespoke SVG charts, anti-c
     assert.match(a.document.getElementById('ins-tdee-chart').innerHTML, /<path[^>]*d="M[^"]*C/);
     assert.match(html, /id="ins-tdee-legend">[^<]*(?:<[^>]+>[^<]*)*Daily Burn[\s\S]*?Daily Eaten[\s\S]*?Profile Est\./);
 
-    // Selecting an earlier day dynamically updates the live callouts
-    const calSvgBefore = a.document.getElementById('ins-cal-chart').innerHTML;
-    const keys = [...calSvgBefore.matchAll(/selectInsightsDay\('([^']+)'\)/g)].map((m) => m[1]);
-    assert.ok(keys.length >= 2, 'Daily calories exposes multiple selectable day keys');
-    const beforeCallout = a.document.getElementById('ins-cal-callout').innerHTML;
-    a.run(`selectInsightsDay('${keys[0]}');`);
-    const afterCallout = a.document.getElementById('ins-cal-callout').innerHTML;
-    assert.notEqual(afterCallout, beforeCallout, 'Tapping an earlier day bar updates #ins-cal-callout');
+    // Inspecting a bar leaves the diary alone until the date is activated.
+    const frame = a.document.getElementById('ins-cal-chart').querySelector('.plot-frame');
+    const controls = a.document.getElementById('ins-cal-callout').querySelector('.plot-reader');
+    const detail = controls.querySelector('.plot-detail');
+    const original = a.run('appState.currentDate');
+    const day = () => detail.querySelector('span').textContent;
+    const today = day();
+    frame.onkeydown({ key: 'ArrowLeft', preventDefault() {} });
+    assert.notEqual(day(), today);
+    assert.equal(a.run('appState.currentDate'), original);
+    controls.querySelector('button:last-child').onclick();
+    assert.equal(day(), today);
+    frame.onkeydown({ key: 'Home', preventDefault() {} });
+    const selected = day();
+    detail.onclick();
+    assert.notEqual(a.run('appState.currentDate'), original);
+    assert.equal(a.run('formatDateShort(appState.currentDate)'), selected);
+    assert.equal(a.run('appState.activeTab'), 'nutrition');
 
     // Macro Balance grams, deltas, kcal/day center readout & Liquid Glass pill bars
     assert.match(a.document.getElementById('ins-split-donut').innerHTML, /kcal \/ day/);
