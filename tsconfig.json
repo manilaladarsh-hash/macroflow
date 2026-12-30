@@ -20,6 +20,7 @@
     "src/state/store.ts",
     "src/domain.ts",
     "src/features/diary.ts",
+    "src/features/meal-history.ts",
     "src/features/usda-offline.ts",
     "src/features/world-offline.ts",
     "src/features/search-ai.ts",

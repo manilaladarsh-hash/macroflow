@@ -9304,6 +9304,28 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                             </div>
                             <div class="mt-3" id="ins-split-bars"></div>
                         </details>
+                        <button type="button" id="food-report-toggle" aria-controls="food-report" aria-expanded="false" onclick="toggleFoodReport()">
+                            Meals, foods &amp; trends ${svgIcon('chevron-down')}
+                        </button>
+                        <div id="food-report" class="hidden">
+                            <div class="seg" role="group" aria-label="Breakdown view">
+                                <button type="button" id="report-meals" onclick="setFoodReport('meals')">Meals</button>
+                                <button type="button" id="report-foods" onclick="setFoodReport('foods')">Foods</button>
+                                <button type="button" id="report-compare" onclick="setFoodReport('compare')">Compare</button>
+                            </div>
+                            <div id="food-report-options">
+                                <select class="history-field" id="food-report-metric" aria-label="Nutrient" onchange="renderFoodBreakdown()">
+                                    <option value="calories">Calories</option>
+                                    <option value="protein">Protein</option>
+                                    <option value="carbs">Total carbs</option>
+                                    <option value="fats">Fat</option>
+                                    <option value="fiber">Fiber</option>
+                                    <option value="sugar">Sugar</option>
+                                </select>
+                                <span id="food-report-days"></span>
+                            </div>
+                            <div id="food-report-body" aria-live="polite"></div>
+                        </div>
                     </div>
 
                     <details class="card report-fold nut-graph-card" id="ins-protein-card">
@@ -10235,6 +10257,41 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
             <button type="button" id="log-sheet-close-footer" class="btn btn-soft log-sheet-back-btn" onclick="closeLogSheet()">
                 ${svgIcon('arrow-left')}<span id="log-sheet-back-label">Back to Today</span>
             </button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-meal-history" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="history-title">
+    <div class="overlay-backdrop" onclick="closeMealHistory()"></div>
+    <div class="sheet sheet-flex">
+        <div class="sheet-sticky-top">
+            <div class="sheet-head">
+                <button type="button" class="icon-btn" onclick="backMealHistory()" aria-label="Back">${svgIcon('arrow-left')}</button>
+                <h3 id="history-title">Past meals</h3>
+                <button type="button" class="icon-btn" onclick="closeMealHistory()" aria-label="Close">${svgIcon('xmark')}</button>
+            </div>
+            <div id="history-filters" class="history-fields">
+                <input id="history-query" class="history-field" type="search" placeholder="Search foods" aria-label="Search past meals" oninput="filterMealHistory()">
+                <select id="history-filter" class="history-field" aria-label="Filter by meal" onchange="filterMealHistory()">
+                    <option value="">All meals</option>
+                    <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
+                    <option value="dinner">Dinner</option><option value="snacks">Snacks</option>
+                </select>
+            </div>
+            <button type="button" id="history-scope" class="history-link hidden" onclick="clearHistoryScope()"></button>
+            <div id="history-destination" class="history-fields hidden">
+                <label>Add to<select class="history-field" id="history-meal">
+                    <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
+                    <option value="dinner">Dinner</option><option value="snacks">Snacks</option>
+                </select></label>
+                <label>Date<input id="history-date" type="date" class="history-field" onchange="updateHistoryTotals()"></label>
+            </div>
+        </div>
+        <div class="sheet-scroll-body" id="history-results"></div>
+        <div class="sheet-scroll-body hidden" id="history-review"></div>
+        <div class="sheet-sticky-bottom hidden" id="history-footer">
+            <div id="history-totals" aria-live="polite"></div>
+            <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
         </div>
     </div>
 </div>
@@ -17227,11 +17284,14 @@ repeatMealFrom(last.key,logSheetMeal);
 };
 box.appendChild(row);
 }
-if (foods.length){
+if (foods.length||last||Object.keys(appState.dailyLogs).length){
 const headRow=document.createElement('div');
 headRow.className='log-recent-head';
-headRow.innerHTML=`<p class="list-label">Recent</p><span class="log-recent-hint">1-tap to add</span>`;
+headRow.innerHTML=`<p class="list-label">${foods.length ? 'Recent' :'Diary'}</p>
+            <button type="button" class="history-link" onclick="openMealHistory()">${svgIcon('clock-rotate-left')}Past meals</button>`;
 box.appendChild(headRow);
+}
+if (foods.length){
 const group=document.createElement('div');
 group.className='log-recent-group';
 foods.forEach((food)=>{
@@ -17265,10 +17325,7 @@ group.appendChild(row);
 box.appendChild(group);
 }
 }
-function logFood(food,meal,{silent=false}={}){
-const resolvedMeal=MEAL_KEYS.includes(meal) ? meal :guessMealForNow();
-const dateKey=appState.currentDate;
-const log=ensureDayLog(dateKey);
+function prepareDiaryFood(food){
 const normalized=normalizeNutritionObject(food);
 const round1=(v)=>Math.round(v * 10) / 10;
 const carbsVal=Math.max(0,Number(normalized.carbs)||0);
@@ -17288,6 +17345,13 @@ hour:'numeric',
 minute:'2-digit',
 hour12:true
 });
+return normalized;
+}
+function logFood(food,meal,{silent=false}={}){
+const resolvedMeal=MEAL_KEYS.includes(meal) ? meal :guessMealForNow();
+const dateKey=appState.currentDate;
+const log=ensureDayLog(dateKey);
+const normalized=prepareDiaryFood(food);
 log.meals[resolvedMeal].push(normalized);
 updateFoodMemory(normalized,resolvedMeal);
 const target=appState.targets.calories;
@@ -17526,7 +17590,7 @@ toggleMealCard(meal,true);
 renderAll();
 saveStateToLocalStorage();
 }
-function updateFoodMemory(food,meal){
+function updateFoodMemory(food,meal,dateKey=appState.currentDate){
 const hash=(food.name||'').toLowerCase().trim();
 if (!hash)
 return;
@@ -17545,7 +17609,7 @@ configurable:true
 const entry=appState.foodFrequency[hash];
 entry.food=food;
 entry.count++;
-entry.lastUsed=appState.currentDate;
+entry.lastUsed=dateKey;
 entry.lastUsedAt=Date.now();
 if (!Array.isArray(entry.meals))
 entry.meals=[];
@@ -18918,6 +18982,331 @@ activeLabelFood=null;
 labelMicrosExpanded=false;
 domEl('label-group-bar')?.classList?.add('hidden');
 hideOverlay('modal-nutrition-facts');
+}
+function historyFoodKey(food){
+return JSON.stringify([food.name,food.brand].map(part=>String(part||'').trim().toLowerCase()));
+}
+function historyDateLabel(date){
+const today=localDateKey();
+if (date===today)
+return 'Today';
+if (date===localDateKey(localDayOffset(-1)))
+return 'Yesterday';
+if (date===localDateKey(localDayOffset(1)))
+return 'Tomorrow';
+return formatDateShort(date) + (date.slice(0,4)===today.slice(0,4) ? '' :`, ${date.slice(0,4)}`);
+}
+let pastMeals=[];
+let historyScope;
+let historyPortions=[];
+let historySourceIndex=-1;
+let historyLimit=12;
+function openMealHistory(scope){
+const today=localDateKey();
+pastMeals=[];
+historyScope=scope;
+historyPortions=[];
+historySourceIndex=-1;
+for (const date of Object.keys(appState.dailyLogs).filter(isValidDateKey).sort().reverse()){
+if (date > today)
+continue;
+const meals=getDayLog(date).meals;
+for (const meal of MEAL_KEYS){
+const foods=meals?.[meal]||[];
+if (!foods.length)
+continue;
+const text=[date,MEAL_LABELS[meal],...foods.map(f=>`${f.name} ${f.brand||''}`)].join(' ').toLowerCase();
+pastMeals.push({date,meal,foods,text});
+}
+}
+domEl('history-query').value='';
+domEl('history-filter').value=scope?.meal||'';
+domEl('history-meal').value=isOverlayOpen('modal-log') ? logSheetMeal :guessMealForNow();
+domEl('history-date').value=appState.currentDate;
+domEl('history-scope').setAttribute('aria-label',`Clear filter ${scope?.label||''}`);
+domEl('history-scope').innerHTML=scope
+? `<span>${escapeHTML(scope.label)}</span> ${svgIcon('xmark')}` :'';
+setHistoryStage(false);
+filterMealHistory();
+showOverlay('modal-meal-history');
+}
+function clearHistoryScope(){
+historyScope=undefined;
+domEl('history-filter').value='';
+setHistoryStage(false);
+filterMealHistory();
+}
+function setHistoryStage(review){
+domEl('history-title').textContent=review ? 'Review portions' :'Past meals';
+for (const id of ['history-results','history-filters'])
+domEl(id).classList.toggle('hidden',review);
+for (const id of ['history-destination','history-review','history-footer'])
+domEl(id).classList.toggle('hidden',!review);
+domEl('history-scope').classList.toggle('hidden',review||!historyScope);
+}
+function backMealHistory(){
+if (historySourceIndex < 0)
+return closeMealHistory();
+const index=historySourceIndex;
+historySourceIndex=-1;
+historyPortions=[];
+setHistoryStage(false);
+byId(`past-meal-${index}`)?.focus?.({preventScroll:true});
+}
+function closeMealHistory(){
+hideOverlay('modal-meal-history');
+historySourceIndex=-1;
+historyPortions=[];
+pastMeals=[];
+historyScope=undefined;
+}
+function filterMealHistory(more=false){
+const container=domEl('history-results');
+if (!more)
+container.scrollTop=0;
+historyLimit=more ? historyLimit + 12 :12;
+const terms=domEl('history-query').value.trim().toLowerCase().split(/\s+/);
+const slot=domEl('history-filter').value;
+const scope=historyScope;
+let last='';
+let html='';
+let count=0;
+for (const [i,item] of pastMeals.entries()){
+if (slot&&slot!==item.meal)
+continue;
+if (scope&&!scope.dates.has(item.date))
+continue;
+if (scope?.foodKey&&!item.foods.some(f=>historyFoodKey(f)===scope.foodKey))
+continue;
+if (!terms.every(t=>item.text.includes(t)))
+continue;
+if (++count > historyLimit){
+html += '<button type="button" class="btn btn-soft" onclick="filterMealHistory(true)">Show more meals</button>';
+break;
+}
+if (last!==item.date){
+last=item.date;
+html += `<h4>${historyDateLabel(last)}</h4>`;
+}
+const kcal=item.foods.reduce((sum,f)=>sum + Number(f.calories||0),0);
+const names=item.foods.map(f=>f.name).join(', ');
+html += `<button type="button" class="past-meal" id="past-meal-${i}" onclick="reviewHistoryMeal(${i})">
+            ${foodIconHtml(item.foods[0],'sm')}
+            <span><strong>${MEAL_LABELS[item.meal]}</strong><small>${escapeHTML(names)}</small></span>
+            <b>${plotNumber(kcal)} kcal</b>${svgIcon('chevron-right')}</button>`;
+}
+container.innerHTML=html||`<p class="history-empty">${pastMeals.length
+? 'No matches. Try another food or meal.' :'Meals you log will appear here.'}</p>`;
+}
+function reviewHistoryMeal(index){
+const item=pastMeals[index];
+if (!item)
+return;
+historySourceIndex=index;
+historyPortions=item.foods.map(source=>({
+source,food:source,factor:1,selected:!historyScope?.foodKey||historyFoodKey(source)===historyScope.foodKey
+}));
+const body=domEl('history-review');
+body.innerHTML=`<h4>${historyDateLabel(item.date)} · ${MEAL_LABELS[item.meal]}</h4>` +
+historyPortions.map(({source,selected},i)=>{
+const name=escapeHTML(source.name);
+return `<div class="history-portion">
+                <label><input type="checkbox" ${selected ? 'checked' :''} onchange="chooseHistoryFood(${i},this.checked)">
+                <span><strong>${name}</strong><small id="history-size-${i}"></small></span></label>
+                <div class="portion-step">
+                    <button type="button" id="history-less-${i}" aria-label="Less ${name}" onclick="adjustHistoryFood(${i},-0.5)">${svgIcon('minus')}</button>
+                    <span id="history-factor-${i}"></span>
+                    <button type="button" id="history-more-${i}" aria-label="More ${name}" onclick="adjustHistoryFood(${i},0.5)">${svgIcon('plus')}</button>
+                </div></div>`;
+}).join('');
+setHistoryStage(true);
+body.scrollTop=0;
+historyPortions.forEach((_,i)=>syncHistoryFood(i));
+updateHistoryTotals();
+byId('history-meal')?.focus?.({preventScroll:true});
+}
+function syncHistoryFood(index){
+const{food,factor,selected}=historyPortions[index];
+domEl(`history-size-${index}`).textContent=`${formatAmount(food.servingSize)} ${food.servingUnit} · ${plotNumber(food.calories)} kcal`;
+domEl(`history-factor-${index}`).textContent=`${factor}×`;
+domEl(`history-less-${index}`).disabled=!selected||factor<=0.5;
+domEl(`history-more-${index}`).disabled=!selected||factor>=4;
+}
+function chooseHistoryFood(index,selected){
+historyPortions[index].selected=selected;
+syncHistoryFood(index);
+updateHistoryTotals();
+}
+function adjustHistoryFood(index,delta){
+const part=historyPortions[index];
+if (!part?.selected)
+return;
+const factor=Math.max(0.5,Math.min(4,part.factor + delta));
+try{
+part.food=factor===1 ? part.source :scaleFoodPortion(part.source,part.source.servingSize * factor);
+part.factor=factor;
+}
+catch{
+showToast('This serving cannot be scaled to that size.',true);
+return;
+}
+syncHistoryFood(index);
+updateHistoryTotals();
+}
+function updateHistoryTotals(){
+const date=domEl('history-date').value;
+const parts=historyPortions.filter(p=>p.selected);
+const sum=(key)=>parts.reduce((n,p)=>n + Number(p.food[key]||0),0);
+const valid=isValidDateKey(date);
+const left=valid ? dayGoal(date) - dayTotals(date).calories - sum('calories') :0;
+domEl('history-totals').innerHTML=!valid ? 'Choose a valid date.' :!parts.length ? 'Select a food to add.' :
+`<div><b>${plotNumber(sum('calories'))} kcal</b>${plotNumber(Math.abs(left))} kcal ${left < 0 ? 'over goal' :'left'} after adding</div>
+        <small>${plotNumber(sum('protein'))} g protein · ${plotNumber(sum('carbs'))} g carbs · ${plotNumber(sum('fats'))} g fat</small>`;
+const btn=domEl('history-add');
+btn.disabled=!valid||!parts.length;
+btn.textContent=btn.disabled ? 'Add to diary' :
+`Add ${parts.length} item${parts.length===1 ? '' :'s'} · ${historyDateLabel(date)}`;
+}
+function addHistoryMeal(){
+const date=domEl('history-date').value;
+const meal=domEl('history-meal').value;
+if (!isValidDateKey(date)||!MEAL_KEYS.includes(meal)||historySourceIndex < 0)
+return;
+const entries=historyPortions.filter(p=>p.selected).map(({food})=>{
+const copy=prepareDiaryFood({...food});
+delete copy.recurringId;
+delete copy.loggedAt;
+return copy;
+});
+if (!entries.length)
+return;
+ensureDayLog(date).meals[meal].push(...entries);
+entries.forEach(entry=>updateFoodMemory(entry,meal,date));
+closeMealHistory();
+if (isOverlayOpen('modal-log'))
+closeLogSheet();
+saveStateToLocalStorage();
+renderAll();
+showToast(`Added to ${MEAL_LABELS[meal].toLowerCase()} · ${historyDateLabel(date)}`,false,mealAdditionUndo(entries.map(e=>e.id),meal,date));
+}
+const FOOD_REPORT_METRICS={
+calories:'Calories',protein:'Protein',carbs:'Total carbs',fats:'Fat',fiber:'Fiber',sugar:'Sugar'
+};
+let foodReportOpen=false;
+let foodReportView='meals';
+let foodReportScopes=[];
+function toggleFoodReport(){
+foodReportOpen=!foodReportOpen;
+domEl('food-report-toggle').setAttribute('aria-expanded',String(foodReportOpen));
+domEl('food-report').classList.toggle('hidden',!foodReportOpen);
+renderFoodBreakdown();
+}
+function setFoodReport(view){
+foodReportView=view;
+renderFoodBreakdown();
+}
+function openReportMeals(index){
+if (foodReportScopes[index])
+openMealHistory(foodReportScopes[index]);
+}
+function foodReportPeriod(days,endKey){
+const end=parseLocalDate(endKey);
+const logged=new Map();
+for (let offset=0;offset < days;offset++){
+const key=localDateKey(localDayOffset(-offset,end));
+const totals=dayTotals(key);
+if (totals.calories > 0)
+logged.set(key,totals);
+}
+const dateLabel=(date)=>date.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const label=days===1 ? dateLabel(end) :`${dateLabel(localDayOffset(1 - days,end))} – ${dateLabel(end)}`;
+const coverage=days===1 ? (logged.size ? 'Logged' :'No entries') :`${logged.size} of ${days} days logged`;
+function average(metric){
+if (!logged.size)
+return null;
+let sum=0;
+for (const day of logged.values())
+sum += day[metric];
+return sum / logged.size;
+}
+return{label,coverage,logged,average};
+}
+function foodReportAmount(value,metric){
+if (metric==='calories')
+return `${plotNumber(value)} kcal`;
+return `${value.toLocaleString('en-US',{maximumFractionDigits:1})} g`;
+}
+function compareFoodPeriods(win,current){
+const previousEnd=localDateKey(localDayOffset(-win.days,parseLocalDate(win.endKey)));
+const previous=foodReportPeriod(win.days,previousEnd);
+const heading=`<div class="period-pair">${[previous,current].map(p=>`<div><b>${p.label}</b><small>${p.coverage}</small></div>`).join('')}</div>`;
+if (!previous.logged.size||!current.logged.size){
+return heading + '<p class="history-empty">Log food in both periods to compare daily averages.</p>';
+}
+const rows=Object.keys(FOOD_REPORT_METRICS).map(metric=>{
+const prev=previous.average(metric);
+const now=current.average(metric);
+const precision=metric==='calories' ? 1 :10;
+const delta=(Math.round(now * precision) - Math.round(prev * precision)) / precision;
+const sign=delta < 0 ? '−' :delta > 0 ? '+' :'';
+return `<tr><th scope="row">${FOOD_REPORT_METRICS[metric]}</th>
+            <td>${foodReportAmount(prev,metric)}</td><td>${foodReportAmount(now,metric)}</td>
+            <td>${sign}${foodReportAmount(Math.abs(delta),metric)}</td></tr>`;
+}).join('');
+return heading + `<table><caption>Daily averages on logged days</caption>
+        <thead><tr><th>Nutrient</th><th>Prior</th><th>Selected</th><th>Change</th></tr></thead>
+        <tbody>${rows}</tbody></table>`;
+}
+function renderFoodBreakdown(limit=5){
+if (!foodReportOpen)
+return;
+const win=activeInsightsWindow();
+const current=foodReportPeriod(win.days,win.endKey);
+const body=domEl('food-report-body');
+foodReportScopes=[];
+for (const view of ['meals','foods','compare']){
+const btn=domEl(`report-${view}`);
+btn.setAttribute('aria-pressed',String(view===foodReportView));
+btn.classList.toggle('is-active',view===foodReportView);
+}
+domEl('food-report-options').classList.toggle('hidden',foodReportView==='compare');
+if (foodReportView==='compare'){
+body.innerHTML=compareFoodPeriods(win,current);
+return;
+}
+const metric=domEl('food-report-metric').value||'calories';
+const dates=new Set(current.logged.keys());
+const byMeal=foodReportView==='meals';
+const groups=new Map();
+let total=0;
+for (const date of dates){
+const meals=getDayLog(date).meals;
+for (const meal of MEAL_KEYS){
+for (const food of meals?.[meal]||[]){
+const amount=Number(food[metric])||0;
+if (amount<=0)
+continue;
+const key=byMeal ? meal :historyFoodKey(food);
+const label=byMeal ? MEAL_LABELS[meal] :[food.name,food.brand].filter(Boolean).join(' · ');
+const group=groups.get(key)||{label,amount:0,...(byMeal ?{meal} :{foodKey:key})};
+group.amount += amount;
+groups.set(key,group);
+total += amount;
+}
+}
+}
+domEl('food-report-days').innerHTML=`<b>${foodReportAmount(total,metric)} total</b><small>${dates.size} day${dates.size===1 ? '' :'s'} logged</small>`;
+const sorted=[...groups.values()].sort((a,b)=>b.amount - a.amount);
+const rows=sorted.slice(0,limit).map(({label,amount,meal,foodKey},i)=>{
+const pct=amount / total * 100;
+foodReportScopes.push({label:`${label} · ${current.label}`,dates,meal,foodKey});
+return `<button class="food-source" type="button" onclick="openReportMeals(${i})">
+            <span><strong>${escapeHTML(label)}</strong><b>${foodReportAmount(amount,metric)} · ${pct < 1 ? '&lt;1' :Math.round(pct)}%</b></span>
+            <span class="food-track"><i style="width:${pct}%"></i></span>${svgIcon('chevron-right')}</button>`;
+}).join('');
+const more=sorted.length > limit
+? `<button type="button" class="history-link" onclick="renderFoodBreakdown(${limit + 10})">Show more foods</button>` :'';
+body.innerHTML=rows ? rows + more :`<p class="history-empty">No ${FOOD_REPORT_METRICS[metric].toLowerCase()} recorded in this period.</p>`;
 }
 const ARCHIVE_FLAG_PLAIN_DESC=1 << 0;
 const ARCHIVE_FLAG_NOISY_COMPOUND=1 << 1;
@@ -25706,6 +26095,7 @@ return parts.join('|');
 function renderDashboardTab(force=false){
 const sig=computeDashboardTabRenderSig();
 if (!force&&sig===lastDashboardTabSig){
+renderFoodBreakdown();
 if (appState.fasting?.isFasting)
 updateFastingTime();
 applyNutritionSectionFilter(false);
@@ -26068,6 +26458,7 @@ tbody.innerHTML=rows
 .join('');
 }
 function renderInsightsCharts(){
+renderFoodBreakdown();
 const win=activeInsightsWindow();
 const days=win.days;
 const endKey=win.endKey;
@@ -42229,6 +42620,7 @@ navigateDate(diffX > 0 ? -1 :1);
 },{passive:true});
 }
 const OVERLAY_CLOSERS={
+'modal-meal-history':()=>backMealHistory(),
 'modal-food-search':()=>backFromFoodSearch(),
 'modal-food-review':()=>closeFoodReview(),
 'modal-ai-results':()=>closeAiResults(),

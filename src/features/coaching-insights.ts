@@ -1592,6 +1592,7 @@ function computeDashboardTabRenderSig(): string {
 function renderDashboardTab(force = false): void {
     const sig: string = computeDashboardTabRenderSig();
     if (!force && sig === lastDashboardTabSig) {
+        renderFoodBreakdown();
         if (appState.fasting?.isFasting) updateFastingTime();
         applyNutritionSectionFilter(false);
         return;
@@ -1985,6 +1986,7 @@ function renderNutritionalAveragesCard(win: InsightsWindowInfo): void {
 }
 
 function renderInsightsCharts(): void {
+    renderFoodBreakdown();
     const win: InsightsWindowInfo = activeInsightsWindow();
     const days: number = win.days;
     const endKey: string = win.endKey;

@@ -2035,12 +2035,15 @@ function renderLogSheetRecent(): void {
         box.appendChild(row);
     }
 
-    if (foods.length) {
+    if (foods.length || last || Object.keys(appState.dailyLogs).length) {
         const headRow: any = document.createElement('div');
         headRow.className = 'log-recent-head';
-        headRow.innerHTML = `<p class="list-label">Recent</p><span class="log-recent-hint">1-tap to add</span>`;
+        headRow.innerHTML = `<p class="list-label">${foods.length ? 'Recent' : 'Diary'}</p>
+            <button type="button" class="history-link" onclick="openMealHistory()">${svgIcon('clock-rotate-left')}Past meals</button>`;
         box.appendChild(headRow);
+    }
 
+    if (foods.length) {
         const group: any = document.createElement('div');
         group.className = 'log-recent-group';
 
@@ -2075,15 +2078,7 @@ function renderLogSheetRecent(): void {
     }
 }
 
-function logFood(
-    food: FoodItem,
-    meal: MealSlot,
-    { silent = false }: { silent?: boolean } = {}
-): FoodItem {
-    const resolvedMeal: MealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
-    const dateKey: string = appState.currentDate;
-    const log: DayLog = ensureDayLog(dateKey);
-
+function prepareDiaryFood(food: FoodItem): FoodItem {
     const normalized: FoodItem = normalizeNutritionObject(food);
     const round1 = (v: number): number => Math.round(v * 10) / 10;
     const carbsVal: number = Math.max(0, Number(normalized.carbs) || 0);
@@ -2110,6 +2105,19 @@ function logFood(
         minute: '2-digit',
         hour12: true
     });
+    return normalized;
+}
+
+function logFood(
+    food: FoodItem,
+    meal: MealSlot,
+    { silent = false }: { silent?: boolean } = {}
+): FoodItem {
+    const resolvedMeal: MealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    const dateKey: string = appState.currentDate;
+    const log: DayLog = ensureDayLog(dateKey);
+
+    const normalized = prepareDiaryFood(food);
     log.meals[resolvedMeal]!.push(normalized);
 
     updateFoodMemory(normalized, resolvedMeal);
@@ -2391,7 +2399,7 @@ function undoRemoveFood(): void {
     saveStateToLocalStorage();
 }
 
-function updateFoodMemory(food: FoodItem, meal: MealSlot): void {
+function updateFoodMemory(food: FoodItem, meal: MealSlot, dateKey: string = appState.currentDate): void {
     const hash: string = (food.name || '').toLowerCase().trim();
     if (!hash) return;
     if (!appState.foodFrequency) appState.foodFrequency = {};
@@ -2410,7 +2418,7 @@ function updateFoodMemory(food: FoodItem, meal: MealSlot): void {
     const entry: FoodFrequencyEntry = appState.foodFrequency[hash];
     entry.food = food;
     entry.count++;
-    entry.lastUsed = appState.currentDate;
+    entry.lastUsed = dateKey;
     entry.lastUsedAt = Date.now();
     if (!Array.isArray(entry.meals)) entry.meals = [];
     if (!entry.meals.includes(meal)) {

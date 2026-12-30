@@ -3164,6 +3164,7 @@ function initSwipeNavigation(): void {
 }
 
 const OVERLAY_CLOSERS: Readonly<Record<string, () => void>> = {
+    'modal-meal-history': () => backMealHistory(),
     'modal-food-search': () => backFromFoodSearch(),
     'modal-food-review': () => closeFoodReview(),
     'modal-ai-results': () => closeAiResults(),

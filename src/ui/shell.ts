@@ -713,6 +713,28 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                             </div>
                             <div class="mt-3" id="ins-split-bars"></div>
                         </details>
+                        <button type="button" id="food-report-toggle" aria-controls="food-report" aria-expanded="false" onclick="toggleFoodReport()">
+                            Meals, foods &amp; trends ${svgIcon('chevron-down')}
+                        </button>
+                        <div id="food-report" class="hidden">
+                            <div class="seg" role="group" aria-label="Breakdown view">
+                                <button type="button" id="report-meals" onclick="setFoodReport('meals')">Meals</button>
+                                <button type="button" id="report-foods" onclick="setFoodReport('foods')">Foods</button>
+                                <button type="button" id="report-compare" onclick="setFoodReport('compare')">Compare</button>
+                            </div>
+                            <div id="food-report-options">
+                                <select class="history-field" id="food-report-metric" aria-label="Nutrient" onchange="renderFoodBreakdown()">
+                                    <option value="calories">Calories</option>
+                                    <option value="protein">Protein</option>
+                                    <option value="carbs">Total carbs</option>
+                                    <option value="fats">Fat</option>
+                                    <option value="fiber">Fiber</option>
+                                    <option value="sugar">Sugar</option>
+                                </select>
+                                <span id="food-report-days"></span>
+                            </div>
+                            <div id="food-report-body" aria-live="polite"></div>
+                        </div>
                     </div>
 
                     <details class="card report-fold nut-graph-card" id="ins-protein-card">
@@ -1644,6 +1666,41 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <button type="button" id="log-sheet-close-footer" class="btn btn-soft log-sheet-back-btn" onclick="closeLogSheet()">
                 ${svgIcon('arrow-left')}<span id="log-sheet-back-label">Back to Today</span>
             </button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-meal-history" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="history-title">
+    <div class="overlay-backdrop" onclick="closeMealHistory()"></div>
+    <div class="sheet sheet-flex">
+        <div class="sheet-sticky-top">
+            <div class="sheet-head">
+                <button type="button" class="icon-btn" onclick="backMealHistory()" aria-label="Back">${svgIcon('arrow-left')}</button>
+                <h3 id="history-title">Past meals</h3>
+                <button type="button" class="icon-btn" onclick="closeMealHistory()" aria-label="Close">${svgIcon('xmark')}</button>
+            </div>
+            <div id="history-filters" class="history-fields">
+                <input id="history-query" class="history-field" type="search" placeholder="Search foods" aria-label="Search past meals" oninput="filterMealHistory()">
+                <select id="history-filter" class="history-field" aria-label="Filter by meal" onchange="filterMealHistory()">
+                    <option value="">All meals</option>
+                    <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
+                    <option value="dinner">Dinner</option><option value="snacks">Snacks</option>
+                </select>
+            </div>
+            <button type="button" id="history-scope" class="history-link hidden" onclick="clearHistoryScope()"></button>
+            <div id="history-destination" class="history-fields hidden">
+                <label>Add to<select class="history-field" id="history-meal">
+                    <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
+                    <option value="dinner">Dinner</option><option value="snacks">Snacks</option>
+                </select></label>
+                <label>Date<input id="history-date" type="date" class="history-field" onchange="updateHistoryTotals()"></label>
+            </div>
+        </div>
+        <div class="sheet-scroll-body" id="history-results"></div>
+        <div class="sheet-scroll-body hidden" id="history-review"></div>
+        <div class="sheet-sticky-bottom hidden" id="history-footer">
+            <div id="history-totals" aria-live="polite"></div>
+            <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
         </div>
     </div>
 </div>
