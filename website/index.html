@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d100f">
+  <title>MacroFlow — Calorie &amp; Macro Tracker for Android and Web</title>
+  <meta name="description" content="Track calories and macros, plan meals, and follow your progress with MacroFlow. Search over 60,000 foods offline. No account needed.">
+  <meta property="og:title" content="MacroFlow — Know what’s on your plate">
+  <meta property="og:description" content="A private food diary for Android and the web. Track calories and macros, plan meals, and see your progress.">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://macroflow-nutrition.vercel.app/">
+  <meta property="og:url" content="https://macroflow-nutrition.vercel.app/">
+  <meta property="og:image" content="https://macroflow-nutrition.vercel.app/assets/share.jpg">
+  <meta property="og:image:alt" content="The MacroFlow food diary beside a salmon and avocado bowl">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/salmon.webp" as="image">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2c-3 2-6 3-9 3.5V11c0 5.6 5.1 9.3 9 11 3.9-1.7 9-5.4 9-11V5.5C18 5 15 4 12 2Z"/><path d="m8 12 2.6 2.6L16 9"/></symbol>
+    <symbol id="offline" viewBox="0 0 24 24"><path d="m2 2 20 20M2 8c.8-.7 1.7-1.3 2.7-1.8M9.5 4.8C14 4 18.6 5 22 8M5 12a10 10 0 0 1 3.9-2.1M14 9.6c2 .4 3.4 1.1 5 2.4M8.5 16a5.2 5.2 0 0 1 6.4-.5M12 20h.01"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="cover" id="top">
+    <header class="wrap">
+      <a class="brand" href="#top"><img src="assets/icon.png" width="40" height="40" alt="">MacroFlow</a>
+      <nav id="navigation" aria-label="Main"><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+      <a class="download" href="https://play.google.com/store/apps/details?id=com.macroflow.nutrition" aria-label="Download MacroFlow on Google Play"><svg aria-hidden="true"><use href="#download"/></svg>Download</a>
+      <button class="menu" aria-label="Menu" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
+    </header>
+    <main class="hero wrap" id="main">
+      <div class="intro">
+        <h1>Know what’s<br><em>on your plate.</em></h1>
+        <p>Track calories and macros, plan meals, and see your progress in one private food diary.</p>
+        <div class="actions">
+          <a class="play" href="https://play.google.com/store/apps/details?id=com.macroflow.nutrition"><img src="assets/google-play.svg" width="189" height="56" alt="Get it on Google Play"></a>
+          <a class="text-link" href="https://manilaladarsh-hash.github.io/macroflow/">Open web app <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+        <div class="benefits">
+          <span><svg aria-hidden="true"><use href="#offline"/></svg>Works offline</span>
+          <span><svg aria-hidden="true"><use href="#shield"/></svg>No account needed</span>
+        </div>
+      </div>
+      <div class="visual">
+        <div class="phone">
+          <div class="screen">
+            <div class="status" aria-hidden="true"><span>9:41</span><i></i><svg viewBox="0 0 44 12"><path d="M0 10 10 1v9zM13 3q6-5 12 0l-6 8zM29 2h12v8H29zM42 4h1v4h-1z"/></svg></div>
+            <img width="780" height="1630" src="assets/today.png" fetchpriority="high" alt="MacroFlow Today showing 1,119 calories eaten, 1,443 left and progress rings for the day.">
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <section class="tour wrap" id="features" aria-labelledby="features-title">
+    <div class="tour-copy">
+      <h2 id="features-title">A day in <em>MacroFlow.</em></h2>
+      <div class="steps">
+        <details name="feature" open data-screen="log">
+          <summary>Log a meal</summary>
+          <p>Scan a barcode, search over 60,000 foods offline, or repeat yesterday’s breakfast. Save the weight of your usual bowl for next time.</p>
+          <img src="assets/log.png" loading="lazy" width="780" height="1630" alt="Add to breakfast with search, scanning and recent foods.">
+        </details>
+        <details name="feature" data-screen="plan">
+          <summary>Make room for dinner</summary>
+          <p>See how dinner fits before you eat. Adjust portions and make a shopping list from upcoming meals. Your rings change only when you log the food.</p>
+          <img src="assets/plan.png" loading="lazy" width="390" height="844" alt="Editing a salmon dinner plan with 862 calories left after dinner.">
+        </details>
+        <details name="feature" data-screen="nutrition">
+          <summary>Check your macros</summary>
+          <p>See how much protein, carbs, fat and fiber you’ve had. Switch to the weekly view to compare daily totals and averages.</p>
+          <img src="assets/nutrition.png" loading="lazy" width="780" height="1630" alt="A week of calories broken down by macronutrient.">
+        </details>
+        <details name="feature" data-screen="progress">
+          <summary>Follow your progress</summary>
+          <p>Compare weigh-ins with your longer-term trend. Track strength alongside weight to see how your training is going.</p>
+          <img src="assets/progress.png" loading="lazy" width="780" height="1630" alt="Weight trend over the past 30 days.">
+        </details>
+      </div>
+    </div>
+    <div class="demo" aria-hidden="true"><img src="assets/log.png" width="780" height="1630" alt="" loading="lazy"></div>
+  </section>
+
+  <section id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap split">
+      <h2 id="privacy-title">Your diary<br><em>stays yours.</em></h2>
+      <div><p>MacroFlow stores your diary on your device. You can log meals offline and export a backup whenever you like. You choose whether to connect Android Health Connect or use online features.</p>
+        <a class="text-link" href="https://manilaladarsh-hash.github.io/macroflow/privacy.html">Read the privacy policy <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </div>
+  </section>
+  <section class="wrap split" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Common<br><em>questions.</em></h2>
+    <div>
+      <details><summary>Can I use MacroFlow in a browser?</summary><p>Yes. <a href="https://manilaladarsh-hash.github.io/macroflow/">Open the web app</a> on your phone or computer. On a phone, choose Add to Home Screen in your browser for faster access.</p></details>
+      <details><summary>What works without internet?</summary><p>After the first load, you can search the built-in food database, log meals and review your charts offline. Online lookups and optional AI features need a connection.</p></details>
+      <details><summary>How do I move my diary to a new device?</summary><p>Export a backup from Profile, then import it on your new device. The web and Android apps keep separate local diaries. Back up before clearing browser data or uninstalling.</p></details>
+      <details><summary>Do I need Health Connect?</summary><p>No. On Android, you can choose to connect it and grant specific permissions. You can also log your food, weight and activity manually.</p></details>
+    </div>
+  </section>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="assets/icon.png" width="36" height="36" alt="">MacroFlow</a>
+      <a href="https://manilaladarsh-hash.github.io/macroflow/privacy.html">Privacy policy</a>
+      <a href="https://manilaladarsh-hash.github.io/macroflow/">Web app</a>
+      <a class="play" href="https://play.google.com/store/apps/details?id=com.macroflow.nutrition"><img src="assets/google-play.svg" width="162" height="48" alt="Get it on Google Play"></a>
+    </div>
+  </footer>
+</body>
+</html>
