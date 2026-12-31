@@ -2836,6 +2836,7 @@ function generateGroceryList(source: 'today' | 'week' | 'recipes' | 'templates' 
         return appState.groceryList || [];
     }
 
+    closePlanGroceries();
     const generated: GroceryItem[] = aggregateFoodsToGroceries(foods);
     const customKept: GroceryItem[] = (appState.groceryList || []).filter(
         (g: GroceryItem): boolean => Boolean(g.custom && !g.checked)
@@ -2848,12 +2849,14 @@ function generateGroceryList(source: 'today' | 'week' | 'recipes' | 'templates' 
 }
 
 function openGroceryListModal(): void {
+    closePlanGroceries();
     if (!Array.isArray(appState.groceryList)) appState.groceryList = [];
     renderGroceryListModal();
     showOverlay('modal-grocery-list');
 }
 
 function closeGroceryListModal(): void {
+    closePlanGroceries();
     hideOverlay('modal-grocery-list');
 }
 
@@ -2968,7 +2971,7 @@ function renderGroceryListModal(): void {
     }
 
     if (!list.length) {
-        listEl.innerHTML = `<div class="planner-empty small muted">Tap <b>Today</b>, <b>Last 7 days</b>, <b>Saved recipes</b>, or <b>Templates</b> above to build a supermarket checklist automatically.</div>`;
+        listEl.innerHTML = `<div class="planner-empty small muted">Tap <b>Upcoming plans</b>, <b>Today</b>, <b>Last 7 days</b>, <b>Saved recipes</b>, or <b>Templates</b> above to build a supermarket checklist automatically.</div>`;
         return;
     }
 

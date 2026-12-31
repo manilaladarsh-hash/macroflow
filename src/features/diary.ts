@@ -807,6 +807,7 @@ function renderAll(): void {
         }
         renderMealMacroBar(meal, foods);
         renderSmartSuggestionSlot(meal);
+        renderPlannedMeal(meal);
     });
 
     const roundClean = (n: number): number => Math.round(n * 100) / 100;
@@ -1538,9 +1539,23 @@ function quickLogItems(limit: number = 10, filter: QuickLogFilterMode = 'all'): 
 function mealAdditionUndo(
     ids: (string | undefined)[],
     meal: MealSlot,
-    dateKey: string = appState.currentDate
+    dateKey: string = appState.currentDate,
+    plan?: MealPlan,
+    previousFrequency?: AppState['foodFrequency']
 ): ToastAction {
     const added = new Set(ids.filter(Boolean));
+    const addedSnapshot = (entries: FoodItem[]) => JSON.stringify(entries.filter(e => added.has(e.id)));
+    const logged = plan && addedSnapshot(getDayLog(dateKey).meals[meal] || []);
+    // A staged batch copies only changed frequency entries. Capture those
+    // changes (including evictions) without reverting later food suggestions.
+    const frequencyChanges = new Map<string, string | undefined>();
+    if (previousFrequency) {
+        for (const key of new Set([...Object.keys(previousFrequency), ...Object.keys(appState.foodFrequency)])) {
+            if (previousFrequency[key] !== appState.foodFrequency[key]) {
+                frequencyChanges.set(key, JSON.stringify(appState.foodFrequency[key]));
+            }
+        }
+    }
     return {
         label: 'Undo',
         onClick: (): void => {
@@ -1550,8 +1565,26 @@ function mealAdditionUndo(
             const kept = entries.filter((entry: FoodItem) => !entry.id || !added.has(entry.id));
             const count = entries.length - kept.length;
             if (!count) return;
-            log.meals[meal] = kept;
-            saveStateToLocalStorage();
+            if (plan && (count !== added.size || mealPlan(dateKey, meal) || logged !== addedSnapshot(entries))) {
+                showToast('This meal changed. Review it before removing entries.', true);
+                return;
+            }
+            const foodFrequency = { ...appState.foodFrequency };
+            if (previousFrequency) {
+                for (const [key, after] of frequencyChanges) {
+                    if (JSON.stringify(foodFrequency[key]) !== after) continue;
+                    if (Object.prototype.hasOwnProperty.call(previousFrequency, key)) {
+                        Object.defineProperty(foodFrequency, key, {
+                            value: previousFrequency[key], writable: true, enumerable: true, configurable: true
+                        });
+                    } else delete foodFrequency[key];
+                }
+            }
+            if (!commitMealChanges({
+                dailyLogs: withMealEntries(dateKey, meal, kept),
+                ...(previousFrequency ? { foodFrequency } : {}),
+                ...(plan ? { mealPlans: changedPlans(dateKey, meal, plan) } : {})
+            })) return;
             renderAll();
             showToast(`Removed ${count} item${count === 1 ? '' : 's'} from ${MEAL_LABELS[meal].toLowerCase()}.`);
         }
@@ -2099,6 +2132,8 @@ function prepareDiaryFood(food: FoodItem): FoodItem {
         normalized.brand = trimmedBrand;
     }
 
+    const catalogKey = bowlCatalogKey(food);
+    if (catalogKey) normalized.catalogKey = catalogKey;
     normalized.id = createDiaryEntryId();
     normalized.timestamp = new Date().toLocaleTimeString('en-US', {
         hour: 'numeric',
@@ -2399,23 +2434,26 @@ function undoRemoveFood(): void {
     saveStateToLocalStorage();
 }
 
-function updateFoodMemory(food: FoodItem, meal: MealSlot, dateKey: string = appState.currentDate): void {
+function updateFoodMemory(food: FoodItem, meal: MealSlot, dateKey: string = appState.currentDate, state: AppState = appState): void {
     const hash: string = (food.name || '').toLowerCase().trim();
     if (!hash) return;
-    if (!appState.foodFrequency) appState.foodFrequency = {};
+    if (!state.foodFrequency) state.foodFrequency = {};
     if (
-        !Object.prototype.hasOwnProperty.call(appState.foodFrequency, hash) ||
-        !appState.foodFrequency[hash] ||
-        typeof appState.foodFrequency[hash] !== 'object'
+        !Object.prototype.hasOwnProperty.call(state.foodFrequency, hash) ||
+        !state.foodFrequency[hash] ||
+        typeof state.foodFrequency[hash] !== 'object'
     ) {
-        Object.defineProperty(appState.foodFrequency, hash, {
+        Object.defineProperty(state.foodFrequency, hash, {
             value: { food, count: 0, meals: [] },
             writable: true,
             enumerable: true,
             configurable: true
         });
     }
-    const entry: FoodFrequencyEntry = appState.foodFrequency[hash];
+    const old = state.foodFrequency[hash];
+    const entry: FoodFrequencyEntry = state === appState ? old :
+        { ...old, meals: Array.isArray(old.meals) ? [...old.meals] : [] };
+    state.foodFrequency[hash] = entry;
     entry.food = food;
     entry.count++;
     entry.lastUsed = dateKey;
@@ -2424,7 +2462,7 @@ function updateFoodMemory(food: FoodItem, meal: MealSlot, dateKey: string = appS
     if (!entry.meals.includes(meal)) {
         entry.meals.push(meal);
     }
-    pruneFoodFrequency(appState);
+    pruneFoodFrequency(state);
 }
 
 function getSuggestionsForMeal(meal: MealSlot): FoodItem[] {
@@ -2461,8 +2499,9 @@ function renderSmartSuggestionSlot(meal: MealSlot): void {
     if (footBar) {
         footBar.classList.toggle('hidden', count < 1);
     }
-    syncMealRepeatChip(meal, count);
-    if (count > 0) return;
+    const planned = Boolean(mealPlan(appState.currentDate, meal));
+    syncMealRepeatChip(meal, planned ? 1 : count);
+    if (count > 0 || planned) return;
 
     const last: LastMealMatch | null = lastMealBefore(meal);
     if (last) {

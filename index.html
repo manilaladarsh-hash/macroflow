@@ -332,6 +332,7 @@
                                     <button type="button" class="meal-toggle" id="meal-toggle-breakfast" onclick="toggleMealCard('breakfast')" aria-expanded="false" aria-controls="meal-content-breakfast" aria-label="Show Breakfast foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
+                            <div id="planned-breakfast" class="planned-meal hidden"></div>
                             <div class="meal-macros hidden" id="meal-macros-breakfast" aria-hidden="true"></div>
                             <div id="meal-content-breakfast" class="meal-content"><div id="logged-list-breakfast"></div><div id="suggestion-slot-breakfast"></div><div class="meal-foot-bar hidden" id="meal-foot-breakfast"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('breakfast')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('breakfast')" title="Clear Breakfast" aria-label="Clear all Breakfast foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button></div></div>
                         </section>
@@ -361,6 +362,7 @@
                                     <button type="button" class="meal-toggle" id="meal-toggle-lunch" onclick="toggleMealCard('lunch')" aria-expanded="false" aria-controls="meal-content-lunch" aria-label="Show Lunch foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
+                            <div id="planned-lunch" class="planned-meal hidden"></div>
                             <div class="meal-macros hidden" id="meal-macros-lunch" aria-hidden="true"></div>
                             <div id="meal-content-lunch" class="meal-content"><div id="logged-list-lunch"></div><div id="suggestion-slot-lunch"></div><div class="meal-foot-bar hidden" id="meal-foot-lunch"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('lunch')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('lunch')" title="Clear Lunch" aria-label="Clear all Lunch foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button></div></div>
                         </section>
@@ -392,6 +394,7 @@
                                     <button type="button" class="meal-toggle" id="meal-toggle-dinner" onclick="toggleMealCard('dinner')" aria-expanded="false" aria-controls="meal-content-dinner" aria-label="Show Dinner foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
+                            <div id="planned-dinner" class="planned-meal hidden"></div>
                             <div class="meal-macros hidden" id="meal-macros-dinner" aria-hidden="true"></div>
                             <div id="meal-content-dinner" class="meal-content"><div id="logged-list-dinner"></div><div id="suggestion-slot-dinner"></div><div class="meal-foot-bar hidden" id="meal-foot-dinner"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('dinner')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('dinner')" title="Clear Dinner" aria-label="Clear all Dinner foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button></div></div>
                         </section>
@@ -418,6 +421,7 @@
                                     <button type="button" class="meal-toggle" id="meal-toggle-snacks" onclick="toggleMealCard('snacks')" aria-expanded="false" aria-controls="meal-content-snacks" aria-label="Show Snacks foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                                 </div>
                             </div>
+                            <div id="planned-snacks" class="planned-meal hidden"></div>
                             <div class="meal-macros hidden" id="meal-macros-snacks" aria-hidden="true"></div>
                             <div id="meal-content-snacks" class="meal-content"><div id="logged-list-snacks"></div><div id="suggestion-slot-snacks"></div><div class="meal-foot-bar hidden" id="meal-foot-snacks"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('snacks')"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></svg><span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('snacks')" title="Clear Snacks" aria-label="Clear all Snacks foods"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button></div></div>
                         </section>
@@ -1879,7 +1883,7 @@
             </div>
             <button type="button" id="history-scope" class="history-link hidden" onclick="clearHistoryScope()"></button>
             <div id="history-destination" class="history-fields hidden">
-                <label>Add to<select class="history-field" id="history-meal">
+                <label>Add to<select class="history-field" id="history-meal" onchange="updateHistoryTotals()">
                     <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
                     <option value="dinner">Dinner</option><option value="snacks">Snacks</option>
                 </select></label>
@@ -1890,7 +1894,10 @@
         <div class="sheet-scroll-body hidden" id="history-review"></div>
         <div class="sheet-sticky-bottom hidden" id="history-footer">
             <div id="history-totals" aria-live="polite"></div>
-            <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
+            <div class="history-actions">
+                <button type="button" class="btn btn-soft" id="history-plan" onclick="saveReviewedPlan()">Plan for later</button>
+                <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
+            </div>
         </div>
     </div>
 </div>
@@ -1993,7 +2000,7 @@
 
             <div id="multi-add-floating-bar" class="multi-bar hidden">
                 <span><svg class="mf-svg-icon mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6h10"/><path d="M11 12h10"/><path d="M11 18h10"/><path d="m3 6 1.5 1.5L7.5 4.5"/><path d="m3 12 1.5 1.5 3-3"/><path d="M3 18h.01"/></svg><span id="multi-add-count-badge">0</span> selected</span>
-                <button type="button" onclick="executeMultiAddLog()" class="btn btn-sm">Log selected</button>
+                <button type="button" id="multi-review" onclick="reviewSelectedFoods()" class="btn btn-sm">Review foods</button>
             </div>
             <div id="search-quick-done-bar" class="search-done-bar hidden" role="status" aria-live="polite">
                 <span class="search-done-info"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span id="search-quick-done-text">1 added</span></span>
@@ -2036,6 +2043,21 @@
                     <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
                     <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
                     <p id="review-amount-hint" class="tiny faint"></p>
+                    <div id="personal-portion" class="hidden">
+                        <button type="button" id="bowl-open" class="history-link" onclick="openBowlEditor()" aria-expanded="false" aria-controls="bowl-editor"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18a9 9 0 0 1-9 9 9 9 0 0 1-9-9Z"/><path d="M5 12a4 4 0 0 1 4-4c.9 0 1.7.3 2.4.8A4.5 4.5 0 0 1 19 12"/><path d="M8 21h8"/></svg><span id="bowl-link">Save my portion</span></button>
+                        <div class="hidden" id="bowl-editor">
+                            <label for="bowl-grams">Weight in grams without the bowl</label>
+                            <div class="bowl-measure">
+                                <input class="input" id="bowl-grams" type="number" inputmode="decimal" min="0.01" max="2000" step="any" oninput="previewBowlWeight()">
+                                <button type="button" id="bowl-save" class="btn btn-soft" onclick="saveBowlWeight()">Save</button>
+                            </div>
+                            <small id="bowl-impact" aria-live="polite"></small>
+                            <div class="bowl-choices">
+                                <button type="button" onclick="closeBowlEditor()">Cancel</button>
+                                <button type="button" class="hidden" id="bowl-forget" onclick="forgetBowl()">Forget my bowl</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <div class="nutri-summary">
@@ -3500,6 +3522,7 @@
             <div>
                 <span class="mono-kicker">Include ingredients from</span>
                 <div class="grocery-source-row mt-2" role="group" aria-label="Generate grocery list source">
+                    <button type="button" class="chip" id="grocery-gen-plans" aria-expanded="false" aria-controls="grocery-upcoming" onclick="togglePlanGroceries()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg> Upcoming plans</button>
                     <button type="button" class="chip" id="grocery-gen-today" onclick="generateGroceryList('today')">Today’s meals</button>
                     <button type="button" class="chip" id="grocery-gen-week" onclick="generateGroceryList('week')">Last 7 days</button>
                     <button type="button" class="chip" id="grocery-gen-recipes" onclick="generateGroceryList('recipes')">Saved recipes</button>
@@ -3507,6 +3530,12 @@
                 </div>
             </div>
 
+            <section id="grocery-upcoming" class="hidden" aria-label="Upcoming plans">
+                <h4>Next 7 days</h4>
+                <div id="grocery-pick"></div>
+                <div id="grocery-preview" aria-live="polite"></div>
+                <button type="button" class="btn btn-primary" id="grocery-make" onclick="applyPlanGroceries()">Update shopping list</button>
+            </section>
             <form class="grocery-add-row" onsubmit="event.preventDefault(); addCustomGroceryItem()">
                 <input type="text" id="grocery-custom-name" class="input flex-1" placeholder="Add an item" aria-label="Custom grocery item name">
                 <input type="text" id="grocery-custom-amount" class="input" style="width:96px" placeholder="Quantity" aria-label="Custom item quantity">

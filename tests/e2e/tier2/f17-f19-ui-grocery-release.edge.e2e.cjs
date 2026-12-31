@@ -154,7 +154,7 @@ test('[T2-F17-07] Multi-add selection across paginated cuisine browse logs all s
     assertGlobalFunction(app, 'setSearchCuisineFilter', 'T2-F17-07');
     assertGlobalFunction(app, 'loadMoreSearchResults', 'T2-F17-07');
     assertGlobalFunction(app, 'toggleMultiAddMode', 'T2-F17-07');
-    assertGlobalFunction(app, 'executeMultiAddLog', 'T2-F17-07');
+    assertGlobalFunction(app, 'reviewSelectedFoods', 'T2-F17-07');
 
     app.run('openFoodSearchModal("dinner")');
     app.run('toggleMultiAddMode(true)');
@@ -175,7 +175,10 @@ test('[T2-F17-07] Multi-add selection across paginated cuisine browse logs all s
     app.run('toggleSearchFoodSelection(lastSearchResults[35], null);');
     assert.equal(app.run('selectedSearchFoods.length'), 3);
 
-    app.run('executeMultiAddLog()');
+    app.run('reviewSelectedFoods()');
+    assert.equal(app.run('historyPortions.length'), 3);
+    assert.equal(app.run('dayTotals().itemCount'), 0);
+    app.run('addHistoryMeal()');
     const dinner = plain(app.run('appState.dailyLogs[appState.currentDate].meals.dinner'));
     assert.equal(dinner.length, 3, `Expected 3 multi-added Indian foods in dinner, got ${dinner.length}`);
 });

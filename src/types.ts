@@ -194,6 +194,7 @@ interface FoodItem {
     imageUrl?: string;
     micros?: MicronutrientMap;
     portionBase?: Record<string, any>;
+    catalogKey?: string;
     missingNutrition?: boolean;
     hasName?: boolean;
     aiWarnings?: string[];
@@ -252,6 +253,14 @@ interface DayLog {
     skippedRecurringIds?: string[];
 }
 
+interface MealPlan {
+    id: string;
+    revision: number;
+    foods: FoodItem[];
+}
+
+type MealPlans = Record<string, Partial<Record<MealSlot, MealPlan>>>;
+
 interface DayTemplate {
     id: string;
     name: string;
@@ -270,6 +279,8 @@ interface GroceryItem {
     category: GroceryCategory;
     checked: boolean;
     custom?: boolean;
+    plannedQuantity?: number;
+    ingredientKey?: string;
 }
 
 interface AppleHealthWritePayload {
@@ -454,6 +465,8 @@ interface AppState {
     targets: MacroTargets;
     currentDate: string;
     dailyLogs: Record<string, DayLog>;
+    mealPlans?: MealPlans;
+    myBowls?: Record<string, number>;
     bodyProfile: BodyProfile;
     weightHistory: WeightRecord[];
     weighInFrequency: number;

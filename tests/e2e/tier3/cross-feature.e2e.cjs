@@ -667,7 +667,8 @@ test('[T3-25] F17 x F18: Multi-Add SE Asian -> Copy Meal to Today -> Weekly Calo
         setSearchCuisineFilter('Southeast Asian');
         toggleSearchFoodSelection(${JSON.stringify(pho)}, null);
         toggleSearchFoodSelection(${JSON.stringify(roll)}, null);
-        executeMultiAddLog();
+        reviewSelectedFoods();
+        addHistoryMeal();
     `);
 
     const yestLunch = plain(app.run(`appState.dailyLogs[${JSON.stringify(yesterday)}].meals.lunch`));

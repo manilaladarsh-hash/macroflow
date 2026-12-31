@@ -74,6 +74,7 @@ function renderMealCardHtml(slot: ShellMealSlot): string {
                                     <button type="button" class="meal-toggle" id="meal-toggle-${key}" onclick="toggleMealCard('${key}')" aria-expanded="false" aria-controls="meal-content-${key}" aria-label="Show ${label} foods">${svgIcon('chevron-down')}</button>
                                 </div>
                             </div>
+                            <div id="planned-${key}" class="planned-meal hidden"></div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
                             <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')" title="Clear ${label}" aria-label="Clear all ${label} foods">${svgIcon('trash-can')}</button></div></div>
                         </section>`;
@@ -1689,7 +1690,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             </div>
             <button type="button" id="history-scope" class="history-link hidden" onclick="clearHistoryScope()"></button>
             <div id="history-destination" class="history-fields hidden">
-                <label>Add to<select class="history-field" id="history-meal">
+                <label>Add to<select class="history-field" id="history-meal" onchange="updateHistoryTotals()">
                     <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
                     <option value="dinner">Dinner</option><option value="snacks">Snacks</option>
                 </select></label>
@@ -1700,7 +1701,10 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
         <div class="sheet-scroll-body hidden" id="history-review"></div>
         <div class="sheet-sticky-bottom hidden" id="history-footer">
             <div id="history-totals" aria-live="polite"></div>
-            <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
+            <div class="history-actions">
+                <button type="button" class="btn btn-soft" id="history-plan" onclick="saveReviewedPlan()">Plan for later</button>
+                <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
+            </div>
         </div>
     </div>
 </div>
@@ -1803,7 +1807,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
 
             <div id="multi-add-floating-bar" class="multi-bar hidden">
                 <span>${svgIcon('list-check', 'mr-2')}<span id="multi-add-count-badge">0</span> selected</span>
-                <button type="button" onclick="executeMultiAddLog()" class="btn btn-sm">Log selected</button>
+                <button type="button" id="multi-review" onclick="reviewSelectedFoods()" class="btn btn-sm">Review foods</button>
             </div>
             <div id="search-quick-done-bar" class="search-done-bar hidden" role="status" aria-live="polite">
                 <span class="search-done-info">${svgIcon('circle-check')}<span id="search-quick-done-text">1 added</span></span>
@@ -1846,6 +1850,21 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                     <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
                     <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
                     <p id="review-amount-hint" class="tiny faint"></p>
+                    <div id="personal-portion" class="hidden">
+                        <button type="button" id="bowl-open" class="history-link" onclick="openBowlEditor()" aria-expanded="false" aria-controls="bowl-editor">${svgIcon('bowl-food')}<span id="bowl-link">Save my portion</span></button>
+                        <div class="hidden" id="bowl-editor">
+                            <label for="bowl-grams">Weight in grams without the bowl</label>
+                            <div class="bowl-measure">
+                                <input class="input" id="bowl-grams" type="number" inputmode="decimal" min="0.01" max="2000" step="any" oninput="previewBowlWeight()">
+                                <button type="button" id="bowl-save" class="btn btn-soft" onclick="saveBowlWeight()">Save</button>
+                            </div>
+                            <small id="bowl-impact" aria-live="polite"></small>
+                            <div class="bowl-choices">
+                                <button type="button" onclick="closeBowlEditor()">Cancel</button>
+                                <button type="button" class="hidden" id="bowl-forget" onclick="forgetBowl()">Forget my bowl</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <div class="nutri-summary">
@@ -3285,6 +3304,7 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
             <div>
                 <span class="mono-kicker">Include ingredients from</span>
                 <div class="grocery-source-row mt-2" role="group" aria-label="Generate grocery list source">
+                    <button type="button" class="chip" id="grocery-gen-plans" aria-expanded="false" aria-controls="grocery-upcoming" onclick="togglePlanGroceries()">${svgIcon('calendar-days')} Upcoming plans</button>
                     <button type="button" class="chip" id="grocery-gen-today" onclick="generateGroceryList('today')">Today’s meals</button>
                     <button type="button" class="chip" id="grocery-gen-week" onclick="generateGroceryList('week')">Last 7 days</button>
                     <button type="button" class="chip" id="grocery-gen-recipes" onclick="generateGroceryList('recipes')">Saved recipes</button>
@@ -3292,6 +3312,12 @@ const APP_SHELL_HTML: string = `<div class="app-workspace" id="app-workspace">
                 </div>
             </div>
 
+            <section id="grocery-upcoming" class="hidden" aria-label="Upcoming plans">
+                <h4>Next 7 days</h4>
+                <div id="grocery-pick"></div>
+                <div id="grocery-preview" aria-live="polite"></div>
+                <button type="button" class="btn btn-primary" id="grocery-make" onclick="applyPlanGroceries()">Update shopping list</button>
+            </section>
             <form class="grocery-add-row" onsubmit="event.preventDefault(); addCustomGroceryItem()">
                 <input type="text" id="grocery-custom-name" class="input flex-1" placeholder="Add an item" aria-label="Custom grocery item name">
                 <input type="text" id="grocery-custom-amount" class="input" style="width:96px" placeholder="Quantity" aria-label="Custom item quantity">

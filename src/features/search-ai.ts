@@ -982,6 +982,7 @@ function openFoodSearchModal(meal?: MealSlot): void {
     domEl('smart-search-debug')?.classList?.add('hidden');
     domEl('often-logged-panel')?.classList?.remove('hidden');
     selectedSearchFoods = [];
+    searchReviewDraft = undefined;
     searchSessionAddedCount = 0;
     searchSessionAddedKcal = 0;
     lastSearchQueryText = '';
@@ -1119,6 +1120,7 @@ function clearFoodSearchInput(): void {
 
 function setSearchMeal(meal: MealSlot): void {
     currentSearchMealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
+    if (searchReviewDraft) searchReviewDraft.meal = currentSearchMealSlot;
     setSegActive('search-meal-seg', currentSearchMealSlot);
     renderOftenLoggedSection(currentSearchMealSlot, { syncCuisineResults: false });
 }
@@ -1128,6 +1130,7 @@ function closeFoodSearchModal(): void {
     hideOverlay('modal-food-search');
     searchRequestId++;
     selectedSearchFoods = [];
+    searchReviewDraft = undefined;
     searchSessionAddedCount = 0;
     searchSessionAddedKcal = 0;
     activeSearchMacroHint = null;
@@ -2609,6 +2612,7 @@ async function runAiSearch(query: string, reqId: number): Promise<void> {
 function toggleMultiAddMode(checked: boolean): void {
     appState.multiAddEnabled = Boolean(checked);
     selectedSearchFoods = [];
+    searchReviewDraft = undefined;
     updateMultiAddBar();
     if (lastRenderedFoods.length || lastRenderedMatchedMeals.length) {
         renderSearchResults(lastRenderedFoods, {
@@ -2648,24 +2652,15 @@ function toggleSearchFoodSelection(food: FoodItem, element: any): void {
 
 function updateMultiAddBar(): void {
     domEl('search-help').innerText = appState.multiAddEnabled
-        ? 'Select foods, then tap Log selected to add them together.'
+        ? 'Select foods, then review their portions together.'
         : 'Tap a food to edit its portion, or + to add it now.';
     const bar: any = domEl('multi-add-floating-bar');
     if (bar) bar.classList.toggle('hidden', selectedSearchFoods.length === 0);
     const badge: any = domEl('multi-add-count-badge');
     if (badge) badge.innerText = selectedSearchFoods.length;
+    const reviewBtn = byId('multi-review');
+    if (reviewBtn) reviewBtn.textContent = `Review ${selectedSearchFoods.length} food${selectedSearchFoods.length === 1 ? '' : 's'}`;
     updateSearchQuickDoneBar();
-}
-
-function executeMultiAddLog(): void {
-    if (selectedSearchFoods.length === 0) return;
-    const count: number = selectedSearchFoods.length;
-    selectedSearchFoods.forEach((food: FoodItem): void => {
-        logFood(defaultPortionFood(food), currentSearchMealSlot, { silent: true });
-    });
-    showToast(`Added ${count} items to ${MEAL_LABELS[currentSearchMealSlot].toLowerCase()}.`);
-    selectedSearchFoods = [];
-    closeFoodSearchModal();
 }
 
 // ============================================================================
@@ -2678,6 +2673,7 @@ const REVIEW_COUNTABLE_SCALE_MULTIPLIERS: readonly number[] = [0.5, 1, 1.5, 2, 3
 function isCountableReviewOption(option: PortionOption): boolean {
     const id: string = String(option.id || '').toLowerCase();
     if (
+        id === 'my-bowl' ||
         id === 'katori' ||
         id === 'bowl' ||
         id === 'glass' ||
@@ -2743,7 +2739,7 @@ function openFoodReview(
         closeSearchOnAdd = false
     }: FoodReviewOpenOptions = {}
 ): void {
-    const options: PortionOption[] = buildPortionOptions(food);
+    const options: PortionOption[] = reviewPortionOptions(food);
     const resolvedMeal: MealSlot = MEAL_KEYS.includes(meal) ? meal : guessMealForNow();
     reviewState = {
         food,
@@ -2791,16 +2787,7 @@ function openFoodReview(
         }
     }
 
-    const select: any = domEl('review-unit');
-    if (select) {
-        select.innerHTML = options
-            .map(
-                (o: PortionOption): string =>
-                    `<option value="${escapeHTML(o.id)}">${escapeHTML(o.label)}</option>`
-            )
-            .join('');
-        select.value = options[0].id;
-    }
+    renderReviewUnits();
     const amtInput: any = domEl('review-amount');
     if (amtInput) amtInput.value = formatAmount(options[0].defaultAmount);
 
@@ -2848,7 +2835,10 @@ function getReviewPortion(): FoodItem {
     if (!reviewState) throw new Error('No food selected for review.');
     const option: PortionOption = currentReviewOption();
     const amount: number = Number(domEl('review-amount')?.value);
-    return scaleFoodPortion(reviewState.food, amount * option.size);
+    const portion = scaleFoodPortion(reviewState.food, amount * option.size);
+    const key = bowlCatalogKey(reviewState.food);
+    if (key) portion.catalogKey = key;
+    return portion;
 }
 
 function renderReviewDayImpact(portion: FoodItem | null): void {
@@ -2899,6 +2889,7 @@ function renderReviewDayImpact(portion: FoodItem | null): void {
             <span class="rdi-vals num"><b>${afterKcal.toLocaleString('en-US')}</b> / ${Math.round(goalKcal).toLocaleString('en-US')} kcal</span>
             ${proNote}
         </div>
+        ${planProjection(d, addKcal)}
         <div class="rdi-bar" aria-hidden="true">
             <div class="rdi-bar-cur" style="width:${curPct.toFixed(1)}%"></div>
             <div class="rdi-bar-add" style="left:${curPct.toFixed(1)}%;width:${addPct.toFixed(1)}%"></div>
@@ -2934,7 +2925,7 @@ function renderFoodReview(): void {
 
         if (hint) {
             hint.innerText =
-                option.id === 'serving'
+                option.id === 'serving' || option.id === 'my-bowl'
                     ? `Total: ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
                     : '';
         }
@@ -2970,7 +2961,7 @@ function onReviewUnitChange(): void {
     reviewState.optionId = String(select.value);
     const next: PortionOption = currentReviewOption();
     const converted: number =
-        amount > 0 ? (amount * previous.size) / next.size : next.defaultAmount;
+        next.id === 'my-bowl' ? 1 : amount > 0 ? (amount * previous.size) / next.size : next.defaultAmount;
     amtInput.value = formatAmount(converted);
     renderFoodReview();
 }

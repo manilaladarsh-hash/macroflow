@@ -91,15 +91,17 @@ function safeStorageGet(key: string): string | null {
 }
 
 function safeStorageSet(key: string, value: string): { ok: boolean; sandboxed: boolean; error?: unknown } {
-    memoryFallbackStorage[key] = value;
     try {
         if (typeof localStorage !== 'undefined' && localStorage) {
             localStorage.setItem(key, value);
+            memoryFallbackStorage[key] = value;
             return { ok: true, sandboxed: false };
         }
+        memoryFallbackStorage[key] = value;
         return { ok: true, sandboxed: true };
     } catch (e) {
         if (isStorageSecurityError(e)) {
+            memoryFallbackStorage[key] = value;
             return { ok: true, sandboxed: true };
         }
         return { ok: false, sandboxed: false, error: e };
@@ -305,6 +307,8 @@ function createDefaultState(): AppState {
         targets: createDefaultTargets(),
         currentDate: localDateKey(),
         dailyLogs: {},
+        mealPlans: {},
+        myBowls: {},
         bodyProfile: {
             sex: 'male',
             age: 25,
@@ -893,7 +897,9 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                   amountText: typeof g.amountText === 'string' ? g.amountText : '',
                   category: validGroceryCats.includes(g.category) ? g.category : 'other',
                   checked: Boolean(g.checked),
-                  custom: Boolean(g.custom)
+                  custom: Boolean(g.custom),
+                  ...(typeof g.ingredientKey === 'string' && Number.isFinite(g.plannedQuantity) && g.plannedQuantity! > 0
+                      ? { ingredientKey: g.ingredientKey, plannedQuantity: g.plannedQuantity } : {})
               }))
         : [];
 
@@ -989,12 +995,35 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
         }
     }
 
+    const mealPlans: MealPlans = {};
+    if (isPlainObj(raw.mealPlans)) {
+        for (const [date, slots] of Object.entries(raw.mealPlans)) {
+            if (!isValidDateKey(date) || !isPlainObj(slots)) continue;
+            for (const meal of validMeals) {
+                const p = slots[meal];
+                if (!p || typeof p.id !== 'string' || !p.id.trim() ||
+                    !Number.isSafeInteger(p.revision) || p.revision < 1 ||
+                    !Array.isArray(p.foods) || !p.foods.length || !p.foods.every(isValidPlanFood)) continue;
+                const foods = sanitizeFoodList(p.foods).map(planFoodSnapshot);
+                (mealPlans[date] ??= {})[meal] = { id: p.id, revision: p.revision, foods };
+            }
+        }
+    }
+    const myBowls: Record<string, number> = {};
+    if (isPlainObj(raw.myBowls)) {
+        for (const [key, grams] of Object.entries(raw.myBowls)) {
+            if (key.startsWith('bowl:') && validBowlWeight(grams)) myBowls[key] = grams;
+        }
+    }
+
     const next: AppState = {
         fasting,
         multiAddEnabled: Boolean(raw.multiAddEnabled),
         targets,
         currentDate: isValidDateKey(raw.currentDate) ? raw.currentDate : localDateKey(),
         dailyLogs,
+        mealPlans,
+        myBowls,
         bodyProfile,
         weightHistory,
         weighInFrequency:
@@ -1218,12 +1247,25 @@ function scheduleIdbMirrorSave(serialized: string): void {
 
 function saveStateToLocalStorage(): void {
     pruneFoodFrequency(appState);
+    persistAppState(appState);
+}
+
+// Publish a staged edit only after the local write succeeds. The existing
+// in-memory fallback still works in privacy-restricted browser contexts.
+function commitMealChanges(changes: Partial<AppState>): boolean {
+    if (!persistAppState({ ...appState, ...changes })) return false;
+    Object.assign(appState, changes);
+    return true;
+}
+
+function persistAppState(state: AppState): boolean {
     let serialized = '';
     try {
-        serialized = JSON.stringify(appState);
+        serialized = JSON.stringify(state);
     } catch (e) {
         console.error('Could not serialize MacroFlow data:', e);
-        return;
+        showToast('Could not save these changes.', true);
+        return false;
     }
     const res = safeStorageSet(LOCAL_STORAGE_KEY, serialized);
     if (!res.ok) {
@@ -1236,8 +1278,12 @@ function saveStateToLocalStorage(): void {
         if (typeof toastFn === 'function') {
             toastFn('Could not save — browser storage may be full or blocked.', true);
         }
+        // Existing writes still use the backup mirror on quota failure.
+        if (state === appState) scheduleIdbMirrorSave(serialized);
+        return false;
     }
     scheduleIdbMirrorSave(serialized);
+    return true;
 }
 
 function loadStateFromLocalStorage(): boolean {

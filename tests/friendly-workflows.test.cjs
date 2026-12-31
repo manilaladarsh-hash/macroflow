@@ -71,7 +71,7 @@ test('Shortening a food search invalidates earlier results and the selection ins
     const a = app();
     const el = id => a.document.getElementById(id);
     a.run('openFoodSearchModal("breakfast"); toggleMultiAddMode(true)');
-    assert.match(el('search-help').innerText, /Log selected/);
+    assert.match(el('search-help').innerText, /review their portions/);
     a.run('toggleMultiAddMode(false)');
     assert.match(el('search-help').innerText, /portion/);
     const input = el('food-search-input');

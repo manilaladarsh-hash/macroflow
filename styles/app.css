@@ -30071,3 +30071,149 @@ html body #mf-root #tab-content-nutrition .hero .hero-main {
     #mf-root #food-report :is(td,th) { padding-inline: 2px; }
     #mf-root #food-report .seg button { padding-inline: 5px; }
 }
+
+/* The extra balance lives with its planned meal. The Today rings stay unchanged. */
+#mf-root .planned-meal {
+    margin: 0 15px 14px;
+    padding-top: 13px;
+    border-top: 1px solid var(--report-line);
+    color: var(--guide-ink);
+}
+#mf-root .planned-info { display: flex; align-items: center; gap: 11px; }
+#mf-root .planned-info > div { min-width: 0; }
+#mf-root .planned-info strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font: 620 15px/1.35 var(--font);
+}
+#mf-root .planned-info small, #mf-root #grocery-upcoming small, #mf-root #bowl-impact {
+    display: block;
+    color: var(--guide-muted);
+    margin-top: 4px;
+    font: 500 13px/1.4 var(--font);
+}
+#mf-root .planned-info small b { color: var(--guide-accent); }
+#mf-root .plan-projection {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font: 500 13px/1.35 var(--font);
+    font-variant-numeric: tabular-nums;
+    margin-top: 10px;
+    color: var(--guide-muted);
+}
+#mf-root .plan-projection > b { color: var(--guide-accent); font-size: 15px; }
+#mf-root .planned-actions, #mf-root .history-actions {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 12px;
+}
+#mf-root .planned-actions button, #mf-root #modal-meal-history .history-actions button {
+    flex: 1;
+    width: auto;
+    min-height: 44px;
+    height: auto;
+    padding: 10px 8px;
+    margin: 0;
+    font: 650 14px/1.3 var(--font);
+    white-space: normal;
+    border-radius: 18px;
+}
+#mf-root .planned-actions .history-link, #mf-root #modal-meal-history .history-actions #history-plan {
+    background: var(--glass-field);
+    color: var(--guide-accent);
+    box-shadow: var(--glass-control);
+}
+#mf-root #meal-cards .planned-actions .btn-primary {
+    color: var(--glass-primary-ink) !important;
+    background: var(--glass-primary) !important;
+    border: 0 !important;
+    box-shadow: var(--glass-primary-glow) !important;
+}
+#mf-root #modal-meal-history.is-reviewing .sheet { height: auto; }
+#mf-root #modal-meal-history .plan-note { color: var(--guide-muted); font-size: 14px; line-height: 1.45; }
+#mf-root #modal-meal-history .plan-remove {
+    min-height: 44px;
+    margin: 8px auto 0;
+    display: block;
+    background: transparent;
+    color: var(--danger);
+    font: 600 14px var(--font);
+    border: 0;
+}
+#mf-root #modal-meal-history .portion-step button { width: 44px; }
+#mf-root #modal-food-search .multi-bar {
+    border-radius: 24px;
+    font-size: 14px;
+    background: var(--glass-primary) !important;
+    color: var(--glass-primary-ink) !important;
+    box-shadow: var(--glass-control) !important;
+}
+#mf-root #multi-review { font-size: 14px; min-height: 44px; padding-inline: 16px; width: auto; }
+#mf-root #personal-portion #bowl-open { min-height: 44px; }
+#mf-root #personal-portion #bowl-editor {
+    border-top: 1px solid var(--report-line);
+    margin-top: 10px;
+    padding-top: 10px;
+}
+#mf-root #personal-portion .bowl-measure, #mf-root #personal-portion .bowl-choices {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+}
+#mf-root #personal-portion .bowl-measure { margin: 8px 0; }
+#mf-root #personal-portion #bowl-grams { min-width: 0; flex: 1; }
+#mf-root #personal-portion #bowl-save { width: auto; min-width: 90px; min-height: 44px; }
+#mf-root #personal-portion .bowl-choices button {
+    color: var(--guide-accent);
+    font: 600 14px var(--font);
+    border: 0;
+    min-height: 44px;
+    background: transparent;
+}
+#mf-root #personal-portion .bowl-choices #bowl-forget { color: var(--danger); }
+#mf-root #grocery-gen-plans { min-height: 44px; gap: 6px; }
+#mf-root #grocery-gen-plans svg, #mf-root #grocery-preview svg { width: 16px; height: 16px; }
+#mf-root #grocery-gen-plans[aria-expanded="true"] {
+    color: var(--guide-accent);
+    background: var(--guide-tint);
+}
+#mf-root #grocery-upcoming {
+    margin: 12px 0;
+    padding: 15px;
+    border-radius: 20px;
+    background: var(--glass-field);
+    box-shadow: var(--glass-control);
+    color: var(--guide-ink);
+    font: 500 14px/1.4 var(--font);
+}
+#mf-root #grocery-upcoming h4 { margin: 0 0 8px; font-size: 16px; }
+#mf-root #grocery-pick label {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    gap: 12px;
+    padding: 9px 0;
+    color: var(--guide-ink);
+    border-bottom: 1px solid var(--report-line);
+    overflow-wrap: anywhere;
+}
+#mf-root #grocery-pick input { accent-color: var(--guide-accent); width: 21px; height: 21px; flex: none; }
+#mf-root #grocery-pick small { margin: 0; }
+#mf-root #grocery-preview:not(:empty) { margin: 14px 0; }
+#mf-root #grocery-preview div { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0; }
+#mf-root #grocery-preview span { overflow-wrap: anywhere; }
+#mf-root #grocery-preview svg { display: inline; color: var(--guide-accent); vertical-align: middle; margin-right: 4px; }
+#mf-root #grocery-preview b { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+#mf-root #grocery-make { width: 100%; min-height: 44px; }
+@media (max-height: 520px) {
+    #mf-root #modal-meal-history .sheet { overflow-y: auto; max-height: 96dvh; }
+    #mf-root #modal-meal-history .sheet-scroll-body { flex: none; overflow: visible; }
+}

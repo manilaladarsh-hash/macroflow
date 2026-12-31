@@ -8671,6 +8671,7 @@ return `
                                     <button type="button" class="meal-toggle" id="meal-toggle-${key}" onclick="toggleMealCard('${key}')" aria-expanded="false" aria-controls="meal-content-${key}" aria-label="Show ${label} foods">${svgIcon('chevron-down')}</button>
                                 </div>
                             </div>
+                            <div id="planned-${key}" class="planned-meal hidden"></div>
                             <div class="meal-macros hidden" id="meal-macros-${key}" aria-hidden="true"></div>
                             <div id="meal-content-${key}" class="meal-content"><div id="logged-list-${key}"></div><div id="suggestion-slot-${key}"></div><div class="meal-foot-bar hidden" id="meal-foot-${key}"><button type="button" class="meal-foot-btn" onclick="openSaveMealModal('${key}')">${svgIcon('bookmark')}<span>Save meal</span></button><button type="button" class="meal-foot-btn is-clear" onclick="clearMealEntries('${key}')" title="Clear ${label}" aria-label="Clear all ${label} foods">${svgIcon('trash-can')}</button></div></div>
                         </section>`;
@@ -10280,7 +10281,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
             </div>
             <button type="button" id="history-scope" class="history-link hidden" onclick="clearHistoryScope()"></button>
             <div id="history-destination" class="history-fields hidden">
-                <label>Add to<select class="history-field" id="history-meal">
+                <label>Add to<select class="history-field" id="history-meal" onchange="updateHistoryTotals()">
                     <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
                     <option value="dinner">Dinner</option><option value="snacks">Snacks</option>
                 </select></label>
@@ -10291,7 +10292,10 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
         <div class="sheet-scroll-body hidden" id="history-review"></div>
         <div class="sheet-sticky-bottom hidden" id="history-footer">
             <div id="history-totals" aria-live="polite"></div>
-            <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
+            <div class="history-actions">
+                <button type="button" class="btn btn-soft" id="history-plan" onclick="saveReviewedPlan()">Plan for later</button>
+                <button type="button" class="btn btn-primary" id="history-add" onclick="addHistoryMeal()">Add to diary</button>
+            </div>
         </div>
     </div>
 </div>
@@ -10394,7 +10398,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
 
             <div id="multi-add-floating-bar" class="multi-bar hidden">
                 <span>${svgIcon('list-check','mr-2')}<span id="multi-add-count-badge">0</span> selected</span>
-                <button type="button" onclick="executeMultiAddLog()" class="btn btn-sm">Log selected</button>
+                <button type="button" id="multi-review" onclick="reviewSelectedFoods()" class="btn btn-sm">Review foods</button>
             </div>
             <div id="search-quick-done-bar" class="search-done-bar hidden" role="status" aria-live="polite">
                 <span class="search-done-info">${svgIcon('circle-check')}<span id="search-quick-done-text">1 added</span></span>
@@ -10437,6 +10441,21 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                     <div id="review-scale-pills" class="recipe-scale-pills hidden"></div>
                     <div id="review-fit-pills" class="fit-macro-pills hidden"></div>
                     <p id="review-amount-hint" class="tiny faint"></p>
+                    <div id="personal-portion" class="hidden">
+                        <button type="button" id="bowl-open" class="history-link" onclick="openBowlEditor()" aria-expanded="false" aria-controls="bowl-editor">${svgIcon('bowl-food')}<span id="bowl-link">Save my portion</span></button>
+                        <div class="hidden" id="bowl-editor">
+                            <label for="bowl-grams">Weight in grams without the bowl</label>
+                            <div class="bowl-measure">
+                                <input class="input" id="bowl-grams" type="number" inputmode="decimal" min="0.01" max="2000" step="any" oninput="previewBowlWeight()">
+                                <button type="button" id="bowl-save" class="btn btn-soft" onclick="saveBowlWeight()">Save</button>
+                            </div>
+                            <small id="bowl-impact" aria-live="polite"></small>
+                            <div class="bowl-choices">
+                                <button type="button" onclick="closeBowlEditor()">Cancel</button>
+                                <button type="button" class="hidden" id="bowl-forget" onclick="forgetBowl()">Forget my bowl</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <div class="nutri-summary">
@@ -11876,6 +11895,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
             <div>
                 <span class="mono-kicker">Include ingredients from</span>
                 <div class="grocery-source-row mt-2" role="group" aria-label="Generate grocery list source">
+                    <button type="button" class="chip" id="grocery-gen-plans" aria-expanded="false" aria-controls="grocery-upcoming" onclick="togglePlanGroceries()">${svgIcon('calendar-days')} Upcoming plans</button>
                     <button type="button" class="chip" id="grocery-gen-today" onclick="generateGroceryList('today')">Today’s meals</button>
                     <button type="button" class="chip" id="grocery-gen-week" onclick="generateGroceryList('week')">Last 7 days</button>
                     <button type="button" class="chip" id="grocery-gen-recipes" onclick="generateGroceryList('recipes')">Saved recipes</button>
@@ -11883,6 +11903,12 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 </div>
             </div>
 
+            <section id="grocery-upcoming" class="hidden" aria-label="Upcoming plans">
+                <h4>Next 7 days</h4>
+                <div id="grocery-pick"></div>
+                <div id="grocery-preview" aria-live="polite"></div>
+                <button type="button" class="btn btn-primary" id="grocery-make" onclick="applyPlanGroceries()">Update shopping list</button>
+            </section>
             <form class="grocery-add-row" onsubmit="event.preventDefault(); addCustomGroceryItem()">
                 <input type="text" id="grocery-custom-name" class="input flex-1" placeholder="Add an item" aria-label="Custom grocery item name">
                 <input type="text" id="grocery-custom-amount" class="input" style="width:96px" placeholder="Quantity" aria-label="Custom item quantity">
@@ -13627,16 +13653,18 @@ return Object.prototype.hasOwnProperty.call(memoryFallbackStorage,key)
 :null;
 }
 function safeStorageSet(key,value){
-memoryFallbackStorage[key]=value;
 try{
 if (typeof localStorage!=='undefined'&&localStorage){
 localStorage.setItem(key,value);
+memoryFallbackStorage[key]=value;
 return{ok:true,sandboxed:false};
 }
+memoryFallbackStorage[key]=value;
 return{ok:true,sandboxed:true};
 }
 catch (e){
 if (isStorageSecurityError(e)){
+memoryFallbackStorage[key]=value;
 return{ok:true,sandboxed:true};
 }
 return{ok:false,sandboxed:false,error:e};
@@ -13815,6 +13843,8 @@ multiAddEnabled:false,
 targets:createDefaultTargets(),
 currentDate:localDateKey(),
 dailyLogs:{},
+mealPlans:{},
+myBowls:{},
 bodyProfile:{
 sex:'male',
 age:25,
@@ -14337,7 +14367,9 @@ name:g.name.trim(),
 amountText:typeof g.amountText==='string' ? g.amountText :'',
 category:validGroceryCats.includes(g.category) ? g.category :'other',
 checked:Boolean(g.checked),
-custom:Boolean(g.custom)
+custom:Boolean(g.custom),
+...(typeof g.ingredientKey==='string'&&Number.isFinite(g.plannedQuantity)&&g.plannedQuantity > 0
+?{ingredientKey:g.ingredientKey,plannedQuantity:g.plannedQuantity} :{})
 }))
 :[];
 const validMeals=['breakfast','lunch','dinner','snacks'];
@@ -14430,12 +14462,37 @@ rec.source=v.source;
 activity[k]=rec;
 }
 }
+const mealPlans={};
+if (isPlainObj(raw.mealPlans)){
+for (const [date,slots] of Object.entries(raw.mealPlans)){
+if (!isValidDateKey(date)||!isPlainObj(slots))
+continue;
+for (const meal of validMeals){
+const p=slots[meal];
+if (!p||typeof p.id!=='string'||!p.id.trim() ||
+!Number.isSafeInteger(p.revision)||p.revision < 1 ||
+!Array.isArray(p.foods)||!p.foods.length||!p.foods.every(isValidPlanFood))
+continue;
+const foods=sanitizeFoodList(p.foods).map(planFoodSnapshot);
+(mealPlans[date] ??={})[meal]={id:p.id,revision:p.revision,foods};
+}
+}
+}
+const myBowls={};
+if (isPlainObj(raw.myBowls)){
+for (const [key,grams] of Object.entries(raw.myBowls)){
+if (key.startsWith('bowl:')&&validBowlWeight(grams))
+myBowls[key]=grams;
+}
+}
 const next={
 fasting,
 multiAddEnabled:Boolean(raw.multiAddEnabled),
 targets,
 currentDate:isValidDateKey(raw.currentDate) ? raw.currentDate :localDateKey(),
 dailyLogs,
+mealPlans,
+myBowls,
 bodyProfile,
 weightHistory,
 weighInFrequency:Number.isFinite(Number(raw.weighInFrequency))&&Number(raw.weighInFrequency) > 0
@@ -14648,13 +14705,23 @@ idbMirrorTimer=setTimeout(flush,150);
 }
 function saveStateToLocalStorage(){
 pruneFoodFrequency(appState);
+persistAppState(appState);
+}
+function commitMealChanges(changes){
+if (!persistAppState({...appState,...changes}))
+return false;
+Object.assign(appState,changes);
+return true;
+}
+function persistAppState(state){
 let serialized='';
 try{
-serialized=JSON.stringify(appState);
+serialized=JSON.stringify(state);
 }
 catch (e){
 console.error('Could not serialize MacroFlow data:',e);
-return;
+showToast('Could not save these changes.',true);
+return false;
 }
 const res=safeStorageSet(LOCAL_STORAGE_KEY,serialized);
 if (!res.ok){
@@ -14665,8 +14732,12 @@ const toastFn=(typeof globalThis!=='undefined'
 if (typeof toastFn==='function'){
 toastFn('Could not save — browser storage may be full or blocked.',true);
 }
+if (state===appState)
+scheduleIdbMirrorSave(serialized);
+return false;
 }
 scheduleIdbMirrorSave(serialized);
+return true;
 }
 function loadStateFromLocalStorage(){
 const data=safeStorageGet(LOCAL_STORAGE_KEY)||null;
@@ -16175,6 +16246,7 @@ protEl.innerText=`${Math.round(mealProt)}g protein`;
 }
 renderMealMacroBar(meal,foods);
 renderSmartSuggestionSlot(meal);
+renderPlannedMeal(meal);
 });
 const roundClean=(n)=>Math.round(n * 100) / 100;
 const totals={
@@ -16829,8 +16901,18 @@ const regularFoods=usualEntries
 .map((u)=>({kind:'food',food:u.food}));
 return [...pinnedFoods,...saved,...regularFoods];
 }
-function mealAdditionUndo(ids,meal,dateKey=appState.currentDate){
+function mealAdditionUndo(ids,meal,dateKey=appState.currentDate,plan,previousFrequency){
 const added=new Set(ids.filter(Boolean));
+const addedSnapshot=(entries)=>JSON.stringify(entries.filter(e=>added.has(e.id)));
+const logged=plan&&addedSnapshot(getDayLog(dateKey).meals[meal]||[]);
+const frequencyChanges=new Map();
+if (previousFrequency){
+for (const key of new Set([...Object.keys(previousFrequency),...Object.keys(appState.foodFrequency)])){
+if (previousFrequency[key]!==appState.foodFrequency[key]){
+frequencyChanges.set(key,JSON.stringify(appState.foodFrequency[key]));
+}
+}
+}
 return{
 label:'Undo',
 onClick:()=>{
@@ -16842,8 +16924,30 @@ const kept=entries.filter((entry)=>!entry.id||!added.has(entry.id));
 const count=entries.length - kept.length;
 if (!count)
 return;
-log.meals[meal]=kept;
-saveStateToLocalStorage();
+if (plan&&(count!==added.size||mealPlan(dateKey,meal)||logged!==addedSnapshot(entries))){
+showToast('This meal changed. Review it before removing entries.',true);
+return;
+}
+const foodFrequency={...appState.foodFrequency};
+if (previousFrequency){
+for (const [key,after] of frequencyChanges){
+if (JSON.stringify(foodFrequency[key])!==after)
+continue;
+if (Object.prototype.hasOwnProperty.call(previousFrequency,key)){
+Object.defineProperty(foodFrequency,key,{
+value:previousFrequency[key],writable:true,enumerable:true,configurable:true
+});
+}
+else
+delete foodFrequency[key];
+}
+}
+if (!commitMealChanges({
+dailyLogs:withMealEntries(dateKey,meal,kept),
+...(previousFrequency ?{foodFrequency} :{}),
+...(plan ?{mealPlans:changedPlans(dateKey,meal,plan)} :{})
+}))
+return;
 renderAll();
 showToast(`Removed ${count} item${count===1 ? '' :'s'} from ${MEAL_LABELS[meal].toLowerCase()}.`);
 }
@@ -17339,6 +17443,9 @@ const trimmedBrand=String(food.brand||'').trim();
 if (trimmedBrand&&!normalized.brand){
 normalized.brand=trimmedBrand;
 }
+const catalogKey=bowlCatalogKey(food);
+if (catalogKey)
+normalized.catalogKey=catalogKey;
 normalized.id=createDiaryEntryId();
 normalized.timestamp=new Date().toLocaleTimeString('en-US',{
 hour:'numeric',
@@ -17590,23 +17697,26 @@ toggleMealCard(meal,true);
 renderAll();
 saveStateToLocalStorage();
 }
-function updateFoodMemory(food,meal,dateKey=appState.currentDate){
+function updateFoodMemory(food,meal,dateKey=appState.currentDate,state=appState){
 const hash=(food.name||'').toLowerCase().trim();
 if (!hash)
 return;
-if (!appState.foodFrequency)
-appState.foodFrequency={};
-if (!Object.prototype.hasOwnProperty.call(appState.foodFrequency,hash) ||
-!appState.foodFrequency[hash] ||
-typeof appState.foodFrequency[hash]!=='object'){
-Object.defineProperty(appState.foodFrequency,hash,{
+if (!state.foodFrequency)
+state.foodFrequency={};
+if (!Object.prototype.hasOwnProperty.call(state.foodFrequency,hash) ||
+!state.foodFrequency[hash] ||
+typeof state.foodFrequency[hash]!=='object'){
+Object.defineProperty(state.foodFrequency,hash,{
 value:{food,count:0,meals:[]},
 writable:true,
 enumerable:true,
 configurable:true
 });
 }
-const entry=appState.foodFrequency[hash];
+const old=state.foodFrequency[hash];
+const entry=state===appState ? old :
+{...old,meals:Array.isArray(old.meals) ? [...old.meals] :[]};
+state.foodFrequency[hash]=entry;
 entry.food=food;
 entry.count++;
 entry.lastUsed=dateKey;
@@ -17616,7 +17726,7 @@ entry.meals=[];
 if (!entry.meals.includes(meal)){
 entry.meals.push(meal);
 }
-pruneFoodFrequency(appState);
+pruneFoodFrequency(state);
 }
 function getSuggestionsForMeal(meal){
 if (!appState.foodFrequency)
@@ -17649,8 +17759,9 @@ const footBar=domEl(`meal-foot-${meal}`);
 if (footBar){
 footBar.classList.toggle('hidden',count < 1);
 }
-syncMealRepeatChip(meal,count);
-if (count > 0)
+const planned=Boolean(mealPlan(appState.currentDate,meal));
+syncMealRepeatChip(meal,planned ? 1 :count);
+if (count > 0||planned)
 return;
 const last=lastMealBefore(meal);
 if (last){
@@ -18999,14 +19110,15 @@ return formatDateShort(date) + (date.slice(0,4)===today.slice(0,4) ? '' :`, ${da
 let pastMeals=[];
 let historyScope;
 let historyPortions=[];
-let historySourceIndex=-1;
+let activeReview;
+let searchReviewDraft;
 let historyLimit=12;
 function openMealHistory(scope){
 const today=localDateKey();
 pastMeals=[];
 historyScope=scope;
 historyPortions=[];
-historySourceIndex=-1;
+activeReview=undefined;
 for (const date of Object.keys(appState.dailyLogs).filter(isValidDateKey).sort().reverse()){
 if (date > today)
 continue;
@@ -19037,6 +19149,7 @@ setHistoryStage(false);
 filterMealHistory();
 }
 function setHistoryStage(review){
+domEl('modal-meal-history').classList.toggle('is-reviewing',review);
 domEl('history-title').textContent=review ? 'Review portions' :'Past meals';
 for (const id of ['history-results','history-filters'])
 domEl(id).classList.toggle('hidden',review);
@@ -19045,17 +19158,23 @@ domEl(id).classList.toggle('hidden',!review);
 domEl('history-scope').classList.toggle('hidden',review||!historyScope);
 }
 function backMealHistory(){
-if (historySourceIndex < 0)
+if (activeReview?.kind!=='history')
 return closeMealHistory();
-const index=historySourceIndex;
-historySourceIndex=-1;
+const index=activeReview.index;
+activeReview=undefined;
 historyPortions=[];
 setHistoryStage(false);
 byId(`past-meal-${index}`)?.focus?.({preventScroll:true});
 }
 function closeMealHistory(){
+if (activeReview?.kind==='search'&&searchReviewDraft){
+searchReviewDraft.date=domEl('history-date').value;
+searchReviewDraft.meal=domEl('history-meal').value;
+currentSearchMealSlot=searchReviewDraft.meal;
+setSegActive('search-meal-seg',currentSearchMealSlot);
+}
 hideOverlay('modal-meal-history');
-historySourceIndex=-1;
+activeReview=undefined;
 historyPortions=[];
 pastMeals=[];
 historyScope=undefined;
@@ -19102,12 +19221,41 @@ function reviewHistoryMeal(index){
 const item=pastMeals[index];
 if (!item)
 return;
-historySourceIndex=index;
+activeReview={kind:'history',index};
 historyPortions=item.foods.map(source=>({
 source,food:source,factor:1,selected:!historyScope?.foodKey||historyFoodKey(source)===historyScope.foodKey
 }));
+showPortionReview(domEl('history-date').value,domEl('history-meal').value,`${historyDateLabel(item.date)} · ${MEAL_LABELS[item.meal]}`);
+}
+function reviewSelectedFoods(){
+if (!selectedSearchFoods.length)
+return;
+const draft=searchReviewDraft ??={
+date:appState.currentDate,meal:currentSearchMealSlot,portions:new Map()
+};
+activeReview={kind:'search'};
+historyPortions=selectedSearchFoods.map(food=>{
+const previous=draft.portions.get(food);
+if (previous)
+return previous;
+const source=defaultPortionFood(food);
+const catalogKey=bowlCatalogKey(food);
+if (catalogKey)
+source.catalogKey=catalogKey;
+const part={source,food:source,factor:1,selected:true};
+draft.portions.set(food,part);
+return part;
+});
+showPortionReview(draft.date,draft.meal,'Selected foods');
+}
+function showPortionReview(date,meal,heading,note=''){
+const editing=activeReview?.kind==='plan';
+domEl('history-date').value=date;
+domEl('history-meal').value=meal;
 const body=domEl('history-review');
-body.innerHTML=`<h4>${historyDateLabel(item.date)} · ${MEAL_LABELS[item.meal]}</h4>` +
+const title=editing ? `${historyDateLabel(date)} · ${heading}` :heading;
+body.innerHTML=`<h4>${escapeHTML(title)}</h4>` +
+(note ? `<p class="plan-note">${escapeHTML(note)}</p>` :'') +
 historyPortions.map(({source,selected},i)=>{
 const name=escapeHTML(source.name);
 return `<div class="history-portion">
@@ -19120,10 +19268,18 @@ return `<div class="history-portion">
                 </div></div>`;
 }).join('');
 setHistoryStage(true);
+if (editing){
+domEl('history-destination').classList.add('hidden');
+domEl('history-title').textContent='Edit plan';
+body.innerHTML += '<button type="button" class="plan-remove" onclick="removeMealPlan()">Remove plan</button>';
+}
+if (activeReview?.kind!=='history')
+showOverlay('modal-meal-history',{focus:false});
 body.scrollTop=0;
 historyPortions.forEach((_,i)=>syncHistoryFood(i));
 updateHistoryTotals();
-byId('history-meal')?.focus?.({preventScroll:true});
+const focus=editing ? byId('history-review')?.querySelector('input') :byId('history-meal');
+focus?.focus?.({preventScroll:true});
 }
 function syncHistoryFood(index){
 const{food,factor,selected}=historyPortions[index];
@@ -19157,37 +19313,93 @@ function updateHistoryTotals(){
 const date=domEl('history-date').value;
 const parts=historyPortions.filter(p=>p.selected);
 const sum=(key)=>parts.reduce((n,p)=>n + Number(p.food[key]||0),0);
-const valid=isValidDateKey(date);
-const left=valid ? dayGoal(date) - dayTotals(date).calories - sum('calories') :0;
-domEl('history-totals').innerHTML=!valid ? 'Choose a valid date.' :!parts.length ? 'Select a food to add.' :
-`<div><b>${plotNumber(sum('calories'))} kcal</b>${plotNumber(Math.abs(left))} kcal ${left < 0 ? 'over goal' :'left'} after adding</div>
-        <small>${plotNumber(sum('protein'))} g protein · ${plotNumber(sum('carbs'))} g carbs · ${plotNumber(sum('fats'))} g fat</small>`;
-const btn=domEl('history-add');
-btn.disabled=!valid||!parts.length;
-btn.textContent=btn.disabled ? 'Add to diary' :
-`Add ${parts.length} item${parts.length===1 ? '' :'s'} · ${historyDateLabel(date)}`;
-}
-function addHistoryMeal(){
-const date=domEl('history-date').value;
 const meal=domEl('history-meal').value;
-if (!isValidDateKey(date)||!MEAL_KEYS.includes(meal)||historySourceIndex < 0)
-return;
-const entries=historyPortions.filter(p=>p.selected).map(({food})=>{
-const copy=prepareDiaryFood({...food});
-delete copy.recurringId;
-delete copy.loggedAt;
-return copy;
-});
-if (!entries.length)
-return;
-ensureDayLog(date).meals[meal].push(...entries);
-entries.forEach(entry=>updateFoodMemory(entry,meal,date));
+const valid=isValidDateKey(date)&&MEAL_KEYS.includes(meal);
+const editing=activeReview?.kind==='plan';
+const existing=valid&&mealPlan(date,meal);
+const left=valid ? dayGoal(date) - dayTotals(date).calories - sum('calories') :0;
+const planBtn=domEl('history-plan');
+const logBtn=domEl('history-add');
+planBtn.disabled=logBtn.disabled=!valid||!parts.length;
+planBtn.classList.toggle('hidden',valid&&date < localDateKey()&&!editing);
+logBtn.classList.toggle('hidden',editing&&date > localDateKey());
+planBtn.textContent=editing ? 'Save plan' :existing ? 'Replace plan' :'Plan for later';
+logBtn.textContent=!valid ? 'Add to diary' :editing||date===localDateKey()
+? `Log ${MEAL_LABELS[meal].toLowerCase()}` :`Log · ${historyDateLabel(date)}`;
+const replacement=left - (existing ? pendingEnergy(date,meal) :0);
+const projection=!valid ? '' :editing ? planProjection(date,sum('calories'),meal)
+:existing&&date>=localDateKey()
+? `<small>If replacing plan · ${plotNumber(Math.abs(replacement))} kcal ${replacement < 0 ? 'over' :'left'} after plans</small>`
+:planProjection(date,sum('calories'));
+const balance=editing ? '' :
+`${plotNumber(Math.abs(left))} kcal ${left < 0 ? 'over goal' :'left'} after adding`;
+domEl('history-totals').innerHTML=!valid ? 'Choose a valid date.' :!parts.length ? 'Select a food to add.' :
+`<div><b>${plotNumber(sum('calories'))} kcal</b>${balance}</div>
+        <small>${plotNumber(sum('protein'))} g protein · ${plotNumber(sum('carbs'))} g carbs · ${plotNumber(sum('fats'))} g fat</small>
+        ${projection}`;
+}
+function finishMealReview(){
+const fromSearch=activeReview?.kind==='search';
 closeMealHistory();
+if (fromSearch)
+closeFoodSearchModal();
 if (isOverlayOpen('modal-log'))
 closeLogSheet();
-saveStateToLocalStorage();
+}
+function reviewedMeal(){
+const date=domEl('history-date').value;
+const meal=domEl('history-meal').value;
+const foods=historyPortions.filter(p=>p.selected).map(p=>p.food);
+if (!activeReview||!isValidDateKey(date)||!MEAL_KEYS.includes(meal)||!foods.length)
+return;
+if (activeReview.kind==='plan'&&(activeReview.date!==date||activeReview.meal!==meal))
+return;
+return{date,meal,foods,review:activeReview};
+}
+function saveReviewedPlan(){
+const selection=reviewedMeal();
+if (!selection)
+return;
+const{date,meal,foods,review}=selection;
+if (date < localDateKey()&&review.kind!=='plan')
+return;
+const previous=review.kind==='plan' ? review.plan :mealPlan(date,meal);
+const save=()=>{
+if (activeReview!==review||!persistMealPlan(date,meal,foods,previous))
+return;
+finishMealReview();
 renderAll();
-showToast(`Added to ${MEAL_LABELS[meal].toLowerCase()} · ${historyDateLabel(date)}`,false,mealAdditionUndo(entries.map(e=>e.id),meal,date));
+showToast(`${MEAL_LABELS[meal]} planned · ${historyDateLabel(date)}`);
+};
+if (previous&&review.kind!=='plan'){
+openConfirmDialog({
+title:`Replace planned ${MEAL_LABELS[meal].toLowerCase()}?`,
+message:`${historyDateLabel(date)} · ${previous.foods.map(f=>f.name).join(', ')} (${plotNumber(mealEnergy(previous.foods))} kcal). Your logged foods will stay the same.`,
+confirmLabel:'Replace plan',onConfirm:save
+});
+}
+else
+save();
+}
+function addHistoryMeal(){
+const selection=reviewedMeal();
+if (!selection)
+return;
+const{date,meal,foods,review}=selection;
+const plan=review.kind==='plan' ? review.plan :undefined;
+const add=()=>{
+if (activeReview===review)
+commitReviewedFoods(date,meal,foods,plan);
+};
+if (plan&&matchingPlanFoods(date,meal,foods).some(Boolean)){
+openConfirmDialog({
+title:'Log matching foods again?',
+message:'This meal already contains some of the selected foods. Go back to uncheck them or add another serving.',
+confirmLabel:'Log again',onConfirm:add
+});
+}
+else
+add();
 }
 const FOOD_REPORT_METRICS={
 calories:'Calories',protein:'Protein',carbs:'Total carbs',fats:'Fat',fiber:'Fiber',sugar:'Sugar'
@@ -19307,6 +19519,429 @@ return `<button class="food-source" type="button" onclick="openReportMeals(${i})
 const more=sorted.length > limit
 ? `<button type="button" class="history-link" onclick="renderFoodBreakdown(${limit + 10})">Show more foods</button>` :'';
 body.innerHTML=rows ? rows + more :`<p class="history-empty">No ${FOOD_REPORT_METRICS[metric].toLowerCase()} recorded in this period.</p>`;
+}
+function isValidPlanFood(food){
+if (!food||typeof food.name!=='string'||!food.name.trim() ||
+typeof food.servingUnit!=='string'||!food.servingUnit.trim())
+return false;
+const amount=(n)=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+const nutrients=(f)=>amount(f.servingSize)&&f.servingSize > 0 &&
+[f.calories,f.protein,f.carbs,f.fats].every(amount) &&
+[f.fiber,f.netCarbs,f.sugar,f.addedSugar,f.saturatedFat].every(n=>n==null||amount(n)) &&
+(f.micros==null||(typeof f.micros==='object'&&!Array.isArray(f.micros) &&
+Object.values(f.micros).every(amount)));
+return nutrients(food)&&(!food.portionBase||nutrients(food.portionBase));
+}
+function planFoodSnapshot(food){
+const copy=JSON.parse(JSON.stringify(food));
+delete copy.id;
+delete copy.timestamp;
+delete copy.loggedAt;
+delete copy.recurringId;
+return copy;
+}
+function mealPlan(date,meal){
+return appState.mealPlans?.[date]?.[meal];
+}
+function changedPlans(date,meal,next){
+const plans={...appState.mealPlans};
+const slots={...plans[date]};
+if (next)
+slots[meal]=next;
+else
+delete slots[meal];
+if (Object.keys(slots).length)
+plans[date]=slots;
+else
+delete plans[date];
+return plans;
+}
+function planIsCurrent(date,meal,expected){
+const current=mealPlan(date,meal);
+if (current?.id===expected?.id&&current?.revision===expected?.revision)
+return true;
+showToast('This plan changed. Reopen it to see the latest portions.',true);
+return false;
+}
+function mealEnergy(foods){
+return foods.reduce((total,food)=>total + Number(food.calories||0),0);
+}
+function pendingEnergy(date,except){
+return MEAL_KEYS.reduce((sum,m)=>sum + (m===except ? 0 :mealEnergy(mealPlan(date,m)?.foods||[])),0);
+}
+function planProjection(date,extra=0,replacing){
+const slots=MEAL_KEYS.filter(m=>m===replacing||mealPlan(date,m));
+if (!slots.length)
+return '';
+const pending=pendingEnergy(date,replacing);
+const left=Math.round(dayGoal(date) - dayTotals(date).calories - pending - extra);
+const label=slots.length > 1 ? 'all plans' :MEAL_LABELS[slots[0]].toLowerCase();
+return `<span class="plan-projection"><span>After ${label}</span><b>${plotNumber(Math.abs(left))} kcal ${left < 0 ? 'over' :'left'}</b></span>`;
+}
+function renderPlannedMeal(meal){
+const el=byId(`planned-${meal}`);
+if (!el)
+return;
+const date=appState.currentDate;
+const plan=mealPlan(date,meal);
+el.classList.toggle('hidden',!plan);
+if (!plan){
+el.innerHTML='';
+return;
+}
+const names=plan.foods.map(f=>f.name).join(', ');
+const protein=plan.foods.reduce((sum,f)=>sum + f.protein,0);
+const label=MEAL_LABELS[meal].toLowerCase();
+el.innerHTML=`<div class="planned-info">${foodIconHtml(plan.foods[0],'sm')}
+        <div><strong>${escapeHTML(names)}</strong>
+        <small><b>Planned</b> · ${plotNumber(mealEnergy(plan.foods))} kcal · ${plotNumber(protein)} g protein</small></div></div>
+        ${planProjection(date)}
+        <div class="planned-actions">
+            <button type="button" class="history-link" onclick="editMealPlan('${meal}')" aria-label="Edit ${label} plan">Edit plan</button>
+            ${date<=localDateKey() ? `<button type="button" class="btn btn-primary" onclick="logMealPlan('${meal}')">Log ${label}</button>` :''}
+        </div>`;
+}
+function persistMealPlan(date,meal,foods,previous){
+if (!isValidDateKey(date)||!MEAL_KEYS.includes(meal)||!foods.length ||
+(!previous&&date < localDateKey())||!planIsCurrent(date,meal,previous))
+return false;
+if (!foods.every(isValidPlanFood)){
+showToast('Check the serving sizes and nutrients before saving.',true);
+return false;
+}
+const plan={
+id:previous?.id||createDiaryEntryId(),
+revision:(previous?.revision||0) + 1,
+foods:foods.map(planFoodSnapshot)
+};
+return commitMealChanges({mealPlans:changedPlans(date,meal,plan)});
+}
+function removeMealPlan(){
+const review=activeReview;
+if (review?.kind!=='plan')
+return;
+const{date,meal,plan}=review;
+if (!planIsCurrent(date,meal,plan)||!commitMealChanges({mealPlans:changedPlans(date,meal)}))
+return;
+closeMealHistory();
+renderAll();
+showToast('Plan removed.',false,{
+label:'Undo',
+onClick:()=>{
+if (!planIsCurrent(date,meal))
+return;
+if (commitMealChanges({mealPlans:changedPlans(date,meal,plan)}))
+renderAll();
+}
+});
+}
+function matchingPlanFoods(date,meal,foods){
+const logged=(getDayLog(date).meals[meal]||[]).map(historyFoodKey);
+return foods.map(f=>{
+const i=logged.indexOf(historyFoodKey(f));
+if (i < 0)
+return false;
+logged.splice(i,1);
+return true;
+});
+}
+function editMealPlan(meal,checkMatches=false){
+const date=appState.currentDate;
+const plan=mealPlan(date,meal);
+if (!plan)
+return;
+const matches=matchingPlanFoods(date,meal,plan.foods);
+const hasMatches=matches.some(Boolean);
+activeReview={kind:'plan',date,meal,plan};
+historyPortions=plan.foods.map((source,i)=>({
+source,food:source,factor:1,selected:!(checkMatches&&matches[i])
+}));
+const note=hasMatches ? (checkMatches
+? 'Matching foods are already logged. We unchecked them to avoid duplicates. Check them to log again, or remove the plan if you’re done.'
+:'Some foods are already logged. Check the portions before logging again.') :'';
+showPortionReview(date,meal,'Planned ' + MEAL_LABELS[meal].toLowerCase(),note);
+}
+function logMealPlan(meal){
+const date=appState.currentDate;
+const plan=mealPlan(date,meal);
+if (!plan||date > localDateKey())
+return;
+if (matchingPlanFoods(date,meal,plan.foods).some(Boolean)){
+editMealPlan(meal,true);
+return;
+}
+commitReviewedFoods(date,meal,plan.foods,plan);
+}
+function withMealEntries(date,meal,entries){
+const log=getDayLog(date);
+return{...appState.dailyLogs,[date]:{...log,meals:{...log.meals,[meal]:entries}}};
+}
+function commitReviewedFoods(date,meal,foods,plan){
+if (!isValidDateKey(date)||!MEAL_KEYS.includes(meal)||!foods.length ||
+(plan&&(date > localDateKey()||!planIsCurrent(date,meal,plan))))
+return;
+const entries=foods.map(food=>prepareDiaryFood(planFoodSnapshot(food)));
+const dailyLogs=withMealEntries(date,meal,[...(getDayLog(date).meals[meal]||[]),...entries]);
+const previousFrequency=appState.foodFrequency;
+const state={...appState,foodFrequency:{...previousFrequency}};
+for (const entry of entries)
+updateFoodMemory(entry,meal,date,state);
+if (!commitMealChanges({
+dailyLogs,foodFrequency:state.foodFrequency,
+...(plan ?{mealPlans:changedPlans(date,meal)} :{})
+}))
+return;
+if (activeReview)
+finishMealReview();
+renderAll();
+showToast(`Added to ${MEAL_LABELS[meal].toLowerCase()} · ${historyDateLabel(date)}`,false,mealAdditionUndo(entries.map(e=>e.id),meal,date,plan,previousFrequency));
+}
+function bowlCatalogKey(food){
+if (!/^g(rams?)?$/i.test(food.servingUnit||''))
+return;
+if (typeof food.catalogKey==='string'&&food.catalogKey.startsWith('bowl:'))
+return food.catalogKey;
+const identity=[food.name,food.brand||'',food.store||'',food.source||''];
+const id=String(food.id||'');
+if (food.barcode)
+return 'bowl:' + JSON.stringify(['barcode',food.barcode,...identity]);
+if (id&&!/^entry_|^\d{12,}_/.test(id))
+return 'bowl:' + JSON.stringify(['catalog',id,...identity]);
+const basis=food.portionBase||food;
+const same=localFoodDatabase.find(item=>item.name===food.name&&item.servingUnit===food.servingUnit &&
+(item.brand||'')===(food.brand||'')&&(item.store||'')===(food.store||'') &&
+(item.source||'')===(food.source||'') &&
+item.servingSize===basis.servingSize&&item.calories===basis.calories &&
+item.protein===basis.protein&&item.carbs===basis.carbs&&item.fats===basis.fats);
+if (!same)
+return;
+return 'bowl:' + JSON.stringify(['staple',...identity,same.servingSize,same.calories,same.protein,same.carbs,same.fats]);
+}
+function validBowlWeight(grams){
+return typeof grams==='number'&&Number.isFinite(grams)&&grams>=0.01&&grams<=2000;
+}
+function reviewPortionOptions(food){
+const options=buildPortionOptions(food);
+const key=bowlCatalogKey(food);
+const grams=key ? appState.myBowls?.[key] :undefined;
+if (validBowlWeight(grams)){
+options.splice(1,0,{
+id:'my-bowl',label:`My bowl · ${formatAmount(grams)} g`,size:grams,defaultAmount:1,step:0.5
+});
+}
+return options;
+}
+function renderReviewUnits(){
+if (!reviewState)
+return;
+const select=domEl('review-unit');
+select.innerHTML=reviewState.options.map(o=>`<option value="${escapeHTML(o.id)}">${escapeHTML(o.label)}</option>`).join('');
+select.value=reviewState.optionId;
+const key=bowlCatalogKey(reviewState.food);
+domEl('personal-portion').classList.toggle('hidden',!key);
+if (key){
+const weight=appState.myBowls?.[key];
+domEl('bowl-link').textContent=weight ? `Edit my bowl · ${formatAmount(weight)} g` :'Save as my bowl';
+domEl('bowl-forget').classList.toggle('hidden',!weight);
+}
+closeBowlEditor();
+}
+function closeBowlEditor(){
+domEl('bowl-editor').classList.add('hidden');
+domEl('bowl-open').classList.remove('hidden');
+domEl('bowl-open').setAttribute('aria-expanded','false');
+}
+function openBowlEditor(){
+if (!reviewState)
+return;
+const key=bowlCatalogKey(reviewState.food);
+if (!key)
+return;
+const input=domEl('bowl-grams');
+input.value=appState.myBowls?.[key] ||
+formatAmount(Number(domEl('review-amount').value) * currentReviewOption().size);
+domEl('bowl-editor').classList.remove('hidden');
+domEl('bowl-open').classList.add('hidden');
+domEl('bowl-open').setAttribute('aria-expanded','true');
+previewBowlWeight();
+input.focus?.();
+input.select?.();
+}
+function previewBowlWeight(){
+if (!reviewState)
+return;
+const grams=Number(domEl('bowl-grams').value);
+let sample;
+if (validBowlWeight(grams)){
+try{
+sample=scaleFoodPortion(reviewState.food,grams);
+}
+catch{}
+}
+domEl('bowl-impact').textContent=sample
+? `1 bowl · ${plotNumber(sample.calories)} kcal. Only for this food.`
+:'Enter a weight between 0.01 and 2,000 g.';
+domEl('bowl-save').disabled=!sample;
+}
+function saveBowlWeight(){
+if (!reviewState)
+return;
+const key=bowlCatalogKey(reviewState.food);
+const grams=Number(domEl('bowl-grams').value);
+previewBowlWeight();
+if (!key||!validBowlWeight(grams)||domEl('bowl-save').disabled)
+return;
+if (!commitMealChanges({myBowls:{...appState.myBowls,[key]:grams}}))
+return;
+reviewState.options=reviewPortionOptions(reviewState.food);
+reviewState.optionId='my-bowl';
+domEl('review-amount').value=1;
+renderReviewUnits();
+renderFoodReview();
+domEl('review-unit').focus?.({preventScroll:true});
+showToast('My bowl saved for this food.');
+}
+function forgetBowl(){
+if (!reviewState)
+return;
+const key=bowlCatalogKey(reviewState.food);
+if (!key)
+return;
+const myBowls={...appState.myBowls};
+delete myBowls[key];
+if (!commitMealChanges({myBowls}))
+return;
+const current=currentReviewOption();
+reviewState.options=reviewPortionOptions(reviewState.food);
+if (current.id==='my-bowl'){
+const next=reviewState.options.find(o=>o.id==='unit')||reviewState.options[0];
+reviewState.optionId=next.id;
+const amount=domEl('review-amount');
+amount.value=formatAmount(Number(amount.value) * current.size / next.size);
+}
+renderReviewUnits();
+renderFoodReview();
+domEl('review-unit').focus?.({preventScroll:true});
+showToast('My bowl removed.');
+}
+let groceryPlanChoices=[];
+function closePlanGroceries(){
+groceryPlanChoices=[];
+byId('grocery-gen-plans')?.setAttribute('aria-expanded','false');
+byId('grocery-upcoming')?.classList.add('hidden');
+}
+function togglePlanGroceries(){
+const panel=domEl('grocery-upcoming');
+if (!panel.classList.contains('hidden'))
+return closePlanGroceries();
+groceryPlanChoices=[];
+const today=new Date();
+for (let i=0;i < 7;i++){
+const date=localDateKey(localDayOffset(i,today));
+for (const meal of MEAL_KEYS){
+const plan=mealPlan(date,meal);
+if (plan)
+groceryPlanChoices.push({date,meal,plan,selected:true});
+}
+}
+panel.classList.remove('hidden');
+domEl('grocery-gen-plans').setAttribute('aria-expanded','true');
+domEl('grocery-pick').innerHTML=groceryPlanChoices.map(({date,meal,plan},i)=>`<label><input type="checkbox" checked onchange="chooseGroceryPlan(${i},this.checked)">
+            <span><b>${historyDateLabel(date)} · ${MEAL_LABELS[meal]}</b>
+            <small>${escapeHTML(plan.foods.map(f=>f.name).join(', '))}</small></span></label>`).join('')||'<p>No meals planned for the next seven days. Choose Plan for later in Past meals or when reviewing selected foods.</p>';
+previewPlanGroceries();
+}
+function chooseGroceryPlan(index,selected){
+if (!groceryPlanChoices[index])
+return;
+groceryPlanChoices[index].selected=selected;
+previewPlanGroceries();
+}
+function groceryAmount(food){
+const unit=food.servingUnit.trim().toLowerCase();
+const size=food.servingSize;
+switch (unit){
+case 'g':
+case 'gram':
+case 'grams':return [size,'g'];
+case 'kg':
+case 'kilogram':
+case 'kilograms':return [size * 1000,'g'];
+case 'ml':
+case 'milliliter':
+case 'milliliters':return [size,'ml'];
+case 'l':
+case 'liter':
+case 'liters':return [size * 1000,'ml'];
+default:return [size,unit];
+}
+}
+function planGroceryItems(choices){
+const buckets=new Map();
+for (const{plan,selected} of choices){
+if (!selected)
+continue;
+for (const food of plan.foods){
+const [quantity,unit]=groceryAmount(food);
+const key=JSON.stringify([historyFoodKey(food),unit,food.barcode||'']);
+const bucket=buckets.get(key)||{food,quantity:0,unit};
+bucket.quantity += quantity;
+buckets.set(key,bucket);
+}
+}
+const previous=new Map((appState.groceryList||[]).filter(item=>!item.custom&&item.ingredientKey)
+.map(item=>[item.ingredientKey,item]));
+const items=[];
+for (const [key,{food,quantity,unit}] of buckets){
+const last=previous.get(key);
+const plannedQuantity=Math.round(quantity * 10000) / 10000;
+const checked=Boolean(last?.checked&&(last.plannedQuantity||0)>=plannedQuantity);
+const amountText=unit==='g'&&plannedQuantity>=1000 ? `${formatAmount(plannedQuantity / 1000)} kg`
+:unit==='ml'&&plannedQuantity>=1000 ? `${formatAmount(plannedQuantity / 1000)} L`
+:`${formatAmount(plannedQuantity)} ${unit}`;
+items.push({
+id:last?.id||`plan_${fnv1aBase36(key)}_${items.length}`,
+name:[food.name,food.brand].filter(Boolean).join(' · '),
+category:categorizeGroceryFood(food),ingredientKey:key,amountText,plannedQuantity,checked
+});
+}
+return items.sort((a,b)=>GROCERY_CATEGORY_ORDER.indexOf(a.category) - GROCERY_CATEGORY_ORDER.indexOf(b.category)
+|| a.name.localeCompare(b.name));
+}
+function previewPlanGroceries(){
+const items=planGroceryItems(groceryPlanChoices);
+const count=groceryPlanChoices.filter(choice=>choice.selected).length;
+const box=domEl('grocery-preview');
+const make=domEl('grocery-make');
+make.disabled=!items.length;
+make.classList.toggle('hidden',!groceryPlanChoices.length);
+make.textContent=(appState.groceryList||[]).some(g=>!g.custom) ? 'Update shopping list' :'Make shopping list';
+if (!count){
+box.textContent=groceryPlanChoices.length ? 'Select at least one meal.' :'';
+return;
+}
+box.innerHTML=`<h4>${count} meal${count===1 ? '' :'s'} · ${items.length} item${items.length===1 ? '' :'s'}</h4>` +
+items.map(g=>`<div><span>${g.checked ? svgIcon('check') :''}${escapeHTML(g.name)}</span><b>${escapeHTML(g.amountText)}</b></div>`).join('') +
+'<small>Replaces generated items. Keeps items added by hand.</small>';
+}
+function applyPlanGroceries(){
+for (const choice of groceryPlanChoices){
+if (choice.selected&&(!planIsCurrent(choice.date,choice.meal,choice.plan)||choice.date < localDateKey())){
+closePlanGroceries();
+togglePlanGroceries();
+return;
+}
+}
+const items=planGroceryItems(groceryPlanChoices);
+if (!items.length)
+return;
+const custom=(appState.groceryList||[]).filter(g=>g.custom);
+if (!commitMealChanges({groceryList:[...items,...custom]}))
+return;
+closePlanGroceries();
+renderGroceryListModal();
+domEl('grocery-gen-plans').focus?.({preventScroll:true});
+showToast(`Shopping list updated · ${items.length} from plans`);
 }
 const ARCHIVE_FLAG_PLAIN_DESC=1 << 0;
 const ARCHIVE_FLAG_NOISY_COMPOUND=1 << 1;
@@ -21762,6 +22397,7 @@ aiBox.innerHTML='';
 domEl('smart-search-debug')?.classList?.add('hidden');
 domEl('often-logged-panel')?.classList?.remove('hidden');
 selectedSearchFoods=[];
+searchReviewDraft=undefined;
 searchSessionAddedCount=0;
 searchSessionAddedKcal=0;
 lastSearchQueryText='';
@@ -21885,6 +22521,8 @@ onFoodSearchInput(searchInput);
 }
 function setSearchMeal(meal){
 currentSearchMealSlot=MEAL_KEYS.includes(meal) ? meal :guessMealForNow();
+if (searchReviewDraft)
+searchReviewDraft.meal=currentSearchMealSlot;
 setSegActive('search-meal-seg',currentSearchMealSlot);
 renderOftenLoggedSection(currentSearchMealSlot,{syncCuisineResults:false});
 }
@@ -21893,6 +22531,7 @@ cancelFoodSearchArchivePreload();
 hideOverlay('modal-food-search');
 searchRequestId++;
 selectedSearchFoods=[];
+searchReviewDraft=undefined;
 searchSessionAddedCount=0;
 searchSessionAddedKcal=0;
 activeSearchMacroHint=null;
@@ -23165,6 +23804,7 @@ box.innerHTML=`<p class="list-label mt-4 mb-2">AI suggestions</p><p class="small
 function toggleMultiAddMode(checked){
 appState.multiAddEnabled=Boolean(checked);
 selectedSearchFoods=[];
+searchReviewDraft=undefined;
 updateMultiAddBar();
 if (lastRenderedFoods.length||lastRenderedMatchedMeals.length){
 renderSearchResults(lastRenderedFoods,{
@@ -23205,7 +23845,7 @@ updateMultiAddBar();
 }
 function updateMultiAddBar(){
 domEl('search-help').innerText=appState.multiAddEnabled
-? 'Select foods, then tap Log selected to add them together.'
+? 'Select foods, then review their portions together.'
 :'Tap a food to edit its portion, or + to add it now.';
 const bar=domEl('multi-add-floating-bar');
 if (bar)
@@ -23213,24 +23853,17 @@ bar.classList.toggle('hidden',selectedSearchFoods.length===0);
 const badge=domEl('multi-add-count-badge');
 if (badge)
 badge.innerText=selectedSearchFoods.length;
+const reviewBtn=byId('multi-review');
+if (reviewBtn)
+reviewBtn.textContent=`Review ${selectedSearchFoods.length} food${selectedSearchFoods.length===1 ? '' :'s'}`;
 updateSearchQuickDoneBar();
-}
-function executeMultiAddLog(){
-if (selectedSearchFoods.length===0)
-return;
-const count=selectedSearchFoods.length;
-selectedSearchFoods.forEach((food)=>{
-logFood(defaultPortionFood(food),currentSearchMealSlot,{silent:true});
-});
-showToast(`Added ${count} items to ${MEAL_LABELS[currentSearchMealSlot].toLowerCase()}.`);
-selectedSearchFoods=[];
-closeFoodSearchModal();
 }
 let reviewState=null;
 const REVIEW_COUNTABLE_SCALE_MULTIPLIERS=[0.5,1,1.5,2,3,4];
 function isCountableReviewOption(option){
 const id=String(option.id||'').toLowerCase();
-if (id==='katori' ||
+if (id==='my-bowl' ||
+id==='katori' ||
 id==='bowl' ||
 id==='glass' ||
 id==='cup' ||
@@ -23280,7 +23913,7 @@ input.value=formatAmount(option.defaultAmount * multiplier);
 renderFoodReview();
 }
 function openFoodReview(food,{meal=currentSearchMealSlot,note='',noteKind='',onConfirm=null,confirmLabel='',closeSearchOnAdd=false}={}){
-const options=buildPortionOptions(food);
+const options=reviewPortionOptions(food);
 const resolvedMeal=MEAL_KEYS.includes(meal) ? meal :guessMealForNow();
 reviewState={
 food,
@@ -23328,13 +23961,7 @@ img.onload=null;
 img.removeAttribute('src');
 }
 }
-const select=domEl('review-unit');
-if (select){
-select.innerHTML=options
-.map((o)=>`<option value="${escapeHTML(o.id)}">${escapeHTML(o.label)}</option>`)
-.join('');
-select.value=options[0].id;
-}
+renderReviewUnits();
 const amtInput=domEl('review-amount');
 if (amtInput)
 amtInput.value=formatAmount(options[0].defaultAmount);
@@ -23379,7 +24006,11 @@ if (!reviewState)
 throw new Error('No food selected for review.');
 const option=currentReviewOption();
 const amount=Number(domEl('review-amount')?.value);
-return scaleFoodPortion(reviewState.food,amount * option.size);
+const portion=scaleFoodPortion(reviewState.food,amount * option.size);
+const key=bowlCatalogKey(reviewState.food);
+if (key)
+portion.catalogKey=key;
+return portion;
 }
 function renderReviewDayImpact(portion){
 const box=domEl('review-day-impact');
@@ -23426,6 +24057,7 @@ box.innerHTML=`
             <span class="rdi-vals num"><b>${afterKcal.toLocaleString('en-US')}</b> / ${Math.round(goalKcal).toLocaleString('en-US')} kcal</span>
             ${proNote}
         </div>
+        ${planProjection(d,addKcal)}
         <div class="rdi-bar" aria-hidden="true">
             <div class="rdi-bar-cur" style="width:${curPct.toFixed(1)}%"></div>
             <div class="rdi-bar-add" style="left:${curPct.toFixed(1)}%;width:${addPct.toFixed(1)}%"></div>
@@ -23464,7 +24096,7 @@ if (satEl)
 satEl.innerText=formatAmount(Number(portion.saturatedFat)||0);
 if (hint){
 hint.innerText =
-option.id==='serving'
+option.id==='serving'||option.id==='my-bowl'
 ? `Total: ${formatAmount(portion.servingSize)} ${reviewState.food.servingUnit}`
 :'';
 }
@@ -23504,7 +24136,7 @@ const previous=currentReviewOption();
 const amount=Number(amtInput.value)||0;
 reviewState.optionId=String(select.value);
 const next=currentReviewOption();
-const converted=amount > 0 ? (amount * previous.size) / next.size :next.defaultAmount;
+const converted=next.id==='my-bowl' ? 1 :amount > 0 ? (amount * previous.size) / next.size :next.defaultAmount;
 amtInput.value=formatAmount(converted);
 renderFoodReview();
 }
@@ -35922,6 +36554,7 @@ templates:'day templates'
 showToast(`No foods found in ${labelMap[source]||source} yet.`,true);
 return appState.groceryList||[];
 }
+closePlanGroceries();
 const generated=aggregateFoodsToGroceries(foods);
 const customKept=(appState.groceryList||[]).filter((g)=>Boolean(g.custom&&!g.checked));
 appState.groceryList=[...generated,...customKept];
@@ -35931,12 +36564,14 @@ showToast(`Generated ${generated.length} grocery item${generated.length===1 ? ''
 return appState.groceryList;
 }
 function openGroceryListModal(){
+closePlanGroceries();
 if (!Array.isArray(appState.groceryList))
 appState.groceryList=[];
 renderGroceryListModal();
 showOverlay('modal-grocery-list');
 }
 function closeGroceryListModal(){
+closePlanGroceries();
 hideOverlay('modal-grocery-list');
 }
 function toggleGroceryItem(id){
@@ -36033,7 +36668,7 @@ summaryEl.innerText=list.length
 :'Generate a categorized shopping list from your meals, recipes, or day templates.';
 }
 if (!list.length){
-listEl.innerHTML=`<div class="planner-empty small muted">Tap <b>Today</b>, <b>Last 7 days</b>, <b>Saved recipes</b>, or <b>Templates</b> above to build a supermarket checklist automatically.</div>`;
+listEl.innerHTML=`<div class="planner-empty small muted">Tap <b>Upcoming plans</b>, <b>Today</b>, <b>Last 7 days</b>, <b>Saved recipes</b>, or <b>Templates</b> above to build a supermarket checklist automatically.</div>`;
 return;
 }
 listEl.innerHTML='';

@@ -36,7 +36,17 @@ function historyDateLabel(date: string): string {
 let pastMeals: PastMeal[] = [];
 let historyScope: HistoryScope | undefined;
 let historyPortions: HistoryPortion[] = [];
-let historySourceIndex = -1;
+type MealReview =
+    | { kind: 'history'; index: number }
+    | { kind: 'search' }
+    | { kind: 'plan'; date: string; meal: MealSlot; plan: MealPlan };
+
+let activeReview: MealReview | undefined;
+let searchReviewDraft: {
+    date: string;
+    meal: MealSlot;
+    portions: Map<FoodItem, HistoryPortion>;
+} | undefined;
 let historyLimit = 12;
 
 function openMealHistory(scope?: HistoryScope): void {
@@ -44,7 +54,7 @@ function openMealHistory(scope?: HistoryScope): void {
     pastMeals = [];
     historyScope = scope;
     historyPortions = [];
-    historySourceIndex = -1;
+    activeReview = undefined;
     for (const date of Object.keys(appState.dailyLogs).filter(isValidDateKey).sort().reverse()) {
         if (date > today) continue;
         const meals = getDayLog(date).meals;
@@ -75,6 +85,7 @@ function clearHistoryScope(): void {
 }
 
 function setHistoryStage(review: boolean): void {
+    domEl('modal-meal-history').classList.toggle('is-reviewing', review);
     domEl('history-title').textContent = review ? 'Review portions' : 'Past meals';
     for (const id of ['history-results', 'history-filters']) domEl(id).classList.toggle('hidden', review);
     for (const id of ['history-destination', 'history-review', 'history-footer']) domEl(id).classList.toggle('hidden', !review);
@@ -82,17 +93,23 @@ function setHistoryStage(review: boolean): void {
 }
 
 function backMealHistory(): void {
-    if (historySourceIndex < 0) return closeMealHistory();
-    const index = historySourceIndex;
-    historySourceIndex = -1;
+    if (activeReview?.kind !== 'history') return closeMealHistory();
+    const index = activeReview.index;
+    activeReview = undefined;
     historyPortions = [];
     setHistoryStage(false);
     byId(`past-meal-${index}`)?.focus?.({ preventScroll: true });
 }
 
 function closeMealHistory(): void {
+    if (activeReview?.kind === 'search' && searchReviewDraft) {
+        searchReviewDraft.date = domEl('history-date').value;
+        searchReviewDraft.meal = domEl('history-meal').value;
+        currentSearchMealSlot = searchReviewDraft.meal;
+        setSegActive('search-meal-seg', currentSearchMealSlot);
+    }
     hideOverlay('modal-meal-history');
-    historySourceIndex = -1;
+    activeReview = undefined;
     historyPortions = [];
     pastMeals = [];
     historyScope = undefined;
@@ -135,12 +152,42 @@ function filterMealHistory(more = false): void {
 function reviewHistoryMeal(index: number): void {
     const item = pastMeals[index];
     if (!item) return;
-    historySourceIndex = index;
+    activeReview = { kind: 'history', index };
     historyPortions = item.foods.map(source => ({
         source, food: source, factor: 1, selected: !historyScope?.foodKey || historyFoodKey(source) === historyScope.foodKey
     }));
+    showPortionReview(domEl('history-date').value, domEl('history-meal').value,
+        `${historyDateLabel(item.date)} · ${MEAL_LABELS[item.meal]}`);
+}
+
+function reviewSelectedFoods(): void {
+    if (!selectedSearchFoods.length) return;
+    // Retain the actual search objects and edits across Back and new queries.
+    const draft = searchReviewDraft ??= {
+        date: appState.currentDate, meal: currentSearchMealSlot, portions: new Map<FoodItem, HistoryPortion>()
+    };
+    activeReview = { kind: 'search' };
+    historyPortions = selectedSearchFoods.map(food => {
+        const previous = draft.portions.get(food);
+        if (previous) return previous;
+        const source = defaultPortionFood(food);
+        const catalogKey = bowlCatalogKey(food);
+        if (catalogKey) source.catalogKey = catalogKey;
+        const part = { source, food: source, factor: 1, selected: true };
+        draft.portions.set(food, part);
+        return part;
+    });
+    showPortionReview(draft.date, draft.meal, 'Selected foods');
+}
+
+function showPortionReview(date: string, meal: MealSlot, heading: string, note = ''): void {
+    const editing = activeReview?.kind === 'plan';
+    domEl('history-date').value = date;
+    domEl('history-meal').value = meal;
     const body = domEl('history-review');
-    body.innerHTML = `<h4>${historyDateLabel(item.date)} · ${MEAL_LABELS[item.meal]}</h4>` +
+    const title = editing ? `${historyDateLabel(date)} · ${heading}` : heading;
+    body.innerHTML = `<h4>${escapeHTML(title)}</h4>` +
+        (note ? `<p class="plan-note">${escapeHTML(note)}</p>` : '') +
         historyPortions.map(({ source, selected }, i) => {
             const name = escapeHTML(source.name);
             return `<div class="history-portion">
@@ -153,10 +200,17 @@ function reviewHistoryMeal(index: number): void {
                 </div></div>`;
         }).join('');
     setHistoryStage(true);
+    if (editing) {
+        domEl('history-destination').classList.add('hidden');
+        domEl('history-title').textContent = 'Edit plan';
+        body.innerHTML += '<button type="button" class="plan-remove" onclick="removeMealPlan()">Remove plan</button>';
+    }
+    if (activeReview?.kind !== 'history') showOverlay('modal-meal-history', { focus: false });
     body.scrollTop = 0;
     historyPortions.forEach((_, i) => syncHistoryFood(i));
     updateHistoryTotals();
-    byId('history-meal')?.focus?.({ preventScroll: true });
+    const focus = editing ? byId('history-review')?.querySelector<HTMLInputElement>('input') : byId('history-meal');
+    focus?.focus?.({ preventScroll: true });
 }
 
 function syncHistoryFood(index: number): void {
@@ -193,36 +247,84 @@ function updateHistoryTotals(): void {
     const parts = historyPortions.filter(p => p.selected);
     const sum = (key: 'calories' | 'protein' | 'carbs' | 'fats') =>
         parts.reduce((n, p) => n + Number(p.food[key] || 0), 0);
-    const valid = isValidDateKey(date);
+    const meal: MealSlot = domEl('history-meal').value;
+    const valid = isValidDateKey(date) && MEAL_KEYS.includes(meal);
+    const editing = activeReview?.kind === 'plan';
+    const existing = valid && mealPlan(date, meal);
     const left = valid ? dayGoal(date) - dayTotals(date).calories - sum('calories') : 0;
+    const planBtn = domEl('history-plan');
+    const logBtn = domEl('history-add');
+    planBtn.disabled = logBtn.disabled = !valid || !parts.length;
+    planBtn.classList.toggle('hidden', valid && date < localDateKey() && !editing);
+    logBtn.classList.toggle('hidden', editing && date > localDateKey());
+    planBtn.textContent = editing ? 'Save plan' : existing ? 'Replace plan' : 'Plan for later';
+    logBtn.textContent = !valid ? 'Add to diary' : editing || date === localDateKey()
+        ? `Log ${MEAL_LABELS[meal].toLowerCase()}` : `Log · ${historyDateLabel(date)}`;
+    const replacement = left - (existing ? pendingEnergy(date, meal) : 0);
+    const projection = !valid ? '' : editing ? planProjection(date, sum('calories'), meal)
+        : existing && date >= localDateKey()
+        ? `<small>If replacing plan · ${plotNumber(Math.abs(replacement))} kcal ${replacement < 0 ? 'over' : 'left'} after plans</small>`
+        : planProjection(date, sum('calories'));
+    const balance = editing ? '' :
+        `${plotNumber(Math.abs(left))} kcal ${left < 0 ? 'over goal' : 'left'} after adding`;
     domEl('history-totals').innerHTML = !valid ? 'Choose a valid date.' : !parts.length ? 'Select a food to add.' :
-        `<div><b>${plotNumber(sum('calories'))} kcal</b>${plotNumber(Math.abs(left))} kcal ${left < 0 ? 'over goal' : 'left'} after adding</div>
-        <small>${plotNumber(sum('protein'))} g protein · ${plotNumber(sum('carbs'))} g carbs · ${plotNumber(sum('fats'))} g fat</small>`;
-    const btn = domEl('history-add');
-    btn.disabled = !valid || !parts.length;
-    btn.textContent = btn.disabled ? 'Add to diary' :
-        `Add ${parts.length} item${parts.length === 1 ? '' : 's'} · ${historyDateLabel(date)}`;
+        `<div><b>${plotNumber(sum('calories'))} kcal</b>${balance}</div>
+        <small>${plotNumber(sum('protein'))} g protein · ${plotNumber(sum('carbs'))} g carbs · ${plotNumber(sum('fats'))} g fat</small>
+        ${projection}`;
+}
+
+function finishMealReview(): void {
+    const fromSearch = activeReview?.kind === 'search';
+    closeMealHistory();
+    if (fromSearch) closeFoodSearchModal();
+    if (isOverlayOpen('modal-log')) closeLogSheet();
+}
+
+function reviewedMeal() {
+    const date: string = domEl('history-date').value;
+    const meal: MealSlot = domEl('history-meal').value;
+    const foods = historyPortions.filter(p => p.selected).map(p => p.food);
+    if (!activeReview || !isValidDateKey(date) || !MEAL_KEYS.includes(meal) || !foods.length) return;
+    if (activeReview.kind === 'plan' && (activeReview.date !== date || activeReview.meal !== meal)) return;
+    return { date, meal, foods, review: activeReview };
+}
+
+function saveReviewedPlan(): void {
+    const selection = reviewedMeal();
+    if (!selection) return;
+    const { date, meal, foods, review } = selection;
+    if (date < localDateKey() && review.kind !== 'plan') return;
+    const previous = review.kind === 'plan' ? review.plan : mealPlan(date, meal);
+    const save = (): void => {
+        if (activeReview !== review || !persistMealPlan(date, meal, foods, previous)) return;
+        finishMealReview();
+        renderAll();
+        showToast(`${MEAL_LABELS[meal]} planned · ${historyDateLabel(date)}`);
+    };
+    if (previous && review.kind !== 'plan') {
+        openConfirmDialog({
+            title: `Replace planned ${MEAL_LABELS[meal].toLowerCase()}?`,
+            message: `${historyDateLabel(date)} · ${previous.foods.map(f => f.name).join(', ')} (${plotNumber(mealEnergy(previous.foods))} kcal). Your logged foods will stay the same.`,
+            confirmLabel: 'Replace plan', onConfirm: save
+        });
+    } else save();
 }
 
 function addHistoryMeal(): void {
-    const date = domEl('history-date').value;
-    const meal: MealSlot = domEl('history-meal').value;
-    if (!isValidDateKey(date) || !MEAL_KEYS.includes(meal) || historySourceIndex < 0) return;
-    const entries = historyPortions.filter(p => p.selected).map(({ food }) => {
-        const copy = prepareDiaryFood({ ...food });
-        delete copy.recurringId;
-        delete copy.loggedAt;
-        return copy;
-    });
-    if (!entries.length) return;
-    ensureDayLog(date).meals[meal]!.push(...entries);
-    entries.forEach(entry => updateFoodMemory(entry, meal, date));
-    closeMealHistory();
-    if (isOverlayOpen('modal-log')) closeLogSheet();
-    saveStateToLocalStorage();
-    renderAll();
-    showToast(`Added to ${MEAL_LABELS[meal].toLowerCase()} · ${historyDateLabel(date)}`, false,
-        mealAdditionUndo(entries.map(e => e.id), meal, date));
+    const selection = reviewedMeal();
+    if (!selection) return;
+    const { date, meal, foods, review } = selection;
+    const plan = review.kind === 'plan' ? review.plan : undefined;
+    const add = (): void => {
+        if (activeReview === review) commitReviewedFoods(date, meal, foods, plan);
+    };
+    if (plan && matchingPlanFoods(date, meal, foods).some(Boolean)) {
+        openConfirmDialog({
+            title: 'Log matching foods again?',
+            message: 'This meal already contains some of the selected foods. Go back to uncheck them or add another serving.',
+            confirmLabel: 'Log again', onConfirm: add
+        });
+    } else add();
 }
 
 type FoodReportView = 'meals' | 'foods' | 'compare';
