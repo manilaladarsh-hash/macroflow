@@ -1099,7 +1099,12 @@ function waterTargetMl(): number {
 function dayWaterMl(dateKey: string = appState.currentDate): number {
     const raw: number = Number(getDayLog(dateKey).water) || 0;
     if (raw <= 0) return 0;
-    return raw < 25 ? Math.round(raw * 1000) : Math.round(raw);
+    return raw < 25 || getDayLog(dateKey).healthConnectWaterMl ? Math.round(raw * 1000) : Math.round(raw);
+}
+
+function localWaterMl(date: string): number {
+    const log = getDayLog(date);
+    return Math.max(0, dayWaterMl(date) - (log.healthConnectWaterMl || 0) - (log.legacyWaterMl || 0));
 }
 
 function addWater(deltaMl: number): void {
@@ -1107,9 +1112,15 @@ function addWater(deltaMl: number): void {
     if (!step) return;
     const dateKey: string = appState.currentDate;
     const log: DayLog = ensureDayLog(dateKey);
-    const prevLiters: number = Number(log.water) || 0;
     const prevMl: number = dayWaterMl(dateKey);
-    const nextMl: number = Math.max(0, Math.min(20000, prevMl + step));
+    const imported = log.healthConnectWaterMl || 0;
+    if (step < 0 && imported > 0 && prevMl <= imported) {
+        showToast('Edit imported water in the original app, then sync again.');
+        return;
+    }
+    const nextMl = step > 0 ? Math.max(prevMl, Math.min(20000, prevMl + step)) : Math.max(imported, prevMl + step);
+    const legacy = log.legacyWaterMl || 0;
+    if (legacy) log.legacyWaterMl = Math.min(legacy, nextMl - imported);
     if (nextMl === prevMl) return;
 
     log.water = Math.round((nextMl / 1000) * 1000) / 1000;
@@ -1122,12 +1133,14 @@ function addWater(deltaMl: number): void {
 
     const label: string =
         step > 0
-            ? `Added ${step} ml water (${nextMl.toLocaleString('en-US')} / ${waterTargetMl().toLocaleString('en-US')} ml)`
-            : `Removed ${Math.abs(step)} ml water (${nextMl.toLocaleString('en-US')} ml)`;
+            ? `Added ${nextMl - prevMl} ml water (${nextMl.toLocaleString('en-US')} / ${waterTargetMl().toLocaleString('en-US')} ml)`
+            : `Removed ${prevMl - nextMl} ml water (${nextMl.toLocaleString('en-US')} ml)`;
     showToast(label, false, {
         label: 'Undo',
         onClick: (): void => {
-            ensureDayLog(dateKey).water = prevLiters;
+            const current = ensureDayLog(dateKey);
+            if (legacy) current.legacyWaterMl = legacy;
+            current.water = Math.max(current.healthConnectWaterMl || 0, dayWaterMl(dateKey) + prevMl - nextMl) / 1000;
             saveStateToLocalStorage();
             renderWaterSection();
             renderDailyInsights(
@@ -1179,6 +1192,15 @@ function renderWaterSection(): void {
     const pctEl: any = domEl('water-pct');
     const barEl: any = domEl('water-bar');
 
+    const source = byId('water-source');
+    const { healthConnectWaterMl: imported, legacyWaterMl: legacy } = getDayLog();
+    if (source) {
+        source.classList.toggle('hidden', !imported && !legacy);
+        source.innerText = [
+            imported && `Includes ${imported.toLocaleString('en-US')} ml from Health Connect`,
+            legacy && `${legacy.toLocaleString('en-US')} ml from an older log stays on this device`
+        ].filter(Boolean).join(' · ');
+    }
     if (dispEl) dispEl.innerText = ml.toLocaleString('en-US');
     if (targetEl) targetEl.innerText = targetMl.toLocaleString('en-US');
     if (pctEl) {
@@ -3123,6 +3145,7 @@ function renderExerciseSection(): void {
                 `${Number(activity.caloriesOut).toLocaleString('en-US')} kcal burned${isLiveSync ? ' so far' : ' in total'}${activity.caloriesOutEstimated ? ' (incl. estimated resting)' : ''}`
             );
         }
+        if (activity?.basalKcal) parts.push(`Basal rate ${activity.basalKcal.toLocaleString('en-US')} kcal/day`);
         if (parts.length && activity) {
             parts.push(
                 activity.source === 'health-connect'

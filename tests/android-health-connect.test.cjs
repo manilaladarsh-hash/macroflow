@@ -182,6 +182,10 @@ test('Android Health Connect 2-way sync reads metrics, clamps <=30 days, and wri
             micros: { sodium: 540 }
         }];
     `);
+    run("addWater(250); setHealthHubTab('export');");
+    assert.equal(await run('writeTodayToAndroidHealthConnect()'), false);
+    assert.equal(calls.hcWritePayloads.length, 0);
+    run("hcChoice('WRITE_NUTRITION').checked = hcChoice('WRITE_HYDRATION').checked = true");
     const wrote = await run('writeTodayToAndroidHealthConnect()');
     assert.equal(wrote, true);
     assert.equal(calls.hcWritePayloads.length, 1);
@@ -189,7 +193,122 @@ test('Android Health Connect 2-way sync reads metrics, clamps <=30 days, and wri
     assert.equal(calls.hcWritePayloads[0].calories, 640);
     assert.equal(calls.hcWritePayloads[0].protein, 52);
     assert.equal(calls.hcWritePayloads[0].sodiumMg, 540);
-    assert.equal(calls.hcWritePayloads[0].waterMl, 2600);
+    assert.equal(calls.hcWritePayloads[0].waterMl, 250);
+    await run('syncAndroidHealthConnect()');
+    assert.equal(run('dayWaterMl()'), 2850);
+    assert.equal(run('localWaterMl(appState.currentDate)'), 250);
+});
+
+function permissionScenario() {
+    const harness = app('2026-10-05T15:00:00Z');
+    const response = { days: [{ date: '2026-10-05', steps: 7120 }] };
+    const calls = attachMockAndroidCapacitor(harness.context, { syncResponse: response });
+    const hc = harness.context.window.Capacitor.Plugins.HealthConnect;
+    const requests = [];
+    const grants = new Set();
+    const allowed = new Set();
+    hc.getStatus = async () => ({
+        available: true,
+        sdkStatus: 'AVAILABLE',
+        grantedPermissions: [...grants],
+        hasReadAccess: [...grants].some(p => p.includes('.READ_')),
+        hasWriteAccess: [...grants].some(p => p.includes('.WRITE_'))
+    });
+    hc.requestPermissions = async options => {
+        requests.push(JSON.parse(JSON.stringify(options)));
+        for (const p of options.permissions) if (allowed.has(p)) grants.add(p);
+        return hc.getStatus();
+    };
+    harness.run('appState.currentDate = "2026-10-05"');
+    return { ...harness, calls, requests, allowed, grants, response };
+}
+
+test('Health Connect does not prompt on sync and only requests selected read permissions', async () => {
+    const { run, calls, requests, allowed, grants } = permissionScenario();
+    assert.equal(await run('syncAndroidHealthConnect(7, true)'), null);
+    assert.equal(await run('syncAndroidHealthConnect(14, false)'), null);
+    assert.equal(await run('connectAndroidHealthConnect()'), false);
+    assert.deepEqual(requests, []);
+    run("hcChoice('READ_STEPS').checked = true");
+    assert.equal(await run('connectAndroidHealthConnect()'), false);
+    assert.equal(calls.hcSyncArgs.length, 0);
+    const steps = 'android.permission.health.READ_STEPS';
+    assert.deepEqual(requests, [{ action: 'read', permissions: [steps] }]);
+    allowed.add(steps);
+    run("hcChoice('READ_STEPS').checked = true");
+    assert.equal(await run('connectAndroidHealthConnect()'), true);
+    assert.equal(calls.hcSyncArgs[0].days, 14);
+    assert.equal(run('appState.activity[appState.currentDate].steps'), 7120);
+    assert.equal(run("hcChoice('READ_STEPS').disabled"), true);
+    grants.clear();
+    assert.equal(await run('syncAndroidHealthConnect(7, true)'), null);
+    assert.equal(calls.hcSyncArgs.length, 1);
+    assert.equal(run("hcChoice('READ_STEPS').checked"), false);
+});
+
+test('Send to Health respects partial grants and excludes unselected nutrition from the bridge', async () => {
+    const { run, calls, requests, allowed, grants } = permissionScenario();
+    const water = 'android.permission.health.WRITE_HYDRATION';
+    const food = 'android.permission.health.WRITE_NUTRITION';
+    allowed.add(water);
+    run(`addWater(250);
+         getDayLog().meals.lunch = [{ name: 'Pasta', calories: 400, protein: 16, carbs: 70, fats: 6 }];
+         prepareHealthExport();
+         hcChoice('WRITE_HYDRATION').checked = hcChoice('WRITE_NUTRITION').checked = true;`);
+    assert.equal(await run('writeTodayToAndroidHealthConnect()'), true);
+    assert.deepEqual(requests, [{ action: 'write', permissions: [food, water] }]);
+    assert.equal(run('androidHealthConnectStatus.hasReadAccess'), false);
+    grants.add(food);
+    run("prepareHealthExport(); hcChoice('WRITE_HYDRATION').checked = true");
+    assert.equal(await run('writeTodayToAndroidHealthConnect()'), true);
+    assert.equal(requests.length, 1);
+    for (const payload of calls.hcWritePayloads) {
+        assert.deepEqual({ ...payload }, { date: '2026-10-05', waterMl: 250 });
+    }
+    run("prepareHealthExport(); hcChoice('WRITE_NUTRITION').checked = true");
+    assert.equal(await run('writeTodayToAndroidHealthConnect()'), true);
+    assert.equal(calls.hcWritePayloads[2].calories, 400);
+    assert.equal('waterMl' in calls.hcWritePayloads[2], false);
+});
+
+test('Hydration preserves local water across sync, reload, deletion, undo and disconnect', async () => {
+    const { run, response, grants } = permissionScenario();
+    grants.add('android.permission.health.READ_HYDRATION');
+    response.days = [{ date: '2026-10-05', waterMl: 650 }];
+    run('addWater(250); appState.settings.healthConnectAutoSync = true;');
+    await run('syncAndroidHealthConnect()');
+    run('loadStateFromLocalStorage()');
+    assert.equal(run('dayWaterMl()'), 900);
+    assert.equal(run('localWaterMl(appState.currentDate)'), 250);
+    await run('syncAndroidHealthConnect()');
+    assert.equal(run('dayWaterMl()'), 900);
+    response.days = [];
+    await run('syncAndroidHealthConnect()');
+    assert.equal(run('dayWaterMl()'), 900, 'Missing read scope must not clear water');
+    response.waterFrom = response.waterThrough = '2026-10-05';
+    run('let undoSync; showToast = (msg, error, action) => { if (action) undoSync = action.onClick; }');
+    await run('syncAndroidHealthConnect()');
+    assert.equal(run('dayWaterMl()'), 250);
+    run('undoSync()');
+    assert.equal(run('dayWaterMl()'), 900);
+    assert.equal(run('localWaterMl(appState.currentDate)'), 250);
+    run('openConfirmDialog = opts => opts.onConfirm(); removeImportedHealthData()');
+    assert.equal(run('dayWaterMl()'), 250);
+    assert.equal(run('appState.settings.healthConnectAutoSync'), false);
+});
+
+test('Upgrade keeps previously synced water out of exports and counts it only once', async () => {
+    const { run, response, grants } = permissionScenario();
+    grants.add('android.permission.health.READ_HYDRATION');
+    run(`ensureDayLog(appState.currentDate).water = 0.65;
+        appState.lastHealthSync = {origin:'health-connect', counts:{water:1}, from:appState.currentDate, to:appState.currentDate};
+        saveStateToLocalStorage(); loadStateFromLocalStorage(); addWater(250);
+        loadStateFromLocalStorage();`);
+    assert.equal(run('localWaterMl(appState.currentDate)'), 250);
+    response.days = [{ date: '2026-10-05', waterMl: 650 }];
+    await run('syncAndroidHealthConnect()');
+    assert.equal(run('dayWaterMl()'), 900);
+    assert.equal(run('localWaterMl(appState.currentDate)'), 250);
 });
 
 test('Android hardware back button unwinds modals -> returns to Today -> double-tap exits', () => {
@@ -265,6 +384,22 @@ test('Play Store compliance files (privacy.html, capacitor.config.json, Manifest
         path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'),
         'utf8'
     );
+    const healthPermissions = [...manifest.matchAll(/android\.permission\.health\.(\w+)/g)].map(m => m[1]).sort();
+    const permissionChoices = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const choices = [...permissionChoices.matchAll(/id="hc-((?:READ|WRITE)_\w+)"/g)].map(m => m[1]).sort();
+    assert.equal(healthPermissions.length, 8);
+    assert.deepEqual(choices, healthPermissions);
+    for (const name of healthPermissions) assert.ok(guide.includes(name), name);
+    assert.match(guide, /StepsCadence\/Steps/);
+    assert.match(privacy, /step cadence/i);
+    assert.match(privacy, /Progress → Weight/);
+    assert.match(privacy, /Today → Water/);
+    const plugin = fs.readFileSync(
+        path.join(ROOT, 'android/app/src/main/java/com/macroflow/nutrition/HealthConnectPlugin.kt'), 'utf8'
+    );
+    assert.match(plugin, /StepsRecord\.COUNT_TOTAL/);
+    assert.doesNotMatch(plugin, /StepsCadenceRecord/);
+    assert.match(plugin, /dataOrigin\.packageName == ctx\.packageName/);
     assert.match(manifest, /android\.permission\.health\.READ_STEPS/);
     assert.match(manifest, /android\.permission\.health\.WRITE_NUTRITION/);
     assert.match(manifest, /ACTION_SHOW_PERMISSIONS_RATIONALE/);

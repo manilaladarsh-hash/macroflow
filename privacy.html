@@ -12,7 +12,7 @@
             --border: rgba(15, 23, 42, 0.1);
             --text: #0f172a;
             --muted: #475569;
-            --accent: #2fb354;
+            --accent: #0a6959;
             --accent-bg: rgba(47, 179, 84, 0.1);
         }
         @media (prefers-color-scheme: dark) {
@@ -36,6 +36,7 @@
             line-height: 1.6;
         }
         main {
+            overflow-wrap: anywhere;
             max-width: 740px;
             margin: 0 auto;
             background: var(--surface);
@@ -71,7 +72,8 @@
             color: var(--accent);
         }
         h1 { font-size: 24px; margin: 0 0 8px; letter-spacing: -0.02em; }
-        h2 { font-size: 16px; margin: 24px 0 8px; letter-spacing: -0.01em; }
+        h3 { font-size: 15px; margin: 18px 0 6px; }
+        h2 { font-size: 18px; margin: 24px 0 8px; letter-spacing: -0.01em; }
         p, li { color: var(--muted); font-size: 14.5px; }
         ul { padding-left: 20px; margin: 8px 0; }
         li { margin-bottom: 6px; }
@@ -106,7 +108,7 @@
         <header>
             <div class="brand">
                 <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                    <rect width="28" height="28" rx="8" fill="currentColor"/>
+                    <rect width="28" height="28" rx="8" fill="#122b28"/>
                     <path d="M7.5 19V9.5L14 15.5L20.5 9.5V19" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                     <circle cx="14" cy="8.5" r="2" fill="#34c759"/>
                 </svg>
@@ -116,23 +118,35 @@
         </header>
 
         <h1>Privacy Policy &amp; Health Connect Disclosure</h1>
-        <p class="meta"><strong>Effective Date:</strong> November 28, 2026 &nbsp;·&nbsp; <strong>Package ID:</strong> com.macroflow.nutrition</p>
+        <p class="meta">Updated January 2, 2027 &nbsp;·&nbsp; com.macroflow.nutrition</p>
 
         <div class="callout">
-            <strong>Plain-English Summary:</strong> MacroFlow stores your food diary, macros, micronutrients, weight logs, recipes, and health metrics <strong>100% locally on your device</strong>. We do not run user accounts, analytics trackers, advertising SDKs, or cloud databases containing your personal health data.
+            MacroFlow keeps your diary on your device. You can track meals without an account or Health Connect. There are no ads, analytics trackers or developer-operated health databases.
         </div>
 
-        <h2>1. Data Stored On Your Device</h2>
-        <p>All diary entries, custom foods, recurring items, recipes, meal plans, grocery lists, daily check-in notes, body profile settings, and imported or synced health records are stored strictly inside your device's private application storage (<code>localStorage</code> and <code>IndexedDB</code>). You can export a full JSON backup or CSV spreadsheet, or permanently erase all data at any time from <strong>Profile &amp; Settings → Your data</strong>.</p>
+        <h2>1. What stays on your device</h2>
+        <p>MacroFlow saves your diary, foods, recipes, plans, grocery lists, notes, profile and synced health records in private app storage. Your device settings may allow operating system backups or device transfers. If you export a backup or report, you control where that copy goes. It may include health information.</p>
 
-        <h2>2. Android Health Connect Data &amp; Limited Use</h2>
-        <p>On Android, MacroFlow optionally integrates with <strong>Android Health Connect</strong> only after you explicitly tap <strong>Connect Health Connect</strong> and grant permissions in Android's system dialog:</p>
+        <h2 id="health-connect">2. Android Health Connect and Limited Use</h2>
+        <p>Open <strong>Today → + → More tools → Health Connect Hub</strong>. Choose which data to import, tap <strong>Connect Health Connect</strong> and confirm in Android. You can decline any permission. Manual sync covers the last 14 days. If you enable auto-sync, MacroFlow refreshes the last 7 days when you open or return to the app. It does not request background or extended history access.</p>
+        <h3>What MacroFlow can read</h3>
         <ul>
-            <li><strong>Data we read (last 14 days, user-initiated):</strong> Steps, Active Calories Burned, Basal Metabolic Rate, Weight, Body Fat Percentage, and Hydration. These values are used solely inside the app to calculate your adaptive TDEE coaching targets, weight trend charts, and daily activity summary.</li>
-            <li><strong>Data we write (optional, user-initiated):</strong> Daily Nutrition totals (calories, protein, carbohydrates, total fat, saturated fat, fiber, sugar, sodium) and Hydration volume when you tap <strong>Write Today to Health Connect</strong>.</li>
-            <li><strong>Limited Use Commitment:</strong> The use of information received from Health Connect adheres strictly to the <a href="https://support.google.com/googleplay/android-developer/answer/9888170" target="_blank" rel="noopener">Health Connect Permissions Policy</a>, including the <strong>Limited Use requirements</strong>. Health Connect data is never transmitted to our servers, never used for advertising, never sold, and never shared with third parties.</li>
-            <li><strong>Revoking Access:</strong> You can revoke any Health Connect permission at any time in Android Settings → Security &amp; privacy → Privacy controls → Health Connect → App permissions → MacroFlow.</li>
+            <li><strong>Body fat.</strong> Progress → Weight shows your latest body fat percentage with its date and source. You can compare it with your weight trend without entering it again.</li>
+            <li><strong>Hydration.</strong> Today → Water counts water from other apps toward your daily goal. It shows the imported amount separately and skips MacroFlow’s own exports.</li>
+            <li><strong>Steps.</strong> Today → More tools → Exercise shows your daily step count so you can compare walking with meals and other activity. MacroFlow reads the total only. It never reads step cadence or walking pace.</li>
+            <li><strong>Weight.</strong> Progress → Weight plots weigh-ins from Health Connect so you can follow changes over time without retyping scale readings.</li>
+            <li><strong>Active calories burned.</strong> Today → More tools → Exercise adds recorded activity calories to the exercise log so you can compare energy used during activity with food intake.</li>
+            <li><strong>Basal metabolic rate.</strong> Exercise shows estimated resting energy in calories per day. MacroFlow combines it with active calories when available to estimate daily energy use.</li>
         </ul>
+        <h3>What you can send</h3>
+        <p>In the Hub, open <strong>Send to Health</strong>, select the data for the displayed date and tap <strong>Write to Health Connect</strong>. Android asks for any missing write permissions. Sending is always manual. Sending again updates the same daily record for each selected type. Other apps you authorize in Health Connect can read these records.</p>
+        <ul>
+            <li><strong>Hydration.</strong> Send the water volume logged in MacroFlow so you can see it in other health apps without logging it twice. The export excludes water marked as imported and older amounts marked as having an uncertain source.</li>
+            <li><strong>Nutrition.</strong> Send daily calories, protein, carbohydrates, fat, saturated fat, fiber, sugar and sodium so you can view your food totals alongside other fitness data.</li>
+        </ul>
+        <h3>How to control access and delete records</h3>
+        <p>Use <strong>Manage Permissions</strong> in the Hub to change or revoke access in Android. Revoking access stops future reads or writes for that permission. Previously imported records remain on the device until removed. <strong>Import File → Remove imported</strong> removes imported activity, body fat, weigh-ins and water marked as coming from Health Connect, and disables automatic sync. Manage records already sent to Health Connect in Android’s Health Connect settings.</p>
+        <p>MacroFlow uses Health Connect data only for these user-facing health and fitness features. We follow the <a href="https://support.google.com/googleplay/android-developer/answer/9888170" target="_blank" rel="noopener">Health Connect permissions policy</a>, including its <strong>Limited Use</strong> requirements. We do not sell this data, use it for ads or send it to our servers.</p>
 
         <h2>3. Optional Online Food Lookups &amp; AI Features</h2>
         <p>Core nutrition logging, offline staple foods, and all Rust/WebAssembly analytics work 100% offline. If you choose to use optional online features, only the specific request needed is sent directly from your device to the chosen provider:</p>
@@ -151,11 +165,11 @@
         <p>MacroFlow is designed for general adult nutrition and fitness tracking and is not directed to children under 13. Because MacroFlow operates without user accounts or cloud storage, we do not knowingly collect personal information from children.</p>
 
         <h2>6. Deleting Your Data &amp; Contact</h2>
-        <p>Because all data stays on your device, tapping <strong>Profile &amp; Settings → Erase all data</strong> or uninstalling MacroFlow immediately and permanently removes all app data from your device.</p>
-        <p>Questions or privacy requests? Open an issue or contact the developer via the project repository at <a href="https://github.com/manilaladarsh-hash/macroflow" target="_blank" rel="noopener">github.com/manilaladarsh-hash/macroflow</a>.</p>
+        <p>Use <strong>Erase all data</strong> in your profile settings to clear your local diary and saved settings. Removing the app or erasing its data does not erase copies you exported, device backups or Health Connect records. Remove those copies where you saved them.</p>
+        <p>For questions, contact the developer through the project repository at <a href="https://github.com/manilaladarsh-hash/macroflow" target="_blank" rel="noopener">github.com/manilaladarsh-hash/macroflow</a>. Please keep personal health information out of public issues.</p>
 
         <footer>
-            <span>MacroFlow Nutrition Studio</span>
+            <span>MacroFlow</span>
             <a href="./index.html">Open MacroFlow App →</a>
         </footer>
     </main>

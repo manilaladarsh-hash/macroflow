@@ -54,6 +54,66 @@ let androidHealthConnectStatus: AndroidHealthConnectStatus = {
     hasWriteAccess: false
 };
 
+const HC_READ_TYPES = ['READ_STEPS', 'READ_BODY_FAT', 'READ_HYDRATION', 'READ_WEIGHT',
+    'READ_ACTIVE_CALORIES_BURNED', 'READ_BASAL_METABOLIC_RATE'] as const;
+const HC_WRITE_TYPES = ['WRITE_NUTRITION', 'WRITE_HYDRATION'] as const;
+const hcPermission = (id: string): string => 'android.permission.health.' + id;
+const hcChoice = (id: string): HTMLInputElement => domEl('hc-' + id);
+let healthPermissionPending = false;
+
+function resetHealthChoices(): void {
+    for (const type of [...HC_READ_TYPES, ...HC_WRITE_TYPES]) hcChoice(type).checked = false;
+}
+
+function selectedReadPermissions(): string[] {
+    return HC_READ_TYPES.filter(type => hcChoice(type).checked && !hcChoice(type).disabled).map(hcPermission);
+}
+
+function updateHealthReadButtons(): void {
+    const status = androidHealthConnectStatus;
+    const adding = selectedReadPermissions().length > 0;
+    const connect = domEl('hc-connect-btn');
+    connect.disabled = !adding || healthPermissionPending;
+    connect.classList.toggle('hidden', !status.available || (status.hasReadAccess && !adding));
+    domEl('hc-connect-label').innerText = status.hasReadAccess ? 'Allow & sync' : 'Connect Health Connect';
+    domEl('hc-sync-now-btn').classList.toggle('hidden', !status.available || !status.hasReadAccess || adding);
+}
+
+function prepareHealthExport(): void {
+    const payload = buildTodayAppleHealthExportPayload();
+    const water = localWaterMl(payload.date);
+    hcChoice('WRITE_NUTRITION').disabled = !payload.calories;
+    hcChoice('WRITE_HYDRATION').disabled = !water;
+    for (const type of HC_WRITE_TYPES) hcChoice(type).checked = false;
+    domEl('hc-send-food').innerText = payload.calories
+        ? 'Send calories, macros, fiber, sugar, saturated fat and sodium.' : 'Log a meal to send nutrition.';
+    domEl('hc-send-water').innerText = water
+        ? `Send ${water.toLocaleString('en-US')} ml logged here to your other health apps.`
+        : 'Log water in MacroFlow to send hydration.';
+    updateHealthWriteButton();
+}
+
+function updateHealthWriteButton(): void {
+    domEl('health-write-shortcut-btn').disabled = healthPermissionPending ||
+        !HC_WRITE_TYPES.some(type => hcChoice(type).checked && !hcChoice(type).disabled);
+}
+
+async function askHealthPermissions(action: 'read' | 'write', permissions: string[]): Promise<void> {
+    if (!permissions.length || healthPermissionPending) throw new Error('Choose which data to connect.');
+    const hc = getCapPlugin('HealthConnect');
+    if (!hc?.requestPermissions) throw new Error('Health Connect is unavailable.');
+    healthPermissionPending = true;
+    updateHealthReadButtons();
+    updateHealthWriteButton();
+    try {
+        await hc.requestPermissions({ action, permissions });
+    } finally {
+        healthPermissionPending = false;
+        await refreshAndroidHealthConnectStatus();
+        updateHealthWriteButton();
+    }
+}
+
 function mapHealthConnectSyncToSummary(
     response: AndroidHealthConnectSyncResponse | null | undefined
 ): ShortcutPayloadSummary | null {
@@ -87,7 +147,10 @@ function mapHealthConnectSyncToSummary(
         ) {
             entry.total = Math.round(row.active + row.resting);
         }
-        if (entry.active !== undefined || entry.total !== undefined) {
+        if (typeof row.resting === 'number' && Number.isFinite(row.resting) && row.resting > 0) {
+            entry.resting = Math.round(row.resting);
+        }
+        if (entry.active !== undefined || entry.total !== undefined || entry.resting !== undefined) {
             calCount++;
         }
         if (typeof row.weightKg === 'number' && Number.isFinite(row.weightKg) && row.weightKg > 0) {
@@ -107,6 +170,16 @@ function mapHealthConnectSyncToSummary(
         }
     }
 
+    // Only a completed hydration read can clear previously synced water.
+    if (response?.waterFrom && response.waterThrough &&
+        isValidDateKey(response.waterFrom) && isValidDateKey(response.waterThrough)) {
+        for (const [key, log] of Object.entries(appState.dailyLogs)) {
+            if (key >= response.waterFrom && key <= response.waterThrough &&
+                log.healthConnectWaterMl && !days[key]?.waterMl) {
+                (days[key] ??= {}).waterMl = 0;
+            }
+        }
+    }
     const sortedDates: string[] = Object.keys(days).sort();
     if (sortedDates.length === 0) return null;
 
@@ -325,6 +398,15 @@ function renderAndroidHealthConnectUI(): void {
     }
 
     const st = androidHealthConnectStatus;
+    byId('health-hub-status-pill')?.classList.toggle('hidden', !appState.lastHealthSync);
+    domEl('hc-read-choices').classList.toggle('hidden', !st.available);
+    for (const type of HC_READ_TYPES) {
+        const input = hcChoice(type);
+        const granted = st.grantedPermissions.includes(hcPermission(type));
+        if (input.disabled || granted) input.checked = granted;
+        input.disabled = granted || !st.available;
+    }
+    if (autoSyncCheck) autoSyncCheck.disabled = !st.hasReadAccess;
     if (st.sdkStatus === 'UPDATE_REQUIRED') {
         if (badgeEl) {
             badgeEl.innerText = 'Update required';
@@ -332,7 +414,7 @@ function renderAndroidHealthConnectUI(): void {
         }
         if (hintEl) {
             hintEl.innerText =
-                'Install or update Google Health Connect from Play Store to enable 1-tap sync with Samsung Health, Fitbit, Google Fit, Pixel Watch & Wear OS.';
+                'Install or update Google Health Connect from Google Play, then choose which data to sync.';
         }
         connectBtn?.classList.add('hidden');
         syncBtn?.classList.add('hidden');
@@ -361,24 +443,25 @@ function renderAndroidHealthConnectUI(): void {
         }
         if (hintEl) {
             hintEl.innerText =
-                'Connected to Google Health Connect. Your last 14 days of steps, calories, weight, body fat and water sync on this device.';
+                'Checked items sync to this device. Select more to add access or use Manage Permissions to remove it.';
         }
         connectBtn?.classList.toggle('hidden', st.hasWriteAccess);
         syncBtn?.classList.remove('hidden');
         installBtn?.classList.add('hidden');
     } else {
         if (badgeEl) {
-            badgeEl.innerText = 'Ready to connect';
-            badgeEl.className = 'status-pill off';
+            badgeEl.innerText = st.hasWriteAccess ? 'Write access only' : 'Ready to connect';
+            badgeEl.className = st.hasWriteAccess ? 'status-pill on' : 'status-pill off';
         }
         if (hintEl) {
             hintEl.innerText =
-                'Choose which activity and body measurements to import. You can also allow MacroFlow to write daily nutrition totals.';
+                'Select data from the last 14 days, then confirm access in Android.';
         }
         connectBtn?.classList.remove('hidden');
         syncBtn?.classList.add('hidden');
         installBtn?.classList.add('hidden');
     }
+    updateHealthReadButtons();
 }
 
 async function connectAndroidHealthConnect(): Promise<boolean> {
@@ -386,15 +469,15 @@ async function connectAndroidHealthConnect(): Promise<boolean> {
         showToast('Android Health Connect is available inside the MacroFlow Android app.', true);
         return false;
     }
-    const hc = getCapPlugin('HealthConnect');
-    if (!hc || typeof hc.requestPermissions !== 'function') {
-        showToast('Health Connect plugin unavailable.', true);
-        return false;
-    }
+    const permissions = selectedReadPermissions();
+    if (!permissions.length || healthPermissionPending) return false;
     try {
-        const res = (await hc.requestPermissions()) as Partial<AndroidHealthConnectStatus> | null;
-        await refreshAndroidHealthConnectStatus();
-        if (res?.hasReadAccess || androidHealthConnectStatus.hasReadAccess) {
+        await askHealthPermissions('read', permissions);
+        for (const type of HC_READ_TYPES) {
+            hcChoice(type).checked = androidHealthConnectStatus.grantedPermissions.includes(hcPermission(type));
+        }
+        updateHealthReadButtons();
+        if (permissions.some(p => androidHealthConnectStatus.grantedPermissions.includes(p))) {
             triggerHaptic('light');
             showToast('Health Connect is syncing the last 14 days…');
             await syncAndroidHealthConnect(14, false);
@@ -440,8 +523,7 @@ async function syncAndroidHealthConnect(
         }
         if (!status.hasReadAccess) {
             if (silent) return null;
-            const granted = await connectAndroidHealthConnect();
-            if (!granted) return null;
+            openHealthSync('guide');
             return null;
         }
 
@@ -450,12 +532,12 @@ async function syncAndroidHealthConnect(
         if (!summary) {
             if (!silent) {
                 showToast(
-                    `Connected to Health Connect, but no steps, calories, weight, or hydration records were found in the last ${clampedDays} days.`
+                    `Connected to Health Connect, but no permitted records were found in the last ${clampedDays} days.`
                 );
             }
             return null;
         }
-        if (overlayStack.includes('modal-health-sync')) {
+        if (!silent && overlayStack.includes('modal-health-sync')) {
             closeHealthSync();
         }
         triggerHaptic('light');
@@ -477,32 +559,36 @@ async function writeTodayToAndroidHealthConnect(): Promise<boolean> {
         return false;
     }
 
-    const payload: AppleHealthWritePayload = buildTodayAppleHealthExportPayload();
-    if (payload.calories <= 0 && payload.waterMl <= 0) {
-        showToast('Log at least one food or water entry before writing to Health Connect.', true);
-        return false;
-    }
-
+    const payload = buildTodayAppleHealthExportPayload();
+    const water = localWaterMl(payload.date);
+    const foodSelected = hcChoice('WRITE_NUTRITION').checked && payload.calories > 0;
+    const waterSelected = hcChoice('WRITE_HYDRATION').checked && water > 0;
+    if (healthPermissionPending || (!foodSelected && !waterSelected)) return false;
     try {
         const status = await refreshAndroidHealthConnectStatus();
-        if (!status.hasWriteAccess) {
-            await hc.requestPermissions();
-            const updated = await refreshAndroidHealthConnectStatus();
-            if (!updated.hasWriteAccess) {
-                showToast('Grant Nutrition write permission in Health Connect to save meals.', true);
-                return false;
-            }
-        }
-        const result = (await hc.writeDailyNutrition(payload)) as AndroidHealthConnectWriteResponse | null;
-        if (result?.writtenNutrition || result?.writtenHydration) {
-            triggerHaptic('medium');
-            showToast(
-                `Saved ${formatDateShort(payload.date)} (${payload.calories.toLocaleString('en-US')} kcal · ${payload.protein}g P) to Health Connect.`
-            );
-            return true;
-        }
-        showToast('Nothing written to Health Connect.', true);
-        return false;
+        if (!status.available) throw new Error('Health Connect is unavailable.');
+        const requested = [
+            ...(foodSelected ? [hcPermission('WRITE_NUTRITION')] : []),
+            ...(waterSelected ? [hcPermission('WRITE_HYDRATION')] : [])
+        ];
+        const missing = requested.filter(p => !status.grantedPermissions.includes(p));
+        if (missing.length) await askHealthPermissions('write', missing);
+        const granted = androidHealthConnectStatus.grantedPermissions;
+        const sendFood = foodSelected && granted.includes(hcPermission('WRITE_NUTRITION'));
+        const sendWater = waterSelected && granted.includes(hcPermission('WRITE_HYDRATION'));
+        if (!sendFood && !sendWater) throw new Error('No write access. Check Manage Permissions.');
+        // Keep unselected data out of the native bridge, even when already authorized.
+        const { waterMl, ...food } = payload;
+        const result: AndroidHealthConnectWriteResponse = await hc.writeDailyNutrition({
+            ...(sendFood ? food : { date: payload.date }),
+            ...(sendWater ? { waterMl: water } : {})
+        });
+        const saved = [result?.writtenNutrition && 'nutrition', result?.writtenHydration && 'water'].filter(Boolean);
+        if (!saved.length) throw new Error('Nothing was saved to Health Connect.');
+        triggerHaptic('medium');
+        const skipped = requested.length > saved.length ? ' Other selected data was not saved.' : '';
+        showToast(`Saved ${saved.join(' and ')} for ${formatDateShort(payload.date)}.${skipped}`);
+        return true;
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Failed to write to Health Connect.';
         showToast(msg, true);
@@ -550,6 +636,11 @@ async function openHealthConnectPlayStore(): Promise<void> {
 
 function openPrivacyPolicy(): void {
     if (typeof window === 'undefined') return;
+    const hc = isNativeAndroid() ? getCapPlugin('HealthConnect') : null;
+    if (hc?.showPrivacyPolicy) {
+        void hc.showPrivacyPolicy().catch(() => showToast('Could not open the privacy policy.', true));
+        return;
+    }
     try {
         window.open('privacy.html', '_blank', 'noopener');
     } catch (_e) {
@@ -950,7 +1041,10 @@ function initAndroidNativeRuntime(): void {
                 }
             });
             void appPlugin.addListener('appStateChange', (state: { isActive?: boolean }): void => {
-                if (state?.isActive && appState.settings?.healthConnectAutoSync) {
+                if (!state?.isActive || healthPermissionPending) return;
+                if (overlayStack.includes('modal-health-sync')) {
+                    void refreshAndroidHealthConnectStatus();
+                } else if (appState.settings?.healthConnectAutoSync) {
                     void syncAndroidHealthConnect(7, true);
                 }
             });

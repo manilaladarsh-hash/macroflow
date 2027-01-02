@@ -52,6 +52,15 @@ object HealthConnectMapper {
         val waterMl: Double
     )
 
+    // Only the data types selected by the user for this action can be requested.
+    fun requestedPermissions(
+        action: String?, selection: Set<String>, reads: Set<String>, writes: Set<String>
+    ): Set<String> = when (action) {
+        "read" -> selection.intersect(reads)
+        "write" -> selection.intersect(writes)
+        else -> emptySet()
+    }
+
     fun clampLookbackDays(requestedDays: Int?): Int {
         val raw = requestedDays ?: DEFAULT_LOOKBACK_DAYS
         return raw.coerceIn(1, MAX_LOOKBACK_DAYS)

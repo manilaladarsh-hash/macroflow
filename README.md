@@ -44,7 +44,11 @@ Diary dates, streaks, and calorie trends follow your browser's local calendar, i
 
 ## Health data (Apple Health Hub, Apple Watch, Fitbit & Google Health)
 
-Open **Today → More tools → Health** or **Profile → Sync & AI**. On iPhone, use a shortcut or import a file. In the Android app, connect Google Health Connect and choose which permissions to grant.
+Open **Today → More tools → Health** or **Profile → Sync & AI**. On iPhone, use a shortcut or import a file. On Android, open **Today → + → More tools → Health Connect Hub**. Choose only the data you want to import and confirm in Android. Manual sync covers 14 days. Optional sync when you open the app covers 7 days.
+
+- Find your latest body fat percentage under **Progress → Weight**, water from other apps under **Today → Water**, and daily step totals under **Today → More tools → Exercise**.
+- To export, select a diary day and open **Health Connect Hub → Send to Health**. Choose **Nutrition**, **Hydration** or both, then tap **Write to Health Connect**. Water marked as imported is excluded. Each export updates the selected daily totals.
+- Use **Manage Permissions** to change access. **Import File → Remove imported** clears imported activity and weigh-ins, removes water marked as coming from Health Connect and disables automatic sync. See the [privacy policy](privacy.html#health-connect) for details.
 
 ### 1. Set up an iPhone shortcut
 

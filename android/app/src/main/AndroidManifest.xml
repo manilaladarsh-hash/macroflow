@@ -15,7 +15,7 @@
     <!-- Strip SCHEDULE_EXACT_ALARM merged by @capacitor/local-notifications (Google Play restricts exact alarms to alarm-clock/calendar apps) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 
-    <!-- Android Health Connect — Exact 2-way permissions declared in Play Console Health Apps Declaration -->
+    <!-- Android Health Connect — Requested by feature and direction in the Health Connect Hub -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_BASAL_METABOLIC_RATE" />

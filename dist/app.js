@@ -9079,6 +9079,7 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                                         <button type="button" class="water-btn water-btn-primary" id="water-add-500" onclick="addWater(500)">+500 ml</button>
                                     </div>
                                 </div>
+                                <p id="water-source" class="small muted hidden"></p>
                                 <div class="water-track" aria-hidden="true"><div class="water-fill" id="water-bar" style="width:0%"></div></div>
                             </section>
 
@@ -9570,11 +9571,11 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                         <div class="chart-kpis prog-kpi-strip" id="weight-kpis"></div>
                         <div class="chart" id="weight-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><button type="button" id="weight-proj-legend" class="hidden" aria-controls="weight-chart" aria-pressed="false" onclick="toggleWeightForecast()"><i></i>Forecast</button></div>
+                        <p class="small muted hidden" id="weight-bodyfat" style="margin:8px 0"></p>
                         <details class="report-fold" id="weight-explanation">
                             <summary>Trend &amp; goal details${svgIcon('chevron-down')}</summary>
                             <p class="small muted">The green line smooths out daily changes. The dots show the weights you logged.</p>
                             <div class="prog-goal-progress hidden" id="weight-goal-progress"></div>
-                            <p class="small muted hidden" id="weight-bodyfat" style="margin:0 0 8px"></p>
                         </details>
                     </div>
 
@@ -11382,29 +11383,20 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
         <div id="health-hub-panel-sync" class="sheet-body health-hub-panel mt-3">
             <div id="health-connect-native-box" class="health-feature-box hc-native-card hidden">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="mono-kicker">${svgIcon('heart-pulse')}<span>Health Connect</span></span>
+                    <span class="mono-kicker">${svgIcon('heart-pulse')}<span>Import data</span></span>
                     <span id="hc-sdk-status-badge" class="status-pill off">Ready to connect</span>
                 </div>
-                <p id="hc-status-hint" class="small muted mt-2">Choose which activity and body measurements to import. You can also allow MacroFlow to write daily nutrition totals.</p>
-                <div class="hc-eco-strip mt-2" aria-label="Compatible Android health apps and wearables">
-                    <span class="hc-eco-chip is-primary">${svgIcon('heart-pulse')}<span>Google Health Connect</span></span>
-                    <span class="hc-eco-chip">Samsung Health</span>
-                    <span class="hc-eco-chip">Fitbit</span>
-                    <span class="hc-eco-chip">Google Fit</span>
-                    <span class="hc-eco-chip">Pixel Watch / Wear OS</span>
-                    <span class="hc-eco-chip">Garmin</span>
-                    <span class="hc-eco-chip">Oura</span>
-                </div>
-                <div class="hc-metrics-chips mt-2" aria-label="Supported Health Connect data types">
-                    <span class="badge">Steps</span>
-                    <span class="badge">Active &amp; Basal kcal</span>
-                    <span class="badge">Weight</span>
-                    <span class="badge">Body Fat %</span>
-                    <span class="badge">Hydration</span>
-                    <span class="badge">Nutrition Write</span>
+                <p id="hc-status-hint" class="small muted mt-2" aria-live="polite"></p>
+                <div id="hc-read-choices" class="hc-choices" role="group" aria-label="Choose what to read from Health Connect">
+                    <label><input type="checkbox" id="hc-READ_STEPS" onchange="updateHealthReadButtons()"><span>Steps<small>Compare daily steps with your meals and exercise.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_BODY_FAT" onchange="updateHealthReadButtons()"><span>Body fat<small>See your latest percentage beside your weight trend.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_HYDRATION" onchange="updateHealthReadButtons()"><span>Hydration<small>Count water from other apps toward your daily goal.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_WEIGHT" onchange="updateHealthReadButtons()"><span>Weight<small>Plot weigh-ins from your scale in Progress.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_ACTIVE_CALORIES_BURNED" onchange="updateHealthReadButtons()"><span>Active calories<small>Add recorded activity to your exercise log.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_BASAL_METABOLIC_RATE" onchange="updateHealthReadButtons()"><span>Basal metabolic rate<small>See resting energy and estimate total burn with active calories.</small></span></label>
                 </div>
                 <div class="flex flex-wrap gap-2 mt-3">
-                    <button type="button" id="hc-connect-btn" class="btn btn-primary" onclick="connectAndroidHealthConnect()">${svgIcon('heart-pulse')}<span>Connect Health Connect</span></button>
+                    <button type="button" id="hc-connect-btn" class="btn btn-primary" onclick="connectAndroidHealthConnect()">${svgIcon('heart-pulse')}<span id="hc-connect-label">Connect Health Connect</span></button>
                     <button type="button" id="hc-sync-now-btn" class="btn btn-primary hidden" onclick="syncAndroidHealthConnect(14, false)">${svgIcon('rotate')}<span>Sync Last 14 Days</span></button>
                     <button type="button" id="hc-install-btn" class="btn btn-primary hidden" onclick="openHealthConnectPlayStore()">${svgIcon('arrow-right')}<span>Update Health Connect</span></button>
                     <button type="button" class="btn btn-soft" onclick="openAndroidHealthConnectSettings()">${svgIcon('gear')}<span>Manage Permissions</span></button>
@@ -11415,10 +11407,10 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 </label>
                 <button type="button" class="disclosure mt-2" id="hc-ecosystem-guide-toggle" onclick="toggleHealthConnectEcoGuide()" aria-expanded="false" aria-controls="hc-ecosystem-guide"><span>Link Samsung Health, Fitbit &amp; Google Fit</span><span class="chevron-wrap">${svgIcon('chevron-down')}</span></button>
                 <div id="hc-ecosystem-guide" class="hc-eco-guide hidden">
-                    <p class="tiny muted mb-2">Google Health Connect is Android’s built-in central hub. Link your tracker app once and MacroFlow reads steps, calories burned, weight, body fat &amp; water automatically:</p>
+                    <p class="tiny muted mb-2">Google Health Connect links your tracker to MacroFlow. You choose which data to import, including steps, calories burned, weight, body fat &amp; water automatically:</p>
                     <ol class="steps-list">
                         <li><b>Samsung Health (Galaxy Watch &amp; phones):</b> Open <b>Samsung Health</b> → Settings → <b>Health Connect</b> → allow Steps, Activity, Weight &amp; Body Fat.</li>
-                        <li><b>Fitbit &amp; Pixel Watch:</b> Open <b>Fitbit</b> → <b>You</b> → <b>Health Connect</b> → turn on <b>Sync with Health Connect</b>.</li>
+                        <li><b>Fitbit &amp; Pixel Watch / Wear OS:</b> Open <b>Fitbit</b> → <b>You</b> → <b>Health Connect</b> → turn on <b>Sync with Health Connect</b>.</li>
                         <li><b>Google Fit, Garmin &amp; Wear OS:</b> Open <b>Google Fit</b> (or <b>Garmin Connect</b> / <b>Oura</b>) → Settings → <b>Sync with Health Connect</b>, then tap <b>Sync Last 14 Days</b> above.</li>
                     </ol>
                 </div>
@@ -11548,15 +11540,19 @@ const APP_SHELL_HTML=`<div class="app-workspace" id="app-workspace">
                 <span class="badge" id="health-writeback-date">Today</span>
             </div>
             <div id="health-writeback-grid" class="health-wb-grid"></div>
+            <div id="health-connect-writeback-guide" class="hidden">
+                <p class="small muted">Select what to send for this date. Apps you allow in Health Connect can read these totals.</p>
+                <div class="hc-choices" role="group" aria-label="Choose what to write to Health Connect">
+                    <label><input type="checkbox" id="hc-WRITE_NUTRITION" onchange="updateHealthWriteButton()"><span>Nutrition<small id="hc-send-food"></small></span></label>
+                    <label><input type="checkbox" id="hc-WRITE_HYDRATION" onchange="updateHealthWriteButton()"><span>Hydration<small id="hc-send-water"></small></span></label>
+                </div>
+                <p class="small muted">Sending again updates the same daily record. Imported water is excluded.</p>
+            </div>
             <div class="grid-2">
                 <button type="button" class="btn btn-primary" id="health-write-shortcut-btn" onclick="launchAppleHealthWriteShortcut()">${svgIcon('heart-pulse')}<span id="health-write-shortcut-label">Open in Apple Shortcuts</span></button>
                 <button type="button" class="btn btn-soft" onclick="copyTodayForAppleHealth()">${svgIcon('copy')}<span>Copy Nutrition JSON</span></button>
             </div>
             <button type="button" class="btn btn-ghost btn-block" onclick="exportNutritionCsv()">${svgIcon('file-csv')}<span>Download Full Nutrition History (CSV)</span></button>
-            <div id="health-connect-writeback-guide" class="health-tip-box hidden">
-                <b class="tiny uppercase" style="letter-spacing:.05em">Native Google Health Connect Write-Back</b>
-                <p class="small muted mt-1">Tapping <b>Write to Health Connect</b> saves today’s calories, protein, carbs, fat, fiber, sugar, saturated fat, sodium, and water directly into <b>Google Health Connect</b> (automatically visible to Samsung Health, Fitbit &amp; Google Fit with zero duplicates).</p>
-            </div>
             <div id="health-apple-writeback-guide" class="health-tip-box">
                 <b class="tiny uppercase" style="letter-spacing:.05em">2-Way Write-Back Shortcut (3 actions)</b>
                 <ol class="steps-list mt-1">
@@ -14193,6 +14189,10 @@ goalRefeedDays:Number.isFinite(Number(rawSettings.goalRefeedDays))
 ? Math.max(0,Math.min(2,Math.round(Number(rawSettings.goalRefeedDays))))
 :0
 };
+const previousSync=raw.lastHealthSync;
+const untrackedWater=previousSync?.origin==='health-connect' &&
+!previousSync.waterSourcesTracked&&previousSync.counts?.water &&
+previousSync.from&&previousSync.to ?{from:previousSync.from,to:previousSync.to} :null;
 const dailyLogs={};
 if (isPlainObj(raw.dailyLogs)){
 for (const [dateKey,rawLog] of Object.entries(raw.dailyLogs)){
@@ -14212,6 +14212,19 @@ water:Number.isFinite(Number(rawLog.water))&&Number(rawLog.water)>=0
 ? Number(rawLog.water)
 :0
 };
+const importedWater=rawLog.healthConnectWaterMl;
+if (!Number.isSafeInteger(importedWater)||Number(importedWater)<=0 ||
+Number(importedWater) > Math.round(dayLog.water * 1000))
+delete dayLog.healthConnectWaterMl;
+const unclassified=untrackedWater&&dateKey>=untrackedWater.from &&
+dateKey<=untrackedWater.to&&!dayLog.healthConnectWaterMl
+? Math.round(dayLog.water * 1000) :rawLog.legacyWaterMl;
+if (typeof unclassified==='number'&&Number.isSafeInteger(unclassified)&&unclassified > 0 &&
+unclassified + (dayLog.healthConnectWaterMl||0)<=Math.round(dayLog.water * 1000)){
+dayLog.legacyWaterMl=unclassified;
+}
+else
+delete dayLog.legacyWaterMl;
 if (typeof rawLog.notes==='string')
 dayLog.notes=rawLog.notes;
 else
@@ -14452,6 +14465,9 @@ rec.steps=Math.round(Number(v.steps));
 if (v.caloriesOut!==undefined&&Number.isFinite(Number(v.caloriesOut))&&Number(v.caloriesOut)>=0){
 rec.caloriesOut=Math.round(Number(v.caloriesOut));
 }
+if (typeof v.basalKcal==='number'&&Number.isFinite(v.basalKcal)&&v.basalKcal > 0){
+rec.basalKcal=Math.round(v.basalKcal);
+}
 if (typeof v.caloriesOutEstimated==='boolean')
 rec.caloriesOutEstimated=v.caloriesOutEstimated;
 if (v.bodyFat!==undefined&&Number.isFinite(Number(v.bodyFat))&&Number(v.bodyFat) > 0){
@@ -14514,7 +14530,7 @@ settings,
 lastHealthImport:raw.lastHealthImport&&typeof raw.lastHealthImport==='object'
 ? raw.lastHealthImport
 :null,
-lastHealthSync:raw.lastHealthSync&&typeof raw.lastHealthSync==='object' ? raw.lastHealthSync :null,
+lastHealthSync:previousSync&&typeof previousSync==='object' ?{...previousSync,waterSourcesTracked:true} :null,
 goalWeight:raw.goalWeight!==undefined &&
 raw.goalWeight!==null &&
 Number.isFinite(Number(raw.goalWeight)) &&
@@ -16515,7 +16531,11 @@ function dayWaterMl(dateKey=appState.currentDate){
 const raw=Number(getDayLog(dateKey).water)||0;
 if (raw<=0)
 return 0;
-return raw < 25 ? Math.round(raw * 1000) :Math.round(raw);
+return raw < 25||getDayLog(dateKey).healthConnectWaterMl ? Math.round(raw * 1000) :Math.round(raw);
+}
+function localWaterMl(date){
+const log=getDayLog(date);
+return Math.max(0,dayWaterMl(date) - (log.healthConnectWaterMl||0) - (log.legacyWaterMl||0));
 }
 function addWater(deltaMl){
 const step=Number(deltaMl)||0;
@@ -16523,9 +16543,16 @@ if (!step)
 return;
 const dateKey=appState.currentDate;
 const log=ensureDayLog(dateKey);
-const prevLiters=Number(log.water)||0;
 const prevMl=dayWaterMl(dateKey);
-const nextMl=Math.max(0,Math.min(20000,prevMl + step));
+const imported=log.healthConnectWaterMl||0;
+if (step < 0&&imported > 0&&prevMl<=imported){
+showToast('Edit imported water in the original app, then sync again.');
+return;
+}
+const nextMl=step > 0 ? Math.max(prevMl,Math.min(20000,prevMl + step)) :Math.max(imported,prevMl + step);
+const legacy=log.legacyWaterMl||0;
+if (legacy)
+log.legacyWaterMl=Math.min(legacy,nextMl - imported);
 if (nextMl===prevMl)
 return;
 log.water=Math.round((nextMl / 1000) * 1000) / 1000;
@@ -16536,12 +16563,15 @@ if (appState.activeTab==='dashboard'&&typeof renderDashboardTab==='function'){
 renderDashboardTab();
 }
 const label=step > 0
-? `Added ${step} ml water (${nextMl.toLocaleString('en-US')} / ${waterTargetMl().toLocaleString('en-US')} ml)`
-:`Removed ${Math.abs(step)} ml water (${nextMl.toLocaleString('en-US')} ml)`;
+? `Added ${nextMl - prevMl} ml water (${nextMl.toLocaleString('en-US')} / ${waterTargetMl().toLocaleString('en-US')} ml)`
+:`Removed ${prevMl - nextMl} ml water (${nextMl.toLocaleString('en-US')} ml)`;
 showToast(label,false,{
 label:'Undo',
 onClick:()=>{
-ensureDayLog(dateKey).water=prevLiters;
+const current=ensureDayLog(dateKey);
+if (legacy)
+current.legacyWaterMl=legacy;
+current.water=Math.max(current.healthConnectWaterMl||0,dayWaterMl(dateKey) + prevMl - nextMl) / 1000;
 saveStateToLocalStorage();
 renderWaterSection();
 renderDailyInsights(dayTotals(dateKey),activeTargetsForDate(dateKey),computeMicrosForDay(dateKey));
@@ -16585,6 +16615,15 @@ const dispEl=domEl('water-display');
 const targetEl=domEl('water-target-display');
 const pctEl=domEl('water-pct');
 const barEl=domEl('water-bar');
+const source=byId('water-source');
+const{healthConnectWaterMl:imported,legacyWaterMl:legacy}=getDayLog();
+if (source){
+source.classList.toggle('hidden',!imported&&!legacy);
+source.innerText=[
+imported&&`Includes ${imported.toLocaleString('en-US')} ml from Health Connect`,
+legacy&&`${legacy.toLocaleString('en-US')} ml from an older log stays on this device`
+].filter(Boolean).join(' · ');
+}
 if (dispEl)
 dispEl.innerText=ml.toLocaleString('en-US');
 if (targetEl)
@@ -18338,6 +18377,8 @@ const isLiveSync=appState.currentDate===localDateKey() &&
 (activity.source==='apple-health'||activity.source==='health-connect');
 parts.push(`${Number(activity.caloriesOut).toLocaleString('en-US')} kcal burned${isLiveSync ? ' so far' :' in total'}${activity.caloriesOutEstimated ? ' (incl. estimated resting)' :''}`);
 }
+if (activity?.basalKcal)
+parts.push(`Basal rate ${activity.basalKcal.toLocaleString('en-US')} kcal/day`);
 if (parts.length&&activity){
 parts.push(activity.source==='health-connect'
 ? 'from Health Connect'
@@ -29004,9 +29045,13 @@ total=restingKcalFor(date) + v.active;
 }
 const existingAct=appState.activity[date]||{};
 const activity={...existingAct};
-let hasActivityField=Object.keys(activity).length > 0;
+let hasActivityField=false;
 if (v.steps!==undefined){
 activity.steps=Math.round(v.steps);
+hasActivityField=true;
+}
+if (origin==='health-connect'&&v.resting!==undefined&&v.resting > 0){
+activity.basalKcal=Math.round(v.resting);
 hasActivityField=true;
 }
 if (v.bodyFat!==undefined&&v.bodyFat > 0){
@@ -29041,11 +29086,26 @@ source:'import'
 });
 }
 }
-if (v.waterMl!==undefined&&v.waterMl > 0){
+if (v.waterMl!==undefined&&Number.isFinite(v.waterMl)&&v.waterMl>=0){
 const log=ensureDayLog(date);
-const liters=Math.round((v.waterMl / 1000) * 1000) / 1000;
-if (origin==='apple-health'||origin==='health-connect'||!(Number(log.water) > 0)){
-log.water=liters;
+if (origin==='health-connect'){
+const incoming=Math.round(v.waterMl);
+const local=localWaterMl(date);
+const legacy=Math.max(0,(log.legacyWaterMl||0) - (log.healthConnectWaterMl ? 0 :incoming));
+log.water=(local + legacy + incoming) / 1000;
+if (legacy)
+log.legacyWaterMl=legacy;
+else
+delete log.legacyWaterMl;
+if (incoming)
+log.healthConnectWaterMl=incoming;
+else
+delete log.healthConnectWaterMl;
+}
+else if (v.waterMl > 0&&(origin==='apple-health'||!(Number(log.water) > 0))){
+log.water=Math.round(v.waterMl) / 1000;
+delete log.legacyWaterMl;
+delete log.healthConnectWaterMl;
 }
 }
 }
@@ -29068,12 +29128,16 @@ saveStateToLocalStorage();
 function removeImportedHealthData(){
 openConfirmDialog({
 title:'Remove imported health data?',
-message:'This clears all imported and synced steps, calories burned, and weights. Your food diary and manual entries stay untouched.',
+message:'Remove imported activity, body fat, weigh-ins and water marked as coming from Health Connect? Food and manually logged water stay in your diary. Health Connect auto-sync will turn off.',
 confirmLabel:'Remove imported',
 danger:true,
 onConfirm:()=>{
 appState.activity={};
-Object.values(appState.dailyLogs||{}).forEach((log)=>{
+Object.entries(appState.dailyLogs||{}).forEach(([date,log])=>{
+if (log.healthConnectWaterMl){
+log.water=(localWaterMl(date) + (log.legacyWaterMl||0)) / 1000;
+delete log.healthConnectWaterMl;
+}
 if (Array.isArray(log.exercise)){
 log.exercise=log.exercise.filter((e)=>e.source!=='import');
 }
@@ -29081,6 +29145,7 @@ log.exercise=log.exercise.filter((e)=>e.source!=='import');
 appState.weightHistory=(appState.weightHistory||[]).filter((x)=>x.source!=='import');
 appState.lastHealthImport=null;
 appState.lastHealthSync=null;
+appState.settings={...appState.settings,healthConnectAutoSync:false};
 saveStateToLocalStorage();
 renderAll();
 renderTodayCoachingCard();
@@ -30172,7 +30237,7 @@ statusEl.innerText=appState.lastHealthSync
 const hcConnected=typeof isNativeAndroid==='function' &&
 isNativeAndroid() &&
 typeof androidHealthConnectStatus!=='undefined' &&
-Boolean(androidHealthConnectStatus?.available&&androidHealthConnectStatus?.hasReadAccess);
+Boolean(androidHealthConnectStatus?.available&&(androidHealthConnectStatus.hasReadAccess||androidHealthConnectStatus.hasWriteAccess));
 const hasHealthData=Boolean(appState.lastHealthSync||appState.lastHealthImport);
 const connected=hasHealthData||hcConnected;
 const railDot=byId('rail-health-dot');
@@ -30186,7 +30251,9 @@ hubPill.classList.toggle('off',!connected);
 hubPill.innerText=appState.lastHealthSync
 ? `Synced ${timeAgo(appState.lastHealthSync.at)}`
 :hcConnected
-? androidHealthConnectStatus.hasWriteAccess
+? !androidHealthConnectStatus.hasReadAccess
+? 'Write access only'
+:androidHealthConnectStatus.hasWriteAccess
 ? '2-Way Connected'
 :'Connected'
 :appState.lastHealthImport
@@ -30211,10 +30278,9 @@ exercise:Object.fromEntries(dates.map((d)=>[
 d,
 appState.dailyLogs[d]?.exercise||null
 ])),
-water:Object.fromEntries(dates.map((d)=>[
-d,
-appState.dailyLogs[d]?.water
-])),
+water:Object.fromEntries(dates.map(d=>[d,appState.dailyLogs[d]?.water||0])),
+legacyWaterMl:Object.fromEntries(dates.map(d=>[d,appState.dailyLogs[d]?.legacyWaterMl||0])),
+healthConnectWaterMl:Object.fromEntries(dates.map(d=>[d,appState.dailyLogs[d]?.healthConnectWaterMl||0])),
 lastHealthImport:appState.lastHealthImport||null,
 lastHealthSync:appState.lastHealthSync||null
 }));
@@ -30240,6 +30306,16 @@ if (!log)
 continue;
 if (typeof water==='number')
 log.water=water;
+const legacy=snap.legacyWaterMl?.[date];
+if (legacy)
+log.legacyWaterMl=legacy;
+else
+delete log.legacyWaterMl;
+const imported=snap.healthConnectWaterMl?.[date];
+if (imported)
+log.healthConnectWaterMl=imported;
+else
+delete log.healthConnectWaterMl;
 }
 }
 saveStateToLocalStorage();
@@ -30251,6 +30327,7 @@ const normalizedSummary={...summary,origin:resolvedOrigin};
 const snapshot=snapshotHealthState(Object.keys(normalizedSummary.days||{}));
 applyHealthImport(normalizedSummary);
 appState.lastHealthSync={
+waterSourcesTracked:true,
 at:new Date().toISOString(),
 from:normalizedSummary.from,
 to:normalizedSummary.to,
@@ -30376,6 +30453,8 @@ btn.setAttribute('aria-selected',String(t===valid));
 }
 });
 if (valid==='export'){
+if (isNativeAndroid())
+prepareHealthExport();
 renderAppleHealthWriteBackPreview();
 }
 else if (valid==='file'){
@@ -30490,6 +30569,8 @@ const payload=buildTodayAppleHealthExportPayload();
 const dateEl=byId('health-writeback-date');
 if (dateEl)
 dateEl.innerText=formatDateShort(payload.date);
+if (isNativeAndroid())
+payload.waterMl=localWaterMl(payload.date);
 const gridEl=byId('health-writeback-grid');
 if (gridEl){
 const items=[
@@ -30538,7 +30619,7 @@ await copyTextWithFallback(JSON.stringify(payload,null,2),'Nutrition JSON copied
 }
 function openHealthSync(reason='guide',prefillText=''){
 const nativeAndroid=typeof isNativeAndroid==='function'&&isNativeAndroid();
-const androidMsg='Use Google Health Connect to share data with Samsung Health, Fitbit, Google Fit and Wear OS on this device.';
+const androidMsg='Google Health Connect is optional. Your diary works without it.';
 const messages=nativeAndroid
 ?{
 'no-data':androidMsg,
@@ -30571,6 +30652,8 @@ const toggleBtn=byId('health-sync-guide-toggle');
 if (toggleBtn&&typeof toggleBtn.setAttribute==='function'){
 toggleBtn.setAttribute('aria-expanded',String(showGuide));
 }
+if (nativeAndroid)
+resetHealthChoices();
 setHealthHubTab(reason==='file' ? 'file' :reason==='export' ? 'export' :'sync');
 renderHealthSyncStatus();
 if (typeof renderAndroidHealthConnectUI==='function'){
@@ -39484,6 +39567,64 @@ missingPermissions:[],
 hasReadAccess:false,
 hasWriteAccess:false
 };
+const HC_READ_TYPES=['READ_STEPS','READ_BODY_FAT','READ_HYDRATION','READ_WEIGHT',
+'READ_ACTIVE_CALORIES_BURNED','READ_BASAL_METABOLIC_RATE'];
+const HC_WRITE_TYPES=['WRITE_NUTRITION','WRITE_HYDRATION'];
+const hcPermission=(id)=>'android.permission.health.' + id;
+const hcChoice=(id)=>domEl('hc-' + id);
+let healthPermissionPending=false;
+function resetHealthChoices(){
+for (const type of [...HC_READ_TYPES,...HC_WRITE_TYPES])
+hcChoice(type).checked=false;
+}
+function selectedReadPermissions(){
+return HC_READ_TYPES.filter(type=>hcChoice(type).checked&&!hcChoice(type).disabled).map(hcPermission);
+}
+function updateHealthReadButtons(){
+const status=androidHealthConnectStatus;
+const adding=selectedReadPermissions().length > 0;
+const connect=domEl('hc-connect-btn');
+connect.disabled=!adding||healthPermissionPending;
+connect.classList.toggle('hidden',!status.available||(status.hasReadAccess&&!adding));
+domEl('hc-connect-label').innerText=status.hasReadAccess ? 'Allow & sync' :'Connect Health Connect';
+domEl('hc-sync-now-btn').classList.toggle('hidden',!status.available||!status.hasReadAccess||adding);
+}
+function prepareHealthExport(){
+const payload=buildTodayAppleHealthExportPayload();
+const water=localWaterMl(payload.date);
+hcChoice('WRITE_NUTRITION').disabled=!payload.calories;
+hcChoice('WRITE_HYDRATION').disabled=!water;
+for (const type of HC_WRITE_TYPES)
+hcChoice(type).checked=false;
+domEl('hc-send-food').innerText=payload.calories
+? 'Send calories, macros, fiber, sugar, saturated fat and sodium.' :'Log a meal to send nutrition.';
+domEl('hc-send-water').innerText=water
+? `Send ${water.toLocaleString('en-US')} ml logged here to your other health apps.`
+:'Log water in MacroFlow to send hydration.';
+updateHealthWriteButton();
+}
+function updateHealthWriteButton(){
+domEl('health-write-shortcut-btn').disabled=healthPermissionPending ||
+!HC_WRITE_TYPES.some(type=>hcChoice(type).checked&&!hcChoice(type).disabled);
+}
+async function askHealthPermissions(action,permissions){
+if (!permissions.length||healthPermissionPending)
+throw new Error('Choose which data to connect.');
+const hc=getCapPlugin('HealthConnect');
+if (!hc?.requestPermissions)
+throw new Error('Health Connect is unavailable.');
+healthPermissionPending=true;
+updateHealthReadButtons();
+updateHealthWriteButton();
+try{
+await hc.requestPermissions({action,permissions});
+}
+finally{
+healthPermissionPending=false;
+await refreshAndroidHealthConnectStatus();
+updateHealthWriteButton();
+}
+}
 function mapHealthConnectSyncToSummary(response){
 const rawDays=Array.isArray(response?.days) ? response.days :[];
 const days={};
@@ -39514,7 +39655,10 @@ Number.isFinite(row.resting) &&
 row.resting > 0){
 entry.total=Math.round(row.active + row.resting);
 }
-if (entry.active!==undefined||entry.total!==undefined){
+if (typeof row.resting==='number'&&Number.isFinite(row.resting)&&row.resting > 0){
+entry.resting=Math.round(row.resting);
+}
+if (entry.active!==undefined||entry.total!==undefined||entry.resting!==undefined){
 calCount++;
 }
 if (typeof row.weightKg==='number'&&Number.isFinite(row.weightKg)&&row.weightKg > 0){
@@ -39531,6 +39675,15 @@ waterCount++;
 }
 if (Object.keys(entry).length > 0){
 days[row.date]=entry;
+}
+}
+if (response?.waterFrom&&response.waterThrough &&
+isValidDateKey(response.waterFrom)&&isValidDateKey(response.waterThrough)){
+for (const [key,log] of Object.entries(appState.dailyLogs)){
+if (key>=response.waterFrom&&key<=response.waterThrough &&
+log.healthConnectWaterMl&&!days[key]?.waterMl){
+(days[key] ??={}).waterMl=0;
+}
 }
 }
 const sortedDates=Object.keys(days).sort();
@@ -39748,6 +39901,17 @@ if (autoSyncCheck){
 autoSyncCheck.checked=Boolean(appState.settings?.healthConnectAutoSync);
 }
 const st=androidHealthConnectStatus;
+byId('health-hub-status-pill')?.classList.toggle('hidden',!appState.lastHealthSync);
+domEl('hc-read-choices').classList.toggle('hidden',!st.available);
+for (const type of HC_READ_TYPES){
+const input=hcChoice(type);
+const granted=st.grantedPermissions.includes(hcPermission(type));
+if (input.disabled||granted)
+input.checked=granted;
+input.disabled=granted||!st.available;
+}
+if (autoSyncCheck)
+autoSyncCheck.disabled=!st.hasReadAccess;
 if (st.sdkStatus==='UPDATE_REQUIRED'){
 if (badgeEl){
 badgeEl.innerText='Update required';
@@ -39755,7 +39919,7 @@ badgeEl.className='status-pill off';
 }
 if (hintEl){
 hintEl.innerText =
-'Install or update Google Health Connect from Play Store to enable 1-tap sync with Samsung Health, Fitbit, Google Fit, Pixel Watch & Wear OS.';
+'Install or update Google Health Connect from Google Play, then choose which data to sync.';
 }
 connectBtn?.classList.add('hidden');
 syncBtn?.classList.add('hidden');
@@ -39786,7 +39950,7 @@ hubPill.className='status-pill on';
 }
 if (hintEl){
 hintEl.innerText =
-'Connected to Google Health Connect. Your last 14 days of steps, calories, weight, body fat and water sync on this device.';
+'Checked items sync to this device. Select more to add access or use Manage Permissions to remove it.';
 }
 connectBtn?.classList.toggle('hidden',st.hasWriteAccess);
 syncBtn?.classList.remove('hidden');
@@ -39794,32 +39958,34 @@ installBtn?.classList.add('hidden');
 }
 else{
 if (badgeEl){
-badgeEl.innerText='Ready to connect';
-badgeEl.className='status-pill off';
+badgeEl.innerText=st.hasWriteAccess ? 'Write access only' :'Ready to connect';
+badgeEl.className=st.hasWriteAccess ? 'status-pill on' :'status-pill off';
 }
 if (hintEl){
 hintEl.innerText =
-'Choose which activity and body measurements to import. You can also allow MacroFlow to write daily nutrition totals.';
+'Select data from the last 14 days, then confirm access in Android.';
 }
 connectBtn?.classList.remove('hidden');
 syncBtn?.classList.add('hidden');
 installBtn?.classList.add('hidden');
 }
+updateHealthReadButtons();
 }
 async function connectAndroidHealthConnect(){
 if (!isNativeAndroid()){
 showToast('Android Health Connect is available inside the MacroFlow Android app.',true);
 return false;
 }
-const hc=getCapPlugin('HealthConnect');
-if (!hc||typeof hc.requestPermissions!=='function'){
-showToast('Health Connect plugin unavailable.',true);
+const permissions=selectedReadPermissions();
+if (!permissions.length||healthPermissionPending)
 return false;
-}
 try{
-const res=(await hc.requestPermissions());
-await refreshAndroidHealthConnectStatus();
-if (res?.hasReadAccess||androidHealthConnectStatus.hasReadAccess){
+await askHealthPermissions('read',permissions);
+for (const type of HC_READ_TYPES){
+hcChoice(type).checked=androidHealthConnectStatus.grantedPermissions.includes(hcPermission(type));
+}
+updateHealthReadButtons();
+if (permissions.some(p=>androidHealthConnectStatus.grantedPermissions.includes(p))){
 triggerHaptic('light');
 showToast('Health Connect is syncing the last 14 days…');
 await syncAndroidHealthConnect(14,false);
@@ -39863,20 +40029,18 @@ return null;
 if (!status.hasReadAccess){
 if (silent)
 return null;
-const granted=await connectAndroidHealthConnect();
-if (!granted)
-return null;
+openHealthSync('guide');
 return null;
 }
 const raw=(await hc.syncRecentData({days:clampedDays}));
 const summary=mapHealthConnectSyncToSummary(raw);
 if (!summary){
 if (!silent){
-showToast(`Connected to Health Connect, but no steps, calories, weight, or hydration records were found in the last ${clampedDays} days.`);
+showToast(`Connected to Health Connect, but no permitted records were found in the last ${clampedDays} days.`);
 }
 return null;
 }
-if (overlayStack.includes('modal-health-sync')){
+if (!silent&&overlayStack.includes('modal-health-sync')){
 closeHealthSync();
 }
 triggerHaptic('light');
@@ -39899,28 +40063,39 @@ showToast('Health Connect plugin unavailable.',true);
 return false;
 }
 const payload=buildTodayAppleHealthExportPayload();
-if (payload.calories<=0&&payload.waterMl<=0){
-showToast('Log at least one food or water entry before writing to Health Connect.',true);
+const water=localWaterMl(payload.date);
+const foodSelected=hcChoice('WRITE_NUTRITION').checked&&payload.calories > 0;
+const waterSelected=hcChoice('WRITE_HYDRATION').checked&&water > 0;
+if (healthPermissionPending||(!foodSelected&&!waterSelected))
 return false;
-}
 try{
 const status=await refreshAndroidHealthConnectStatus();
-if (!status.hasWriteAccess){
-await hc.requestPermissions();
-const updated=await refreshAndroidHealthConnectStatus();
-if (!updated.hasWriteAccess){
-showToast('Grant Nutrition write permission in Health Connect to save meals.',true);
-return false;
-}
-}
-const result=(await hc.writeDailyNutrition(payload));
-if (result?.writtenNutrition||result?.writtenHydration){
+if (!status.available)
+throw new Error('Health Connect is unavailable.');
+const requested=[
+...(foodSelected ? [hcPermission('WRITE_NUTRITION')] :[]),
+...(waterSelected ? [hcPermission('WRITE_HYDRATION')] :[])
+];
+const missing=requested.filter(p=>!status.grantedPermissions.includes(p));
+if (missing.length)
+await askHealthPermissions('write',missing);
+const granted=androidHealthConnectStatus.grantedPermissions;
+const sendFood=foodSelected&&granted.includes(hcPermission('WRITE_NUTRITION'));
+const sendWater=waterSelected&&granted.includes(hcPermission('WRITE_HYDRATION'));
+if (!sendFood&&!sendWater)
+throw new Error('No write access. Check Manage Permissions.');
+const{waterMl,...food}=payload;
+const result=await hc.writeDailyNutrition({
+...(sendFood ? food :{date:payload.date}),
+...(sendWater ?{waterMl:water} :{})
+});
+const saved=[result?.writtenNutrition&&'nutrition',result?.writtenHydration&&'water'].filter(Boolean);
+if (!saved.length)
+throw new Error('Nothing was saved to Health Connect.');
 triggerHaptic('medium');
-showToast(`Saved ${formatDateShort(payload.date)} (${payload.calories.toLocaleString('en-US')} kcal · ${payload.protein}g P) to Health Connect.`);
+const skipped=requested.length > saved.length ? ' Other selected data was not saved.' :'';
+showToast(`Saved ${saved.join(' and ')} for ${formatDateShort(payload.date)}.${skipped}`);
 return true;
-}
-showToast('Nothing written to Health Connect.',true);
-return false;
 }
 catch (err){
 const msg=err instanceof Error ? err.message :'Failed to write to Health Connect.';
@@ -39962,6 +40137,11 @@ window.open('https://play.google.com/store/apps/details?id=com.google.android.ap
 function openPrivacyPolicy(){
 if (typeof window==='undefined')
 return;
+const hc=isNativeAndroid() ? getCapPlugin('HealthConnect') :null;
+if (hc?.showPrivacyPolicy){
+void hc.showPrivacyPolicy().catch(()=>showToast('Could not open the privacy policy.',true));
+return;
+}
 try{
 window.open('privacy.html','_blank','noopener');
 }
@@ -40315,7 +40495,12 @@ handleNativeDeepLink(data.url);
 }
 });
 void appPlugin.addListener('appStateChange',(state)=>{
-if (state?.isActive&&appState.settings?.healthConnectAutoSync){
+if (!state?.isActive||healthPermissionPending)
+return;
+if (overlayStack.includes('modal-health-sync')){
+void refreshAndroidHealthConnectStatus();
+}
+else if (appState.settings?.healthConnectAutoSync){
 void syncAndroidHealthConnect(7,true);
 }
 });

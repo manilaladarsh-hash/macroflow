@@ -689,6 +689,13 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                 : 0
     };
 
+    // Pre-v85 sync replaced the water total and did not store its source. Avoid
+    // silently exporting those totals or adding the same water on the first refresh.
+    const previousSync = raw.lastHealthSync;
+    const untrackedWater = previousSync?.origin === 'health-connect' &&
+        !previousSync.waterSourcesTracked && previousSync.counts?.water &&
+        previousSync.from && previousSync.to ? { from: previousSync.from, to: previousSync.to } : null;
+
     // 5. Sanitize dailyLogs
     const dailyLogs: Record<string, DayLog> = {};
     if (isPlainObj(raw.dailyLogs)) {
@@ -709,6 +716,16 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                         ? Number(rawLog.water)
                         : 0
             };
+            const importedWater = rawLog.healthConnectWaterMl;
+            if (!Number.isSafeInteger(importedWater) || Number(importedWater) <= 0 ||
+                Number(importedWater) > Math.round(dayLog.water * 1000)) delete dayLog.healthConnectWaterMl;
+            const unclassified = untrackedWater && dateKey >= untrackedWater.from &&
+                dateKey <= untrackedWater.to && !dayLog.healthConnectWaterMl
+                ? Math.round(dayLog.water * 1000) : rawLog.legacyWaterMl;
+            if (typeof unclassified === 'number' && Number.isSafeInteger(unclassified) && unclassified > 0 &&
+                unclassified + (dayLog.healthConnectWaterMl || 0) <= Math.round(dayLog.water * 1000)) {
+                dayLog.legacyWaterMl = unclassified;
+            } else delete dayLog.legacyWaterMl;
             if (typeof rawLog.notes === 'string') dayLog.notes = rawLog.notes;
             else delete dayLog.notes;
             if (
@@ -986,6 +1003,9 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
             if (v.caloriesOut !== undefined && Number.isFinite(Number(v.caloriesOut)) && Number(v.caloriesOut) >= 0) {
                 rec.caloriesOut = Math.round(Number(v.caloriesOut));
             }
+            if (typeof v.basalKcal === 'number' && Number.isFinite(v.basalKcal) && v.basalKcal > 0) {
+                rec.basalKcal = Math.round(v.basalKcal);
+            }
             if (typeof v.caloriesOutEstimated === 'boolean') rec.caloriesOutEstimated = v.caloriesOutEstimated;
             if (v.bodyFat !== undefined && Number.isFinite(Number(v.bodyFat)) && Number(v.bodyFat) > 0) {
                 rec.bodyFat = Number(v.bodyFat);
@@ -1048,7 +1068,7 @@ function migrateAndSanitizeState(raw: Partial<AppState> | null | undefined): App
                 ? raw.lastHealthImport
                 : null,
         lastHealthSync:
-            raw.lastHealthSync && typeof raw.lastHealthSync === 'object' ? raw.lastHealthSync : null,
+            previousSync && typeof previousSync === 'object' ? { ...previousSync, waterSourcesTracked: true } : null,
         goalWeight:
             raw.goalWeight !== undefined &&
             raw.goalWeight !== null &&

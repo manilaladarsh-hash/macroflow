@@ -9,6 +9,17 @@ import java.time.ZoneOffset
 class HealthConnectMapperTest {
 
     @Test
+    fun consentIsExplicitAndLimitedToTheSelectedDirection() {
+        val reads = setOf("steps", "bodyFat", "water")
+        val writes = setOf("saveWater", "saveNutrition")
+        val mixed = setOf("steps", "saveWater", "unknown")
+        assertEquals(setOf("steps"), HealthConnectMapper.requestedPermissions("read", mixed, reads, writes))
+        assertEquals(setOf("saveWater"), HealthConnectMapper.requestedPermissions("write", mixed, reads, writes))
+        assertEquals(emptySet<String>(), HealthConnectMapper.requestedPermissions(null, mixed, reads, writes))
+        assertEquals(emptySet<String>(), HealthConnectMapper.requestedPermissions("read", emptySet(), reads, writes))
+    }
+
+    @Test
     fun clampLookbackDaysEnforces30DayStandardWindow() {
         assertEquals(14, HealthConnectMapper.clampLookbackDays(null))
         assertEquals(1, HealthConnectMapper.clampLookbackDays(0))

@@ -617,6 +617,7 @@
                                         <button type="button" class="water-btn water-btn-primary" id="water-add-500" onclick="addWater(500)">+500 ml</button>
                                     </div>
                                 </div>
+                                <p id="water-source" class="small muted hidden"></p>
                                 <div class="water-track" aria-hidden="true"><div class="water-fill" id="water-bar" style="width:0%"></div></div>
                             </section>
 
@@ -1108,11 +1109,11 @@
                         <div class="chart-kpis prog-kpi-strip" id="weight-kpis"></div>
                         <div class="chart" id="weight-chart"></div>
                         <div class="chart-legend"><span><i style="background:var(--carbs);border-radius:50%"></i>Weigh-ins</span><span><i style="background:var(--ink-kcal);height:2.5px;width:14px"></i>Trend</span><span id="weight-goal-legend" class="hidden"><i style="background:transparent;border:1.5px dashed var(--muted);width:12px;height:0;border-radius:0"></i>Goal</span><button type="button" id="weight-proj-legend" class="hidden" aria-controls="weight-chart" aria-pressed="false" onclick="toggleWeightForecast()"><i></i>Forecast</button></div>
+                        <p class="small muted hidden" id="weight-bodyfat" style="margin:8px 0"></p>
                         <details class="report-fold" id="weight-explanation">
                             <summary>Trend &amp; goal details<svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                             <p class="small muted">The green line smooths out daily changes. The dots show the weights you logged.</p>
                             <div class="prog-goal-progress hidden" id="weight-goal-progress"></div>
-                            <p class="small muted hidden" id="weight-bodyfat" style="margin:0 0 8px"></p>
                         </details>
                     </div>
 
@@ -3009,29 +3010,20 @@
         <div id="health-hub-panel-sync" class="sheet-body health-hub-panel mt-3">
             <div id="health-connect-native-box" class="health-feature-box hc-native-card hidden">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span>Health Connect</span></span>
+                    <span class="mono-kicker"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span>Import data</span></span>
                     <span id="hc-sdk-status-badge" class="status-pill off">Ready to connect</span>
                 </div>
-                <p id="hc-status-hint" class="small muted mt-2">Choose which activity and body measurements to import. You can also allow MacroFlow to write daily nutrition totals.</p>
-                <div class="hc-eco-strip mt-2" aria-label="Compatible Android health apps and wearables">
-                    <span class="hc-eco-chip is-primary"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span>Google Health Connect</span></span>
-                    <span class="hc-eco-chip">Samsung Health</span>
-                    <span class="hc-eco-chip">Fitbit</span>
-                    <span class="hc-eco-chip">Google Fit</span>
-                    <span class="hc-eco-chip">Pixel Watch / Wear OS</span>
-                    <span class="hc-eco-chip">Garmin</span>
-                    <span class="hc-eco-chip">Oura</span>
-                </div>
-                <div class="hc-metrics-chips mt-2" aria-label="Supported Health Connect data types">
-                    <span class="badge">Steps</span>
-                    <span class="badge">Active &amp; Basal kcal</span>
-                    <span class="badge">Weight</span>
-                    <span class="badge">Body Fat %</span>
-                    <span class="badge">Hydration</span>
-                    <span class="badge">Nutrition Write</span>
+                <p id="hc-status-hint" class="small muted mt-2" aria-live="polite"></p>
+                <div id="hc-read-choices" class="hc-choices" role="group" aria-label="Choose what to read from Health Connect">
+                    <label><input type="checkbox" id="hc-READ_STEPS" onchange="updateHealthReadButtons()"><span>Steps<small>Compare daily steps with your meals and exercise.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_BODY_FAT" onchange="updateHealthReadButtons()"><span>Body fat<small>See your latest percentage beside your weight trend.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_HYDRATION" onchange="updateHealthReadButtons()"><span>Hydration<small>Count water from other apps toward your daily goal.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_WEIGHT" onchange="updateHealthReadButtons()"><span>Weight<small>Plot weigh-ins from your scale in Progress.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_ACTIVE_CALORIES_BURNED" onchange="updateHealthReadButtons()"><span>Active calories<small>Add recorded activity to your exercise log.</small></span></label>
+                    <label><input type="checkbox" id="hc-READ_BASAL_METABOLIC_RATE" onchange="updateHealthReadButtons()"><span>Basal metabolic rate<small>See resting energy and estimate total burn with active calories.</small></span></label>
                 </div>
                 <div class="flex flex-wrap gap-2 mt-3">
-                    <button type="button" id="hc-connect-btn" class="btn btn-primary" onclick="connectAndroidHealthConnect()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span>Connect Health Connect</span></button>
+                    <button type="button" id="hc-connect-btn" class="btn btn-primary" onclick="connectAndroidHealthConnect()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span id="hc-connect-label">Connect Health Connect</span></button>
                     <button type="button" id="hc-sync-now-btn" class="btn btn-primary hidden" onclick="syncAndroidHealthConnect(14, false)"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span>Sync Last 14 Days</span></button>
                     <button type="button" id="hc-install-btn" class="btn btn-primary hidden" onclick="openHealthConnectPlayStore()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg><span>Update Health Connect</span></button>
                     <button type="button" class="btn btn-soft" onclick="openAndroidHealthConnectSettings()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg><span>Manage Permissions</span></button>
@@ -3042,10 +3034,10 @@
                 </label>
                 <button type="button" class="disclosure mt-2" id="hc-ecosystem-guide-toggle" onclick="toggleHealthConnectEcoGuide()" aria-expanded="false" aria-controls="hc-ecosystem-guide"><span>Link Samsung Health, Fitbit &amp; Google Fit</span><span class="chevron-wrap"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
                 <div id="hc-ecosystem-guide" class="hc-eco-guide hidden">
-                    <p class="tiny muted mb-2">Google Health Connect is Android’s built-in central hub. Link your tracker app once and MacroFlow reads steps, calories burned, weight, body fat &amp; water automatically:</p>
+                    <p class="tiny muted mb-2">Google Health Connect links your tracker to MacroFlow. You choose which data to import, including steps, calories burned, weight, body fat &amp; water automatically:</p>
                     <ol class="steps-list">
                         <li><b>Samsung Health (Galaxy Watch &amp; phones):</b> Open <b>Samsung Health</b> → Settings → <b>Health Connect</b> → allow Steps, Activity, Weight &amp; Body Fat.</li>
-                        <li><b>Fitbit &amp; Pixel Watch:</b> Open <b>Fitbit</b> → <b>You</b> → <b>Health Connect</b> → turn on <b>Sync with Health Connect</b>.</li>
+                        <li><b>Fitbit &amp; Pixel Watch / Wear OS:</b> Open <b>Fitbit</b> → <b>You</b> → <b>Health Connect</b> → turn on <b>Sync with Health Connect</b>.</li>
                         <li><b>Google Fit, Garmin &amp; Wear OS:</b> Open <b>Google Fit</b> (or <b>Garmin Connect</b> / <b>Oura</b>) → Settings → <b>Sync with Health Connect</b>, then tap <b>Sync Last 14 Days</b> above.</li>
                     </ol>
                 </div>
@@ -3175,15 +3167,19 @@
                 <span class="badge" id="health-writeback-date">Today</span>
             </div>
             <div id="health-writeback-grid" class="health-wb-grid"></div>
+            <div id="health-connect-writeback-guide" class="hidden">
+                <p class="small muted">Select what to send for this date. Apps you allow in Health Connect can read these totals.</p>
+                <div class="hc-choices" role="group" aria-label="Choose what to write to Health Connect">
+                    <label><input type="checkbox" id="hc-WRITE_NUTRITION" onchange="updateHealthWriteButton()"><span>Nutrition<small id="hc-send-food"></small></span></label>
+                    <label><input type="checkbox" id="hc-WRITE_HYDRATION" onchange="updateHealthWriteButton()"><span>Hydration<small id="hc-send-water"></small></span></label>
+                </div>
+                <p class="small muted">Sending again updates the same daily record. Imported water is excluded.</p>
+            </div>
             <div class="grid-2">
                 <button type="button" class="btn btn-primary" id="health-write-shortcut-btn" onclick="launchAppleHealthWriteShortcut()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><span id="health-write-shortcut-label">Open in Apple Shortcuts</span></button>
                 <button type="button" class="btn btn-soft" onclick="copyTodayForAppleHealth()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy Nutrition JSON</span></button>
             </div>
             <button type="button" class="btn btn-ghost btn-block" onclick="exportNutritionCsv()"><svg class="mf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></svg><span>Download Full Nutrition History (CSV)</span></button>
-            <div id="health-connect-writeback-guide" class="health-tip-box hidden">
-                <b class="tiny uppercase" style="letter-spacing:.05em">Native Google Health Connect Write-Back</b>
-                <p class="small muted mt-1">Tapping <b>Write to Health Connect</b> saves today’s calories, protein, carbs, fat, fiber, sugar, saturated fat, sodium, and water directly into <b>Google Health Connect</b> (automatically visible to Samsung Health, Fitbit &amp; Google Fit with zero duplicates).</p>
-            </div>
             <div id="health-apple-writeback-guide" class="health-tip-box">
                 <b class="tiny uppercase" style="letter-spacing:.05em">2-Way Write-Back Shortcut (3 actions)</b>
                 <ol class="steps-list mt-1">

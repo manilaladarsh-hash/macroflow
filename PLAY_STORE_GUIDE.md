@@ -14,7 +14,7 @@ Welcome! This guide walks you step by step from **zero** to publishing **MacroFl
 | **12 Closed Testers × 14 Days** | **\$0 (Friends/Family)** | Required by Google Play for **Personal** accounts created after Nov 2023 before Production access unlocks. |
 | **Backend / Cloud Hosting** | **\$0 (Free)** | MacroFlow runs 100% on-device (Rust/WebAssembly + `localStorage`/`IndexedDB`). |
 
-> **Store Naming Tip:** Another calorie app named *"MacroFlow - Calories & Macros"* (`com.tomhunt.macroflow`) exists on Google Play, and `com.macroflow.app` is also taken. Your package ID **`com.macroflow.nutrition`** is unique and unused — using a clear Play Store display title such as **`MacroFlow: Adaptive Nutrition`** or **`MacroFlow Nutrition Studio`** helps your listing stand out cleanly in Play Store search.
+> **Updating the existing app?** Use the existing MacroFlow listing (`com.macroflow.nutrition`) and upload key. Skip account and key creation. For Health Connect review, go directly to [the declaration and submission instructions](#health-connect-review).
 
 ---
 
@@ -110,7 +110,7 @@ Google Play requires a **signed Android App Bundle (`.aab`)**, not an `.apk`. Pi
 
 ---
 
-## 6. Step 5 — Complete Play Console App Content & Declarations (Exact Copy-Paste Answers)
+## 6. Step 5 — Complete Play Console App Content & Declarations
 
 Go to **Monitor and improve → Policy and programs → App content** and complete each item:
 
@@ -131,33 +131,62 @@ Go to **Monitor and improve → Policy and programs → App content** and comple
 ### 5. Target Audience and Content
 - Select: **18 and over** (or **13–15, 16–17, 18 and over**) — do **not** select under-13 children's age bands unless you want Families Policy review.
 
-### 6. Data Safety Form (Exact Answers)
-- *"Does your app collect or share any of the required user data types?"* → **No**
-  - **Why?** MacroFlow stores all food logs, body weight, and synced Health Connect records **locally on the user's device only**. There is no developer server collecting user data.
-  - *(Note: On-device barcode/food lookup queries to Open Food Facts/USDA and user-supplied Gemini API keys contain no account identity and are ephemeral requests initiated directly by the user.)*
+### 6. Data safety
 
-### 7. Health Apps Declaration (REQUIRED for Android Health Connect!)
-Open **App content → Health apps → Start** and check these **exact** features:
-- **Activity and fitness**
-- **Nutrition and weight management**
+Check the current build against the Play data safety definitions. Core diary and Health Connect features work locally. Optional food queries, barcodes, user-initiated Gemini text and photo analysis, and explicit exports have different data flows. Review their recipients, retention, purposes and applicable exceptions before answering the form. Local diary storage alone does not determine all answers.
 
-Then in **Health Connect permissions** (when prompted during upload / Health Connect access review), declare **only** the permissions in our `AndroidManifest.xml` with these exact justifications:
+<a id="health-connect-review"></a>
+### 7. Health Apps Declaration and Health Connect permissions
 
-| Permission | Justification (Copy & Paste) |
-| --- | --- |
-| `READ_STEPS` | Displays daily step count alongside calorie intake and activity summary on the Today dashboard. |
-| `READ_ACTIVE_CALORIES_BURNED` | Integrates active workout calories burned into daily energy balance and adaptive TDEE calculations. |
-| `READ_BASAL_METABOLIC_RATE` | Combines resting energy expenditure with active calories to accurately estimate total daily energy expenditure (TDEE). |
-| `READ_WEIGHT` | Plots body weight trends and calculates weekly moving averages for MacroFlow's adaptive calorie coaching engine. |
-| `READ_BODY_FAT` | Displays body fat percentage history alongside weight trends in the Progress tab. |
-| `READ_HYDRATION` | Syncs daily water intake into the daily diary summary and nutrition export. |
-| `WRITE_NUTRITION` | Allows users to save their logged daily calories, protein, carbohydrates, fat, saturated fat, fiber, sugar, and sodium back into Health Connect on tap. |
-| `WRITE_HYDRATION` | Allows users to save their logged daily water intake back into Health Connect on tap. |
+Open [Play Console](https://play.google.com/console/) and choose MacroFlow (`com.macroflow.nutrition`). In **App content → Health apps**, check **Nutrition and weight management** and **Activity and fitness** against the current listing. Open the Health Connect permissions declaration. The eight permissions below correspond to 3.83.0 (85). Android groups steps and cadence under one permission. MacroFlow reads only daily step counts. It does not request background access or extended history.
 
-> **Why MacroFlow passes Health Connect review cleanly:**
-> - Syncs only the **last 14 days** (inside Health Connect's 30-day standard window — no restricted `READ_HEALTH_DATA_HISTORY` needed).
-> - Includes the mandatory native **`PermissionsRationaleActivity`** (`ACTION_SHOW_PERMISSIONS_RATIONALE` & `VIEW_PERMISSION_USAGE`) displaying our Privacy Policy right inside the app!
-> - 100% on-device — adheres strictly to Google's Health Connect **Limited Use Policy**.
+#### BodyFat · READ_BODY_FAT
+
+When the user enables Body fat in Health Connect Hub, MacroFlow reads body fat percentage and measurement time. Progress → Weight shows the latest percentage, its date and source beside the weight trend. This lets users compare a body composition reading from their scale with weight changes without entering it again.
+
+#### Hydration · READ_HYDRATION
+
+When the user enables Hydration in Health Connect Hub, MacroFlow reads water volumes recorded by other apps. Today → Water shows the imported amount and counts it toward the daily goal so users can see how much remains without logging the same drink twice. MacroFlow excludes its own exports.
+
+#### Hydration · WRITE_HYDRATION
+
+In Health Connect Hub → Send to Health, the user selects Hydration and taps Write to Health Connect. MacroFlow saves the selected date’s water volume logged in MacroFlow, excluding synced water. This lets users see their intake in other authorized health apps without retyping it. Sending again updates the same daily record.
+
+#### StepsCadence/Steps · READ_STEPS
+
+When the user enables Steps in Health Connect Hub, MacroFlow reads the daily step total from Health Connect. Today → More tools → Exercise shows the count for the selected date so users can compare walking with their meals and logged exercise without entering steps manually. MacroFlow never reads step cadence, pace or individual step timestamps.
+
+#### Active calories burned · READ_ACTIVE_CALORIES_BURNED
+
+When the user enables Active calories, MacroFlow sums activity calories recorded in Health Connect by day. Today → More tools → Exercise adds the daily amount to the exercise log. Users can compare their food intake with activity calories without re-entering workouts.
+
+#### Basal metabolic rate · READ_BASAL_METABOLIC_RATE
+
+When the user enables Basal metabolic rate, MacroFlow reads resting energy in kcal per day. Today → More tools → Exercise shows that rate and combines it with active calories when available. Users can compare estimated daily energy use, including rest, with their food intake.
+
+#### Weight · READ_WEIGHT
+
+When the user enables Weight, MacroFlow reads dated weigh-ins from Health Connect. Progress → Weight plots readings and weekly averages so users can follow longer-term weight changes without copying measurements from another app. Manual weigh-ins take priority on the same date.
+
+#### Nutrition · WRITE_NUTRITION
+
+In Health Connect Hub → Send to Health, the user selects Nutrition and taps Write to Health Connect. MacroFlow saves daily calories, protein, carbohydrates, fat, saturated fat, fiber, sugar and sodium for the displayed date. Users can view nutrition alongside activity in other authorized apps without logging meals twice. Sending again updates the same daily record.
+
+#### If there is one Hydration field
+
+Today → Water reads water volumes from other apps via Health Connect and shows the imported amount against the daily goal, avoiding duplicate logging. In Health Connect Hub → Send to Health, users select Hydration and tap Write to Health Connect to share only water logged in MacroFlow for that date with authorized health apps. Imports exclude MacroFlow’s exports. Sending again updates the same daily record.
+
+#### Review walkthrough
+
+1. On Android, use a Health Connect profile with recent body fat, steps and water records from another app. No MacroFlow account is needed.
+2. Open **Today → + → More tools → Health Connect Hub**. Choose **Steps**, **Body fat** and **Hydration**, then tap **Connect Health Connect**. Approve read access in Android. If already connected, tap **Sync Last 14 Days**.
+3. Check **Progress → Weight** for the latest dated body fat percentage. For a day with data, check **Today → Water** for the imported volume and **Today → More tools → Exercise** for steps.
+4. Log 250 ml in **Today → Water**. Open the Hub, then **Send to Health → Hydration → Write to Health Connect**. Approve hydration write access. Verify that the daily MacroFlow record in Health Connect excludes water from other apps.
+5. **Manage Permissions** opens Android settings. **Import File → Remove imported** removes imported activity, body fat, weigh-ins and water attributed to Health Connect, and turns off automatic sync. Sync on open is optional and covers seven days. Writes are always manual.
+
+#### Resubmission
+
+Save the revised explanations in Play Console. Check that the [public privacy policy](https://manilaladarsh-hash.github.io/macroflow/privacy.html) opens without signing in. Edit the release on the affected track, replace the rejected bundle with signed version 3.83.0 (85) and save the release notes. Check **Publishing overview** for the declaration and release changes, then choose **Send changes for review**. A new bundle by itself does not update the declaration. Wait for Google's decision.
 
 ---
 
@@ -175,7 +204,7 @@ Go to **Grow users → Store presence → Main store listing**:
   • Fast Food Logging: Instant search, frequent & recent foods, favorites, custom recipes, daily recurring items (supplements/staples), meal plans, and barcode scanning.
   • 26 Micronutrients & Fiber: Track vitamins, minerals, omega-3, electrolytes, sugar, and saturated fat against personalized RDA & upper intake targets.
   • Adaptive TDEE Coaching: Uses your food intake and weight trend to calculate weekly coaching recommendations right on your device.
-  • 2-Way Android Health Connect Sync: Connect Samsung Health, Fitbit, Pixel Watch, Wear OS, and Google Fit in one tap. Pull steps, active & resting calories, weight, body fat %, and water — and write your daily nutrition back to Health Connect.
+  • Choose which data to import from Health Connect. See steps, activity calories, resting energy, weight, body fat and water in your diary and progress views. Send daily nutrition or water totals when you choose.
   • Built for Android Phones & Tablets: Responsive navigation rail for tablets & foldables, Edge-to-Edge Material design, dark & light themes, home screen app shortcuts, opt-in daily meal reminders, and native CSV/JSON backup sharing.
   • 100% Private & Offline-First: Powered by a local Rust/WebAssembly engine. Your health data stays on your device — never sold, never tracked, and exportable anytime.
 

@@ -243,6 +243,10 @@ interface CaffeineEntry {
 }
 
 interface DayLog {
+    /** External Health Connect water already included in water (liters). */
+    healthConnectWaterMl?: number;
+    /** Unattributed water from a pre-v85 Health Connect sync, excluded from exports. */
+    legacyWaterMl?: number;
     meals: DayMeals;
     water: number;
     caffeine?: CaffeineEntry[];
@@ -300,6 +304,7 @@ interface AppleHealthWritePayload {
 }
 
 interface ActivityRecord {
+    basalKcal?: number;
     steps?: number;
     caloriesOut?: number;
     caloriesOutEstimated?: boolean;
@@ -361,6 +366,7 @@ interface HealthCounts {
 }
 
 interface HealthSyncRecord {
+    waterSourcesTracked?: boolean;
     at: string;
     from: string | null;
     to: string | null;
@@ -411,6 +417,8 @@ interface AndroidHealthConnectDayEntry {
 }
 
 interface AndroidHealthConnectSyncResponse {
+    waterFrom?: string;
+    waterThrough?: string;
     days: AndroidHealthConnectDayEntry[];
     from?: string | null;
     to?: string | null;

@@ -17,6 +17,9 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import java.time.Period
+import java.time.LocalDateTime
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
@@ -160,12 +163,25 @@ class HealthConnectPlugin : Plugin() {
             return
         }
 
-        pendingPermissionCall?.reject("Superseded by a newer Health Connect permission request.")
+        val selection = call.getArray("permissions")
+        val requested = HealthConnectMapper.requestedPermissions(
+            call.getString("action"),
+            (0 until (selection?.length() ?: 0)).mapNotNull { selection?.optString(it) }.toSet(),
+            readPermissions, writePermissions
+        )
+        if (requested.isEmpty()) {
+            call.reject("Choose the data you want to connect.")
+            return
+        }
+        if (pendingPermissionCall != null) {
+            call.reject("Finish the open permission request first.")
+            return
+        }
         pendingPermissionCall = call
 
         activity?.runOnUiThread {
             try {
-                launcher.launch(allPermissions)
+                launcher.launch(requested)
             } catch (e: Exception) {
                 pendingPermissionCall = null
                 call.reject("Failed to open Health Connect permissions: ${e.message}", e)
@@ -174,6 +190,12 @@ class HealthConnectPlugin : Plugin() {
             pendingPermissionCall = null
             call.reject("Activity unavailable.")
         }
+    }
+
+    @PluginMethod
+    fun showPrivacyPolicy(call: PluginCall) {
+        activity.startActivity(Intent(activity, PermissionsRationaleActivity::class.java))
+        call.resolve()
     }
 
     @PluginMethod
@@ -248,10 +270,20 @@ class HealthConnectPlugin : Plugin() {
                 val buckets = mutableMapOf<String, HealthConnectMapper.DailyAggregate>()
 
                 if (HealthPermission.getReadPermission(StepsRecord::class) in granted) {
-                    val resp = client.readRecords(ReadRecordsRequest(StepsRecord::class, timeRange))
-                    for (r in resp.records) {
-                        val dk = HealthConnectMapper.dateKeyFor(r.endTime, zoneId)
-                        HealthConnectMapper.recordSteps(buckets, dk, r.count)
+                    // Let Health Connect apply source priority for overlapping phone/watch counts.
+                    // Only the daily count is needed. No cadence samples are requested.
+                    val totals = client.aggregateGroupByPeriod(
+                        AggregateGroupByPeriodRequest(
+                            metrics = setOf(StepsRecord.COUNT_TOTAL),
+                            timeRangeFilter = TimeRangeFilter.between(
+                                startLocalDate.atStartOfDay(), LocalDateTime.ofInstant(endInstant, zoneId)
+                            ),
+                            timeRangeSlicer = Period.ofDays(1)
+                        )
+                    )
+                    for (day in totals) {
+                        val count = day.result[StepsRecord.COUNT_TOTAL] ?: continue
+                        HealthConnectMapper.recordSteps(buckets, day.startTime.toLocalDate().toString(), count)
                     }
                 }
 
@@ -306,11 +338,19 @@ class HealthConnectPlugin : Plugin() {
                 }
 
                 if (HealthPermission.getReadPermission(HydrationRecord::class) in granted) {
-                    val resp = client.readRecords(ReadRecordsRequest(HydrationRecord::class, timeRange))
-                    for (r in resp.records) {
-                        val dk = HealthConnectMapper.dateKeyFor(r.endTime, zoneId)
-                        HealthConnectMapper.recordWaterMl(buckets, dk, r.volume.inMilliliters)
-                    }
+                    var page: String? = null
+                    do {
+                        val resp = client.readRecords(
+                            ReadRecordsRequest(HydrationRecord::class, timeRange, pageToken = page)
+                        )
+                        for (r in resp.records) {
+                            // A previous export already contributes to the local water total.
+                            if (r.metadata.dataOrigin.packageName == ctx.packageName) continue
+                            val dk = HealthConnectMapper.dateKeyFor(r.endTime, zoneId)
+                            HealthConnectMapper.recordWaterMl(buckets, dk, r.volume.inMilliliters)
+                        }
+                        page = resp.pageToken
+                    } while (page != null)
                 }
 
                 val populated = HealthConnectMapper.sortedPopulatedDays(buckets)
@@ -330,6 +370,11 @@ class HealthConnectPlugin : Plugin() {
 
                 val result = JSObject().apply {
                     put("days", daysArray)
+                    if (HealthPermission.getReadPermission(HydrationRecord::class) in granted) {
+                        // A successful empty result can mean a previously imported drink was deleted.
+                        put("waterFrom", startLocalDate.toString())
+                        put("waterThrough", endInstant.atZone(zoneId).toLocalDate().toString())
+                    }
                     put("from", populated.firstOrNull()?.date)
                     put("to", populated.lastOrNull()?.date)
                 }

@@ -22,7 +22,9 @@ interface HealthStateSnapshot {
     activity: Record<string, ActivityRecord>;
     weightHistory: WeightRecord[];
     exercise: Record<string, ExerciseEntry[] | null>;
-    water?: Record<string, number | undefined>;
+    water?: Record<string, number>;
+    healthConnectWaterMl?: Record<string, number>;
+    legacyWaterMl?: Record<string, number>;
     lastHealthImport: HealthSyncRecord | null;
     lastHealthSync: HealthSyncRecord | null;
 }
@@ -1199,10 +1201,14 @@ function applyHealthImport(
 
         const existingAct: ActivityRecord = appState.activity[date] || {};
         const activity: ActivityRecord = { ...existingAct };
-        let hasActivityField: boolean = Object.keys(activity).length > 0;
+        let hasActivityField = false;
 
         if (v.steps !== undefined) {
             activity.steps = Math.round(v.steps);
+            hasActivityField = true;
+        }
+        if (origin === 'health-connect' && v.resting !== undefined && v.resting > 0) {
+            activity.basalKcal = Math.round(v.resting);
             hasActivityField = true;
         }
         if (v.bodyFat !== undefined && v.bodyFat > 0) {
@@ -1237,11 +1243,22 @@ function applyHealthImport(
             }
         }
 
-        if (v.waterMl !== undefined && v.waterMl > 0) {
-            const log: DayLog = ensureDayLog(date);
-            const liters: number = Math.round((v.waterMl / 1000) * 1000) / 1000;
-            if (origin === 'apple-health' || origin === 'health-connect' || !(Number(log.water) > 0)) {
-                log.water = liters;
+        if (v.waterMl !== undefined && Number.isFinite(v.waterMl) && v.waterMl >= 0) {
+            const log = ensureDayLog(date);
+            if (origin === 'health-connect') {
+                const incoming = Math.round(v.waterMl);
+                const local = localWaterMl(date);
+                // Only the first sync may overlap pre-v85 water. Keep any excess on device.
+                const legacy = Math.max(0, (log.legacyWaterMl || 0) - (log.healthConnectWaterMl ? 0 : incoming));
+                log.water = (local + legacy + incoming) / 1000;
+                if (legacy) log.legacyWaterMl = legacy;
+                else delete log.legacyWaterMl;
+                if (incoming) log.healthConnectWaterMl = incoming;
+                else delete log.healthConnectWaterMl;
+            } else if (v.waterMl > 0 && (origin === 'apple-health' || !(Number(log.water) > 0))) {
+                log.water = Math.round(v.waterMl) / 1000;
+                delete log.legacyWaterMl;
+                delete log.healthConnectWaterMl;
             }
         }
     }
@@ -1267,12 +1284,16 @@ function applyHealthImport(
 function removeImportedHealthData(): void {
     openConfirmDialog({
         title: 'Remove imported health data?',
-        message: 'This clears all imported and synced steps, calories burned, and weights. Your food diary and manual entries stay untouched.',
+        message: 'Remove imported activity, body fat, weigh-ins and water marked as coming from Health Connect? Food and manually logged water stay in your diary. Health Connect auto-sync will turn off.',
         confirmLabel: 'Remove imported',
         danger: true,
         onConfirm: (): void => {
             appState.activity = {};
-            Object.values(appState.dailyLogs || {}).forEach((log: DayLog): void => {
+            Object.entries(appState.dailyLogs || {}).forEach(([date, log]): void => {
+                if (log.healthConnectWaterMl) {
+                    log.water = (localWaterMl(date) + (log.legacyWaterMl || 0)) / 1000;
+                    delete log.healthConnectWaterMl;
+                }
                 if (Array.isArray(log.exercise)) {
                     log.exercise = log.exercise.filter((e: ExerciseEntry): boolean => e.source !== 'import');
                 }
@@ -1282,6 +1303,7 @@ function removeImportedHealthData(): void {
             );
             appState.lastHealthImport = null;
             appState.lastHealthSync = null;
+            appState.settings = { ...appState.settings, healthConnectAutoSync: false };
             saveStateToLocalStorage();
             renderAll();
             renderTodayCoachingCard();
@@ -2419,7 +2441,7 @@ function renderHealthSyncStatus(): void {
         typeof isNativeAndroid === 'function' &&
         isNativeAndroid() &&
         typeof androidHealthConnectStatus !== 'undefined' &&
-        Boolean(androidHealthConnectStatus?.available && androidHealthConnectStatus?.hasReadAccess);
+        Boolean(androidHealthConnectStatus?.available && (androidHealthConnectStatus.hasReadAccess || androidHealthConnectStatus.hasWriteAccess));
     const hasHealthData: boolean = Boolean(appState.lastHealthSync || appState.lastHealthImport);
     const connected: boolean = hasHealthData || hcConnected;
     const railDot: HTMLElement | null = byId('rail-health-dot');
@@ -2433,7 +2455,9 @@ function renderHealthSyncStatus(): void {
         hubPill.innerText = appState.lastHealthSync
             ? `Synced ${timeAgo(appState.lastHealthSync.at)}`
             : hcConnected
-              ? androidHealthConnectStatus.hasWriteAccess
+              ? !androidHealthConnectStatus.hasReadAccess
+                  ? 'Write access only'
+                  : androidHealthConnectStatus.hasWriteAccess
                   ? '2-Way Connected'
                   : 'Connected'
               : appState.lastHealthImport
@@ -2463,10 +2487,13 @@ function snapshotHealthState(dates: string[]): HealthStateSnapshot {
                 ])
             ),
             water: Object.fromEntries(
-                dates.map((d: string): [string, number | undefined] => [
-                    d,
-                    appState.dailyLogs[d]?.water
-                ])
+                dates.map(d => [d, appState.dailyLogs[d]?.water || 0])
+            ),
+            legacyWaterMl: Object.fromEntries(
+                dates.map(d => [d, appState.dailyLogs[d]?.legacyWaterMl || 0])
+            ),
+            healthConnectWaterMl: Object.fromEntries(
+                dates.map(d => [d, appState.dailyLogs[d]?.healthConnectWaterMl || 0])
             ),
             lastHealthImport: appState.lastHealthImport || null,
             lastHealthSync: appState.lastHealthSync || null
@@ -2490,6 +2517,12 @@ function restoreHealthState(snap: HealthStateSnapshot): void {
             const log: DayLog | undefined = appState.dailyLogs[date];
             if (!log) continue;
             if (typeof water === 'number') log.water = water;
+            const legacy = snap.legacyWaterMl?.[date];
+            if (legacy) log.legacyWaterMl = legacy;
+            else delete log.legacyWaterMl;
+            const imported = snap.healthConnectWaterMl?.[date];
+            if (imported) log.healthConnectWaterMl = imported;
+            else delete log.healthConnectWaterMl;
         }
     }
     saveStateToLocalStorage();
@@ -2502,6 +2535,7 @@ function applyShortcutSync(summary: ShortcutPayloadSummary): ShortcutPayloadSumm
     const snapshot: HealthStateSnapshot = snapshotHealthState(Object.keys(normalizedSummary.days || {}));
     applyHealthImport(normalizedSummary);
     appState.lastHealthSync = {
+        waterSourcesTracked: true,
         at: new Date().toISOString(),
         from: normalizedSummary.from,
         to: normalizedSummary.to,
@@ -2635,6 +2669,7 @@ function setHealthHubTab(tab: 'sync' | 'file' | 'export'): void {
         }
     });
     if (valid === 'export') {
+        if (isNativeAndroid()) prepareHealthExport();
         renderAppleHealthWriteBackPreview();
     } else if (valid === 'file') {
         initHealthDropzone();
@@ -2752,6 +2787,7 @@ function renderAppleHealthWriteBackPreview(): void {
     const payload: AppleHealthWritePayload = buildTodayAppleHealthExportPayload();
     const dateEl: HTMLElement | null = byId('health-writeback-date');
     if (dateEl) dateEl.innerText = formatDateShort(payload.date);
+    if (isNativeAndroid()) payload.waterMl = localWaterMl(payload.date);
 
     const gridEl: HTMLElement | null = byId('health-writeback-grid');
     if (gridEl) {
@@ -2817,7 +2853,7 @@ async function launchAppleHealthWriteShortcut(): Promise<void> {
 function openHealthSync(reason: string = 'guide', prefillText: string = ''): void {
     const nativeAndroid: boolean = typeof isNativeAndroid === 'function' && isNativeAndroid();
     const androidMsg: string =
-        'Use Google Health Connect to share data with Samsung Health, Fitbit, Google Fit and Wear OS on this device.';
+        'Google Health Connect is optional. Your diary works without it.';
     const messages: Record<string, string> = nativeAndroid
         ? {
               'no-data': androidMsg,
@@ -2852,6 +2888,7 @@ function openHealthSync(reason: string = 'guide', prefillText: string = ''): voi
         toggleBtn.setAttribute('aria-expanded', String(showGuide));
     }
 
+    if (nativeAndroid) resetHealthChoices();
     setHealthHubTab(reason === 'file' ? 'file' : reason === 'export' ? 'export' : 'sync');
     renderHealthSyncStatus();
     if (typeof renderAndroidHealthConnectUI === 'function') {
